@@ -35,6 +35,16 @@ I lavori pesanti partono solo quando il PC è poco usato e non con la batteria s
 
 Il riconoscimento vocale usa **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello di circa 190 MB.
 
+### Google Drive e ponte tra due IA
+
+Con Drive collegato (Impostazioni ⚙️ → Google Drive → Collega) Mingo:
+- carica file nella cartella **Mingo** del tuo Drive («carica su drive il contratto», o il pulsante «Drive» accanto a un file trovato);
+- usa la cartella nascosta dell'app come **ponte** con un'altra IA (il «fratello minore» sul telefono o un altro PC con Mingo): messaggi `task`, `note`, `memory`, `reply`, un file JSON per messaggio, mai modificato. Da remoto si può solo leggere e cercare (e farsi mandare un file su Drive): niente spostamenti o programmi chiusi.
+
+Permessi usati: solo `drive.file` e `drive.appdata` (Mingo vede solo i file che crea lui). Il token è cifrato con DPAPI di Windows.
+
+Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, di un client OAuth di tipo **App desktop** creato su Google Cloud Console (progetto con Google Drive API attiva).
+
 ## Cosa fa
 
 | | Funzione | Esempio | Serve l'IA? |

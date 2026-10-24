@@ -112,13 +112,35 @@ def topic_by_keywords(name: str, content: str = "") -> tuple[str | None, str]:
     return None, ""
 
 
+_NAME_DATE = re.compile(r"(?<!\d)((?:19|20)\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)")
+
+
+def photo_year(path: Path, mtime: float) -> int:
+    """Year the photo was taken: date in the name (IMG_20240812), then EXIF, then the file date."""
+    m = _NAME_DATE.search(path.stem)
+    if m:
+        return int(m.group(1))
+    if path.suffix.lower() in {".jpg", ".jpeg", ".tif", ".tiff", ".webp", ".png"}:
+        try:
+            from PIL import Image
+
+            with Image.open(path) as img:
+                exif = img.getexif()
+                taken = exif.get_ifd(0x8769).get(36867) or exif.get(306)  # DateTimeOriginal, DateTime
+            if taken and str(taken)[:4].isdigit():
+                return int(str(taken)[:4])
+        except Exception:
+            pass
+    return time.localtime(mtime).tm_year
+
+
 def _media_destination(path: Path, mtime: float) -> tuple[str, Path] | None:
     ext = path.suffix.lower()
     folders = user_folders()
     if ext in CATEGORIES["Immagini"]:
         if any(w in normalize(path.stem) for w in SCREENSHOT_WORDS):
             return "Screenshot", folders["Immagini"] / "Screenshot"
-        year = time.localtime(mtime).tm_year
+        year = photo_year(path, mtime)
         return f"Foto {year}", folders["Immagini"] / str(year)
     if ext in CATEGORIES["Video"]:
         return "Video", folders["Video"]
@@ -200,21 +222,26 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
 
 def summarize(plan: dict) -> list[dict]:
     """Groups for the preview: one row per destination."""
-    home = Path.home()
     groups: dict[str, dict] = {}
     for item in plan["items"]:
         g = groups.setdefault(item["dest"], {"label": item["label"], "dest": item["dest"], "names": [], "how": Counter()})
         g["names"].append(item["name"])
         g["how"][item["how"]] += 1
     rows = []
-    for g in sorted(groups.values(), key=lambda g: -len(g["names"])):
-        dest = Path(g["dest"])
-        try:
-            shown = str(dest.relative_to(home))
-        except ValueError:
-            shown = str(dest)
+    for g in sorted(groups.values(), key=lambda g: (-len(g["names"]), g["label"])):
         rows.append({
-            "label": g["label"], "dest": shown.replace(os.sep, " › "), "count": len(g["names"]),
+            "label": g["label"], "dest": friendly_path(Path(g["dest"])), "count": len(g["names"]),
             "examples": g["names"][:3], "ai": g["how"].get("IA", 0),
         })
     return rows
+
+
+def friendly_path(path: Path) -> str:
+    """'Documenti › Bollette' instead of 'C:\\Users\\mario\\OneDrive\\Documents\\Bollette'."""
+    for label, root in user_folders().items():
+        try:
+            rest = path.relative_to(root)
+        except ValueError:
+            continue
+        return " › ".join([label, *rest.parts])
+    return str(path)

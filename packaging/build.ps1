@@ -58,6 +58,15 @@ if (-not (Test-Path (Join-Path $whisperBin "whisper-server.exe"))) {
     Set-Content (Join-Path $whisperBin "WHISPER_CPP_VERSION.txt") $wrelease.tag_name
 }
 
+# Google OAuth client (Desktop app) from the GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET repository secrets.
+$clientFile = Join-Path $root "mingo\google_client.json"
+if ($env:GOOGLE_CLIENT_ID) {
+    @{ client_id = $env:GOOGLE_CLIENT_ID; client_secret = $env:GOOGLE_CLIENT_SECRET } | ConvertTo-Json | Set-Content -Encoding utf8 $clientFile
+    Write-Host "Google Drive: enabled"
+} else {
+    Write-Host "Google Drive: no GOOGLE_CLIENT_ID secret, building without Drive"
+}
+
 python -m PyInstaller --noconfirm --clean --distpath dist --workpath build\pyinstaller packaging\mingo.spec
 
 $version = (python -c "import mingo; print(mingo.__version__)").Trim()

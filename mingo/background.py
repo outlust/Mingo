@@ -19,6 +19,7 @@ JOBS = {
     "health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"},
     "tidy_downloads": {"every": DAY, "heavy": True, "setting": "tidy_downloads"},
     "duplicate_scan": {"every": 7 * DAY, "heavy": True, "setting": "duplicate_scan"},
+    "drive_bridge": {"every": 60, "heavy": False, "setting": None},
 }
 
 
@@ -131,6 +132,18 @@ class Background:
         return False
 
     # ---- jobs -----------------------------------------------------------------
+
+    def job_drive_bridge(self) -> None:
+        if not self.assistant.google.connected:
+            return
+        from mingo.cloud.google import NotConnected
+
+        try:
+            self.assistant.bridge.poll()
+        except NotConnected:
+            self.assistant.news.add("☁️", "Il collegamento con Google Drive è scaduto: ricollegalo dalle impostazioni.",
+                                    [{"label": "Ricollega", "action": "google_connect", "args": {}, "style": "primary"}],
+                                    key="drive_expired")
 
     def job_index_refresh(self) -> None:
         if self.assistant.index.is_stale(max_age=5 * HOUR):

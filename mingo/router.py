@@ -57,6 +57,14 @@ def route(text: str) -> Intent | None:
     if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion|help)\b", n):
         return Intent("help")
 
+    m = re.match(r"(?:mingo,?\s+)?(?:manda|invia|scrivi|passa)\s+(?:al|sul|nel)\s+(?:telefono|cellulare|telefonino)\s*[:,]?\s*(.+)", raw, re.I)
+    if m:
+        return Intent("send_to_phone", {"text": m.group(1).strip()})
+    if re.search(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", n) and re.search(r"\b(carica|caricami|metti|salva|manda|invia|copia|backup)\b", n):
+        query = re.sub(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", " ", raw, flags=re.I)
+        query = re.sub(r"^\s*(?:mingo,?\s+)?(?:carica|caricami|metti|salva|manda|invia|copia|fai\s+il\s+backup\s+di|backup)\s+", "", query, flags=re.I)
+        return Intent("drive_upload", {"query": query.strip(" .,:?!")})
+
     m = re.match(r"(?:mingo,?\s+)?ricorda(?:ti)?\s+(?:che\s+)?(?:le |i |gli |la |il |lo |l')?(.+?)\s+(?:sono|è|e'|stanno|si trovano|si trova|li tengo|le tengo|lo tengo|la tengo|tengo)\s+(?:in|nella cartella|nel|nella|dentro|su)\s+(.+)$", raw, re.I)
     if m:
         place = m.group(2).strip(" .\"'«»")
