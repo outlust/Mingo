@@ -3,47 +3,52 @@ import logging
 import os
 import shutil
 import sys
+import threading
 import time
 import urllib.request
 import webbrowser
 
 import psutil
 
+from mingo import winsys
 from mingo.assistant import Assistant
-from mingo.config import data_dir
+from mingo.background import Background
+from mingo.config import HOTKEY_LABEL, data_dir
 from mingo.server import MingoServer
 
 INSTANCE_FILE = "instance.json"
+log = logging.getLogger("mingo")
 
 
-def _existing_instance() -> str | None:
+def _call_running_instance(payload: dict) -> bool:
+    """If Mingo is already running, ask it to show the quick bar instead of starting twice."""
     path = data_dir() / INSTANCE_FILE
     try:
         info = json.loads(path.read_text(encoding="utf-8"))
         if not psutil.pid_exists(info["pid"]):
-            return None
-        with urllib.request.urlopen(f"http://127.0.0.1:{info['port']}/ui/style.css", timeout=1) as r:
-            return info["url"] if r.status == 200 else None
+            return False
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{info['port']}/api/bar", data=json.dumps(payload).encode(),
+            headers={"Content-Type": "application/json", "X-Mingo-Token": info["token"]},
+        )
+        with urllib.request.urlopen(req, timeout=2) as r:
+            return r.status == 200
     except (OSError, ValueError, KeyError):
-        return None
+        return False
 
 
 def _write_instance(server: MingoServer) -> None:
     path = data_dir() / INSTANCE_FILE
-    path.write_text(json.dumps({"pid": os.getpid(), "port": server.port, "url": server.url}), encoding="utf-8")
+    path.write_text(json.dumps({"pid": os.getpid(), "port": server.port, "token": server.token}), encoding="utf-8")
     if os.name != "nt":
         os.chmod(path, 0o600)
 
 
-def _open_window(url: str, title: str = "Mingo") -> None:
-    try:
-        import webview
-    except ImportError:
-        webbrowser.open(url)
-        while True:
-            time.sleep(3600)
-    webview.create_window(title, url, width=1120, height=780, min_size=(820, 600), background_color="#F6F4EF")
-    webview.start()
+def _maybe_download_models(assistant: Assistant) -> None:
+    if (data_dir() / "models").exists():
+        return
+    if shutil.disk_usage(data_dir()).free > 5 * 1024**3:
+        assistant.llm.download.start()
 
 
 def main() -> None:
@@ -51,42 +56,82 @@ def main() -> None:
         filename=data_dir() / "mingo.log", level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
-    headless = "--server-only" in sys.argv
+    args = set(sys.argv[1:])
+    headless = "--server-only" in args
+    background_start = "--background" in args
 
-    existing = _existing_instance()
-    if existing and not headless:
-        _open_window(existing)
+    if not headless and _call_running_instance({"op": "show"}):
         return
 
     assistant = Assistant()
     assistant.start_background()
-    first_run = not (data_dir() / "models").exists()
-    if first_run and "--no-model" not in sys.argv:
-        free = shutil.disk_usage(data_dir()).free
-        if free > 5 * 1024**3:
-            assistant.llm.start_download()
+    if "--no-model" not in args:
+        _maybe_download_models(assistant)
 
     server = MingoServer(assistant)
     server.start()
     _write_instance(server)
-    logging.info("Mingo started on port %s", server.port)
+    log.info("Mingo started on port %s", server.port)
 
-    if headless:
-        if sys.stdout:
-            print(server.url, flush=True)
-        try:
-            while True:
-                time.sleep(3600)
-        except KeyboardInterrupt:
-            pass
-    else:
-        _open_window(server.url)
-
-    assistant.llm.stop()
-    if assistant.guard:
-        assistant.guard.stop()
-    (data_dir() / INSTANCE_FILE).unlink(missing_ok=True)
+    try:
+        if headless:
+            _run_headless(server)
+        else:
+            _run_desktop(assistant, server, show_at_start=not background_start)
+    finally:
+        assistant.llm.stop()
+        assistant.whisper.stop()
+        if assistant.guard:
+            assistant.guard.stop()
+        (data_dir() / INSTANCE_FILE).unlink(missing_ok=True)
 
 
-if __name__ == "__main__":
-    main()
+def _run_headless(server: MingoServer) -> None:
+    if sys.stdout:
+        print(server.url, flush=True)
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
+
+
+def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool) -> None:
+    try:
+        import webview
+    except ImportError:
+        webbrowser.open(server.url)
+        _run_headless(server)
+        return
+
+    from mingo.shell import Bar
+    from mingo.tray import Tray
+
+    bar = Bar(server.url)
+    server.shell = bar
+    background = Background(assistant, notify=lambda t, m: None)
+
+    def quit_app():
+        background.stop()
+        tray.stop()
+        bar.destroy()
+
+    tray = Tray(assistant, bar, on_quit=quit_app)
+    assistant.notify = tray.notify
+    background.notify = tray.notify
+    tray.start()
+    background.start()
+    hotkey_ok = winsys.start_hotkey(bar.toggle)
+
+    def on_ready():
+        if show_at_start:
+            bar.show()
+        settings = assistant.settings
+        if not settings.welcomed:
+            how = f"cliccami o premi {HOTKEY_LABEL}" if hotkey_ok else "cliccami"
+            tray.notify("Ciao, sono Mingo!", f"Mi trovi qui, vicino all'orologio: {how} quando ti servo. Intanto lavoro io in silenzio.")
+            settings.welcomed = True
+            settings.save()
+            threading.Timer(8, winsys.promote_tray_icon).start()
+
+    webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))

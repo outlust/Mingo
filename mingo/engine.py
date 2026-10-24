@@ -1,0 +1,170 @@
+import hashlib
+import shutil
+import socket
+import subprocess
+import threading
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+from mingo.config import IS_WINDOWS, bundled_dir, data_dir
+
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+class EngineUnavailable(Exception):
+    pass
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def find_binary(name: str, subdir: str = "") -> Path | None:
+    exe = name + (".exe" if IS_WINDOWS else "")
+    for base in (bundled_dir() / "bin", data_dir() / "bin"):
+        candidate = base / subdir / exe if subdir else base / exe
+        if candidate.exists():
+            return candidate
+    found = shutil.which(name)
+    return Path(found) if found else None
+
+
+class Download:
+    """Resumable download with progress, used for the AI and voice models."""
+
+    def __init__(self, url: str, dest: Path, sha256: str = ""):
+        self.url, self.dest, self.sha256 = url, dest, sha256
+        self.state = {"active": False, "done": 0, "total": 0, "error": None}
+
+    def start(self) -> None:
+        if self.state["active"] or self.dest.exists():
+            return
+        self.state = {"active": True, "done": 0, "total": 0, "error": None}
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def _run(self) -> None:
+        self.dest.parent.mkdir(parents=True, exist_ok=True)
+        part = self.dest.with_suffix(self.dest.suffix + ".part")
+        try:
+            for attempt in range(5):
+                have = part.stat().st_size if part.exists() else 0
+                req = urllib.request.Request(self.url, headers={"User-Agent": "Mingo/0.2"})
+                if have:
+                    req.add_header("Range", f"bytes={have}-")
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        if have and resp.status != 206:
+                            have = 0
+                        total = int(resp.headers.get("Content-Length", 0)) + have
+                        self.state.update(total=total, done=have)
+                        with open(part, "ab" if have else "wb") as f:
+                            while chunk := resp.read(1 << 20):
+                                f.write(chunk)
+                                self.state["done"] += len(chunk)
+                    break
+                except (urllib.error.URLError, TimeoutError, ConnectionError):
+                    if attempt == 4:
+                        raise
+                    time.sleep(2 ** (attempt + 1))
+            if self.sha256:
+                h = hashlib.sha256()
+                with open(part, "rb") as f:
+                    for block in iter(lambda: f.read(1 << 20), b""):
+                        h.update(block)
+                if h.hexdigest().lower() != self.sha256.lower():
+                    part.unlink(missing_ok=True)
+                    raise ValueError("Il file scaricato è danneggiato, riprova.")
+            part.replace(self.dest)
+        except Exception as exc:
+            self.state["error"] = str(exc)
+        finally:
+            self.state["active"] = False
+
+
+class ManagedServer:
+    """A local engine (llama-server, whisper-server) started on demand on 127.0.0.1 and stopped when idle."""
+
+    binary_name = ""
+    binary_subdir = ""
+    health_path = "/health"
+    idle_shutdown = 600
+
+    def __init__(self, model: dict):
+        self.model = model
+        self.proc: subprocess.Popen | None = None
+        self.port = 0
+        self.last_used = 0.0
+        self._lock = threading.Lock()
+        self.download = Download(model["url"], self.model_path, model.get("sha256", ""))
+        threading.Thread(target=self._idle_watch, daemon=True).start()
+
+    @property
+    def model_path(self) -> Path:
+        return data_dir() / "models" / self.model["file"]
+
+    def binary(self) -> Path | None:
+        return find_binary(self.binary_name, self.binary_subdir)
+
+    def command(self, binary: Path) -> list[str]:
+        raise NotImplementedError
+
+    def status(self) -> dict:
+        if self.download.state["active"]:
+            state = "download"
+        elif not self.model_path.exists():
+            state = "missing"
+        elif not self.binary():
+            state = "no_engine"
+        elif self.proc and self.proc.poll() is None:
+            state = "running"
+        else:
+            state = "ready"
+        return {"state": state, "model": self.model["name"], "download": dict(self.download.state)}
+
+    def ensure_running(self) -> None:
+        with self._lock:
+            if self.proc and self.proc.poll() is None:
+                return
+            binary = self.binary()
+            if not self.model_path.exists():
+                raise EngineUnavailable("missing")
+            if not binary:
+                raise EngineUnavailable("no_engine")
+            self.port = free_port()
+            log = open(data_dir() / f"{self.binary_name}.log", "ab")
+            self.proc = subprocess.Popen(
+                self.command(binary), stdout=log, stderr=log, cwd=str(binary.parent), creationflags=NO_WINDOW,
+            )
+        deadline = time.time() + 120
+        while time.time() < deadline:
+            if self.proc.poll() is not None:
+                raise EngineUnavailable("crashed")
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{self.health_path}", timeout=2) as r:
+                    if r.status == 200:
+                        self.last_used = time.time()
+                        return
+            except (urllib.error.URLError, ConnectionError, TimeoutError):
+                pass
+            time.sleep(0.4)
+        raise EngineUnavailable("timeout")
+
+    def stop(self) -> None:
+        with self._lock:
+            if self.proc and self.proc.poll() is None:
+                self.proc.terminate()
+                try:
+                    self.proc.wait(5)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+            self.proc = None
+
+    def _idle_watch(self) -> None:
+        while True:
+            time.sleep(30)
+            if self.proc and time.time() - self.last_used > self.idle_shutdown:
+                self.stop()

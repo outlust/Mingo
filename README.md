@@ -12,6 +12,29 @@ Pensato per chi usa il PC tutti i giorni per lavoro ma non è un esperto: fa al 
 
 Requisiti: Windows 10/11 64 bit, 8 GB di RAM consigliati. Nessuna scheda video richiesta.
 
+## Come si usa: niente finestre
+
+Mingo **non ha una finestra**. Vive vicino all'orologio, accanto all'icona del Wi-Fi, e lavora in silenzio.
+
+- **Clic sul fenicottero** (oppure **Ctrl+Alt+M** da qualsiasi programma): si apre una piccola barra in alto. Scrivi o premi 🎤 e parli; sotto trovi i compiti più comuni e le **Novità** (cosa ha fatto da solo, con *Annulla*).
+- **Clic destro sul fenicottero**: menu con i compiti rapidi, i lavori automatici da accendere o spegnere e «Avvia con Windows».
+- **Esc** o un clic fuori: la barra sparisce.
+
+### Lavori automatici (si possono spegnere dal menu)
+
+| Lavoro | Quando | Cosa fa |
+|---|---|---|
+| Sorveglia i download | sempre | appena scarichi un file pericoloso arriva una notifica |
+| Ordina Download | 1 volta al giorno | sposta in sottocartelle **solo** i file più vecchi di 7 giorni (annullabile) |
+| Cerca file doppi | 1 volta a settimana | se trova copie, lo segnala nelle Novità: non tocca niente da solo |
+| Salute del PC | ogni 5 minuti | avvisa se il disco è quasi pieno o la memoria è al limite (massimo una notifica ogni tanto) |
+
+I lavori pesanti partono solo quando il PC è poco usato e non con la batteria scarica.
+
+### Voce
+
+Il riconoscimento vocale usa **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello di circa 190 MB.
+
 ## Cosa fa
 
 | | Funzione | Esempio | Serve l'IA? |

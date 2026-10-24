@@ -32,6 +32,32 @@ if (-not (Test-Path (Join-Path $bin "llama-server.exe"))) {
     Set-Content (Join-Path $bin "LLAMA_CPP_VERSION.txt") $release.tag_name
 }
 
+# whisper.cpp engine (whisper-server.exe) for offline voice, kept in its own folder.
+$whisperBin = Join-Path $bin "whisper"
+if (-not (Test-Path (Join-Path $whisperBin "whisper-server.exe"))) {
+    New-Item -ItemType Directory -Force $whisperBin | Out-Null
+    $headers = @{ "User-Agent" = "mingo-build" }
+    if ($env:GITHUB_TOKEN) { $headers["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
+    $releases = Invoke-RestMethod "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=30" -Headers $headers
+    $wrelease = $null; $wasset = $null
+    foreach ($r in $releases) {
+        $wasset = $r.assets | Where-Object { $_.name -eq "whisper-bin-x64.zip" } | Select-Object -First 1
+        if ($wasset) { $wrelease = $r; break }
+    }
+    if (-not $wasset) { throw "whisper.cpp Windows build not found in the last 30 releases" }
+    Write-Host "Using whisper.cpp $($wrelease.tag_name): $($wasset.name)"
+    $wzip = Join-Path $env:TEMP $wasset.name
+    Invoke-WebRequest $wasset.browser_download_url -OutFile $wzip
+    $wtmp = Join-Path $env:TEMP "whisper-extract"
+    Remove-Item -Recurse -Force $wtmp -ErrorAction SilentlyContinue
+    Expand-Archive $wzip $wtmp
+    $server = Get-ChildItem $wtmp -Recurse -Filter "whisper-server.exe" | Select-Object -First 1
+    if (-not $server) { throw "whisper-server.exe missing from $($wasset.name)" }
+    Get-ChildItem $server.DirectoryName -Filter "*.dll" | Copy-Item -Destination $whisperBin
+    Copy-Item $server.FullName $whisperBin
+    Set-Content (Join-Path $whisperBin "WHISPER_CPP_VERSION.txt") $wrelease.tag_name
+}
+
 python -m PyInstaller --noconfirm --clean --distpath dist --workpath build\pyinstaller packaging\mingo.spec
 
 $version = (python -c "import mingo; print(mingo.__version__)").Trim()

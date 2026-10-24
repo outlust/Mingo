@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install psutil==7.2.2 send2trash==2.1.0 watchdog==6.0.0 pytest
+      - run: pip install psutil==7.2.2 send2trash==2.1.0 watchdog==6.0.0 pillow==13.0.0 pytest
       - run: python -m pytest -q
 
   windows-installer:
@@ -43,11 +43,34 @@ jobs:
           $p = Start-Process -FilePath "dist\Mingo\Mingo.exe" -ArgumentList "--server-only","--no-model" -PassThru
           Start-Sleep -Seconds 8
           $info = Get-Content "$env:MINGO_DATA_DIR\instance.json" | ConvertFrom-Json
-          $token = ([uri]$info.url).Query.Split("=")[1]
-          $r = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/status" -Headers @{ "X-Mingo-Token" = $token }
-          Write-Host "Mingo $($r.version) - llm: $($r.llm.state)"
+          $h = @{ "X-Mingo-Token" = $info.token }
+          $r = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/status" -Headers $h
+          Write-Host "Mingo $($r.version) - llm: $($r.llm.state) - voice: $($r.voice.state)"
           if ($r.llm.state -ne "missing") { throw "unexpected llm state $($r.llm.state)" }
+          if ($r.voice.state -ne "missing") { throw "voice engine not bundled: $($r.voice.state)" }
+          $homeData = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/home" -Headers $h
+          if ($homeData.tasks.Count -lt 5) { throw "home endpoint broken" }
+          if (-not (Test-Path "dist\Mingo\_internal\bin\whisper\whisper-server.exe")) { throw "whisper-server.exe not bundled" }
+          if (-not (Test-Path "dist\Mingo\_internal\bin\llama-server.exe")) { throw "llama-server.exe not bundled" }
           Stop-Process -Id $p.Id
+      - name: Desktop smoke test (tray + quick bar start without errors)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $env:MINGO_DATA_DIR = "$env:RUNNER_TEMP\mingo-desktop"
+          $p = Start-Process -FilePath "dist\Mingo\Mingo.exe" -ArgumentList "--no-model" -PassThru
+          Start-Sleep -Seconds 15
+          $log = "$env:MINGO_DATA_DIR\mingo.log"
+          if (Test-Path $log) { Get-Content $log }
+          if ($p.HasExited) { throw "Mingo exited early with code $($p.ExitCode)" }
+          $info = Get-Content "$env:MINGO_DATA_DIR\instance.json" | ConvertFrom-Json
+          $h = @{ "X-Mingo-Token" = $info.token }
+          $r = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/bar" -Method Post -Headers $h -ContentType "application/json" -Body '{"op":"show"}'
+          Write-Host "bar show -> shell attached: $($r.shell)"
+          Start-Sleep -Seconds 3
+          if ((Get-Content $log -Raw) -match "Traceback|ERROR") { throw "errors in mingo.log" }
+          if (-not $r.shell) { throw "quick bar not attached" }
+          Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
           name: MingoSetup

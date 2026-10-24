@@ -2,9 +2,11 @@
 
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
-const messages = $("messages");
 const input = $("input");
-let lastEvent = 0;
+const messages = $("messages");
+const home = $("home");
+const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const state = { busy: 0, listening: false, modal: false, lastEvent: 0 };
 
 async function api(path, body) {
   const opts = { headers: { "X-Mingo-Token": TOKEN } };
@@ -35,20 +37,17 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function inline(s) {
+  return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+}
+
 function richText(text) {
   const box = el("div", { class: "text" });
-  const paras = String(text || "").split(/\n{2,}/);
-  for (const para of paras) {
+  for (const para of String(text || "").split(/\n{2,}/)) {
     const lines = para.split("\n");
     if (lines.every((l) => /^\s*[-•]\s+/.test(l))) {
-      const ul = el("ul");
-      for (const l of lines) {
-        const li = el("li");
-        li.innerHTML = inline(l.replace(/^\s*[-•]\s+/, ""));
-        ul.append(li);
-      }
-      box.append(ul);
-    } else {
+      box.append(el("ul", {}, lines.map((l) => { const li = el("li"); li.innerHTML = inline(l.replace(/^\s*[-•]\s+/, "")); return li; })));
+    } else if (para.trim()) {
       const p = el("p");
       p.innerHTML = lines.map(inline).join("<br>");
       box.append(p);
@@ -57,48 +56,37 @@ function richText(text) {
   return box;
 }
 
-function inline(s) {
-  return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+// ---- window sizing, visibility, mascot ---------------------------------------
+
+let fitTimer = null;
+function fitWindow() {
+  clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => {
+    const top = document.querySelector(".bar-top").offsetHeight;
+    const listen = $("listening").hidden ? 0 : $("listening").offsetHeight;
+    const foot = document.querySelector(".bar-foot").offsetHeight;
+    const content = $("panel-inner").offsetHeight;
+    api("/api/bar", { op: "resize", height: top + listen + content + foot + 2 }).catch(() => {});
+  }, 30);
 }
 
-function scrollDown() {
-  messages.scrollTop = messages.scrollHeight;
+function setBusy(delta) {
+  state.busy = Math.max(0, state.busy + delta);
+  const animated = (state.busy > 0 || state.listening) && !REDUCED_MOTION;
+  const src = animated ? "/ui/mingo.webp" : "/ui/mingo.png";
+  if (!$("mascot").src.endsWith(src)) $("mascot").src = src;
 }
 
-function addUser(text) {
-  messages.append(el("div", { class: "msg user", text }));
-  scrollDown();
+function hideBar() {
+  api("/api/bar", { op: "hide" }).catch(() => {});
 }
 
-function addThinking() {
-  const node = el("div", { class: "msg bot busy" }, el("div", { class: "thinking", text: "Ci penso" }));
-  messages.append(node);
-  scrollDown();
-  return node;
+function scrollToEnd() {
+  const panel = $("panel");
+  panel.scrollTop = panel.scrollHeight;
 }
 
-function renderReply(data, target) {
-  const node = target || el("div");
-  node.className = "msg bot " + (data.kind && data.kind !== "info" ? data.kind : "");
-  if (data.hero) {
-    node.classList.add("has-hero");
-    node.replaceChildren(el("div", { class: "hero" }, mascot(), el("h1", { text: data.text })));
-  } else {
-    node.replaceChildren(richText(data.text));
-  }
-  for (const block of data.blocks || []) {
-    const rendered = renderBlock(block);
-    if (rendered) node.append(rendered);
-  }
-  if (!target) messages.append(node);
-  scrollDown();
-  return node;
-}
-
-function mascot() {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return el("div", { class: "stage" }, el("img", { src: reduce ? "/ui/mingo.png" : "/ui/mingo.webp", alt: "Mingo, il fenicottero" }));
-}
+// ---- rendering --------------------------------------------------------------
 
 function button(b) {
   return el("button", {
@@ -109,7 +97,7 @@ function button(b) {
       const node = ev.currentTarget;
       if (b.confirm && !(await confirmBox(b.confirm))) return;
       node.disabled = true;
-      runAction(b.action, b.args || {}, b.label);
+      runAction(b.action, b.args || {});
     },
   });
 }
@@ -171,23 +159,24 @@ const MODES = [
 ];
 
 function editorBlock(preferred) {
-  const area = el("textarea", { placeholder: "Incolla qui il tuo testo (una mail, un documento, un messaggio)…", "aria-label": "Testo da sistemare" });
+  const area = el("textarea", { placeholder: "Incolla qui il tuo testo (una mail, un documento, un messaggio)…", "aria-label": "Testo da sistemare", oninput: fitWindow });
   const row = el("div", { class: "buttons" }, MODES.map(([mode, label]) =>
     el("button", {
       class: "btn " + (mode === preferred ? "primary" : "ghost"), type: "button", text: label,
       onclick: () => {
         const text = area.value.trim();
         if (!text) { area.focus(); return; }
-        runAction("write", { text, mode }, label);
+        runAction("write", { text, mode });
       },
     })));
+  setTimeout(() => area.focus(), 50);
   return el("div", { class: "editor" }, area, row);
 }
 
 function compareBlock(b) {
   const box = el("div", { class: "compare" });
   if (b.diff_html) {
-    box.append(el("p", { class: "block-title", text: "Modifiche (in rosso cosa ho tolto, in verde cosa ho aggiunto)" }));
+    box.append(el("p", { class: "block-title", text: "Modifiche: in rosso cosa ho tolto, in verde cosa ho aggiunto" }));
     const diff = el("div", { class: "diff" });
     diff.innerHTML = b.diff_html;
     box.append(diff);
@@ -205,107 +194,224 @@ function compareBlock(b) {
   return box;
 }
 
-function confirmBox(text) {
-  return new Promise((resolve) => {
-    const modal = $("modal");
-    $("modal-text").textContent = text;
-    modal.hidden = false;
-    $("modal-yes").focus();
-    const done = (v) => { modal.hidden = true; $("modal-yes").onclick = $("modal-no").onclick = null; resolve(v); };
-    $("modal-yes").onclick = () => done(true);
-    $("modal-no").onclick = () => done(false);
-  });
+function renderReply(data, target) {
+  const node = target || el("div");
+  node.className = "msg bot " + (data.kind && data.kind !== "info" ? data.kind : "");
+  node.replaceChildren(richText(data.text));
+  for (const block of data.blocks || []) {
+    const rendered = renderBlock(block);
+    if (rendered) node.append(rendered);
+  }
+  if (!target) messages.append(node);
+  showConversation();
+  fitWindow();
+  setTimeout(() => showStartOf(node), 60);
+  return node;
 }
 
-async function runAction(action, args, label) {
-  if (action === "chat") return send(args.text);
-  const holder = addThinking();
-  try {
-    const data = await api("/api/action", { action, args });
-    if (data.silent) { holder.remove(); }
-    else renderReply(data, holder);
-  } catch (e) {
-    renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder);
-  }
-  refreshTimeline();
-  refreshStatus();
+function showStartOf(node) {
+  const anchor = node.previousElementSibling && node.previousElementSibling.classList.contains("user") ? node.previousElementSibling : node;
+  const panel = $("panel");
+  panel.scrollTop = Math.max(0, anchor.offsetTop - panel.offsetTop - 4);
 }
 
-async function send(text) {
-  text = (text || "").trim();
-  if (!text) return;
-  addUser(text);
-  const holder = addThinking();
-  try {
-    renderReply(await api("/api/chat", { text }), holder);
-  } catch (e) {
-    renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder);
-  }
-  refreshTimeline();
+function addUser(text) {
+  messages.append(el("div", { class: "msg user", text }));
+  showConversation();
 }
+
+function addThinking(label = "Ci penso") {
+  const node = el("div", { class: "msg bot" }, el("div", { class: "thinking", text: label }));
+  messages.append(node);
+  showConversation();
+  scrollToEnd();
+  fitWindow();
+  return node;
+}
+
+function showConversation() {
+  const talking = messages.children.length > 0;
+  home.hidden = talking;
+  $("restart").hidden = !talking;
+}
+
+function restart() {
+  messages.replaceChildren();
+  showConversation();
+  refreshHome();
+  input.value = "";
+  input.focus();
+}
+
+// ---- home: quick tasks, news, recent actions --------------------------------
 
 function timeAgo(ts) {
   const s = Date.now() / 1000 - ts;
   if (s < 60) return "adesso";
   if (s < 3600) return Math.floor(s / 60) + " min fa";
   if (s < 86400) return Math.floor(s / 3600) + " ore fa";
+  if (s < 172800) return "ieri";
   return new Date(ts * 1000).toLocaleDateString("it-IT");
 }
 
-async function refreshTimeline() {
+async function refreshHome() {
+  let data;
+  try { data = await api("/api/home"); } catch { return; }
+  const tasks = el("div", { class: "tasks" }, data.tasks.map((t) =>
+    el("button", {
+      class: "task", type: "button",
+      onclick: () => {
+        if (t.text.endsWith(" ")) { input.value = t.text; input.focus(); }
+        else send(t.text);
+      },
+    }, el("span", { class: "task-icon", text: t.icon }), el("span", { text: t.label }))));
+
+  const news = data.news.length
+    ? el("ul", { class: "news" }, data.news.map((n) =>
+        el("li", {},
+          el("span", { class: "news-icon", text: n.icon }),
+          el("div", { class: "news-main" },
+            el("div", { text: n.text }),
+            el("div", { class: "news-meta" }, el("span", { text: timeAgo(n.ts) }), (n.buttons || []).map(button))),
+          el("button", { class: "icon-btn small", type: "button", title: "Togli", "aria-label": "Togli", text: "✕",
+            onclick: async () => { await runAction("dismiss_news", { ts: n.ts }, true); refreshHome(); } }))))
+    : el("p", { class: "calm", text: "Tutto tranquillo: tengo d'occhio il PC per te. 🦩" });
+
+  const actions = data.actions.length
+    ? el("ul", { class: "recent" }, data.actions.map((a) =>
+        el("li", {}, el("span", { text: a.summary }),
+          el("span", { class: "recent-meta" }, el("span", { text: timeAgo(a.ts) }),
+            a.undoable ? el("button", { class: "btn small ghost", type: "button", text: "Annulla",
+              onclick: async () => { if (await confirmBox("Rimetto tutto com'era prima?")) runAction("undo", { id: a.id }); } }) : null))))
+    : null;
+
+  home.replaceChildren(...[
+    tasks,
+    el("h2", { text: "Novità" }), news,
+    actions ? el("h2", { text: "Ultime cose che ho fatto" }) : null, actions,
+  ].filter(Boolean));
+  fitWindow();
+}
+
+// ---- actions, chat, voice -----------------------------------------------------
+
+function confirmBox(text) {
+  return new Promise((resolve) => {
+    state.modal = true;
+    const modal = $("modal");
+    $("modal-text").textContent = text;
+    modal.hidden = false;
+    api("/api/bar", { op: "resize", height: 260 }).catch(() => {});
+    $("modal-yes").focus();
+    const done = (v) => {
+      modal.hidden = true;
+      state.modal = false;
+      $("modal-yes").onclick = $("modal-no").onclick = null;
+      fitWindow();
+      resolve(v);
+    };
+    $("modal-yes").onclick = () => done(true);
+    $("modal-no").onclick = () => done(false);
+  });
+}
+
+async function runAction(action, args, quiet = false) {
+  if (action === "chat") return send(args.text);
+  const holder = quiet ? null : addThinking();
+  setBusy(+1);
   try {
-    const items = await api("/api/timeline");
-    const list = $("timeline");
-    if (!items.length) {
-      list.replaceChildren(el("li", { class: "empty", text: "Ancora niente. Quando sposto o sistemo file, lo vedi qui." }));
-      return;
+    const data = await api("/api/action", { action, args });
+    if (data.silent) { if (holder) holder.remove(); }
+    else renderReply(data, holder || undefined);
+  } catch (e) {
+    if (holder) renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder);
+  } finally {
+    setBusy(-1);
+    showConversation();
+    fitWindow();
+  }
+}
+
+async function send(text) {
+  text = (text || "").trim();
+  if (!text) return;
+  input.value = "";
+  addUser(text);
+  const holder = addThinking();
+  setBusy(+1);
+  try {
+    renderReply(await api("/api/chat", { text }), holder);
+  } catch (e) {
+    renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder);
+  } finally {
+    setBusy(-1);
+  }
+}
+
+async function startListening() {
+  if (state.listening) return;
+  state.listening = true;
+  $("listening").hidden = false;
+  $("listening-text").textContent = "Ti ascolto… parla pure";
+  $("mic").classList.add("on");
+  setBusy(0);
+  fitWindow();
+  try {
+    const res = await api("/api/voice", { op: "listen" });
+    if (res.text) {
+      send(res.text);
+    } else if (res.error) {
+      renderReply({ text: res.error, kind: res.downloading ? "info" : "warn" });
     }
-    list.replaceChildren(...items.map((it) => el("li", { class: it.undone ? "undone" : "" },
-      el("div", { text: it.summary }),
-      el("div", { class: "when" },
-        el("span", { text: timeAgo(it.ts) + (it.undone ? " · annullato" : "") }),
-        it.undoable ? el("button", {
-          class: "btn small ghost", type: "button", text: "Annulla",
-          onclick: async () => { if (await confirmBox("Rimetto tutto com'era prima?")) runAction("undo", { id: it.id }); },
-        }) : null))));
-  } catch (e) { /* ignore */ }
+  } catch (e) {
+    renderReply({ text: "La voce non funziona in questo momento.", kind: "error" });
+  } finally {
+    state.listening = false;
+    $("listening").hidden = true;
+    $("mic").classList.remove("on");
+    setBusy(0);
+    fitWindow();
+    input.focus();
+  }
+}
+
+function stopListening() {
+  $("listening-text").textContent = "Un attimo, sto capendo…";
+  api("/api/voice", { op: "stop" }).catch(() => {});
+}
+
+// ---- status & background events -------------------------------------------
+
+function engineLabel(s, name, size) {
+  if (s.state === "download") {
+    const d = s.download;
+    const pct = d.total ? Math.floor((d.done / d.total) * 100) : 0;
+    return `${name}: scarico ${pct}%`;
+  }
+  if (s.state === "missing") return `${name}: da scaricare (${size})`;
+  if (s.state === "no_engine") return `${name}: non disponibile`;
+  return `${name}: pronta`;
 }
 
 let statusTimer = null;
 async function refreshStatus() {
   clearTimeout(statusTimer);
-  let delay = 8000;
+  let delay = 10000;
   try {
     const s = await api("/api/status");
-    const dot = $("status-dot"), text = $("status-text"), prog = $("status-progress"), act = $("status-action");
-    const llm = s.llm;
-    prog.hidden = true; act.hidden = true; dot.className = "dot";
-    if (llm.state === "download") {
-      const d = llm.download;
-      const pct = d.total ? Math.floor((d.done / d.total) * 100) : 0;
-      text.textContent = `Scarico il cervello IA… ${pct}%`;
-      prog.hidden = false; $("status-bar").style.width = pct + "%";
-      dot.className = "dot busy"; delay = 1500;
-    } else if (llm.state === "missing") {
-      text.textContent = llm.download.error ? "Download non riuscito" : "Cervello IA non scaricato";
-      act.hidden = false; act.textContent = llm.download.error ? "Riprova" : "Scarica (~1 GB)";
-      dot.className = "dot warn";
-    } else if (llm.state === "no_engine") {
-      text.textContent = "Motore IA mancante"; dot.className = "dot warn";
-    } else {
-      text.textContent = s.indexing ? "Sto imparando dove sono i tuoi file…" : "Pronto · tutto sul tuo PC";
-      dot.className = s.indexing ? "dot busy" : "dot ok";
-      if (s.indexing) delay = 3000;
-    }
+    const parts = [engineLabel(s.llm, "IA", "~1 GB"), engineLabel(s.voice, "Voce", "~190 MB")];
+    if (s.indexing) parts.push("imparo dove sono i tuoi file…");
+    $("status").textContent = "🔒 Tutto sul tuo PC · " + parts.join(" · ");
+    $("status").title = $("status").textContent;
+    if (s.llm.state === "download" || s.voice.state === "download") delay = 2000;
   } catch (e) { delay = 4000; }
   statusTimer = setTimeout(refreshStatus, delay);
 }
 
 async function pollEvents() {
   try {
-    const events = await api("/api/events?after=" + lastEvent);
-    for (const ev of events) {
-      lastEvent = Math.max(lastEvent, ev.id);
+    for (const ev of await api("/api/events?after=" + state.lastEvent)) {
+      state.lastEvent = Math.max(state.lastEvent, ev.id);
       if (ev.type === "download_alert") {
         renderReply({ text: "🛡️ Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });
       }
@@ -314,25 +420,44 @@ async function pollEvents() {
   setTimeout(pollEvents, 3000);
 }
 
-$("composer").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const text = input.value;
-  input.value = "";
-  autosize();
-  send(text);
-});
-input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("composer").requestSubmit(); }
-});
-function autosize() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; }
-input.addEventListener("input", autosize);
-$("status-action").addEventListener("click", () => runAction("download_model", {}));
-$("open-vault").addEventListener("click", () => runAction("open_vault", {}));
+// ---- wiring -------------------------------------------------------------------
 
-(async function init() {
-  try { renderReply(await api("/api/welcome")); }
-  catch (e) { renderReply({ text: "Non riesco ad avviarmi. Chiudi Mingo e riaprilo.", kind: "error" }); }
-  refreshTimeline();
+window.mingo = {
+  onShow(opts = {}) {
+    input.focus();
+    refreshHome();
+    refreshStatus();
+    if (opts.command) {
+      if (opts.command.endsWith(" ")) { input.value = opts.command; input.focus(); }
+      else send(opts.command);
+    }
+    if (opts.listen) startListening();
+  },
+};
+
+$("composer").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+$("mic").addEventListener("click", () => (state.listening ? stopListening() : startListening()));
+$("stop").addEventListener("click", stopListening);
+$("close").addEventListener("click", hideBar);
+$("restart").addEventListener("click", restart);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (state.modal) { $("modal-no").click(); return; }
+  if (state.listening) { stopListening(); return; }
+  hideBar();
+});
+
+window.addEventListener("blur", () => {
+  setTimeout(() => {
+    if (!document.hasFocus() && !state.modal && !state.listening) api("/api/bar", { op: "blur" }).catch(() => {});
+  }, 150);
+});
+
+window.addEventListener("resize", fitWindow);
+
+(function init() {
+  refreshHome();
   refreshStatus();
   pollEvents();
   input.focus();

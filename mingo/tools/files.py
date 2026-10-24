@@ -297,9 +297,9 @@ def empty_old_quarantine(days: int = 30) -> int:
     return removed
 
 
-def plan_organize(folder: Path) -> list[dict]:
+def plan_organize(folder: Path, min_age_seconds: float = 120) -> list[dict]:
     plan = []
-    recent = time.time() - 120
+    recent = time.time() - min_age_seconds
     try:
         entries = list(os.scandir(folder))
     except OSError:
@@ -321,7 +321,7 @@ def plan_organize(folder: Path) -> list[dict]:
     return plan
 
 
-def apply_organize(log: ActionLog, folder: Path, plan: list[dict]) -> tuple[int | None, int]:
+def apply_organize(log: ActionLog, folder: Path, plan: list[dict], summary: str | None = None) -> tuple[int | None, int]:
     batch = log.begin("organize", f"Ho messo in ordine {folder.name}")
     moved = 0
     for item in plan:
@@ -333,7 +333,7 @@ def apply_organize(log: ActionLog, folder: Path, plan: list[dict]) -> tuple[int 
             moved += 1
         except OSError:
             continue
-    action_id = batch.commit(f"Ho messo in ordine «{folder.name}»: {moved} file in sottocartelle")
+    action_id = batch.commit(summary or f"Ho messo in ordine «{folder.name}»: {moved} file in sottocartelle")
     return action_id, moved
 
 

@@ -13,6 +13,22 @@ DEFAULT_MODEL = {
     "sha256": "",
 }
 
+DEFAULT_VOICE_MODEL = {
+    "name": "Whisper small (Q5_1)",
+    "file": "ggml-small-q5_1.bin",
+    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+    "sha256": "",
+}
+
+DEFAULT_JOBS = {
+    "download_guard": True,
+    "tidy_downloads": True,
+    "duplicate_scan": True,
+    "health_watch": True,
+}
+
+HOTKEY_LABEL = "Ctrl+Alt+M"
+
 
 def home_dir() -> Path:
     return Path(os.environ.get("MINGO_HOME_OVERRIDE", Path.home()))
@@ -61,10 +77,16 @@ def bundled_dir() -> Path:
 @dataclass
 class Settings:
     model: dict = field(default_factory=lambda: dict(DEFAULT_MODEL))
+    voice_model: dict = field(default_factory=lambda: dict(DEFAULT_VOICE_MODEL))
     llm_threads: int = 0
     llm_context: int = 4096
-    download_guard: bool = True
+    jobs: dict = field(default_factory=lambda: dict(DEFAULT_JOBS))
+    tidy_after_days: int = 7
     extra_folders: list[str] = field(default_factory=list)
+    welcomed: bool = False
+
+    def job(self, name: str) -> bool:
+        return bool(self.jobs.get(name, DEFAULT_JOBS.get(name, False)))
 
     @classmethod
     def load(cls) -> "Settings":
