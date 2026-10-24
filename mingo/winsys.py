@@ -19,6 +19,15 @@ APP_NAME = "Mingo"
 MOD_ALT, MOD_CONTROL, MOD_NOREPEAT = 0x0001, 0x0002, 0x4000
 WM_HOTKEY = 0x0312
 
+_DLLS: dict[str, "ctypes.WinDLL"] = {}
+
+
+def _dll(name: str):
+    """Private copies of user32/dwmapi: setting argtypes on ctypes.windll would change them for pywebview and pystray too."""
+    if name not in _DLLS:
+        _DLLS[name] = ctypes.WinDLL(name)
+    return _DLLS[name]
+
 
 def webview2_installed() -> bool:
     """Same registry check pywebview uses; without WebView2 it silently falls back to Internet Explorer."""
@@ -47,7 +56,7 @@ def message_box(text: str, title: str = "Mingo", wait: bool = False) -> None:
         return
 
     def show():
-        ctypes.windll.user32.MessageBoxW(None, text, title, 0x40 | 0x10000)  # MB_ICONINFORMATION | MB_SETFOREGROUND
+        _dll("user32").MessageBoxW(None, text, title, 0x40 | 0x10000)  # MB_ICONINFORMATION | MB_SETFOREGROUND
 
     if wait:
         show()
@@ -87,7 +96,7 @@ class MONITORINFO(ctypes.Structure):
 
 
 def _user32():
-    user32 = ctypes.windll.user32
+    user32 = _dll("user32")
     user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
     user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
     user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
@@ -109,7 +118,7 @@ def prepare_bar_window(hwnd: int) -> None:
     style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
     user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
 
-    dwm = ctypes.windll.dwmapi
+    dwm = _dll("dwmapi")
 
     def set_attr(attr: int, value: int) -> None:
         v = ctypes.c_int(value)
@@ -158,7 +167,7 @@ def start_hotkey(callback, key: str = "M") -> bool:
     ok = {"value": False}
 
     def loop():
-        user32 = ctypes.windll.user32
+        user32 = _dll("user32")
         ok["value"] = bool(user32.RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord(key)))
         ready.set()
         if not ok["value"]:
