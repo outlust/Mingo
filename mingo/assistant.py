@@ -1,3 +1,5 @@
+import json
+import logging
 import os
 import subprocess
 import threading
@@ -5,7 +7,7 @@ import time
 import uuid
 from pathlib import Path
 
-from mingo import router
+from mingo import router, winsys
 from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.config import IS_WINDOWS, Settings, user_folders
@@ -15,7 +17,8 @@ from mingo.memory import Memory
 from mingo.tools import browser, files, security, system, writing
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
-from mingo import winsys
+
+log = logging.getLogger(__name__)
 
 SETTING_LABELS = [
     ("download_guard", "Sorveglia i file che scarichi"),
@@ -225,17 +228,17 @@ class Assistant:
         except PermissionError as exc:
             return reply(str(exc), kind="warn")
         except Exception as exc:
+            log.exception("handling %r failed", text[:80])
             return reply(f"Qualcosa è andato storto: {exc}", kind="error")
 
     def _llm_route(self, text: str) -> router.Intent | None:
         if self.llm.status()["state"] not in ("ready", "running"):
             return None
-        import json
-
         try:
             raw = self.llm.chat(router.LLM_SYSTEM, text, max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
             return router.intent_from_llm(json.loads(raw))
-        except (EngineUnavailable, ValueError, KeyError, OSError):
+        except Exception:
+            log.exception("AI could not classify %r", text[:80])
             return None
 
     def _not_understood(self, text: str) -> dict:

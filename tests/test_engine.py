@@ -1,0 +1,68 @@
+import sys
+import textwrap
+import threading
+import time
+from pathlib import Path
+
+from mingo.config import data_dir
+from mingo.engine import ManagedServer
+
+FAKE_SERVER = textwrap.dedent("""
+    import sys, time
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    time.sleep(1.5)  # slow start, like a model being loaded
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+        def log_message(self, *a):
+            pass
+    HTTPServer(("127.0.0.1", int(sys.argv[1])), H).serve_forever()
+""")
+
+
+class FakeEngine(ManagedServer):
+    binary_name = "fake-engine"
+
+    def __init__(self, script: Path):
+        self.script = script
+        super().__init__({"name": "fake", "file": "fake.bin", "url": "http://invalid/fake.bin"})
+
+    def binary(self):
+        return self.script
+
+    def command(self, binary):
+        return [sys.executable, str(binary), str(self.port)]
+
+
+def _engine(tmp_path) -> FakeEngine:
+    script = tmp_path / "fake_server.py"
+    script.write_text(FAKE_SERVER)
+    model = data_dir() / "models" / "fake.bin"
+    model.parent.mkdir(parents=True, exist_ok=True)
+    model.write_bytes(b"x")
+    return FakeEngine(script)
+
+
+def test_engine_is_never_considered_idle_while_starting(tmp_path):
+    engine = _engine(tmp_path)
+    engine.idle_shutdown = 0
+    results = []
+
+    def call():
+        engine.ensure_running()
+        results.append(engine.ready)
+
+    threads = [threading.Thread(target=call) for _ in range(2)]
+    for t in threads:
+        t.start()
+    time.sleep(0.5)
+    assert not engine.idle_expired()  # still loading: must not be stopped
+    for t in threads:
+        t.join(10)
+    try:
+        assert results == [True, True]
+        time.sleep(0.05)
+        assert engine.idle_expired()  # ready and unused: may be stopped now
+    finally:
+        engine.stop()
+    assert engine.proc is None and not engine.ready

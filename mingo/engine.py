@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import shutil
 import socket
 import subprocess
@@ -11,6 +12,7 @@ from pathlib import Path
 from mingo.config import IS_WINDOWS, bundled_dir, data_dir
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+logger = logging.getLogger(__name__)
 
 
 class EngineUnavailable(Exception):
@@ -98,6 +100,7 @@ class ManagedServer:
         self.proc: subprocess.Popen | None = None
         self.port = 0
         self.last_used = 0.0
+        self.ready = False
         self._lock = threading.Lock()
         self.download = Download(model["url"], self.model_path, model.get("sha256", ""))
         threading.Thread(target=self._idle_watch, daemon=True).start()
@@ -127,26 +130,36 @@ class ManagedServer:
 
     def ensure_running(self) -> None:
         with self._lock:
-            if self.proc and self.proc.poll() is None:
+            self.last_used = time.time()
+            alive = self.proc is not None and self.proc.poll() is None
+            if alive and self.ready:
                 return
-            binary = self.binary()
-            if not self.model_path.exists():
-                raise EngineUnavailable("missing")
-            if not binary:
-                raise EngineUnavailable("no_engine")
-            self.port = free_port()
-            log = open(data_dir() / f"{self.binary_name}.log", "ab")
-            self.proc = subprocess.Popen(
-                self.command(binary), stdout=log, stderr=log, cwd=str(binary.parent), creationflags=NO_WINDOW,
-            )
-        deadline = time.time() + 120
-        while time.time() < deadline:
-            if self.proc.poll() is not None:
+            if not alive:
+                binary = self.binary()
+                if not self.model_path.exists():
+                    raise EngineUnavailable("missing")
+                if not binary:
+                    raise EngineUnavailable("no_engine")
+                self.port = free_port()
+                self.ready = False
+                out = open(data_dir() / f"{self.binary_name}.log", "ab")
+                self.proc = subprocess.Popen(
+                    self.command(binary), stdout=out, stderr=out, cwd=str(binary.parent), creationflags=NO_WINDOW,
+                )
+                logger.info("%s starting on port %s", self.binary_name, self.port)
+            proc, port = self.proc, self.port
+        started = time.time()
+        while time.time() - started < 180:
+            if proc.poll() is not None:
+                logger.error("%s exited with code %s while starting", self.binary_name, proc.returncode)
                 raise EngineUnavailable("crashed")
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{self.port}{self.health_path}", timeout=2) as r:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}{self.health_path}", timeout=2) as r:
                     if r.status == 200:
-                        self.last_used = time.time()
+                        with self._lock:
+                            self.ready = True
+                            self.last_used = time.time()
+                        logger.info("%s ready in %.1fs", self.binary_name, time.time() - started)
                         return
             except (urllib.error.URLError, ConnectionError, TimeoutError):
                 pass
@@ -162,9 +175,16 @@ class ManagedServer:
                 except subprocess.TimeoutExpired:
                     self.proc.kill()
             self.proc = None
+            self.ready = False
+
+    def idle_expired(self) -> bool:
+        """Only an engine that finished starting can be idle: never stop one that is still loading."""
+        return (self.proc is not None and self.ready
+                and time.time() - self.last_used > self.idle_shutdown)
 
     def _idle_watch(self) -> None:
         while True:
             time.sleep(30)
-            if self.proc and time.time() - self.last_used > self.idle_shutdown:
+            if self.idle_expired():
+                logger.info("%s idle, stopping it to free memory", self.binary_name)
                 self.stop()
