@@ -1,0 +1,132 @@
+import json
+import shutil
+import sqlite3
+import threading
+import time
+from pathlib import Path
+
+from mingo.config import data_dir
+
+
+def unique_path(path: Path) -> Path:
+    if not path.exists():
+        return path
+    stem, suffix = path.stem, path.suffix
+    n = 1
+    while True:
+        candidate = path.with_name(f"{stem} ({n}){suffix}")
+        if not candidate.exists():
+            return candidate
+        n += 1
+
+
+class ActionLog:
+    """Every change Mingo makes to the disk goes through here, so it can be undone."""
+
+    def __init__(self, db_path: Path | None = None):
+        self.db_path = db_path or data_dir() / "mingo.db"
+        self._lock = threading.Lock()
+        self._db = sqlite3.connect(self.db_path, check_same_thread=False)
+        self._db.execute(
+            """CREATE TABLE IF NOT EXISTS actions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                ts REAL NOT NULL,
+                kind TEXT NOT NULL,
+                summary TEXT NOT NULL,
+                ops TEXT NOT NULL,
+                undone INTEGER NOT NULL DEFAULT 0
+            )"""
+        )
+        self._db.commit()
+
+    def begin(self, kind: str, summary: str) -> "Batch":
+        return Batch(self, kind, summary)
+
+    def _store(self, kind: str, summary: str, ops: list[dict]) -> int:
+        with self._lock:
+            cur = self._db.execute(
+                "INSERT INTO actions (ts, kind, summary, ops) VALUES (?, ?, ?, ?)",
+                (time.time(), kind, summary, json.dumps(ops)),
+            )
+            self._db.commit()
+            return cur.lastrowid
+
+    def recent(self, limit: int = 30) -> list[dict]:
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT id, ts, kind, summary, ops, undone FROM actions ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [
+            {
+                "id": r[0],
+                "ts": r[1],
+                "kind": r[2],
+                "summary": r[3],
+                "count": len(json.loads(r[4])),
+                "undoable": bool(json.loads(r[4])) and not r[5],
+                "undone": bool(r[5]),
+            }
+            for r in rows
+        ]
+
+    def paths_restored_by(self, action_id: int) -> list[Path]:
+        with self._lock:
+            row = self._db.execute("SELECT ops FROM actions WHERE id = ?", (action_id,)).fetchone()
+        return [Path(op["src"]) for op in json.loads(row[0]) if op["op"] == "move"] if row else []
+
+    def undo(self, action_id: int) -> tuple[int, list[str]]:
+        with self._lock:
+            row = self._db.execute(
+                "SELECT ops, undone FROM actions WHERE id = ?", (action_id,)
+            ).fetchone()
+        if not row:
+            raise ValueError("Azione non trovata.")
+        if row[1]:
+            raise ValueError("Questa azione è già stata annullata.")
+        ops = json.loads(row[0])
+        restored, problems = 0, []
+        for op in reversed(ops):
+            try:
+                if op["op"] == "move":
+                    src, dst = Path(op["src"]), Path(op["dst"])
+                    if not dst.exists():
+                        problems.append(f"{dst.name}: non esiste più")
+                        continue
+                    target = src if not src.exists() else unique_path(src)
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(str(dst), str(target))
+                    restored += 1
+                elif op["op"] == "mkdir":
+                    folder = Path(op["path"])
+                    if folder.is_dir() and not any(folder.iterdir()):
+                        folder.rmdir()
+            except OSError as exc:
+                problems.append(f"{Path(op.get('dst', op.get('path', '?'))).name}: {exc}")
+        with self._lock:
+            self._db.execute("UPDATE actions SET undone = 1 WHERE id = ?", (action_id,))
+            self._db.commit()
+        return restored, problems
+
+
+class Batch:
+    def __init__(self, log: ActionLog, kind: str, summary: str):
+        self.log, self.kind, self.summary = log, kind, summary
+        self.ops: list[dict] = []
+
+    def mkdir(self, path: Path) -> None:
+        if not path.exists():
+            path.mkdir(parents=True)
+            self.ops.append({"op": "mkdir", "path": str(path)})
+
+    def move(self, src: Path, dst_dir: Path) -> Path:
+        self.mkdir(dst_dir)
+        dst = unique_path(dst_dir / src.name)
+        shutil.move(str(src), str(dst))
+        self.ops.append({"op": "move", "src": str(src), "dst": str(dst)})
+        return dst
+
+    def commit(self, summary: str | None = None) -> int | None:
+        if not self.ops:
+            return None
+        return self.log._store(self.kind, summary or self.summary, self.ops)

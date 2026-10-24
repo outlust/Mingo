@@ -1,0 +1,84 @@
+# Mingo
+
+**Il tuo amico del computer.** Un assistente IA che gira tutto sul tuo PC Windows: niente abbonamenti, niente account, nessun dato personale mandato su internet.
+
+Pensato per chi usa il PC tutti i giorni per lavoro ma non è un esperto: fa al posto tuo i lavoretti noiosi che ti fanno perdere tempo.
+
+## Installazione: un click
+
+1. Scarica **`MingoSetup.exe`** dalla pagina [Releases](../../releases) (oppure dall'ultima build in *Actions → Build → Artifacts*).
+2. Aprilo: si installa da solo, **senza chiedere la password di amministratore**.
+3. Mingo si apre. Al primo avvio scarica in automatico il suo "cervello" IA (circa 1 GB, una volta sola). Nel frattempo puoi già usarlo per tutto il resto.
+
+Requisiti: Windows 10/11 64 bit, 8 GB di RAM consigliati. Nessuna scheda video richiesta.
+
+## Cosa fa
+
+| | Funzione | Esempio | Serve l'IA? |
+|---|---|---|---|
+| 🔎 | **Trova file in un attimo** cercando solo nelle tue cartelle e prima di tutto dove gli hai detto che tieni le cose | «trovami il pdf del contratto» | No |
+| 🧹 | **Mette in ordine** una cartella in sottocartelle (Documenti, Immagini, Installer…) | «metti in ordine la cartella Download» | No |
+| 👯 | **Trova i file doppi** (contenuto identico, non solo nome) e mette da parte le copie | «trova i file doppi» | No |
+| 💾 | **Spazio su disco**: file più grandi, vecchi installer, file temporanei | «libera spazio» | No |
+| 🐢 | **PC lento**: programmi più pesanti (con pulsante Chiudi), consigli chiari, programmi all'avvio | «il pc è lento» | No |
+| 🛡️ | **Siti truffa**: riconosce i siti che imitano Poste, banche, Amazon, PayPal, corrieri… | «è sicuro poste-ita1iane.com?» | No |
+| 📥 | **Sorveglia i download**: avvisa subito se scarichi un file pericoloso (es. `fattura.pdf.exe`) e lo fa controllare a Windows Defender | automatico | No |
+| 🌐 | **Browser al posto tuo**: cerca su internet, apre siti solo dopo averli controllati, legge e riassume una pagina | «riassumi https://…» | Sì (riassunto) |
+| ✍️ | **Scrittura**: corregge errori, trova le frasi che possono essere fraintese, rende un testo più formale o più semplice | «correggi un testo» | Sì |
+| 🧠 | **Memoria** in file Markdown compatibili con **Obsidian** (`Documenti\Mingo`) | «ricorda che le fatture sono in C:\Lavoro\Fatture» | No |
+
+## Le regole di Mingo
+
+- **Mai cancellare.** Le copie e i file sospetti vanno in un'area "messa da parte" per 30 giorni, poi nel Cestino di Windows.
+- **Tutto si annulla.** Ogni spostamento compare in «Cosa ho fatto» con il pulsante *Annulla*.
+- **Chiede prima** di chiudere programmi o spostare molti file, mostrando cosa farà.
+- **Non tocca Windows**: lavora solo nelle cartelle personali (Documenti, Download, Desktop, Immagini, …) e non chiude mai i processi di sistema.
+- **Non avvia programmi** scaricati: per i file `.exe` mostra solo dove si trovano.
+- **Offline**: internet serve solo per scaricare il modello la prima volta e per aprire/riassumere le pagine che chiedi tu.
+
+## Come è fatto (per chi sviluppa)
+
+```
+mingo/
+├── app.py          avvio, finestra nativa (pywebview + WebView2 già presente in Windows)
+├── server.py       API locale su 127.0.0.1 con token segreto per sessione
+├── assistant.py    orchestratore: comando → strumento → risposta
+├── router.py       comandi italiani riconosciuti con regole (istantaneo, zero IA)
+├── llm.py          llama.cpp (llama-server) avviato solo quando serve, spento dopo 10 min
+├── actions.py      registro azioni + Annulla (SQLite)
+├── memory.py       memoria in Markdown/Obsidian
+├── tools/          files, system, security, browser, writing
+└── ui/             interfaccia HTML/CSS/JS
+```
+
+**Principio: modello piccolo + strumenti deterministici.** I comandi comuni sono riconosciuti da regole (risposta immediata). Solo le frasi non riconosciute passano all'IA, che può scegliere **unicamente da una lista chiusa di azioni** (output JSON vincolato): non può inventare azioni pericolose. Le azioni sono codice normale, testato, con log e annulla.
+
+### Sviluppo
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+python -m mingo                 # apre la finestra
+python -m mingo --server-only   # solo server, stampa l'indirizzo da aprire nel browser
+```
+
+Per usare l'IA in sviluppo basta avere `llama-server` nel PATH (da [llama.cpp](https://github.com/ggml-org/llama.cpp)).
+
+### Build dell'installer
+
+Ogni push avvia la GitHub Action **Build** che, su Windows:
+1. esegue i test;
+2. scarica il motore `llama-server.exe` (CPU) dall'ultima release ufficiale di llama.cpp;
+3. crea l'app con PyInstaller e l'installer con Inno Setup;
+4. avvia l'app per una prova automatica;
+5. pubblica `MingoSetup.exe` come artifact. Con un tag `v*` (es. `v0.1.0`) lo pubblica anche nelle Releases.
+
+In locale su Windows: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1`.
+
+## Da fare / da verificare
+
+- **Modello IA**: di default `Qwen3-1.7B` quantizzato Q4_K_M (~1,1 GB, licenza Apache 2.0) scaricato da Hugging Face. L'indirizzo è in `mingo/config.py` e va verificato al primo test reale (dall'ambiente di sviluppo non era raggiungibile), aggiungendo anche il codice `sha256` del file.
+- **Firma del codice**: senza certificato, Windows SmartScreen mostra «App sconosciuta». Per il pubblico finale va messo a budget.
+- Icona nell'area di notifica e avvio automatico con Windows (per la sorveglianza dei download anche a finestra chiusa).
+- Benchmark su un PC reale da 8 GB: tempi di risposta e RAM di picco.
+- Fine-tuning del modello sui comandi italiani di Mingo (vedi le note di progetto).

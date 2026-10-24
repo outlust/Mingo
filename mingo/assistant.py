@@ -1,0 +1,536 @@
+import os
+import subprocess
+import threading
+import time
+import uuid
+from pathlib import Path
+
+from mingo import router
+from mingo.actions import ActionLog
+from mingo.config import IS_WINDOWS, Settings, user_folders
+from mingo.llm import LLMUnavailable, LocalLLM, unavailable_message
+from mingo.memory import Memory
+from mingo.tools import browser, files, security, system, writing
+
+HELP_EXAMPLES = [
+    ("🔎", "Trovami il pdf del contratto"),
+    ("🧹", "Metti in ordine la cartella Download"),
+    ("👯", "Trova i file doppi"),
+    ("💾", "Libera spazio sul disco"),
+    ("🐢", "Il PC è lento"),
+    ("✍️", "Correggi un testo"),
+    ("🛡️", "Questo sito è sicuro? poste-ita1iane.com"),
+    ("🌐", "Cerca su internet orari farmacia di turno"),
+    ("🧠", "Ricorda che le fatture sono in C:\\Lavoro\\Fatture"),
+    ("📥", "Controlla i download"),
+]
+
+CHAT_SYSTEM = (
+    "Sei Mingo, un amico esperto di computer che aiuta persone non tecniche su Windows. "
+    "Rispondi in italiano semplice, in massimo 5 frasi, senza termini tecnici. "
+    "Non inventare informazioni: se non sai una cosa dillo. Non dire mai di aver fatto azioni sul PC. /no_think"
+)
+
+
+def btn(label: str, action: str, args: dict | None = None, style: str = "ghost", confirm: str | None = None) -> dict:
+    return {"label": label, "action": action, "args": args or {}, "style": style, "confirm": confirm}
+
+
+def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
+    return {"text": text, "blocks": [b for b in blocks if b], "kind": kind}
+
+
+class EventBus:
+    def __init__(self):
+        self._events: list[dict] = []
+        self._lock = threading.Lock()
+        self._next = 1
+
+    def push(self, event: dict) -> None:
+        with self._lock:
+            event["id"] = self._next
+            self._next += 1
+            self._events.append(event)
+            self._events = self._events[-100:]
+
+    def since(self, after: int) -> list[dict]:
+        with self._lock:
+            return [e for e in self._events if e["id"] > after]
+
+
+class Assistant:
+    def __init__(self, settings: Settings | None = None, memory: Memory | None = None, log: ActionLog | None = None):
+        self.settings = settings or Settings.load()
+        self.memory = memory or Memory()
+        self.log = log or ActionLog()
+        self.llm = LocalLLM(self.settings)
+        self.events = EventBus()
+        self.index = files.FileIndex(self.roots)
+        self.plans: dict[str, dict] = {}
+        self.guard: security.DownloadGuard | None = None
+
+    def start_background(self) -> None:
+        self.index.build_async()
+        threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
+        if self.settings.download_guard:
+            self.guard = security.DownloadGuard(user_folders()["Download"], self._on_download_alert)
+            self.guard.start()
+
+    def roots(self) -> list[Path]:
+        extra = list(self.settings.extra_folders) + [str(p) for p in self.memory.places().values()]
+        return files.allowed_roots(extra)
+
+    def _on_download_alert(self, result: dict) -> None:
+        self.events.push({"type": "download_alert", "message": self._file_verdict(result, from_guard=True)})
+
+    def _plan(self, kind: str, **data) -> str:
+        now = time.time()
+        self.plans = {k: v for k, v in self.plans.items() if now - v["ts"] < 3600}
+        pid = uuid.uuid4().hex[:12]
+        self.plans[pid] = {"kind": kind, "ts": now, **data}
+        return pid
+
+    def _take_plan(self, pid: str, kind: str) -> dict:
+        plan = self.plans.pop(pid, None)
+        if not plan or plan["kind"] != kind:
+            raise ValueError("Questa proposta è scaduta. Chiedimelo di nuovo e la rifaccio.")
+        return plan
+
+    def _resolve_folder(self, label: str | None) -> Path:
+        folders = user_folders()
+        if label and label in folders:
+            return folders[label]
+        if label:
+            p = Path(os.path.expandvars(os.path.expanduser(label)))
+            if p.is_absolute():
+                return p
+        return folders["Download"]
+
+    # ---- chat entry point -------------------------------------------------
+
+    def handle(self, text: str) -> dict:
+        intent = router.route(text)
+        if intent is None:
+            intent = self._llm_route(text)
+        if intent is None:
+            return self._not_understood(text)
+        handler = getattr(self, f"do_{intent.name}", None)
+        if not handler:
+            return self._not_understood(text)
+        try:
+            return handler(**intent.args) if intent.name != "chat" else self.do_chat(text)
+        except LLMUnavailable as exc:
+            return self._llm_missing(str(exc))
+        except PermissionError as exc:
+            return reply(str(exc), kind="warn")
+        except Exception as exc:
+            return reply(f"Qualcosa è andato storto: {exc}", kind="error")
+
+    def _llm_route(self, text: str) -> router.Intent | None:
+        if self.llm.status()["state"] not in ("ready", "running"):
+            return None
+        import json
+
+        try:
+            raw = self.llm.chat(router.LLM_SYSTEM, text, max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
+            return router.intent_from_llm(json.loads(raw))
+        except (LLMUnavailable, ValueError, KeyError, OSError):
+            return None
+
+    def _not_understood(self, text: str) -> dict:
+        state = self.llm.status()["state"]
+        suggestions = {"type": "chips", "items": [t for _, t in HELP_EXAMPLES[:6]]}
+        if state == "missing":
+            return reply(
+                "Non ho capito bene. Per ora capisco i comandi più comuni; scaricando il mio cervello IA "
+                "(una volta sola, poi funziona offline) capisco anche frasi più libere.",
+                suggestions,
+                {"type": "buttons", "buttons": [btn("Scarica il cervello IA (~1 GB)", "download_model", style="primary")]},
+            )
+        return reply("Non ho capito bene. Prova con una di queste:", suggestions)
+
+    def _llm_missing(self, reason: str) -> dict:
+        blocks = []
+        if reason == "missing":
+            blocks.append({"type": "buttons", "buttons": [btn("Scarica il cervello IA (~1 GB)", "download_model", style="primary")]})
+        return reply(unavailable_message(reason), *blocks, kind="warn")
+
+    # ---- intents ------------------------------------------------------------
+
+    def do_greeting(self) -> dict:
+        return reply("Ciao! Sono Mingo, il tuo amico del computer. Dimmi cosa ti serve oppure scegli qui sotto.",
+                     {"type": "chips", "items": [t for _, t in HELP_EXAMPLES]})
+
+    def do_help(self) -> dict:
+        return reply(
+            "Ecco cosa so fare. Tutto resta sul tuo PC: niente abbonamenti, niente dati mandati in giro.",
+            {"type": "list", "items": [{"title": f"{icon} {t}", "chip": t} for icon, t in HELP_EXAMPLES]},
+        )
+
+    def do_undo_last(self) -> dict:
+        for item in self.log.recent(10):
+            if item["undoable"]:
+                return self.act_undo(item["id"])
+        return reply("Non c'è niente da annullare.")
+
+    def do_find_file(self, query: str) -> dict:
+        place = self.memory.find_place(query)
+        priority = [place[1]] if place else []
+        priority += [p for p in self.memory.places().values() if p not in priority]
+        results = self.index.search(query, priority=priority)
+        if not results and self.index.building:
+            return reply("Sto ancora imparando dove sono i tuoi file (succede solo la prima volta). Riprova tra un minuto.")
+        if not results:
+            return reply(
+                f"Non ho trovato file che corrispondono a «{query}». Prova con un'altra parola del nome, "
+                "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».", kind="warn")
+        return reply(f"Ho trovato {len(results)} file:", self._file_list(results))
+
+    def _file_list(self, results: list[dict]) -> dict:
+        items = []
+        for r in results:
+            buttons = [btn("Mostra", "open_location", {"path": r["path"]})]
+            if Path(r["path"]).suffix.lower() not in security.RISKY_EXT:
+                buttons.insert(0, btn("Apri", "open_file", {"path": r["path"]}, style="primary"))
+            items.append({"title": r["name"], "subtitle": f"{r['folder']} · {r['size']} · {r['modified']}", "buttons": buttons})
+        return {"type": "list", "items": items}
+
+    def do_where_is(self, query: str) -> dict:
+        place = self.memory.find_place(query)
+        if place:
+            name, path = place
+            return reply(f"Mi avevi detto che «{name}» sono qui: {path}",
+                         {"type": "buttons", "buttons": [btn("Apri la cartella", "open_location", {"path": str(path)}, style="primary")]})
+        return self.do_find_file(query)
+
+    def do_remember_place(self, name: str, path: str) -> dict:
+        folder = self._resolve_folder(path) if path in user_folders() else Path(os.path.expandvars(os.path.expanduser(path)))
+        self.memory.remember_place(name, folder)
+        note = "" if folder.exists() else " (attenzione: questa cartella ora non esiste)"
+        self.index.build_async()
+        return reply(f"Fatto! Mi ricorderò che «{name}» sono in {folder}{note}. Cercherò lì per primo.", kind="ok")
+
+    def do_remember_fact(self, fact: str) -> dict:
+        self.memory.remember_fact(fact)
+        return reply(f"Me lo segno: «{fact}».", {"type": "buttons", "buttons": [btn("Apri la memoria", "open_vault")]}, kind="ok")
+
+    def do_remember_link(self, name: str, url: str) -> dict:
+        verdict = security.check_url(url)
+        if verdict["level"] == "pericolo":
+            return reply("Non salvo questo link: sembra un sito truffa.", self._url_block(verdict), kind="error")
+        self.memory.remember_link(name, browser.normalize_url(url))
+        return reply(f"Salvato il link «{name}».", kind="ok")
+
+    def do_recall(self, query: str) -> dict:
+        hits = self.memory.recall(query)
+        place = self.memory.find_place(query)
+        if place:
+            hits.insert(0, ("Luoghi", f"{place[0]}: {place[1]}"))
+        link = self.memory.links().get(router.normalize(query))
+        if link:
+            hits.insert(0, ("Link", f"{query}: {link}"))
+        if not hits:
+            return reply(f"Non ho niente in memoria su «{query}».")
+        return reply("Ecco cosa ricordo:", {"type": "list", "items": [{"title": t, "subtitle": f"da {src}"} for src, t in hits]})
+
+    def do_duplicates(self, folder: str | None = None) -> dict:
+        roots = [self._resolve_folder(folder)] if folder else self.roots()
+        groups = files.find_duplicates(roots)
+        if not groups:
+            where = folder or "nelle tue cartelle"
+            return reply(f"Nessun file doppio trovato {('in ' + where) if folder else where}. 👍", kind="ok")
+        to_move = [f["path"] for g in groups for f in g if not f["keep"]]
+        wasted = sum(g[0]["bytes"] * (len(g) - 1) for g in groups)
+        pid = self._plan("duplicates", paths=to_move)
+        items = []
+        for g in groups[:25]:
+            keep = next(f for f in g if f["keep"])
+            others = [f for f in g if not f["keep"]]
+            items.append({
+                "title": f"{keep['name']} · {keep['size']}",
+                "subtitle": f"Tengo: {keep['folder']}\nCopie da togliere: " + "; ".join(o["folder"] for o in others),
+            })
+        return reply(
+            f"Ho trovato {len(groups)} file con copie identiche: liberando le copie recuperi {files.human_size(wasted)}. "
+            "Tengo l'originale (quello più vecchio e fuori da Download) e metto le copie da parte: "
+            "puoi annullare in qualsiasi momento.",
+            {"type": "list", "items": items},
+            {"type": "buttons", "buttons": [btn(f"Togli {len(to_move)} copie", "dup_apply", {"plan": pid}, style="primary")]},
+        )
+
+    def do_organize(self, folder: str = "Download") -> dict:
+        path = self._resolve_folder(folder)
+        if not files.is_allowed(path, self.roots()):
+            return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
+        plan = files.plan_organize(path)
+        if not plan:
+            return reply(f"La cartella «{path.name}» è già in ordine (o è vuota).", kind="ok")
+        counts: dict[str, int] = {}
+        for item in plan:
+            counts[item["category"]] = counts.get(item["category"], 0) + 1
+        pid = self._plan("organize", folder=str(path), items=plan)
+        return reply(
+            f"Ecco come metterei in ordine «{path.name}» ({len(plan)} file). Sposto i file in sottocartelle, "
+            "non cancello niente e puoi annullare.",
+            {"type": "list", "items": [{"title": f"📁 {cat}", "subtitle": f"{n} file"} for cat, n in sorted(counts.items(), key=lambda x: -x[1])]},
+            {"type": "buttons", "buttons": [btn("Metti in ordine", "organize_apply", {"plan": pid}, style="primary")]},
+        )
+
+    def do_space(self) -> dict:
+        report = files.folder_report(self.roots())
+        perf = system.performance_report()
+        blocks = [{"type": "stats", "items": [
+            {"label": "Spazio libero", "value": f"{perf['disk_free']} su {perf['disk_total']}",
+             "level": "alta" if perf["disk_free_percent"] < 10 else "media" if perf["disk_free_percent"] < 20 else "ok"},
+            {"label": "File temporanei", "value": perf["temp"], "level": "ok"},
+        ] + [{"label": f["name"], "value": f["size"], "level": "ok"} for f in report["folders"][:4]]}]
+        if report["old_installers"]:
+            total = sum(f["bytes"] for f in report["old_installers"])
+            pid = self._plan("quarantine", paths=[f["path"] for f in report["old_installers"]], reason="Vecchi file di installazione")
+            blocks.append({"type": "list", "title": f"Programmi di installazione vecchi ({files.human_size(total)})",
+                           "items": [{"title": f["name"], "subtitle": f"{f['folder']} · {f['size']}"} for f in report["old_installers"][:8]]})
+            blocks.append({"type": "buttons", "buttons": [btn("Metti da parte i vecchi installer", "quarantine_apply", {"plan": pid}, style="primary")]})
+        if report["big_files"]:
+            blocks.append({"type": "list", "title": "I file più grandi",
+                           "items": [{"title": f["name"], "subtitle": f"{f['folder']} · {f['size']}",
+                                      "buttons": [btn("Mostra", "open_location", {"path": f["path"]})]} for f in report["big_files"]]})
+        blocks.append({"type": "buttons", "buttons": [
+            btn("Trova i file doppi", "chat", {"text": "trova i file doppi"}),
+            btn("Apri Pulizia disco di Windows", "open_tool", {"tool": "cleanup"}),
+        ]})
+        return reply("Ecco dove se ne va lo spazio:", *blocks)
+
+    def do_performance(self) -> dict:
+        perf = system.performance_report()
+        procs = system.heavy_processes()
+        level = lambda v, hi, mid: "alta" if v >= hi else "media" if v >= mid else "ok"
+        blocks = [
+            {"type": "stats", "items": [
+                {"label": "Memoria (RAM)", "value": f"{perf['ram_percent']}% usata", "level": level(perf["ram_percent"], 85, 70)},
+                {"label": "Processore", "value": f"{perf['cpu_percent']}%", "level": level(perf["cpu_percent"], 85, 60)},
+                {"label": "Disco libero", "value": perf["disk_free"], "level": "alta" if perf["disk_free_percent"] < 10 else "ok"},
+                {"label": "Acceso da", "value": f"{perf['uptime_days']:.0f} giorni", "level": "media" if perf["uptime_days"] > 7 else "ok"},
+            ]},
+            {"type": "tips", "items": perf["tips"]},
+            {"type": "list", "title": "Programmi che pesano di più adesso", "items": [
+                {"title": p["label"] + (f" ({p['count']} finestre/processi)" if p["count"] > 1 else ""),
+                 "subtitle": f"Memoria {p['ram']} · Processore {p['cpu']}%",
+                 "buttons": [btn("Chiudi", "close_program", {"name": p["name"]}, style="danger",
+                                 confirm=f"Chiudo {p['label']}? Se hai lavoro non salvato, salvalo prima.")]}
+                for p in procs]},
+        ]
+        tools = [btn("Programmi all'avvio", "open_tool", {"tool": "startup"}), btn("Gestione attività", "open_tool", {"tool": "taskmgr"})]
+        blocks.append({"type": "buttons", "buttons": tools})
+        return reply("Ho dato un'occhiata al PC:", *blocks)
+
+    def do_close_program(self, name: str) -> dict:
+        target = name.lower()
+        candidates = system.heavy_processes(limit=40)
+        match = next((p for p in candidates if target in p["label"].lower() or target in p["name"].lower()), None)
+        if not match:
+            return reply(f"Non trovo nessun programma aperto che si chiama «{name}».", kind="warn")
+        return reply(f"Vuoi che chiuda {match['label']}? Usa {match['ram']} di memoria.",
+                     {"type": "buttons", "buttons": [btn(f"Chiudi {match['label']}", "close_program", {"name": match["name"]}, style="danger",
+                                                         confirm="Se hai lavoro non salvato, salvalo prima. Procedo?")]})
+
+    def do_write(self, mode: str = "correggi", text: str = "") -> dict:
+        if not text:
+            return reply("Incolla qui il testo e scegli cosa fare:", {"type": "editor", "mode": mode})
+        return self.act_write(text, mode)
+
+    def do_web_search(self, query: str) -> dict:
+        browser.open_in_browser(browser.search_url(query))
+        return reply(f"Ho aperto la ricerca di «{query}» nel browser (con DuckDuckGo, che non ti traccia).", kind="ok")
+
+    def do_open_site(self, url: str) -> dict:
+        verdict = security.check_url(url)
+        if verdict["level"] == "pericolo":
+            return reply("Mi sono fermato: questo sito sembra una truffa.", self._url_block(verdict),
+                         {"type": "buttons", "buttons": [btn("Aprilo lo stesso", "open_url", {"url": url, "force": True}, style="danger",
+                                                             confirm="Sei sicuro? Non inserire password o dati della carta.")]}, kind="error")
+        browser.open_in_browser(browser.normalize_url(url))
+        extra = self._url_block(verdict) if verdict["level"] == "attenzione" else None
+        return reply(f"Ho aperto {verdict['host']}.", extra, kind="ok" if not extra else "warn")
+
+    def do_check_url(self, url: str) -> dict:
+        verdict = security.check_url(url)
+        buttons = [btn("Apri il sito", "open_url", {"url": url}, style="primary")] if verdict["level"] == "sicuro" else []
+        return reply("Ecco cosa ne penso di questo indirizzo:", self._url_block(verdict),
+                     {"type": "buttons", "buttons": buttons} if buttons else None)
+
+    def _url_block(self, verdict: dict) -> dict:
+        titles = {"sicuro": "Sembra a posto", "attenzione": "Attenzione", "pericolo": "Pericolo: probabile truffa"}
+        return {"type": "verdict", "level": verdict["level"], "title": f"{titles[verdict['level']]} · {verdict['host']}",
+                "reasons": verdict["reasons"]}
+
+    def do_read_page(self, url: str) -> dict:
+        verdict = security.check_url(url)
+        if verdict["level"] == "pericolo":
+            return reply("Non apro questa pagina: sembra una truffa.", self._url_block(verdict), kind="error")
+        title, text = browser.fetch_text(browser.normalize_url(url))
+        if len(text) < 200:
+            return reply("Non riesco a leggere il contenuto di questa pagina (forse richiede di accedere o usa troppi effetti).", kind="warn")
+        summary = self.llm.chat(writing.PROMPTS["riassumi"] + " /no_think", text[:9000], max_tokens=500)
+        return reply(f"**{title or verdict['host']}** in breve:\n\n{summary}",
+                     {"type": "buttons", "buttons": [btn("Apri la pagina", "open_url", {"url": url}),
+                                                     btn("Salva il riassunto", "save_note", {"title": title or verdict["host"], "text": summary + f"\n\nFonte: {url}"})]})
+
+    def do_check_downloads(self) -> dict:
+        folder = user_folders()["Download"]
+        if not folder.exists():
+            return reply("Non trovo la cartella Download.", kind="warn")
+        recent = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)[:40]
+        results = [security.check_file(p) for p in recent]
+        flagged = [r for r in results if r["level"] != "sicuro"]
+        if not flagged:
+            return reply(f"Ho controllato gli ultimi {len(results)} file scaricati: nessun segnale di pericolo. 👍", kind="ok")
+        verb = "merita" if len(flagged) == 1 else "meritano"
+        return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
+                     *[self._file_verdict(r) for r in flagged[:10]], kind="warn")
+
+    def _file_verdict(self, result: dict, from_guard: bool = False) -> dict:
+        titles = {"sicuro": "File scaricato", "attenzione": "Attenzione a questo file", "pericolo": "File pericoloso"}
+        buttons = [btn("Mettilo da parte", "quarantine_file", {"path": result["path"]}, style="danger" if result["level"] == "pericolo" else "ghost")]
+        if IS_WINDOWS:
+            buttons.insert(0, btn("Controlla con Windows Defender", "defender_scan", {"path": result["path"]}, style="primary"))
+        prefix = "Hai appena scaricato " if from_guard else ""
+        return {"type": "verdict", "level": result["level"], "title": f"{titles[result['level']]}: {prefix}{result['name']}",
+                "reasons": result["reasons"], "buttons": buttons}
+
+    def do_chat(self, text: str) -> dict:
+        answer = self.llm.chat(CHAT_SYSTEM, text, max_tokens=400, temperature=0.4)
+        return reply(answer)
+
+    # ---- button actions -----------------------------------------------------
+
+    def act(self, name: str, args: dict) -> dict:
+        handler = getattr(self, f"act_{name}", None)
+        if not handler:
+            return reply("Azione sconosciuta.", kind="error")
+        try:
+            return handler(**args)
+        except LLMUnavailable as exc:
+            return self._llm_missing(str(exc))
+        except (ValueError, PermissionError, FileNotFoundError) as exc:
+            return reply(str(exc), kind="warn")
+        except Exception as exc:
+            return reply(f"Qualcosa è andato storto: {exc}", kind="error")
+
+    def act_chat(self, text: str) -> dict:
+        return self.handle(text)
+
+    def act_open_location(self, path: str, **_) -> dict:
+        p = Path(path)
+        if not p.exists():
+            return reply("Questo file non esiste più.", kind="warn")
+        if IS_WINDOWS:
+            if p.is_dir():
+                subprocess.Popen(["explorer.exe", str(p)])
+            else:
+                subprocess.Popen(["explorer.exe", "/select,", str(p)])
+        return reply(f"Ho aperto la cartella di «{p.name}».", kind="ok") | {"silent": True}
+
+    def act_open_file(self, path: str) -> dict:
+        p = Path(path)
+        if p.suffix.lower() in security.RISKY_EXT | security.MACRO_EXT:
+            raise PermissionError("Questo è un programma: per sicurezza non lo avvio io. Usa «Mostra» per vederlo nella cartella.")
+        if not p.exists():
+            return reply("Questo file non esiste più.", kind="warn")
+        if IS_WINDOWS:
+            os.startfile(str(p))
+        return reply(f"Ho aperto «{p.name}».", kind="ok") | {"silent": True}
+
+    def act_open_vault(self) -> dict:
+        return self.act_open_location(str(self.memory.root))
+
+    def act_open_tool(self, tool: str) -> dict:
+        if system.open_windows_tool(tool):
+            return reply("Fatto, l'ho aperto.", kind="ok") | {"silent": True}
+        return reply("Questa funzione è disponibile solo su Windows.", kind="warn")
+
+    def act_open_url(self, url: str, force: bool = False) -> dict:
+        if force:
+            browser.open_in_browser(browser.normalize_url(url))
+            return reply("Ok, l'ho aperto. Non inserire password o dati della carta.", kind="warn")
+        return self.do_open_site(url)
+
+    def act_organize_apply(self, plan: str) -> dict:
+        data = self._take_plan(plan, "organize")
+        folder = Path(data["folder"])
+        if not files.is_allowed(folder, self.roots()):
+            raise PermissionError("Questa cartella non la tocco.")
+        action_id, moved = files.apply_organize(self.log, folder, data["items"])
+        self.index.build_async()
+        return reply(f"Fatto! Ho sistemato {moved} file in «{folder.name}».", self._undo_block(action_id), kind="ok")
+
+    def act_dup_apply(self, plan: str) -> dict:
+        data = self._take_plan(plan, "duplicates")
+        return self._quarantine([Path(p) for p in data["paths"]], "Ho tolto i file doppi")
+
+    def act_quarantine_apply(self, plan: str) -> dict:
+        data = self._take_plan(plan, "quarantine")
+        return self._quarantine([Path(p) for p in data["paths"]], data["reason"])
+
+    def act_quarantine_file(self, path: str) -> dict:
+        return self._quarantine([Path(path)], "Ho messo da parte un file sospetto")
+
+    def _quarantine(self, paths: list[Path], reason: str) -> dict:
+        roots = self.roots()
+        safe = [p for p in paths if p.exists() and files.is_allowed(p, roots)]
+        if not safe:
+            return reply("Non c'è più niente da spostare (i file sono già stati spostati o eliminati).", kind="warn")
+        action_id, moved, freed = files.move_to_quarantine(self.log, safe, reason)
+        self.index.build_async()
+        return reply(
+            f"Fatto: {moved} file messi da parte, {files.human_size(freed)} liberati da dove erano. "
+            "Restano in un'area sicura per 30 giorni, poi vanno nel Cestino.",
+            self._undo_block(action_id), kind="ok")
+
+    def _undo_block(self, action_id: int | None) -> dict | None:
+        if not action_id:
+            return None
+        return {"type": "buttons", "buttons": [btn("Annulla", "undo", {"id": action_id})]}
+
+    def act_undo(self, id: int) -> dict:
+        if self.guard:
+            self.guard.ignore(self.log.paths_restored_by(int(id)))
+        restored, problems = self.log.undo(int(id))
+        self.index.build_async()
+        text = f"Annullato: ho rimesso a posto {restored} file."
+        if problems:
+            text += " Alcuni non li ho potuti ripristinare: " + "; ".join(problems[:5])
+        return reply(text, kind="ok" if not problems else "warn")
+
+    def act_close_program(self, name: str) -> dict:
+        closed, stubborn = system.close_program(name)
+        if not closed:
+            return reply("Il programma era già chiuso.")
+        if stubborn:
+            return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
+        return reply("Programma chiuso. ✔", kind="ok")
+
+    def act_defender_scan(self, path: str) -> dict:
+        result = security.defender_scan(Path(path))
+        return reply(result["text"], kind="error" if result.get("threat") else "ok" if result["ok"] else "warn")
+
+    def act_write(self, text: str, mode: str = "correggi") -> dict:
+        if mode not in writing.PROMPTS:
+            raise ValueError("Modalità non valida.")
+        text = text.strip()
+        if not text:
+            raise ValueError("Il testo è vuoto.")
+        result = writing.rewrite(self.llm, text, mode)
+        block = {"type": "compare", "label": writing.MODE_LABELS[mode], "result": result}
+        if mode in ("correggi", "formale", "semplifica"):
+            block["diff_html"] = writing.diff_html(text, result)
+        return reply("Ecco qui:", block, {"type": "buttons", "buttons": [
+            btn("Salva come nota", "save_note", {"title": text[:40], "text": result}),
+        ]})
+
+    def act_save_note(self, title: str, text: str) -> dict:
+        path = self.memory.save_note(title, text)
+        return reply(f"Salvato in «{path.name}».", {"type": "buttons", "buttons": [btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
+
+    def act_download_model(self) -> dict:
+        self.llm.start_download()
+        return reply("Sto scaricando il cervello IA: vedi l'avanzamento in alto. Puoi continuare a usarmi nel frattempo.", kind="ok")

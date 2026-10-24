@@ -1,0 +1,156 @@
+import re
+from dataclasses import dataclass, field
+
+from mingo.memory import normalize
+
+URL_RE = re.compile(
+    r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
+    re.I,
+)
+PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
+
+FOLDER_WORDS = {
+    "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
+    "desktop": "Desktop", "scrivania": "Desktop",
+    "documenti": "Documenti", "documents": "Documenti",
+    "immagini": "Immagini", "foto": "Immagini", "pictures": "Immagini",
+    "musica": "Musica", "video": "Video",
+}
+
+LLM_INTENTS = [
+    "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
+    "close_program", "write", "recall", "remember_fact", "check_downloads", "help", "chat",
+]
+
+
+@dataclass
+class Intent:
+    name: str
+    args: dict = field(default_factory=dict)
+    confidence: float = 1.0
+
+
+def find_folder_word(text: str) -> str | None:
+    for word in re.findall(r"\w+", normalize(text)):
+        if word in FOLDER_WORDS:
+            return FOLDER_WORDS[word]
+    return None
+
+
+def _after(pattern: str, text: str) -> str:
+    m = re.search(pattern, text, re.I)
+    return text[m.end():].strip(" :,.?!\"'«»") if m else ""
+
+
+def route(text: str) -> Intent | None:
+    raw = text.strip()
+    n = normalize(raw)
+    url_m = URL_RE.search(raw)
+    url = url_m.group(0).rstrip(".,;)") if url_m else None
+
+    if not n:
+        return None
+    if re.fullmatch(r"(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)", n):
+        return Intent("undo_last")
+    if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!. ]*", n):
+        return Intent("greeting")
+    if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion|help)\b", n):
+        return Intent("help")
+
+    m = re.match(r"(?:mingo,?\s+)?ricorda(?:ti)?\s+(?:che\s+)?(?:le |i |gli |la |il |lo |l')?(.+?)\s+(?:sono|è|e'|stanno|si trovano|si trova|li tengo|le tengo|lo tengo|la tengo|tengo)\s+(?:in|nella cartella|nel|nella|dentro|su)\s+(.+)$", raw, re.I)
+    if m:
+        place = m.group(2).strip(" .\"'«»")
+        path_m = PATH_RE.search(place)
+        folder = find_folder_word(place) if not path_m else None
+        if path_m or folder:
+            return Intent("remember_place", {"name": m.group(1).strip(), "path": path_m.group(0).strip() if path_m else folder})
+    if url and re.match(r"(?:mingo,?\s+)?(ricorda|salva)(?:ti)?\s+(il |questo )?(sito|link|indirizzo)", n):
+        name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
+        name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
+        return Intent("remember_link", {"name": name, "url": url})
+    if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?)\b", n):
+        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?)\s*(che|di)?", raw)
+        if fact:
+            return Intent("remember_fact", {"fact": fact})
+    m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I)
+    if m:
+        return Intent("recall", {"query": m.group(3).strip(" ?.")})
+    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I)
+    if m:
+        return Intent("where_is", {"query": m.group(2).strip(" ?.")})
+
+    if url:
+        if re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
+            return Intent("check_url", {"url": url})
+        if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
+            return Intent("read_page", {"url": url})
+        if re.search(r"\b(apri|vai|portami|visita)", n):
+            return Intent("open_site", {"url": url})
+        return Intent("check_url", {"url": url})
+
+    m = re.search(r"\b(?:cerca|cercami|trova|trovami)\s+(?:su internet|online|sul web|in rete|su google|in internet)\s+(.+)", raw, re.I) \
+        or re.search(r"\b(?:cerca|cercami)\s+(.+?)\s+(?:su internet|online|sul web|in rete|su google)\s*$", raw, re.I) \
+        or re.match(r"(?:google|googla)\s+(.+)", raw, re.I)
+    if m:
+        return Intent("web_search", {"query": m.group(1).strip(" ?.")})
+
+    if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
+        return Intent("duplicates", {"folder": find_folder_word(raw)})
+    if re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
+        return Intent("organize", {"folder": find_folder_word(raw) or "Download"})
+    if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n):
+        return Intent("check_downloads")
+    if re.search(r"\b(spazio|disco pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):
+        return Intent("space")
+    m = re.match(r"(?:mingo,?\s+)?(?:chiudi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
+    if m and not re.search(r"\b(finestra|file|documento)\b", n):
+        return Intent("close_program", {"name": m.group(1).strip(" .")})
+    if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
+        return Intent("performance")
+
+    write_modes = [
+        (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese)", "formale"),
+        (r"\b(semplific|piu semplice)", "semplifica"), (r"\b(riassum|riassunto)", "riassumi"),
+        (r"\b(correggi|correzione|errori|sistema il testo|rileggi)", "correggi"),
+    ]
+    for pattern, mode in write_modes:
+        if re.search(pattern, n):
+            body = raw.split(":", 1)[1].strip() if ":" in raw else ""
+            return Intent("write", {"mode": mode, "text": body})
+
+    m = re.match(r"(?:mingo,?\s+)?(?:cerca|cercami|trova|trovami|dov'?e|dove e|apri|aprimi)\s+(.+)", raw, re.I)
+    if m:
+        return Intent("find_file", {"query": m.group(1).strip(" ?.")})
+    return None
+
+
+LLM_SYSTEM = (
+    "Sei il classificatore di comandi di Mingo, un assistente per PC Windows. "
+    "Leggi la richiesta dell'utente e scegli UNA sola azione dalla lista. "
+    "Azioni: find_file (cercare un file sul PC), where_is (dove ha messo qualcosa), web_search (cercare su internet), "
+    "duplicates (file doppi), organize (mettere in ordine una cartella), space (liberare spazio su disco), "
+    "performance (PC lento, programmi pesanti), close_program (chiudere un programma), "
+    "write (correggere o riscrivere un testo), recall (cosa ricordi di...), remember_fact (ricordare un'informazione), "
+    "check_downloads (controllare file scaricati), help (cosa sai fare), chat (nessuna delle precedenti). "
+    "In «arg» metti la parte importante della richiesta (nome del file, ricerca, programma, cartella, testo), altrimenti stringa vuota. /no_think"
+)
+LLM_SCHEMA = {
+    "type": "object",
+    "properties": {"intent": {"type": "string", "enum": LLM_INTENTS}, "arg": {"type": "string"}},
+    "required": ["intent", "arg"],
+}
+
+
+def intent_from_llm(data: dict) -> Intent | None:
+    name, arg = data.get("intent"), (data.get("arg") or "").strip()
+    if name not in LLM_INTENTS:
+        return None
+    args = {
+        "find_file": {"query": arg}, "where_is": {"query": arg}, "web_search": {"query": arg},
+        "duplicates": {"folder": find_folder_word(arg)}, "organize": {"folder": find_folder_word(arg) or "Download"},
+        "close_program": {"name": arg}, "write": {"mode": "correggi", "text": arg},
+        "recall": {"query": arg}, "remember_fact": {"fact": arg},
+    }.get(name, {})
+    if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact") and not arg:
+        return None
+    return Intent(name, args, confidence=0.6)

@@ -1,0 +1,123 @@
+import re
+import threading
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+from mingo.config import vault_dir
+
+PLACES_FILE = "Luoghi.md"
+FACTS_FILE = "Memoria.md"
+LINKS_FILE = "Link.md"
+INDEX_FILE = "Mingo.md"
+
+_PLACE_RE = re.compile(r"^- \*\*(?P<name>[^*]+)\*\*: `(?P<path>[^`]+)`")
+_LINK_RE = re.compile(r"^- \[(?P<name>[^\]]+)\]\((?P<url>[^)]+)\)")
+
+
+def normalize(text: str) -> str:
+    text = unicodedata.normalize("NFKD", text.lower())
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+class Memory:
+    """Plain Markdown vault (Obsidian-compatible): the user can read and edit everything Mingo knows."""
+
+    def __init__(self, root: Path | None = None):
+        self.root = root or vault_dir()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._ensure(INDEX_FILE, (
+            "# Mingo\n\n"
+            "Questa è la memoria di Mingo. Puoi aprirla con Obsidian o con il Blocco note.\n\n"
+            "- [[Luoghi]]: dove tieni le tue cose\n"
+            "- [[Memoria]]: cose da ricordare\n"
+            "- [[Link]]: siti utili\n"
+            "- Cartella `Note`: appunti e testi corretti\n"
+        ))
+        self._ensure(PLACES_FILE, "# Luoghi\n\nDove tieni le tue cose. Torna a [[Mingo]].\n\n")
+        self._ensure(FACTS_FILE, "# Memoria\n\nCose da ricordare. Torna a [[Mingo]].\n\n")
+        self._ensure(LINKS_FILE, "# Link\n\nSiti utili. Torna a [[Mingo]].\n\n")
+        (self.root / "Note").mkdir(exist_ok=True)
+
+    def _ensure(self, name: str, content: str) -> None:
+        path = self.root / name
+        if not path.exists():
+            path.write_text(content, encoding="utf-8")
+
+    def _append(self, name: str, line: str) -> None:
+        with self._lock:
+            path = self.root / name
+            text = path.read_text(encoding="utf-8")
+            if not text.endswith("\n"):
+                text += "\n"
+            path.write_text(text + line + "\n", encoding="utf-8")
+
+    def places(self) -> dict[str, Path]:
+        result = {}
+        for line in (self.root / PLACES_FILE).read_text(encoding="utf-8").splitlines():
+            m = _PLACE_RE.match(line)
+            if m:
+                result[normalize(m["name"])] = Path(m["path"])
+        return result
+
+    def remember_place(self, name: str, path: Path) -> None:
+        name = name.strip()
+        key = normalize(name)
+        with self._lock:
+            file = self.root / PLACES_FILE
+            lines = file.read_text(encoding="utf-8").splitlines()
+            lines = [l for l in lines if not ((m := _PLACE_RE.match(l)) and normalize(m["name"]) == key)]
+            lines.append(f"- **{name}**: `{path}`")
+            file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def find_place(self, query: str) -> tuple[str, Path] | None:
+        q = normalize(query)
+        places = self.places()
+        if q in places:
+            return q, places[q]
+        for name, path in places.items():
+            if name in q or q in name or name.rstrip("eio") == q.rstrip("eio"):
+                return name, path
+        return None
+
+    def remember_fact(self, fact: str) -> None:
+        stamp = datetime.now().strftime("%Y-%m-%d")
+        self._append(FACTS_FILE, f"- {fact.strip()} _({stamp})_")
+
+    def remember_link(self, name: str, url: str) -> None:
+        self._append(LINKS_FILE, f"- [{name.strip()}]({url.strip()})")
+
+    def links(self) -> dict[str, str]:
+        result = {}
+        for line in (self.root / LINKS_FILE).read_text(encoding="utf-8").splitlines():
+            m = _LINK_RE.match(line)
+            if m:
+                result[normalize(m["name"])] = m["url"]
+        return result
+
+    def recall(self, query: str, limit: int = 8) -> list[tuple[str, str]]:
+        words = [w for w in normalize(query).split() if len(w) > 2]
+        if not words:
+            return []
+        hits = []
+        for md in sorted(self.root.rglob("*.md")):
+            try:
+                lines = md.read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                n = normalize(line)
+                if line.startswith("#") or not n:
+                    continue
+                if all(w in n for w in words):
+                    hits.append((md.stem, line.lstrip("- ").strip()))
+        return hits[:limit]
+
+    def save_note(self, title: str, body: str) -> Path:
+        safe = re.sub(r'[<>:"/\\|?*\n\r\t]', " ", title).strip()[:60] or "Nota"
+        stamp = datetime.now().strftime("%Y-%m-%d %H%M")
+        path = self.root / "Note" / f"{stamp} {safe}.md"
+        path.write_text(f"# {safe}\n\n{body.strip()}\n\nCreata da [[Mingo]].\n", encoding="utf-8")
+        return path

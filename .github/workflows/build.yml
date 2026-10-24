@@ -1,0 +1,59 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install psutil==7.2.2 send2trash==2.1.0 watchdog==6.0.0 pytest
+      - run: python -m pytest -q
+
+  windows-installer:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build MingoSetup.exe
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: ./packaging/build.ps1
+      - name: Smoke test (server starts and answers)
+        shell: pwsh
+        run: |
+          $env:MINGO_DATA_DIR = "$env:RUNNER_TEMP\mingo-data"
+          $p = Start-Process -FilePath "dist\Mingo\Mingo.exe" -ArgumentList "--server-only","--no-model" -PassThru
+          Start-Sleep -Seconds 8
+          $info = Get-Content "$env:MINGO_DATA_DIR\instance.json" | ConvertFrom-Json
+          $token = ([uri]$info.url).Query.Split("=")[1]
+          $r = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/status" -Headers @{ "X-Mingo-Token" = $token }
+          Write-Host "Mingo $($r.version) - llm: $($r.llm.state)"
+          if ($r.llm.state -ne "missing") { throw "unexpected llm state $($r.llm.state)" }
+          Stop-Process -Id $p.Id
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MingoSetup
+          path: dist/MingoSetup.exe
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MingoSetup.exe
