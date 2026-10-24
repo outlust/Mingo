@@ -172,8 +172,10 @@ class MingoServer:
                         elif op == "resize":
                             shell.resize(int(data.get("height", 0)))
                         elif op == "show":
-                            shell.show(command=data.get("command"), listen=bool(data.get("listen")),
-                                       view=data.get("view") if data.get("view") in ("home", "chat", "settings") else None)
+                            run = data.get("run")
+                            if not (isinstance(run, dict) and isinstance(run.get("action"), str)):
+                                run = None
+                            shell.show(command=data.get("command"), listen=bool(data.get("listen")), run=run)
                     return self._json({"ok": True, "shell": bool(shell)})
                 if path == "/api/menu":
                     menu, op = server.menu, data.get("op")
