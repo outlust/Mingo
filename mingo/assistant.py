@@ -7,10 +7,23 @@ from pathlib import Path
 
 from mingo import router
 from mingo.actions import ActionLog
+from mingo.background import News
 from mingo.config import IS_WINDOWS, Settings, user_folders
-from mingo.llm import LLMUnavailable, LocalLLM, unavailable_message
+from mingo.engine import EngineUnavailable
+from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
 from mingo.tools import browser, files, security, system, writing
+from mingo.voice import Recorder, Whisper, voice_message
+
+QUICK_TASKS = [
+    ("🔎", "Trova un file", "trova "),
+    ("🧹", "Metti in ordine Download", "metti in ordine la cartella download"),
+    ("🐢", "PC lento?", "il pc è lento"),
+    ("💾", "Libera spazio", "libera spazio"),
+    ("👯", "File doppi", "trova i file doppi"),
+    ("✍️", "Correggi un testo", "correggi un testo"),
+    ("🛡️", "Controlla i download", "controlla i download"),
+]
 
 HELP_EXAMPLES = [
     ("🔎", "Trovami il pdf del contratto"),
@@ -64,24 +77,73 @@ class Assistant:
         self.memory = memory or Memory()
         self.log = log or ActionLog()
         self.llm = LocalLLM(self.settings)
+        self.whisper = Whisper(self.settings.voice_model)
+        self.recorder = Recorder()
         self.events = EventBus()
+        self.news = News()
         self.index = files.FileIndex(self.roots)
         self.plans: dict[str, dict] = {}
         self.guard: security.DownloadGuard | None = None
+        self.notify = lambda title, text: None
 
     def start_background(self) -> None:
         self.index.build_async()
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
-        if self.settings.download_guard:
+        self.set_download_guard(self.settings.job("download_guard"))
+
+    def set_download_guard(self, enabled: bool) -> None:
+        if enabled and not self.guard:
             self.guard = security.DownloadGuard(user_folders()["Download"], self._on_download_alert)
-            self.guard.start()
+            if not self.guard.start():
+                self.guard = None
+        elif not enabled and self.guard:
+            self.guard.stop()
+            self.guard = None
 
     def roots(self) -> list[Path]:
         extra = list(self.settings.extra_folders) + [str(p) for p in self.memory.places().values()]
         return files.allowed_roots(extra)
 
     def _on_download_alert(self, result: dict) -> None:
-        self.events.push({"type": "download_alert", "message": self._file_verdict(result, from_guard=True)})
+        verdict = self._file_verdict(result, from_guard=True)
+        self.events.push({"type": "download_alert", "message": verdict})
+        self.news.add("🛡️", f"Hai scaricato «{result['name']}»: " + result["reasons"][0], verdict.get("buttons"))
+        title = "File pericoloso!" if result["level"] == "pericolo" else "Attenzione a un download"
+        self.notify(title, f"{result['name']}: {result['reasons'][0]}")
+
+    # ---- quick bar home & voice ------------------------------------------------
+
+    def home(self) -> dict:
+        news = self.news.recent()
+        in_news = {b["args"].get("id") for n in news for b in n.get("buttons", []) if b.get("action") == "undo"}
+        return {
+            "tasks": [{"icon": i, "label": l, "text": t} for i, l, t in QUICK_TASKS],
+            "news": news,
+            "actions": [a for a in self.log.recent(4) if not a["undone"] and a["id"] not in in_news][:3],
+            "llm": self.llm.status(),
+            "voice": self.whisper.status(),
+        }
+
+    def listen(self) -> dict:
+        status = self.whisper.status()
+        if status["state"] in ("missing", "download"):
+            self.whisper.download.start()
+            d = self.whisper.download.state
+            pct = int(d["done"] / d["total"] * 100) if d["total"] else 0
+            text = voice_message("missing") + (f" ({pct}%)" if pct else "")
+            return {"error": text, "downloading": True}
+        try:
+            wav = self.recorder.record()
+            if not wav:
+                return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
+            text = self.whisper.transcribe(wav)
+        except EngineUnavailable as exc:
+            return {"error": voice_message(str(exc))}
+        except OSError as exc:
+            return {"error": f"Non sono riuscito a capire l'audio: {exc}"}
+        if not text:
+            return {"error": "Non ho capito bene. Puoi ripetere?"}
+        return {"text": text}
 
     def _plan(self, kind: str, **data) -> str:
         now = time.time()
@@ -119,7 +181,7 @@ class Assistant:
             return self._not_understood(text)
         try:
             return handler(**intent.args) if intent.name != "chat" else self.do_chat(text)
-        except LLMUnavailable as exc:
+        except EngineUnavailable as exc:
             return self._llm_missing(str(exc))
         except PermissionError as exc:
             return reply(str(exc), kind="warn")
@@ -134,7 +196,7 @@ class Assistant:
         try:
             raw = self.llm.chat(router.LLM_SYSTEM, text, max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
             return router.intent_from_llm(json.loads(raw))
-        except (LLMUnavailable, ValueError, KeyError, OSError):
+        except (EngineUnavailable, ValueError, KeyError, OSError):
             return None
 
     def _not_understood(self, text: str) -> dict:
@@ -158,8 +220,8 @@ class Assistant:
     # ---- intents ------------------------------------------------------------
 
     def do_greeting(self) -> dict:
-        return reply("Ciao! Sono Mingo, il tuo amico del computer. Dimmi cosa ti serve oppure scegli qui sotto.",
-                     {"type": "chips", "items": [t for _, t in HELP_EXAMPLES]}) | {"hero": True}
+        return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
+                     {"type": "chips", "items": [t for _, t in HELP_EXAMPLES[:6]]})
 
     def do_help(self) -> dict:
         return reply(
@@ -409,7 +471,7 @@ class Assistant:
             return reply("Azione sconosciuta.", kind="error")
         try:
             return handler(**args)
-        except LLMUnavailable as exc:
+        except EngineUnavailable as exc:
             return self._llm_missing(str(exc))
         except (ValueError, PermissionError, FileNotFoundError) as exc:
             return reply(str(exc), kind="warn")
@@ -418,6 +480,10 @@ class Assistant:
 
     def act_chat(self, text: str) -> dict:
         return self.handle(text)
+
+    def act_dismiss_news(self, ts: float) -> dict:
+        self.news.dismiss(float(ts))
+        return {"text": "", "blocks": [], "silent": True}
 
     def act_open_location(self, path: str, **_) -> dict:
         p = Path(path)
@@ -495,6 +561,7 @@ class Assistant:
         if self.guard:
             self.guard.ignore(self.log.paths_restored_by(int(id)))
         restored, problems = self.log.undo(int(id))
+        self.news.drop_action(int(id))
         self.index.build_async()
         text = f"Annullato: ho rimesso a posto {restored} file."
         if problems:
@@ -532,5 +599,5 @@ class Assistant:
         return reply(f"Salvato in «{path.name}».", {"type": "buttons", "buttons": [btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
 
     def act_download_model(self) -> dict:
-        self.llm.start_download()
+        self.llm.download.start()
         return reply("Sto scaricando il cervello IA: vedi l'avanzamento in alto. Puoi continuare a usarmi nel frattempo.", kind="ok")

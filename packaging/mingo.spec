@@ -3,14 +3,18 @@ from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
 bin_dir = ROOT / "build" / "bin"
-binaries = [(str(p), "bin") for p in bin_dir.glob("*")] if bin_dir.exists() else []
+# llama.cpp in bin/, whisper.cpp in bin/whisper/: both ship ggml*.dll in different versions.
+binaries = [
+    (str(p), str(Path("bin") / p.parent.relative_to(bin_dir)))
+    for p in bin_dir.rglob("*") if p.is_file()
+] if bin_dir.exists() else []
 
 a = Analysis(
     [str(ROOT / "mingo" / "__main__.py")],
     pathex=[str(ROOT)],
     binaries=binaries,
     datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui")],
-    hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms"],
+    hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32"],
     excludes=["tkinter", "unittest", "pydoc", "test"],
     noarchive=False,
 )

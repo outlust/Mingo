@@ -1,0 +1,92 @@
+import io
+import os
+import time
+import wave
+from pathlib import Path
+
+from mingo.assistant import Assistant
+from mingo.background import Background, News
+from mingo.config import user_folders
+from mingo.voice import clean_transcript, level, to_wav
+
+
+def _aged(path: Path, days: float) -> Path:
+    path.write_bytes(b"x" * 2048)
+    past = time.time() - days * 86400
+    os.utime(path, (past, past))
+    return path
+
+
+def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
+    downloads = user_folders()["Download"]
+    _aged(downloads / "vecchia_fattura.pdf", 20)
+    _aged(downloads / "vecchia_foto.jpg", 20)
+    _aged(downloads / "appena_scaricato.pdf", 1)
+    notes = []
+    assistant = Assistant()
+    bg = Background(assistant, notify=lambda title, text: notes.append((title, text)), start_delay=0)
+
+    bg.run("tidy_downloads")
+
+    assert (downloads / "Documenti" / "vecchia_fattura.pdf").exists()
+    assert (downloads / "Immagini" / "vecchia_foto.jpg").exists()
+    assert (downloads / "appena_scaricato.pdf").exists()
+    assert notes and "2 file" in notes[0][1]
+    news = assistant.news.recent()
+    assert news[0]["icon"] == "🧹"
+    undo = next(b for b in news[0]["buttons"] if b["action"] == "undo")
+    assistant.act("undo", undo["args"])
+    assert (downloads / "vecchia_fattura.pdf").exists()
+    assert assistant.news.recent() == []
+
+
+def test_due_jobs_respect_settings_and_schedule():
+    assistant = Assistant()
+    bg = Background(assistant, notify=lambda *a: None, start_delay=0)
+    assert "tidy_downloads" in bg.due()
+    assistant.settings.jobs["tidy_downloads"] = False
+    assert "tidy_downloads" not in bg.due()
+    bg.last_run["health_watch"] = time.time()
+    assert "health_watch" not in bg.due()
+    assert "index_refresh" in bg.due()
+
+
+def test_news_keeps_one_item_per_key(tmp_path):
+    news = News(tmp_path / "news.json")
+    news.add("💾", "Disco quasi pieno", key="disk")
+    news.add("💾", "Disco quasi pieno (ancora)", key="disk")
+    news.add("👯", "Doppioni")
+    items = news.recent(10)
+    assert [i["text"] for i in items] == ["Doppioni", "Disco quasi pieno (ancora)"]
+    assert News(tmp_path / "news.json").recent(10) == items
+
+
+def test_home_lists_tasks_news_and_actions():
+    assistant = Assistant()
+    assistant.news.add("🛡️", "Prova")
+    data = assistant.home()
+    assert len(data["tasks"]) >= 5
+    assert data["news"][0]["text"] == "Prova"
+    assert data["voice"]["state"] == "missing"
+
+
+def test_listen_without_voice_model_starts_download(monkeypatch):
+    assistant = Assistant()
+    started = []
+    monkeypatch.setattr(assistant.whisper.download, "start", lambda: started.append(True))
+    result = assistant.listen()
+    assert started and result["downloading"] and "190 MB" in result["error"]
+
+
+def test_wav_and_level_helpers():
+    pcm = (b"\x00\x10" * 1600)
+    data = to_wav(pcm)
+    with wave.open(io.BytesIO(data)) as w:
+        assert (w.getframerate(), w.getnchannels(), w.getsampwidth()) == (16000, 1, 2)
+    assert level(pcm) == 4096
+    assert level(b"") == 0
+
+
+def test_clean_transcript_drops_whisper_noise():
+    assert clean_transcript(" [BLANK_AUDIO] ") == ""
+    assert clean_transcript("\n Trovami la fattura della luce.\n") == "Trovami la fattura della luce"

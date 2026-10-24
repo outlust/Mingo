@@ -19,6 +19,7 @@ MAX_BODY = 2 * 1024 * 1024
 class MingoServer:
     def __init__(self, assistant: Assistant, port: int = 0):
         self.assistant = assistant
+        self.shell = None
         self.token = secrets.token_urlsafe(24)
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), self._handler_class())
         self.httpd.daemon_threads = True
@@ -81,14 +82,15 @@ class MingoServer:
                     return self._json({"error": "unauthorized"}, 401)
                 a = server.assistant
                 if parts.path == "/api/status":
-                    return self._json({"version": __version__, "llm": a.llm.status(), "indexing": a.index.building})
+                    return self._json({"version": __version__, "llm": a.llm.status(), "voice": a.whisper.status(),
+                                       "indexing": a.index.building, "listening": a.recorder.active})
+                if parts.path == "/api/home":
+                    return self._json(a.home())
                 if parts.path == "/api/timeline":
                     return self._json(a.log.recent())
                 if parts.path == "/api/events":
                     after = int(parse_qs(parts.query).get("after", ["0"])[0] or 0)
                     return self._json(a.events.since(after))
-                if parts.path == "/api/welcome":
-                    return self._json(a.do_greeting())
                 return self._json({"error": "not found"}, 404)
 
             def do_POST(self):
@@ -110,6 +112,23 @@ class MingoServer:
                     if not isinstance(args, dict):
                         return self._json({"error": "bad args"}, 400)
                     return self._json(a.act(str(data.get("action", "")), args))
+                if path == "/api/voice":
+                    if data.get("op") == "stop":
+                        a.recorder.stop()
+                        return self._json({"ok": True})
+                    return self._json(a.listen())
+                if path == "/api/bar":
+                    shell, op = server.shell, data.get("op")
+                    if shell:
+                        if op == "hide":
+                            shell.hide()
+                        elif op == "blur":
+                            shell.blur_hide()
+                        elif op == "resize":
+                            shell.resize(int(data.get("height", 0)))
+                        elif op == "show":
+                            shell.show(command=data.get("command"), listen=bool(data.get("listen")))
+                    return self._json({"ok": True, "shell": bool(shell)})
                 return self._json({"error": "not found"}, 404)
 
             def _static(self, rel: str) -> None:
