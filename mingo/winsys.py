@@ -120,10 +120,10 @@ def prepare_bar_window(hwnd: int) -> None:
     set_attr(34, 0x002E2A27)   # DWMWA_BORDER_COLOR (COLORREF 0x00BBGGRR)
 
 
-def place_top_center(hwnd: int, margin_dip: int = 24) -> None:
+def place_top_center(hwnd: int, margin_dip: int = 24) -> dict | None:
     """Centre the bar at the top of the monitor under the mouse, all in physical pixels (any DPI scaling)."""
     if not IS_WINDOWS:
-        return
+        return None
     user32 = _user32()
     cursor = wintypes.POINT()
     user32.GetCursorPos(ctypes.byref(cursor))
@@ -142,6 +142,12 @@ def place_top_center(hwnd: int, margin_dip: int = 24) -> None:
     x = work.left + (work.right - work.left - width) // 2
     y = work.top + margin_dip * dpi // 96
     user32.SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+    ex_style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    return {
+        "x": x, "y": y, "width": width, "dpi": dpi,
+        "work_area": [work.left, work.top, work.right, work.bottom],
+        "taskbar_hidden": bool(ex_style & WS_EX_TOOLWINDOW) and not ex_style & WS_EX_APPWINDOW,
+    }
 
 
 def start_hotkey(callback, key: str = "M") -> bool:

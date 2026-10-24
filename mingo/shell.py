@@ -59,20 +59,25 @@ class Bar:
         return False
 
     def _hwnd(self) -> int:
+        # The native form exists only once pywebview has created the window (startup race).
+        if not self.window.events.shown.wait(20) or self.window.native is None:
+            raise RuntimeError("bar window not created yet")
         return int(self.window.native.Handle.ToInt64())
 
     def _prepare(self) -> None:
         if self._prepared:
             return
-        self._prepared = True
         try:
             winsys.prepare_bar_window(self._hwnd())
+            self._prepared = True
         except Exception:
             log.exception("cannot prepare the bar window")
 
     def _place(self) -> None:
         try:
-            winsys.place_top_center(self._hwnd(), TOP_MARGIN)
+            placed = winsys.place_top_center(self._hwnd(), TOP_MARGIN)
+            if placed:
+                log.info("bar placed at %s", placed)
         except Exception:
             log.exception("cannot place the bar")
 
