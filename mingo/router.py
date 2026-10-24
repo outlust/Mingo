@@ -16,6 +16,7 @@ FOLDER_WORDS = {
     "immagini": "Immagini", "foto": "Immagini", "pictures": "Immagini",
     "musica": "Musica", "video": "Video",
 }
+EVERYDAY_FOLDERS = ["Download", "Desktop", "Documenti"]
 
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
@@ -35,6 +36,18 @@ def find_folder_word(text: str) -> str | None:
         if word in FOLDER_WORDS:
             return FOLDER_WORDS[word]
     return None
+
+
+def organize_args(text: str) -> dict:
+    """One folder -> {"folder"}; several ("download, desktop e documenti") -> {"folders"}."""
+    found = []
+    for word in re.findall(r"\w+", normalize(text)):
+        label = FOLDER_WORDS.get(word)
+        if label and label not in found:
+            found.append(label)
+    if len(found) > 1:
+        return {"folders": found}
+    return {"folder": found[0] if found else "Download"}
 
 
 def _after(pattern: str, text: str) -> str:
@@ -104,8 +117,10 @@ def route(text: str) -> Intent | None:
 
     if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
         return Intent("duplicates", {"folder": find_folder_word(raw)})
+    if re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\b.*\b(tutto|tutti i file|i miei file|le mie cartelle)\b", n):
+        return Intent("organize", {"folders": list(EVERYDAY_FOLDERS)})
     if re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
-        return Intent("organize", {"folder": find_folder_word(raw) or "Download"})
+        return Intent("organize", organize_args(raw))
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n):
         return Intent("check_downloads")
     if re.search(r"\b(spazio|disco pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):
@@ -160,7 +175,7 @@ def intent_from_llm(data: dict) -> Intent | None:
         return None
     args = {
         "find_file": {"query": arg}, "where_is": {"query": arg}, "web_search": {"query": arg},
-        "duplicates": {"folder": find_folder_word(arg)}, "organize": {"folder": find_folder_word(arg) or "Download"},
+        "duplicates": {"folder": find_folder_word(arg)}, "organize": organize_args(arg),
         "close_program": {"name": arg}, "write": {"mode": "correggi", "text": arg},
         "recall": {"query": arg}, "remember_fact": {"fact": arg},
     }.get(name, {})

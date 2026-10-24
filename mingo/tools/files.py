@@ -372,13 +372,14 @@ def empty_old_quarantine(days: int = 30) -> int:
     return removed
 
 
-def apply_plan(log: ActionLog, folder: Path, items: list[dict], summary: str) -> tuple[int | None, int]:
-    """Moves each planned file to its own destination; one undoable action for the whole batch."""
+def apply_plan(log: ActionLog, folders: list[Path], items: list[dict], summary: str) -> tuple[int | None, int]:
+    """Moves each planned file to its own destination; one undoable action for the whole batch.
+    Files that are no longer directly inside one of the planned `folders` are skipped."""
     batch = log.begin("organize", summary)
     moved = 0
     for item in items:
         src = Path(item["path"])
-        if not src.exists() or src.parent != folder:
+        if not src.exists() or src.parent not in folders:
             continue
         try:
             batch.move(src, Path(item["dest"]))

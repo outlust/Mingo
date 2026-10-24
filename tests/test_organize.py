@@ -157,3 +157,32 @@ def test_organize_command_and_undo():
     undo = next(b for blk in done["blocks"] for b in blk.get("buttons", []) if b["action"] == "undo")
     assistant.act("undo", undo["args"])
     assert (downloads / "bolletta_enel.pdf").exists()
+
+
+def test_quick_button_tidies_downloads_desktop_and_documents_with_one_undo():
+    folders = user_folders()
+    downloads, desktop, docs = folders["Download"], folders["Desktop"], folders["Documenti"]
+    _old(downloads / "bolletta_enel.pdf")
+    _old(desktop / "estratto conto marzo.pdf")
+    _old(desktop / "Mingo.lnk")
+    _old(docs / "referto visita.pdf")
+    (docs / "Lavoro").mkdir()
+    _old(docs / "Lavoro" / "bolletta_vecchia.pdf")  # sub-folders the user made are left alone
+    assistant = Assistant()
+    task = next(t for t in assistant.home()["tasks"] if t["icon"] == "tidy")
+    reply = assistant.handle(task["text"])
+    assert "«Download», «Desktop» e «Documenti»" in reply["text"]
+    plan_id = reply["blocks"][-1]["buttons"][0]["args"]["plan"]
+
+    done = assistant.act("organize_apply", {"plan": plan_id})
+    assert "3 file" in done["text"]
+    assert (docs / "Bollette" / "bolletta_enel.pdf").exists()
+    assert (desktop / "Banca e pagamenti" / "estratto conto marzo.pdf").exists()
+    assert (docs / "Salute" / "referto visita.pdf").exists()
+    assert (desktop / "Mingo.lnk").exists() and (docs / "Lavoro" / "bolletta_vecchia.pdf").exists()
+
+    undo = next(b for blk in done["blocks"] for b in blk.get("buttons", []) if b["action"] == "undo")
+    assistant.act("undo", undo["args"])
+    assert (downloads / "bolletta_enel.pdf").exists()
+    assert (desktop / "estratto conto marzo.pdf").exists()
+    assert (docs / "referto visita.pdf").exists()

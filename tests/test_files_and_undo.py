@@ -26,7 +26,7 @@ def test_apply_plan_and_undo_across_folders():
         {"path": str(downloads / "foto.jpg"), "dest": str(user_folders()["Immagini"] / "2026")},
     ]
     log = ActionLog()
-    action_id, moved = files.apply_plan(log, downloads, items, "test")
+    action_id, moved = files.apply_plan(log, [downloads], items, "test")
     assert moved == 2
     assert (docs / "Bollette" / "bolletta.pdf").exists()
 

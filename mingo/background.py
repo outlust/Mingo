@@ -161,7 +161,7 @@ class Background:
         if not items:
             return
         summary = f"Ho messo in ordine {len(items)} file vecchi di Download"
-        action_id, moved = files.apply_plan(self.assistant.log, folder, items, summary)
+        action_id, moved = files.apply_plan(self.assistant.log, [folder], items, summary)
         if not moved:
             return
         self.assistant.reindex_moves(action_id)
