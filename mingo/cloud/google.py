@@ -111,7 +111,7 @@ class GoogleAccount:
                 result.update({k: v[0] for k, v in q.items()})
                 ok = "code" in result
                 page = DONE_PAGE.format(
-                    title="Fatto! 🦩" if ok else "Collegamento annullato",
+                    title="Fatto!" if ok else "Collegamento annullato",
                     text="Mingo è collegato a Google Drive. Puoi chiudere questa pagina." if ok else "Puoi chiudere questa pagina e riprovare da Mingo.")
                 body = page.encode("utf-8")
                 self.send_response(200)

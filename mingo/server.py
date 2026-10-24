@@ -23,6 +23,7 @@ class MingoServer:
     def __init__(self, assistant: Assistant, port: int = 0):
         self.assistant = assistant
         self.shell = None
+        self.menu = None
         self.on_quit = None
         self.token = secrets.token_urlsafe(24)
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), self._handler_class())
@@ -32,6 +33,10 @@ class MingoServer:
     @property
     def url(self) -> str:
         return f"http://127.0.0.1:{self.port}/?t={self.token}"
+
+    @property
+    def menu_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/menu?t={self.token}"
 
     def start(self) -> None:
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -96,10 +101,10 @@ class MingoServer:
                 if not self._host_ok():
                     return self._send(403, b"forbidden", "text/plain")
                 parts = urlsplit(self.path)
-                if parts.path == "/":
+                if parts.path in ("/", "/menu"):
                     if parse_qs(parts.query).get("t", [""])[0] != server.token:
                         return self._send(403, "Apri Mingo dalla sua icona.".encode(), "text/plain; charset=utf-8")
-                    return self._static("index.html")
+                    return self._static("index.html" if parts.path == "/" else "menu.html")
                 if parts.path.startswith("/ui/"):
                     return self._static(parts.path[4:])
                 if not parts.path.startswith("/api/"):
@@ -167,8 +172,17 @@ class MingoServer:
                         elif op == "resize":
                             shell.resize(int(data.get("height", 0)))
                         elif op == "show":
-                            shell.show(command=data.get("command"), listen=bool(data.get("listen")))
+                            shell.show(command=data.get("command"), listen=bool(data.get("listen")),
+                                       view=data.get("view") if data.get("view") in ("home", "chat", "settings") else None)
                     return self._json({"ok": True, "shell": bool(shell)})
+                if path == "/api/menu":
+                    menu, op = server.menu, data.get("op")
+                    if menu:
+                        if op == "hide":
+                            menu.hide()
+                        elif op == "resize":
+                            menu.resize(int(data.get("height", 0)))
+                    return self._json({"ok": True})
                 return self._json({"error": "not found"}, 404)
 
             def _static(self, rel: str) -> None:

@@ -104,6 +104,13 @@ class ActionLog:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(dst), str(target))
                     restored += 1
+                elif op["op"] == "replace":
+                    backup, target = Path(op["backup"]), Path(op["path"])
+                    if not backup.exists():
+                        problems.append(f"{target.name}: la copia di sicurezza non c'è più")
+                        continue
+                    shutil.copy2(backup, target)
+                    restored += 1
                 elif op["op"] == "mkdir":
                     folder = Path(op["path"])
                     if folder.is_dir() and not any(folder.iterdir()):
@@ -132,6 +139,15 @@ class Batch:
         shutil.move(str(src), str(dst))
         self.ops.append({"op": "move", "src": str(src), "dst": str(dst)})
         return dst
+
+    def replace_file(self, path: Path, data: bytes) -> None:
+        """Overwrites a file keeping a backup copy, so the change can be undone."""
+        backups = data_dir() / "versioni" / time.strftime("%Y-%m-%d_%H%M%S")
+        backups.mkdir(parents=True, exist_ok=True)
+        backup = unique_path(backups / path.name)
+        shutil.copy2(path, backup)
+        path.write_bytes(data)
+        self.ops.append({"op": "replace", "path": str(path), "backup": str(backup)})
 
     def commit(self, summary: str | None = None) -> int | None:
         if not self.ops:

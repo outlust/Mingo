@@ -128,19 +128,27 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     if not _ensure_webview2():
         return
 
-    from mingo.shell import Bar
+    from mingo.shell import Bar, Menu
     from mingo.tray import Tray
 
     bar = Bar(server.url)
     server.shell = bar
+    try:
+        menu = Menu(server.menu_url)
+        server.menu = menu
+    except Exception:
+        log.exception("custom tray menu unavailable, using the Windows menu")
+        menu = None
     background = Background(assistant, notify=lambda t, m: None)
 
     def quit_app():
         background.stop()
         tray.stop()
+        if menu:
+            menu.destroy()
         bar.destroy()
 
-    tray = Tray(assistant, bar, on_quit=quit_app)
+    tray = Tray(assistant, bar, on_quit=quit_app, menu=menu)
     server.on_quit = quit_app
     assistant.notify = tray.notify
     background.notify = tray.notify

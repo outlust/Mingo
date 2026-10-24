@@ -16,7 +16,7 @@ from mingo.config import IS_WINDOWS, Settings, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import browser, files, organize, security, system, writing
+from mingo.tools import browser, docfix, files, organize, security, system, writing
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
 
@@ -30,26 +30,26 @@ SETTING_LABELS = [
 ]
 
 QUICK_TASKS = [
-    ("🔎", "Trova un file", "trova "),
-    ("🧹", "Metti in ordine Download", "metti in ordine la cartella download"),
-    ("🐢", "PC lento?", "il pc è lento"),
-    ("💾", "Libera spazio", "libera spazio"),
-    ("👯", "File doppi", "trova i file doppi"),
-    ("✍️", "Correggi un testo", "correggi un testo"),
-    ("🛡️", "Controlla i download", "controlla i download"),
+    {"icon": "search", "label": "Trova un file", "hint": "anche se ricordi solo una parola", "text": "trova "},
+    {"icon": "tidy", "label": "Metti in ordine Download", "hint": "per argomento, sempre annullabile", "text": "metti in ordine la cartella download"},
+    {"icon": "gauge", "label": "Il PC è lento?", "hint": "cosa pesa e come velocizzarlo", "text": "il pc è lento"},
+    {"icon": "disk", "label": "Libera spazio", "hint": "file grandi e vecchi installer", "text": "libera spazio"},
+    {"icon": "copy", "label": "File doppi", "hint": "copie identiche da togliere", "text": "trova i file doppi"},
+    {"icon": "pen", "label": "Correggi un testo o un file", "hint": "anche dentro un documento Word", "text": "correggi un testo"},
+    {"icon": "shield", "label": "Controlla i download", "hint": "file sospetti e virus", "text": "controlla i download"},
 ]
 
 HELP_EXAMPLES = [
-    ("🔎", "Trovami il pdf del contratto"),
-    ("🧹", "Metti in ordine la cartella Download"),
-    ("👯", "Trova i file doppi"),
-    ("💾", "Libera spazio sul disco"),
-    ("🐢", "Il PC è lento"),
-    ("✍️", "Correggi un testo"),
-    ("🛡️", "Questo sito è sicuro? poste-ita1iane.com"),
-    ("🌐", "Cerca su internet orari farmacia di turno"),
-    ("🧠", "Ricorda che le fatture sono in C:\\Lavoro\\Fatture"),
-    ("📥", "Controlla i download"),
+    "Trovami il pdf del contratto",
+    "Metti in ordine la cartella Download",
+    "Trova i file doppi",
+    "Libera spazio sul disco",
+    "Il PC è lento",
+    "Correggi il file relazione.docx",
+    "Questo sito è sicuro? poste-ita1iane.com",
+    "Cerca su internet orari farmacia di turno",
+    "Ricorda che le fatture sono in C:\\Lavoro\\Fatture",
+    "Controlla i download",
 ]
 
 CHAT_SYSTEM = (
@@ -126,7 +126,7 @@ class Assistant:
     def _on_download_alert(self, result: dict) -> None:
         verdict = self._file_verdict(result, from_guard=True)
         self.events.push({"type": "download_alert", "message": verdict})
-        self.news.add("🛡️", f"Hai scaricato «{result['name']}»: " + result["reasons"][0], verdict.get("buttons"))
+        self.news.add("shield", f"Hai scaricato «{result['name']}»: " + result["reasons"][0], verdict.get("buttons"))
         title = "File pericoloso!" if result["level"] == "pericolo" else "Attenzione a un download"
         self.notify(title, f"{result['name']}: {result['reasons'][0]}")
 
@@ -172,7 +172,7 @@ class Assistant:
         news = self.news.recent()
         in_news = {b["args"].get("id") for n in news for b in n.get("buttons", []) if b.get("action") == "undo"}
         return {
-            "tasks": [{"icon": i, "label": l, "text": t} for i, l, t in QUICK_TASKS],
+            "tasks": QUICK_TASKS + ([{"icon": "cloud", "label": "Carica su Drive", "hint": "nella cartella Mingo del tuo Drive", "text": "carica su drive "}] if self.google.connected else []),
             "news": news,
             "actions": [a for a in self.log.recent(4) if not a["undone"] and a["id"] not in in_news][:3],
             "llm": self.llm.status(),
@@ -256,7 +256,7 @@ class Assistant:
 
     def _not_understood(self, text: str) -> dict:
         state = self.llm.status()["state"]
-        suggestions = {"type": "chips", "items": [t for _, t in HELP_EXAMPLES[:6]]}
+        suggestions = {"type": "chips", "items": HELP_EXAMPLES[:6]}
         if state == "missing":
             return reply(
                 "Non ho capito bene. Per ora capisco i comandi più comuni; scaricando il mio cervello IA "
@@ -276,12 +276,12 @@ class Assistant:
 
     def do_greeting(self) -> dict:
         return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
-                     {"type": "chips", "items": [t for _, t in HELP_EXAMPLES[:6]]})
+                     {"type": "chips", "items": HELP_EXAMPLES[:6]})
 
     def do_help(self) -> dict:
         return reply(
             "Ecco cosa so fare. Tutto resta sul tuo PC: niente abbonamenti, niente dati mandati in giro.",
-            {"type": "list", "items": [{"title": f"{icon} {t}", "chip": t} for icon, t in HELP_EXAMPLES]},
+            {"type": "list", "items": [{"title": t, "chip": t} for t in HELP_EXAMPLES]},
         )
 
     def do_undo_last(self) -> dict:
@@ -309,6 +309,8 @@ class Assistant:
             buttons = [btn("Mostra", "open_location", {"path": r["path"]})]
             if Path(r["path"]).suffix.lower() not in security.RISKY_EXT:
                 buttons.insert(0, btn("Apri", "open_file", {"path": r["path"]}, style="primary"))
+            if Path(r["path"]).suffix.lower() in docfix.SUPPORTED:
+                buttons.append(btn("Correggi", "correct_file", {"path": r["path"]}))
             if self.google.connected:
                 buttons.append(btn("Drive", "drive_upload", {"path": r["path"]}))
             items.append({"title": r["name"], "subtitle": f"{r['folder']} · {r['size']} · {r['modified']}", "buttons": buttons})
@@ -357,7 +359,7 @@ class Assistant:
         groups = files.find_duplicates(roots)
         if not groups:
             where = folder or "nelle tue cartelle"
-            return reply(f"Nessun file doppio trovato {('in ' + where) if folder else where}. 👍", kind="ok")
+            return reply(f"Nessun file doppio trovato {('in ' + where) if folder else where}.", kind="ok")
         to_move = [f["path"] for g in groups for f in g if not f["keep"]]
         wasted = sum(g[0]["bytes"] * (len(g) - 1) for g in groups)
         pid = self._plan("duplicates", paths=to_move)
@@ -381,7 +383,8 @@ class Assistant:
         path = self._resolve_folder(folder)
         if not files.is_allowed(path, self.roots()):
             return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
-        plan = organize.plan_by_topic(path, memory=self.memory, llm=self._llm_if_ready())
+        on_desktop = path == user_folders()["Desktop"]
+        plan = organize.plan_by_topic(path, memory=self.memory, llm=self._llm_if_ready(), group_in_place=on_desktop)
         notes = []
         left, inst = len(plan["left"]), plan["installers"]
         if left:
@@ -394,11 +397,14 @@ class Assistant:
             return reply(f"In «{path.name}» non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
         pid = self._plan("organize", folder=str(path), items=plan["items"])
         rows = organize.summarize(plan)
+        how = ("li raggruppo in cartelle sul desktop stesso, divisi per argomento"
+               if on_desktop else "divisi per argomento")
         return reply(
-            f"Ecco come metterei in ordine «{path.name}»: {len(plan['items'])} file, divisi per argomento. "
-            "Non cancello niente e puoi annullare. " + " ".join(notes),
+            f"Ecco come metterei in ordine «{path.name}»: {len(plan['items'])} file, {how}. "
+            "Collegamenti e programmi restano dove sono. Non cancello niente e puoi annullare. " + " ".join(notes),
             {"type": "list", "items": [{
-                "title": f"📁 {r['label']} · {r['count']} file",
+                "icon": "folder",
+                "title": f"{r['label']} · {r['count']} file",
                 "subtitle": f"→ {r['dest']}\n" + ", ".join(r["examples"]) + (" …" if r["count"] > 3 else "")
                             + (f"\n(riconosciuti con l'IA: {r['ai']})" if r["ai"] else ""),
             } for r in rows]},
@@ -467,7 +473,9 @@ class Assistant:
 
     def do_write(self, mode: str = "correggi", text: str = "") -> dict:
         if not text:
-            return reply("Incolla qui il testo e scegli cosa fare:", {"type": "editor", "mode": mode})
+            return reply("Incolla qui il testo e scegli cosa fare. Per un documento intero scrivimi "
+                         "«correggi il file» e il nome: lo correggo direttamente dentro il file.",
+                         {"type": "editor", "mode": mode})
         return self.act_write(text, mode)
 
     def do_web_search(self, query: str) -> dict:
@@ -515,7 +523,7 @@ class Assistant:
         results = [security.check_file(p) for p in recent]
         flagged = [r for r in results if r["level"] != "sicuro"]
         if not flagged:
-            return reply(f"Ho controllato gli ultimi {len(results)} file scaricati: nessun segnale di pericolo. 👍", kind="ok")
+            return reply(f"Ho controllato gli ultimi {len(results)} file scaricati: nessun segnale di pericolo.", kind="ok")
         verb = "merita" if len(flagged) == 1 else "meritano"
         return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
                      *[self._file_verdict(r) for r in flagged[:10]], kind="warn")
@@ -654,7 +662,7 @@ class Assistant:
             return reply("Il programma era già chiuso.")
         if stubborn:
             return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
-        return reply("Programma chiuso. ✔", kind="ok")
+        return reply("Programma chiuso.", kind="ok")
 
     def act_defender_scan(self, path: str) -> dict:
         result = security.defender_scan(Path(path))
@@ -677,6 +685,58 @@ class Assistant:
     def act_save_note(self, title: str, text: str) -> dict:
         path = self.memory.save_note(title, text)
         return reply(f"Salvato in «{path.name}».", {"type": "buttons", "buttons": [btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
+
+    # ---- correcting a document in place ---------------------------------------------------
+
+    def do_correct_file(self, query: str) -> dict:
+        results = [r for r in self.index.search(query) if Path(r["path"]).suffix.lower() in docfix.SUPPORTED]
+        if not results:
+            return reply(f"Non trovo documenti Word o di testo per «{query}». Prova con un'altra parola del nome.", kind="warn")
+        if len(results) == 1:
+            return self.act_correct_file(results[0]["path"])
+        items = [{"icon": "file", "title": r["name"], "subtitle": f"{r['folder']} · {r['modified']}",
+                  "buttons": [btn("Correggi questo", "correct_file", {"path": r["path"]}, style="primary")]}
+                 for r in results[:5]]
+        return reply("Quale documento correggo?", {"type": "list", "items": items})
+
+    def act_correct_file(self, path: str) -> dict:
+        p = Path(path)
+        if not p.is_file() or not files.is_allowed(p, self.roots()):
+            raise PermissionError("Posso correggere solo documenti delle tue cartelle personali.")
+        if p.stat().st_size > 10 * 1024 * 1024:
+            raise PermissionError("Il documento è troppo grande per correggerlo qui (più di 10 MB).")
+        self.llm.ensure_running()
+        new_bytes, changes = docfix.correct_file(p, lambda text: writing.rewrite(self.llm, text, "correggi"))
+        if not changes:
+            return reply(f"Ho riletto «{p.name}»: non ho trovato errori da correggere.", kind="ok")
+        pid = self._plan("docfix", path=str(p), data=new_bytes, mtime=p.stat().st_mtime)
+        shown = changes[:8]
+        block = {"type": "changes", "title": f"{len(changes)} paragrafi da correggere",
+                 "items": [writing.diff_html(before, after) for before, after in shown]}
+        more = f" (te ne mostro {len(shown)})" if len(changes) > len(shown) else ""
+        return reply(
+            f"Ecco le correzioni per «{p.name}»{more}. Se il file è aperto in Word, chiudilo prima di applicarle: "
+            "tengo una copia dell'originale, quindi puoi sempre annullare.",
+            block,
+            {"type": "buttons", "buttons": [btn("Applica le correzioni al file", "apply_file_fix", {"plan": pid}, style="primary"),
+                                            btn("Apri il file", "open_file", {"path": str(p)})]},
+        )
+
+    def act_apply_file_fix(self, plan: str) -> dict:
+        data = self._take_plan(plan, "docfix")
+        p = Path(data["path"])
+        if not p.exists() or abs(p.stat().st_mtime - data["mtime"]) > 1:
+            return reply("Il file è cambiato da quando l'ho letto: chiedimi di nuovo di correggerlo.", kind="warn")
+        batch = self.log.begin("docfix", f"Ho corretto gli errori in «{p.name}»")
+        try:
+            batch.replace_file(p, data["data"])
+        except PermissionError:
+            return reply(f"Non riesco a scrivere «{p.name}»: probabilmente è aperto in Word. Chiudilo e riprova.",
+                         {"type": "buttons", "buttons": [btn("Riprova", "correct_file", {"path": str(p)})]}, kind="warn")
+        action_id = batch.commit()
+        return reply(f"Fatto: ho corretto «{p.name}» direttamente nel file.",
+                     {"type": "buttons", "buttons": [btn("Apri il file", "open_file", {"path": str(p)}, style="primary"),
+                                                     btn("Annulla", "undo", {"id": action_id})]}, kind="ok")
 
     # ---- Google Drive & the bridge to the other AI ---------------------------------------
 

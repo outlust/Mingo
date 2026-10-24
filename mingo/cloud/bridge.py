@@ -120,19 +120,19 @@ class Bridge:
         a = self.assistant
         if kind == "note":
             path = a.memory.save_note("Dal telefono", text)
-            a.news.add("📱", f"Nota arrivata dall'altro dispositivo: «{text[:80]}»",
+            a.news.add("phone", f"Nota arrivata dall'altro dispositivo: «{text[:80]}»",
                        [{"label": "Apri", "action": "open_location", "args": {"path": str(path)}, "style": "ghost"}])
             a.notify("Nota dal telefono", text[:120])
         elif kind == "memory":
             a.memory.remember_fact(text)
-            a.news.add("🧠", f"Ho imparato dall'altro dispositivo: «{text[:80]}»")
+            a.news.add("memory", f"Ho imparato dall'altro dispositivo: «{text[:80]}»")
         elif kind == "reply":
-            a.news.add("📱", f"Risposta dall'altro dispositivo: {text[:300]}")
+            a.news.add("phone", f"Risposta dall'altro dispositivo: {text[:300]}")
             a.notify("Risposta dal telefono", text[:120])
         elif kind == "task":
             answer = self.remote_task(text)
             self.send(sender, "reply", answer, reply_to=message.get("id"))
-            a.news.add("📱", f"Ho fatto un compito arrivato dall'altro dispositivo: «{text[:80]}»")
+            a.news.add("phone", f"Ho fatto un compito arrivato dall'altro dispositivo: «{text[:80]}»")
 
     def remote_task(self, text: str) -> str:
         intent = router.route(text)

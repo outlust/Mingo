@@ -129,6 +129,42 @@ def prepare_bar_window(hwnd: int) -> None:
     set_attr(34, 0x002E2A27)   # DWMWA_BORDER_COLOR (COLORREF 0x00BBGGRR)
 
 
+def cursor_position() -> tuple[int, int]:
+    if not IS_WINDOWS:
+        return 0, 0
+    point = wintypes.POINT()
+    _user32().GetCursorPos(ctypes.byref(point))
+    return point.x, point.y
+
+
+def place_near_point(hwnd: int, x: int, y: int, gap_dip: int = 8) -> None:
+    """Open a popup next to the tray icon: above a bottom taskbar, below a top one, beside a side one."""
+    if not IS_WINDOWS:
+        return
+    user32 = _user32()
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(MONITORINFO)
+    user32.GetMonitorInfoW(user32.MonitorFromPoint(wintypes.POINT(x, y), 2), ctypes.byref(info))
+    rect = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    try:
+        dpi = user32.GetDpiForWindow(wintypes.HWND(hwnd)) or 96
+    except AttributeError:
+        dpi = 96
+    gap = gap_dip * dpi // 96
+    w, h = rect.right - rect.left, rect.bottom - rect.top
+    work = info.rcWork
+    left = max(work.left + gap, min(x - w // 2, work.right - w - gap))
+    if y >= work.bottom:            # taskbar at the bottom (the usual case)
+        top = work.bottom - h - gap
+    elif y < work.top:              # taskbar at the top
+        top = work.top + gap
+    else:                           # taskbar on a side: open beside the cursor
+        top = max(work.top + gap, min(y - h // 2, work.bottom - h - gap))
+        left = work.right - w - gap if x >= work.right else work.left + gap
+    user32.SetWindowPos(hwnd, None, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+
+
 def place_top_center(hwnd: int, margin_dip: int = 24) -> dict | None:
     """Centre the bar at the top of the monitor under the mouse, all in physical pixels (any DPI scaling)."""
     if not IS_WINDOWS:
