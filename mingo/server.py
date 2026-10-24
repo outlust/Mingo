@@ -1,0 +1,121 @@
+import json
+import mimetypes
+import secrets
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from mingo import __version__
+from mingo.assistant import Assistant
+
+UI_DIR = Path(__file__).resolve().parent / "ui"
+MAX_BODY = 2 * 1024 * 1024
+
+
+class MingoServer:
+    def __init__(self, assistant: Assistant, port: int = 0):
+        self.assistant = assistant
+        self.token = secrets.token_urlsafe(24)
+        self.httpd = ThreadingHTTPServer(("127.0.0.1", port), self._handler_class())
+        self.httpd.daemon_threads = True
+        self.port = self.httpd.server_address[1]
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/?t={self.token}"
+
+    def start(self) -> None:
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+
+    def stop(self) -> None:
+        self.httpd.shutdown()
+
+    def _handler_class(self):
+        server = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def _host_ok(self) -> bool:
+                return self.headers.get("Host", "") in (f"127.0.0.1:{server.port}", f"localhost:{server.port}")
+
+            def _send(self, status: int, body: bytes, ctype: str = "application/json; charset=utf-8") -> None:
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Referrer-Policy", "no-referrer")
+                if ctype.startswith("text/html"):
+                    self.send_header(
+                        "Content-Security-Policy",
+                        "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'",
+                    )
+                self.end_headers()
+                self.wfile.write(body)
+
+            def _json(self, data, status: int = 200) -> None:
+                self._send(status, json.dumps(data, ensure_ascii=False).encode("utf-8"))
+
+            def _authorized(self) -> bool:
+                return secrets.compare_digest(self.headers.get("X-Mingo-Token", ""), server.token)
+
+            def do_GET(self):
+                if not self._host_ok():
+                    return self._send(403, b"forbidden", "text/plain")
+                parts = urlsplit(self.path)
+                if parts.path == "/":
+                    if parse_qs(parts.query).get("t", [""])[0] != server.token:
+                        return self._send(403, "Apri Mingo dalla sua icona.".encode(), "text/plain; charset=utf-8")
+                    return self._static("index.html")
+                if parts.path.startswith("/ui/"):
+                    return self._static(parts.path[4:])
+                if not parts.path.startswith("/api/"):
+                    return self._send(404, b"not found", "text/plain")
+                if not self._authorized():
+                    return self._json({"error": "unauthorized"}, 401)
+                a = server.assistant
+                if parts.path == "/api/status":
+                    return self._json({"version": __version__, "llm": a.llm.status(), "indexing": a.index.building})
+                if parts.path == "/api/timeline":
+                    return self._json(a.log.recent())
+                if parts.path == "/api/events":
+                    after = int(parse_qs(parts.query).get("after", ["0"])[0] or 0)
+                    return self._json(a.events.since(after))
+                if parts.path == "/api/welcome":
+                    return self._json(a.do_greeting())
+                return self._json({"error": "not found"}, 404)
+
+            def do_POST(self):
+                if not self._host_ok() or not self._authorized():
+                    return self._json({"error": "unauthorized"}, 401)
+                length = int(self.headers.get("Content-Length", 0))
+                if length > MAX_BODY:
+                    return self._json({"error": "too large"}, 413)
+                try:
+                    data = json.loads(self.rfile.read(length) or b"{}")
+                except ValueError:
+                    return self._json({"error": "bad json"}, 400)
+                a = server.assistant
+                path = urlsplit(self.path).path
+                if path == "/api/chat":
+                    return self._json(a.handle(str(data.get("text", ""))[:20000]))
+                if path == "/api/action":
+                    args = data.get("args") or {}
+                    if not isinstance(args, dict):
+                        return self._json({"error": "bad args"}, 400)
+                    return self._json(a.act(str(data.get("action", "")), args))
+                return self._json({"error": "not found"}, 404)
+
+            def _static(self, rel: str) -> None:
+                target = (UI_DIR / rel).resolve()
+                if UI_DIR not in target.parents or not target.is_file():
+                    return self._send(404, b"not found", "text/plain")
+                ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+                if ctype.startswith("text/") or ctype.endswith("javascript"):
+                    ctype += "; charset=utf-8"
+                self._send(200, target.read_bytes(), ctype)
+
+        return Handler

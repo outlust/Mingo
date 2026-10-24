@@ -1,0 +1,62 @@
+import pytest
+
+from mingo.router import intent_from_llm, route
+
+
+@pytest.mark.parametrize("text,name,args", [
+    ("trovami il pdf del contratto", "find_file", {"query": "il pdf del contratto"}),
+    ("Metti in ordine la cartella Download", "organize", {"folder": "Download"}),
+    ("sistema il desktop", "organize", {"folder": "Desktop"}),
+    ("trova i file doppi", "duplicates", {"folder": None}),
+    ("ci sono doppioni nelle foto?", "duplicates", {"folder": "Immagini"}),
+    ("il pc è lentissimo", "performance", {}),
+    ("libera spazio sul disco", "space", {}),
+    ("chiudi chrome", "close_program", {"name": "chrome"}),
+    ("cerca su internet orari farmacia", "web_search", {"query": "orari farmacia"}),
+    ("cerca ricette di pasta online", "web_search", {"query": "ricette di pasta"}),
+    ("questo sito è sicuro? poste-ita1iane.com", "check_url", {"url": "poste-ita1iane.com"}),
+    ("apri www.wikipedia.org", "open_site", {"url": "www.wikipedia.org"}),
+    ("riassumi https://example.com/articolo", "read_page", {"url": "https://example.com/articolo"}),
+    ("annulla", "undo_last", {}),
+    ("ciao", "greeting", {}),
+    ("cosa sai fare?", "help", {}),
+    ("controlla i download", "check_downloads", {}),
+    ("ricordami di chiamare il commercialista", "remember_fact", {"fact": "chiamare il commercialista"}),
+    ("cosa sai del commercialista?", "recall", {"query": "commercialista"}),
+    ("dove sono le fatture?", "where_is", {"query": "fatture"}),
+])
+def test_route(text, name, args):
+    intent = route(text)
+    assert intent is not None, text
+    assert intent.name == name
+    for k, v in args.items():
+        assert intent.args.get(k) == v
+
+
+def test_remember_place_with_path():
+    intent = route(r"ricorda che le fatture sono in C:\Lavoro\Fatture")
+    assert intent.name == "remember_place"
+    assert intent.args == {"name": "fatture", "path": r"C:\Lavoro\Fatture"}
+
+
+def test_remember_place_with_known_folder():
+    intent = route("ricorda che i contratti sono in documenti")
+    assert intent.name == "remember_place"
+    assert intent.args["path"] == "Documenti"
+
+
+def test_write_with_inline_text():
+    intent = route("correggi: ciao come stai, domani ci vediamo a lle 5")
+    assert intent.name == "write"
+    assert intent.args == {"mode": "correggi", "text": "ciao come stai, domani ci vediamo a lle 5"}
+
+
+def test_unknown_returns_none():
+    assert route("qual è il senso della vita") is None
+
+
+def test_llm_output_is_restricted_to_closed_list():
+    assert intent_from_llm({"intent": "delete_everything", "arg": "C:\\"}) is None
+    assert intent_from_llm({"intent": "find_file", "arg": ""}) is None
+    intent = intent_from_llm({"intent": "find_file", "arg": "contratto affitto"})
+    assert intent.name == "find_file" and intent.args == {"query": "contratto affitto"}

@@ -1,0 +1,73 @@
+import re
+import urllib.request
+import webbrowser
+from html.parser import HTMLParser
+from urllib.parse import quote_plus
+
+MAX_BYTES = 3 * 1024 * 1024
+
+
+def search_url(query: str) -> str:
+    return "https://duckduckgo.com/?q=" + quote_plus(query) + "&kl=it-it"
+
+
+def normalize_url(url: str) -> str:
+    url = url.strip().strip("<>\"'")
+    if not re.match(r"^https?://", url, re.I):
+        url = "https://" + url
+    return url
+
+
+def open_in_browser(url: str) -> None:
+    webbrowser.open(url, new=2)
+
+
+class _TextExtractor(HTMLParser):
+    SKIP = {"script", "style", "noscript", "nav", "footer", "header", "svg", "form", "aside", "button"}
+    BLOCK = {"p", "div", "br", "li", "h1", "h2", "h3", "h4", "tr", "section", "article"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self.title = ""
+        self._skip = 0
+        self._in_title = False
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.SKIP:
+            self._skip += 1
+        elif tag == "title":
+            self._in_title = True
+        elif tag in self.BLOCK:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag):
+        if tag in self.SKIP and self._skip:
+            self._skip -= 1
+        elif tag == "title":
+            self._in_title = False
+
+    def handle_data(self, data):
+        if self._in_title:
+            self.title += data
+        elif not self._skip:
+            self.parts.append(data)
+
+
+def fetch_text(url: str) -> tuple[str, str]:
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Mingo/0.1",
+        "Accept-Language": "it-IT,it;q=0.9,en;q=0.5",
+    })
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        ctype = resp.headers.get("Content-Type", "")
+        if "html" not in ctype and "text" not in ctype:
+            raise ValueError("Questa pagina non è un testo che posso leggere.")
+        raw = resp.read(MAX_BYTES)
+        charset = resp.headers.get_content_charset() or "utf-8"
+    parser = _TextExtractor()
+    parser.feed(raw.decode(charset, errors="replace"))
+    text = re.sub(r"[ \t\r\f\v]+", " ", "".join(parser.parts))
+    lines = [l.strip() for l in text.split("\n")]
+    text = "\n".join(l for l in lines if len(l) > 30)
+    return parser.title.strip(), text
