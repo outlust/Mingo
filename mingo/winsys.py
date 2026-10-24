@@ -75,6 +75,21 @@ def install_webview2() -> bool:
     return ok
 
 
+def style_window(hwnd: int) -> None:
+    """Windows 11: native rounded corners, dark frame and a subtle dark border for the frameless bar."""
+    if not IS_WINDOWS:
+        return
+    dwm = ctypes.windll.dwmapi
+
+    def set_attr(attr: int, value: int) -> None:
+        v = ctypes.c_int(value)
+        dwm.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v))
+
+    set_attr(20, 1)            # DWMWA_USE_IMMERSIVE_DARK_MODE
+    set_attr(33, 2)            # DWMWA_WINDOW_CORNER_PREFERENCE = round
+    set_attr(34, 0x002E2A27)   # DWMWA_BORDER_COLOR (COLORREF 0x00BBGGRR)
+
+
 def start_hotkey(callback, key: str = "M") -> bool:
     """Ctrl+Alt+<key> from anywhere in Windows."""
     if not IS_WINDOWS:

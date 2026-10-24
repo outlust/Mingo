@@ -84,6 +84,7 @@ class Settings:
     tidy_after_days: int = 7
     extra_folders: list[str] = field(default_factory=list)
     welcomed: bool = False
+    speak_replies: bool = False
 
     def job(self, name: str) -> bool:
         return bool(self.jobs.get(name, DEFAULT_JOBS.get(name, False)))

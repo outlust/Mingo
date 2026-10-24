@@ -3,10 +3,9 @@
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
 const input = $("input");
-const messages = $("messages");
-const home = $("home");
+const chat = $("view-chat");
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const state = { busy: 0, listening: false, modal: false, lastEvent: 0 };
+const state = { busy: 0, listening: false, modal: false, lastEvent: 0, view: "home", speak: false };
 
 async function api(path, body) {
   const opts = { headers: { "X-Mingo-Token": TOKEN } };
@@ -16,7 +15,7 @@ async function api(path, body) {
     opts.body = JSON.stringify(body);
   }
   const res = await fetch(path, opts);
-  if (!res.ok) throw new Error("HTTP " + res.status);
+  if (!res.ok && res.status !== 500) throw new Error("HTTP " + res.status);
   return res.json();
 }
 
@@ -32,6 +31,8 @@ function el(tag, attrs = {}, ...children) {
   for (const c of children.flat()) if (c) node.append(c);
   return node;
 }
+
+const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -56,25 +57,34 @@ function richText(text) {
   return box;
 }
 
-// ---- window sizing, visibility, mascot ---------------------------------------
+// ---- window size, views, mascot ------------------------------------------------
 
 let fitTimer = null;
 function fitWindow() {
   clearTimeout(fitTimer);
   fitTimer = setTimeout(() => {
-    const top = document.querySelector(".bar-top").offsetHeight;
-    const listen = $("listening").hidden ? 0 : $("listening").offsetHeight;
-    const foot = document.querySelector(".bar-foot").offsetHeight;
-    const content = $("panel-inner").offsetHeight;
-    api("/api/bar", { op: "resize", height: top + listen + content + foot + 2 }).catch(() => {});
+    const scroll = $("scroll");
+    const wanted = window.innerHeight - scroll.clientHeight + $("scroll-inner").offsetHeight;
+    api("/api/bar", { op: "resize", height: Math.ceil(wanted) }).catch(() => {});
   }, 30);
+}
+
+function setView(view) {
+  state.view = view;
+  for (const v of ["home", "chat", "settings"]) $("view-" + v).hidden = v !== view;
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
+  if (view === "home") refreshHome();
+  if (view === "settings") refreshSettings();
+  if (view === "chat" && !chat.children.length) showEmptyChat();
+  fitWindow();
 }
 
 function setBusy(delta) {
   state.busy = Math.max(0, state.busy + delta);
-  const animated = (state.busy > 0 || state.listening) && !REDUCED_MOTION;
-  const src = animated ? "/ui/mingo.webp" : "/ui/mingo.png";
+  const active = state.busy > 0 || state.listening;
+  const src = active && !REDUCED_MOTION ? "/ui/mingo.webp" : "/ui/mingo.png";
   if (!$("mascot").src.endsWith(src)) $("mascot").src = src;
+  $("badge").classList.toggle("busy", active);
 }
 
 function hideBar() {
@@ -82,11 +92,10 @@ function hideBar() {
 }
 
 function scrollToEnd() {
-  const panel = $("panel");
-  panel.scrollTop = panel.scrollHeight;
+  $("scroll").scrollTop = $("scroll").scrollHeight;
 }
 
-// ---- rendering --------------------------------------------------------------
+// ---- rendering blocks ------------------------------------------------------------
 
 function button(b) {
   return el("button", {
@@ -159,7 +168,7 @@ const MODES = [
 ];
 
 function editorBlock(preferred) {
-  const area = el("textarea", { placeholder: "Incolla qui il tuo testo (una mail, un documento, un messaggio)…", "aria-label": "Testo da sistemare", oninput: fitWindow });
+  const area = el("textarea", { placeholder: "Incolla qui il tuo testo…", "aria-label": "Testo da sistemare", oninput: fitWindow });
   const row = el("div", { class: "buttons" }, MODES.map(([mode, label]) =>
     el("button", {
       class: "btn " + (mode === preferred ? "primary" : "ghost"), type: "button", text: label,
@@ -176,7 +185,7 @@ function editorBlock(preferred) {
 function compareBlock(b) {
   const box = el("div", { class: "compare" });
   if (b.diff_html) {
-    box.append(el("p", { class: "block-title", text: "Modifiche: in rosso cosa ho tolto, in verde cosa ho aggiunto" }));
+    box.append(el("p", { class: "block-title", text: "Modifiche" }));
     const diff = el("div", { class: "diff" });
     diff.innerHTML = b.diff_html;
     box.append(diff);
@@ -194,7 +203,42 @@ function compareBlock(b) {
   return box;
 }
 
-function renderReply(data, target) {
+// ---- chat ------------------------------------------------------------------------
+
+function showEmptyChat() {
+  chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" },
+    el("p", { class: "hello", text: "Ciao! Scrivimi o premi 🎤 e parla." }),
+    el("div", { class: "chips" }, ["Il PC è lento", "Trovami la bolletta", "Libera spazio", "È sicuro questo sito?"].map((t) =>
+      el("button", { class: "chip", type: "button", text: t, onclick: () => (t.endsWith("?") ? prefill("È sicuro ") : send(t)) })))));
+}
+
+function clearEmpty() {
+  const empty = chat.querySelector("[data-empty]");
+  if (empty) empty.remove();
+}
+
+function prefill(text) {
+  input.value = text;
+  input.focus();
+}
+
+function addUser(text) {
+  clearEmpty();
+  chat.append(el("div", { class: "msg user", text }));
+}
+
+function addTyping() {
+  clearEmpty();
+  const node = el("div", { class: "msg bot" }, el("span", { class: "typing", "aria-label": "Mingo sta pensando" }, el("i"), el("i"), el("i")));
+  chat.append(node);
+  scrollToEnd();
+  fitWindow();
+  return node;
+}
+
+function renderReply(data, target, speak = true) {
+  if (state.view !== "chat") setView("chat");
+  clearEmpty();
   const node = target || el("div");
   node.className = "msg bot " + (data.kind && data.kind !== "info" ? data.kind : "");
   node.replaceChildren(richText(data.text));
@@ -202,48 +246,28 @@ function renderReply(data, target) {
     const rendered = renderBlock(block);
     if (rendered) node.append(rendered);
   }
-  if (!target) messages.append(node);
-  showConversation();
+  if (!target) chat.append(node);
   fitWindow();
   setTimeout(() => showStartOf(node), 60);
+  if (speak && state.speak && data.text) api("/api/speak", { text: data.text }).catch(() => {});
   return node;
 }
 
 function showStartOf(node) {
-  const anchor = node.previousElementSibling && node.previousElementSibling.classList.contains("user") ? node.previousElementSibling : node;
-  const panel = $("panel");
-  panel.scrollTop = Math.max(0, anchor.offsetTop - panel.offsetTop - 4);
+  const prev = node.previousElementSibling;
+  const anchor = prev && prev.classList.contains("user") ? prev : node;
+  const scroll = $("scroll");
+  scroll.scrollTop = Math.max(0, anchor.offsetTop - scroll.offsetTop - 4);
 }
 
-function addUser(text) {
-  messages.append(el("div", { class: "msg user", text }));
-  showConversation();
-}
-
-function addThinking(label = "Ci penso") {
-  const node = el("div", { class: "msg bot" }, el("div", { class: "thinking", text: label }));
-  messages.append(node);
-  showConversation();
-  scrollToEnd();
-  fitWindow();
-  return node;
-}
-
-function showConversation() {
-  const talking = messages.children.length > 0;
-  home.hidden = talking;
-  $("restart").hidden = !talking;
-}
-
-function restart() {
-  messages.replaceChildren();
-  showConversation();
-  refreshHome();
+function newChat() {
+  chat.replaceChildren();
+  setView("chat");
   input.value = "";
   input.focus();
 }
 
-// ---- home: quick tasks, news, recent actions --------------------------------
+// ---- home ------------------------------------------------------------------------
 
 function timeAgo(ts) {
   const s = Date.now() / 1000 - ts;
@@ -254,17 +278,20 @@ function timeAgo(ts) {
   return new Date(ts * 1000).toLocaleDateString("it-IT");
 }
 
+function xButton(title, onclick) {
+  const b = el("button", { class: "x", type: "button", title, "aria-label": title, onclick });
+  b.innerHTML = ICON_X;
+  return b;
+}
+
 async function refreshHome() {
   let data;
   try { data = await api("/api/home"); } catch { return; }
   const tasks = el("div", { class: "tasks" }, data.tasks.map((t) =>
     el("button", {
       class: "task", type: "button",
-      onclick: () => {
-        if (t.text.endsWith(" ")) { input.value = t.text; input.focus(); }
-        else send(t.text);
-      },
-    }, el("span", { class: "task-icon", text: t.icon }), el("span", { text: t.label }))));
+      onclick: () => (t.text.endsWith(" ") ? prefill(t.text) : send(t.text)),
+    }, el("span", { text: t.icon }), el("span", { text: t.label }))));
 
   const news = data.news.length
     ? el("ul", { class: "news" }, data.news.map((n) =>
@@ -273,38 +300,76 @@ async function refreshHome() {
           el("div", { class: "news-main" },
             el("div", { text: n.text }),
             el("div", { class: "news-meta" }, el("span", { text: timeAgo(n.ts) }), (n.buttons || []).map(button))),
-          el("button", { class: "icon-btn small", type: "button", title: "Togli", "aria-label": "Togli", text: "✕",
-            onclick: async () => { await runAction("dismiss_news", { ts: n.ts }, true); refreshHome(); } }))))
-    : el("p", { class: "calm", text: "Tutto tranquillo: tengo d'occhio il PC per te. 🦩" });
+          xButton("Togli", async () => { await runAction("dismiss_news", { ts: n.ts }, true); refreshHome(); }))))
+    : el("p", { class: "calm", text: "Tutto tranquillo: tengo d'occhio il PC per te." });
 
   const actions = data.actions.length
     ? el("ul", { class: "recent" }, data.actions.map((a) =>
         el("li", {}, el("span", { text: a.summary }),
           el("span", { class: "recent-meta" }, el("span", { text: timeAgo(a.ts) }),
-            a.undoable ? el("button", { class: "btn small ghost", type: "button", text: "Annulla",
+            a.undoable ? el("button", { class: "btn small", type: "button", text: "Annulla",
               onclick: async () => { if (await confirmBox("Rimetto tutto com'era prima?")) runAction("undo", { id: a.id }); } }) : null))))
     : null;
 
-  home.replaceChildren(...[
+  $("view-home").replaceChildren(...[
+    el("p", { class: "hello", text: "Cosa facciamo?" }),
     tasks,
-    el("h2", { text: "Novità" }), news,
-    actions ? el("h2", { text: "Ultime cose che ho fatto" }) : null, actions,
+    el("p", { class: "section", text: "Novità" }), news,
+    actions ? el("p", { class: "section", text: "Ultime cose fatte" }) : null, actions,
   ].filter(Boolean));
   fitWindow();
 }
 
-// ---- actions, chat, voice -----------------------------------------------------
+// ---- settings ------------------------------------------------------------------
+
+async function refreshSettings() {
+  let data;
+  try { data = await api("/api/settings"); } catch { return; }
+  applySettings(data);
+}
+
+function applySettings(data) {
+  const speak = data.items.find((i) => i.key === "speak_replies");
+  state.speak = !!(speak && speak.value);
+  $("speak").setAttribute("aria-pressed", String(state.speak));
+  if (speak && speak.disabled) $("speak").hidden = true;
+  const list = el("ul", { class: "settings" }, data.items.map((it) => {
+    const sw = el("button", {
+      class: "switch", type: "button", role: "switch", "aria-checked": String(it.value), "aria-label": it.label,
+      disabled: it.disabled ? "" : null,
+      onclick: async () => { sw.disabled = true; applySettings(await api("/api/settings", { key: it.key, value: !it.value })); },
+    });
+    return el("li", {}, el("span", { text: it.label }), sw);
+  }));
+  $("view-settings").replaceChildren(
+    el("p", { class: "hello", text: "Impostazioni" }),
+    list,
+    el("div", { class: "settings-actions" },
+      el("button", { class: "btn", type: "button", text: "🧠 Apri la memoria", onclick: () => runAction("open_vault", {}, true) }),
+      el("button", { class: "btn danger", type: "button", text: "Esci da Mingo",
+        onclick: async () => { if (await confirmBox("Chiudo Mingo? Smetterò di lavorare per te finché non mi riapri.")) api("/api/quit", {}).catch(() => {}); } })),
+    el("div", { class: "engines", id: "engines" }),
+  );
+  refreshStatus();
+  fitWindow();
+}
+
+async function toggleSpeak() {
+  try { applySettings(await api("/api/settings", { key: "speak_replies", value: !state.speak })); } catch { /* ignore */ }
+  if (state.view !== "settings") $("view-settings").replaceChildren();
+}
+
+// ---- actions, chat, voice ----------------------------------------------------------
 
 function confirmBox(text) {
   return new Promise((resolve) => {
     state.modal = true;
-    const modal = $("modal");
     $("modal-text").textContent = text;
-    modal.hidden = false;
+    $("modal").hidden = false;
     api("/api/bar", { op: "resize", height: 260 }).catch(() => {});
     $("modal-yes").focus();
     const done = (v) => {
-      modal.hidden = true;
+      $("modal").hidden = true;
       state.modal = false;
       $("modal-yes").onclick = $("modal-no").onclick = null;
       fitWindow();
@@ -317,17 +382,17 @@ function confirmBox(text) {
 
 async function runAction(action, args, quiet = false) {
   if (action === "chat") return send(args.text);
-  const holder = quiet ? null : addThinking();
+  const holder = quiet ? null : addTyping();
+  if (!quiet) setView("chat");
   setBusy(+1);
   try {
     const data = await api("/api/action", { action, args });
     if (data.silent) { if (holder) holder.remove(); }
     else renderReply(data, holder || undefined);
   } catch (e) {
-    if (holder) renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder);
+    if (holder) renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder, false);
   } finally {
     setBusy(-1);
-    showConversation();
     fitWindow();
   }
 }
@@ -336,13 +401,14 @@ async function send(text) {
   text = (text || "").trim();
   if (!text) return;
   input.value = "";
+  setView("chat");
   addUser(text);
-  const holder = addThinking();
+  const holder = addTyping();
   setBusy(+1);
   try {
     renderReply(await api("/api/chat", { text }), holder);
   } catch (e) {
-    renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder);
+    renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder, false);
   } finally {
     setBusy(-1);
   }
@@ -358,13 +424,10 @@ async function startListening() {
   fitWindow();
   try {
     const res = await api("/api/voice", { op: "listen" });
-    if (res.text) {
-      send(res.text);
-    } else if (res.error) {
-      renderReply({ text: res.error, kind: res.downloading ? "info" : "warn" });
-    }
+    if (res.text) send(res.text);
+    else if (res.error) renderReply({ text: res.error, kind: res.downloading ? "info" : "warn" });
   } catch (e) {
-    renderReply({ text: "La voce non funziona in questo momento.", kind: "error" });
+    renderReply({ text: "La voce non funziona in questo momento.", kind: "error" }, undefined, false);
   } finally {
     state.listening = false;
     $("listening").hidden = true;
@@ -380,13 +443,12 @@ function stopListening() {
   api("/api/voice", { op: "stop" }).catch(() => {});
 }
 
-// ---- status & background events -------------------------------------------
+// ---- status & background events -------------------------------------------------------
 
 function engineLabel(s, name, size) {
   if (s.state === "download") {
     const d = s.download;
-    const pct = d.total ? Math.floor((d.done / d.total) * 100) : 0;
-    return `${name}: scarico ${pct}%`;
+    return `${name}: scarico ${d.total ? Math.floor((d.done / d.total) * 100) : 0}%`;
   }
   if (s.state === "missing") return `${name}: da scaricare (${size})`;
   if (s.state === "no_engine") return `${name}: non disponibile`;
@@ -399,11 +461,23 @@ async function refreshStatus() {
   let delay = 10000;
   try {
     const s = await api("/api/status");
-    const parts = [engineLabel(s.llm, "IA", "~1 GB"), engineLabel(s.voice, "Voce", "~190 MB")];
-    if (s.indexing) parts.push("imparo dove sono i tuoi file…");
-    $("status").textContent = "🔒 Tutto sul tuo PC · " + parts.join(" · ");
-    $("status").title = $("status").textContent;
-    if (s.llm.state === "download" || s.voice.state === "download") delay = 2000;
+    const llmReady = s.llm.state === "ready" || s.llm.state === "running";
+    const downloading = s.llm.state === "download" || s.voice.state === "download";
+    $("dot").className = "dot " + (llmReady ? "ok" : "warn");
+    $("badge").classList.toggle("ok", llmReady && !downloading);
+    $("badge").classList.toggle("warn", !llmReady || downloading);
+    let text = "Tutto resta sul tuo PC";
+    if (s.llm.state === "download") {
+      const d = s.llm.download;
+      text = `Scarico il cervello IA… ${d.total ? Math.floor((d.done / d.total) * 100) : 0}%`;
+    } else if (s.indexing) {
+      text = "Sto imparando dove sono i tuoi file…";
+    }
+    $("status").textContent = text;
+    $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~190 MB");
+    const engines = $("engines");
+    if (engines) engines.replaceChildren(el("span", { text: engineLabel(s.llm, "Cervello IA", "~1 GB") }), el("span", { text: engineLabel(s.voice, "Voce", "~190 MB") }), el("span", { text: `Mingo ${s.version} · Ctrl+Alt+M per chiamarmi` }));
+    if (downloading) delay = 2000;
   } catch (e) { delay = 4000; }
   statusTimer = setTimeout(refreshStatus, delay);
 }
@@ -413,33 +487,36 @@ async function pollEvents() {
     for (const ev of await api("/api/events?after=" + state.lastEvent)) {
       state.lastEvent = Math.max(state.lastEvent, ev.id);
       if (ev.type === "download_alert") {
-        renderReply({ text: "🛡️ Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });
+        renderReply({ text: "Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });
       }
     }
   } catch (e) { /* ignore */ }
   setTimeout(pollEvents, 3000);
 }
 
-// ---- wiring -------------------------------------------------------------------
+// ---- wiring --------------------------------------------------------------------------
 
 window.mingo = {
   onShow(opts = {}) {
     input.focus();
-    refreshHome();
     refreshStatus();
     if (opts.command) {
-      if (opts.command.endsWith(" ")) { input.value = opts.command; input.focus(); }
+      if (opts.command.endsWith(" ")) prefill(opts.command);
       else send(opts.command);
+    } else {
+      setView(chat.querySelector(".msg") ? "chat" : "home");
     }
     if (opts.listen) startListening();
   },
 };
 
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
+$("new-chat").addEventListener("click", newChat);
+$("speak").addEventListener("click", toggleSpeak);
+$("close").addEventListener("click", hideBar);
 $("composer").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
 $("mic").addEventListener("click", () => (state.listening ? stopListening() : startListening()));
 $("stop").addEventListener("click", stopListening);
-$("close").addEventListener("click", hideBar);
-$("restart").addEventListener("click", restart);
 
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
@@ -453,11 +530,11 @@ window.addEventListener("blur", () => {
     if (!document.hasFocus() && !state.modal && !state.listening) api("/api/bar", { op: "blur" }).catch(() => {});
   }, 150);
 });
-
 window.addEventListener("resize", fitWindow);
 
-(function init() {
-  refreshHome();
+(async function init() {
+  try { applySettings(await api("/api/settings")); $("view-settings").replaceChildren(); } catch { /* ignore */ }
+  setView("home");
   refreshStatus();
   pollEvents();
   input.focus();
