@@ -16,26 +16,24 @@ def _old(path: Path, content: bytes = b"x" * 2048) -> Path:
     return path
 
 
-def test_organize_and_undo():
+def test_apply_plan_and_undo_across_folders():
     downloads = user_folders()["Download"]
-    _old(downloads / "fattura.pdf")
+    docs = user_folders()["Documenti"]
+    _old(downloads / "bolletta.pdf")
     _old(downloads / "foto.jpg")
-    _old(downloads / "setup.exe")
-    (downloads / "in_corso.crdownload").write_bytes(b"x")
-
-    plan = files.plan_organize(downloads)
-    assert {p["category"] for p in plan} == {"Documenti", "Immagini", "Programmi di installazione"}
-
+    items = [
+        {"path": str(downloads / "bolletta.pdf"), "dest": str(docs / "Bollette")},
+        {"path": str(downloads / "foto.jpg"), "dest": str(user_folders()["Immagini"] / "2026")},
+    ]
     log = ActionLog()
-    action_id, moved = files.apply_organize(log, downloads, plan)
-    assert moved == 3
-    assert (downloads / "Documenti" / "fattura.pdf").exists()
-    assert (downloads / "in_corso.crdownload").exists()
+    action_id, moved = files.apply_plan(log, downloads, items, "test")
+    assert moved == 2
+    assert (docs / "Bollette" / "bolletta.pdf").exists()
 
     restored, problems = log.undo(action_id)
-    assert restored == 3 and not problems
-    assert (downloads / "fattura.pdf").exists()
-    assert not (downloads / "Documenti").exists()
+    assert restored == 2 and not problems
+    assert (downloads / "bolletta.pdf").exists() and (downloads / "foto.jpg").exists()
+    assert not (docs / "Bollette").exists()
 
 
 def test_duplicates_keep_original_and_quarantine_copies():

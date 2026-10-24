@@ -7,7 +7,7 @@ from pathlib import Path
 import psutil
 
 from mingo.config import data_dir, user_folders
-from mingo.tools import files, system
+from mingo.tools import files, organize, system
 
 log = logging.getLogger(__name__)
 
@@ -141,16 +141,20 @@ class Background:
         if not folder.exists():
             return
         days = self.assistant.settings.tidy_after_days
-        plan = files.plan_organize(folder, min_age_seconds=days * DAY)
-        if not plan:
+        plan = organize.plan_by_topic(folder, memory=self.assistant.memory, llm=self.assistant._llm_if_ready(),
+                                      min_age_seconds=days * DAY, ai_budget=10, time_budget=60)
+        roots = self.assistant.roots()
+        items = [i for i in plan["items"] if files.is_allowed(Path(i["dest"]), roots)]
+        if not items:
             return
-        summary = f"Ho messo in ordine {len(plan)} file vecchi in Download"
-        action_id, moved = files.apply_organize(self.assistant.log, folder, plan, summary=summary)
+        summary = f"Ho messo in ordine {len(items)} file vecchi di Download"
+        action_id, moved = files.apply_plan(self.assistant.log, folder, items, summary)
         if not moved:
             return
         self.assistant.reindex_moves(action_id)
+        topics = ", ".join(r["label"] for r in organize.summarize({"items": items})[:4])
         self.assistant.news.add(
-            "🧹", f"{summary} (più vecchi di {days} giorni), divisi in sottocartelle.",
+            "🧹", f"{summary} (più vecchi di {days} giorni), per argomento: {topics}.",
             [{"label": "Annulla", "action": "undo", "args": {"id": action_id}, "style": "ghost"},
              {"label": "Apri Download", "action": "open_location", "args": {"path": str(folder)}, "style": "ghost"}],
         )

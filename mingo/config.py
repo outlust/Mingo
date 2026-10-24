@@ -49,17 +49,53 @@ def data_dir() -> Path:
     return base
 
 
+KNOWN_FOLDERS = {
+    "Desktop": ("Desktop", "{B4BFCC3A-DB2C-424C-B029-7FE99A87C641}"),
+    "Documenti": ("Documents", "{FDD39AD0-238F-46AF-ADB4-6C85480369C7}"),
+    "Download": ("Downloads", "{374DE290-123F-4565-9164-39C4925E467B}"),
+    "Immagini": ("Pictures", "{33E28130-4E1E-4676-835A-98395C3BC3BB}"),
+    "Musica": ("Music", "{4BD8D571-6D19-48D3-BE97-422220080E43}"),
+    "Video": ("Videos", "{18989B1D-99B5-455B-841C-AB7C74E4DDFC}"),
+}
+_known_cache: dict[str, Path] = {}
+
+
+def _windows_known_folder(guid: str) -> Path | None:
+    """Real location of a user folder: OneDrive backup often moves Documents/Pictures to OneDrive\\..."""
+    import ctypes
+    from ctypes import wintypes
+
+    class GUID(ctypes.Structure):
+        _fields_ = [("Data1", wintypes.DWORD), ("Data2", wintypes.WORD), ("Data3", wintypes.WORD), ("Data4", ctypes.c_ubyte * 8)]
+
+    g = GUID()
+    ctypes.WinDLL("ole32").CLSIDFromString(ctypes.c_wchar_p(guid), ctypes.byref(g))
+    out = ctypes.c_wchar_p()
+    shell32 = ctypes.WinDLL("shell32")
+    if shell32.SHGetKnownFolderPath(ctypes.byref(g), 0, None, ctypes.byref(out)) != 0:
+        return None
+    try:
+        return Path(out.value)
+    finally:
+        ctypes.WinDLL("ole32").CoTaskMemFree(out)
+
+
 def user_folders() -> dict[str, Path]:
     home = _home()
-    names = {
-        "Desktop": "Desktop",
-        "Documenti": "Documents",
-        "Download": "Downloads",
-        "Immagini": "Pictures",
-        "Musica": "Music",
-        "Video": "Videos",
-    }
-    return {label: home / folder for label, folder in names.items()}
+    folders = {}
+    for label, (name, guid) in KNOWN_FOLDERS.items():
+        path = None
+        if IS_WINDOWS and "MINGO_HOME_OVERRIDE" not in os.environ:
+            if label not in _known_cache:
+                try:
+                    found = _windows_known_folder(guid)
+                except OSError:
+                    found = None
+                if found:
+                    _known_cache[label] = found
+            path = _known_cache.get(label)
+        folders[label] = path or home / name
+    return folders
 
 
 def vault_dir() -> Path:

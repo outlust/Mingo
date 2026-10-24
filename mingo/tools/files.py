@@ -25,7 +25,6 @@ CATEGORIES = {
     "Programmi di installazione": {".exe", ".msi", ".msix", ".appx"},
     "Immagini disco": {".iso", ".img", ".vhd"},
 }
-EXT_TO_CATEGORY = {ext: cat for cat, exts in CATEGORIES.items() for ext in exts}
 
 IN_PROGRESS_EXT = {".crdownload", ".part", ".partial", ".tmp", ".download", ".opdownload"}
 SKIP_DIRS = {
@@ -373,44 +372,20 @@ def empty_old_quarantine(days: int = 30) -> int:
     return removed
 
 
-def plan_organize(folder: Path, min_age_seconds: float = 120) -> list[dict]:
-    plan = []
-    recent = time.time() - min_age_seconds
-    try:
-        entries = list(os.scandir(folder))
-    except OSError:
-        return plan
-    for entry in entries:
-        if not entry.is_file(follow_symlinks=False) or entry.name.startswith((".", "~$")):
-            continue
-        p = Path(entry.path)
-        ext = p.suffix.lower()
-        if ext in IN_PROGRESS_EXT or ext in {".ini", ".lnk", ".url"}:
-            continue
-        try:
-            if entry.stat().st_mtime > recent:
-                continue
-        except OSError:
-            continue
-        category = EXT_TO_CATEGORY.get(ext, "Altro")
-        plan.append({"path": str(p), "name": p.name, "category": category})
-    return plan
-
-
-def apply_organize(log: ActionLog, folder: Path, plan: list[dict], summary: str | None = None) -> tuple[int | None, int]:
-    batch = log.begin("organize", f"Ho messo in ordine {folder.name}")
+def apply_plan(log: ActionLog, folder: Path, items: list[dict], summary: str) -> tuple[int | None, int]:
+    """Moves each planned file to its own destination; one undoable action for the whole batch."""
+    batch = log.begin("organize", summary)
     moved = 0
-    for item in plan:
+    for item in items:
         src = Path(item["path"])
         if not src.exists() or src.parent != folder:
             continue
         try:
-            batch.move(src, folder / item["category"])
+            batch.move(src, Path(item["dest"]))
             moved += 1
         except OSError:
             continue
-    action_id = batch.commit(summary or f"Ho messo in ordine «{folder.name}»: {moved} file in sottocartelle")
-    return action_id, moved
+    return batch.commit(summary), moved
 
 
 def folder_report(roots: list[Path], top: int = 10, time_budget: float = 20.0) -> dict:

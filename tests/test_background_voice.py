@@ -19,7 +19,7 @@ def _aged(path: Path, days: float) -> Path:
 
 def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
     downloads = user_folders()["Download"]
-    _aged(downloads / "vecchia_fattura.pdf", 20)
+    _aged(downloads / "vecchia_bolletta.pdf", 20)
     _aged(downloads / "vecchia_foto.jpg", 20)
     _aged(downloads / "appena_scaricato.pdf", 1)
     notes = []
@@ -28,15 +28,16 @@ def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
 
     bg.run("tidy_downloads")
 
-    assert (downloads / "Documenti" / "vecchia_fattura.pdf").exists()
-    assert (downloads / "Immagini" / "vecchia_foto.jpg").exists()
+    assert (user_folders()["Documenti"] / "Bollette" / "vecchia_bolletta.pdf").exists()
+    year = time.localtime(time.time() - 20 * 86400).tm_year
+    assert (user_folders()["Immagini"] / str(year) / "vecchia_foto.jpg").exists()
     assert (downloads / "appena_scaricato.pdf").exists()
     assert notes and "2 file" in notes[0][1]
     news = assistant.news.recent()
     assert news[0]["icon"] == "🧹"
     undo = next(b for b in news[0]["buttons"] if b["action"] == "undo")
     assistant.act("undo", undo["args"])
-    assert (downloads / "vecchia_fattura.pdf").exists()
+    assert (downloads / "vecchia_bolletta.pdf").exists()
     assert assistant.news.recent() == []
 
 
