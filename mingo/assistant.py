@@ -13,7 +13,16 @@ from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
 from mingo.tools import browser, files, security, system, writing
+from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
+from mingo import winsys
+
+SETTING_LABELS = [
+    ("download_guard", "Sorveglia i file che scarichi"),
+    ("tidy_downloads", "Metti in ordine Download ogni giorno"),
+    ("duplicate_scan", "Cerca file doppi ogni settimana"),
+    ("health_watch", "Avvisami se il PC è in difficoltà"),
+]
 
 QUICK_TASKS = [
     ("🔎", "Trova un file", "trova "),
@@ -79,6 +88,7 @@ class Assistant:
         self.llm = LocalLLM(self.settings)
         self.whisper = Whisper(self.settings.voice_model)
         self.recorder = Recorder()
+        self.speaker = Speaker()
         self.events = EventBus()
         self.news = News()
         self.index = files.FileIndex(self.roots)
@@ -111,6 +121,34 @@ class Assistant:
         self.news.add("🛡️", f"Hai scaricato «{result['name']}»: " + result["reasons"][0], verdict.get("buttons"))
         title = "File pericoloso!" if result["level"] == "pericolo" else "Attenzione a un download"
         self.notify(title, f"{result['name']}: {result['reasons'][0]}")
+
+    # ---- settings ------------------------------------------------------------------
+
+    def settings_view(self) -> dict:
+        s = self.settings
+        items = [{"key": k, "label": label, "value": s.job(k)} for k, label in SETTING_LABELS]
+        if winsys.exe_command():
+            items.append({"key": "autostart", "label": "Avvia Mingo quando accendi il PC", "value": winsys.autostart_enabled()})
+        items.append({"key": "speak_replies", "label": "Leggi le risposte ad alta voce", "value": s.speak_replies,
+                      "disabled": not self.speaker.available})
+        return {"items": items, "memory": str(self.memory.root)}
+
+    def set_setting(self, key: str, value: bool) -> dict:
+        s = self.settings
+        if key in s.jobs or key in dict(SETTING_LABELS):
+            s.jobs[key] = bool(value)
+            if key == "download_guard":
+                self.set_download_guard(bool(value))
+        elif key == "autostart":
+            winsys.set_autostart(bool(value))
+        elif key == "speak_replies":
+            s.speak_replies = bool(value)
+            if not value:
+                self.speaker.stop()
+        else:
+            raise ValueError("Impostazione sconosciuta.")
+        s.save()
+        return self.settings_view()
 
     # ---- quick bar home & voice ------------------------------------------------
 

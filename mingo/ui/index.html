@@ -8,47 +8,79 @@
   <link rel="stylesheet" href="/ui/style.css">
 </head>
 <body>
-  <div class="bar" id="bar">
-    <header class="bar-top">
-      <div class="mascot pywebview-drag-region" title="Trascinami per spostare la barra">
-        <img id="mascot" src="/ui/mingo.png" alt="Mingo">
-      </div>
-      <form class="ask" id="composer" autocomplete="off">
-        <input id="input" type="text" placeholder="Chiedimi qualcosa… es. «trovami la bolletta della luce»" aria-label="Scrivi a Mingo">
-        <button type="button" class="mic" id="mic" aria-label="Parla con Mingo" title="Parla con Mingo">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12z"/></svg>
+  <div class="frame" id="frame">
+    <nav class="topbar">
+      <div class="tabs pywebview-drag-region">
+        <button class="ico tab" data-view="home" type="button" title="Inizio" aria-label="Inizio">
+          <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
         </button>
-      </form>
-      <button class="icon-btn" id="close" type="button" aria-label="Nascondi Mingo" title="Nascondi (Esc)">✕</button>
-    </header>
-
-    <div class="listening" id="listening" hidden>
-      <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
-      <span id="listening-text">Ti ascolto… parla pure</span>
-      <button type="button" class="btn small" id="stop">Ho finito</button>
-    </div>
-
-    <main class="panel" id="panel">
-      <div id="panel-inner">
-        <section id="home" class="home"></section>
-        <section id="messages" class="messages" aria-live="polite"></section>
+        <button class="ico tab" data-view="chat" type="button" title="Chat" aria-label="Chat">
+          <svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
+        </button>
+        <button class="ico" id="new-chat" type="button" title="Nuova chat" aria-label="Nuova chat">
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
       </div>
-    </main>
+      <div class="drag pywebview-drag-region"></div>
+      <div class="tools">
+        <button class="ico tab" data-view="settings" type="button" title="Impostazioni" aria-label="Impostazioni">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
+        </button>
+        <button class="ico" id="speak" type="button" title="Leggi le risposte ad alta voce" aria-label="Leggi le risposte ad alta voce" aria-pressed="false">
+          <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave1" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="wave2" d="M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg>
+        </button>
+        <button class="ico" id="close" type="button" title="Nascondi (Esc)" aria-label="Nascondi">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+    </nav>
 
-    <footer class="bar-foot">
-      <span id="status">Avvio…</span>
-      <span class="foot-right">
-        <button type="button" class="link" id="restart" hidden>↺ Ricomincia</button>
-        <span class="hint">Esc per chiudere · Ctrl+Alt+M per chiamarmi</span>
-      </span>
-    </footer>
+    <section class="card">
+      <div class="avatar-col">
+        <div class="avatar" title="Mingo">
+          <img id="mascot" src="/ui/mingo.png" alt="Mingo">
+          <span class="badge" id="badge"></span>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="chip-row">
+          <span class="model-chip"><i class="dot" id="dot"></i>Mingo</span>
+          <span class="status" id="status"></span>
+        </div>
+
+        <div class="scroll" id="scroll">
+          <div id="scroll-inner">
+            <div class="view" id="view-home"></div>
+            <div class="view messages" id="view-chat" aria-live="polite"></div>
+            <div class="view" id="view-settings"></div>
+          </div>
+        </div>
+
+        <div class="listening" id="listening" hidden>
+          <span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="listening-text">Ti ascolto…</span>
+          <button type="button" class="pill-btn" id="stop">Ho finito</button>
+        </div>
+
+        <form class="composer" id="composer" autocomplete="off">
+          <input id="input" type="text" placeholder="Chiedimi qualcosa…" aria-label="Scrivi a Mingo">
+          <button type="button" class="round mic" id="mic" title="Parla con Mingo" aria-label="Parla con Mingo">
+            <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+          </button>
+          <button type="submit" class="round send" id="send" title="Invia" aria-label="Invia">
+            <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </form>
+      </div>
+    </section>
   </div>
 
   <div class="modal" id="modal" hidden>
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-text">
       <p id="modal-text"></p>
       <div class="modal-actions">
-        <button class="btn ghost" id="modal-no" type="button">No, lascia stare</button>
+        <button class="btn ghost" id="modal-no" type="button">No</button>
         <button class="btn danger" id="modal-yes" type="button">Sì, procedi</button>
       </div>
     </div>

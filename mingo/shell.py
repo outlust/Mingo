@@ -7,9 +7,9 @@ import time
 
 log = logging.getLogger(__name__)
 
-WIDTH = 700
-MIN_HEIGHT = 76
-MAX_HEIGHT = 640
+WIDTH = 640
+MIN_HEIGHT = 150
+MAX_HEIGHT = 620
 TOP_MARGIN = 56
 
 
@@ -24,10 +24,11 @@ class Bar:
         self.quitting = False
         self.height = 420
         self.shown_at = 0.0
+        self._styled = False
         self._jobs: queue.Queue = queue.Queue()
         self.window = webview.create_window(
             "Mingo", url, width=WIDTH, height=self.height, frameless=True, easy_drag=False,
-            on_top=True, hidden=True, resizable=False, text_select=True, background_color="#FBF8F3",
+            on_top=True, hidden=True, resizable=False, text_select=True, background_color="#16171B",
         )
         self.window.events.closing += self._on_closing
         threading.Thread(target=self._worker, name="bar-worker", daemon=True).start()
@@ -62,10 +63,22 @@ class Bar:
         except Exception:
             log.exception("cannot place the bar")
 
+    def _style(self) -> None:
+        if self._styled:
+            return
+        self._styled = True
+        try:
+            from mingo import winsys
+
+            winsys.style_window(int(self.window.native.Handle.ToInt64()))
+        except Exception:
+            log.exception("cannot style the bar window")
+
     def _show(self, command: str | None, listen: bool) -> None:
         if not self.visible:
             self._place()
             self.window.show()
+            self._style()
             self.visible = True
             self.shown_at = time.time()
         payload = json.dumps({"command": command, "listen": listen})

@@ -23,6 +23,7 @@ class MingoServer:
     def __init__(self, assistant: Assistant, port: int = 0):
         self.assistant = assistant
         self.shell = None
+        self.on_quit = None
         self.token = secrets.token_urlsafe(24)
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), self._handler_class())
         self.httpd.daemon_threads = True
@@ -111,6 +112,8 @@ class MingoServer:
                                        "indexing": a.index.building, "listening": a.recorder.active})
                 if parts.path == "/api/home":
                     return self._json(a.home())
+                if parts.path == "/api/settings":
+                    return self._json(a.settings_view())
                 if parts.path == "/api/timeline":
                     return self._json(a.log.recent())
                 if parts.path == "/api/events":
@@ -137,6 +140,18 @@ class MingoServer:
                     if not isinstance(args, dict):
                         return self._json({"error": "bad args"}, 400)
                     return self._json(a.act(str(data.get("action", "")), args))
+                if path == "/api/settings":
+                    try:
+                        return self._json(a.set_setting(str(data.get("key", "")), bool(data.get("value"))))
+                    except ValueError as exc:
+                        return self._json({"error": str(exc)}, 400)
+                if path == "/api/speak":
+                    spoken = a.settings.speak_replies and a.speaker.say(str(data.get("text", ""))[:2000])
+                    return self._json({"ok": bool(spoken)})
+                if path == "/api/quit":
+                    if server.on_quit:
+                        threading.Thread(target=server.on_quit, daemon=True).start()
+                    return self._json({"ok": bool(server.on_quit)})
                 if path == "/api/voice":
                     if data.get("op") == "stop":
                         a.recorder.stop()
