@@ -52,3 +52,40 @@ Filename: "{cmd}"; Parameters: "/C taskkill /IM Mingo.exe /F"; Flags: runhidden;
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\Mingo\models"
+
+[Code]
+const
+  WebView2Key = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
+function HasWebView2(Root: Integer): Boolean;
+var
+  Version: String;
+begin
+  Result := RegQueryStringValue(Root, WebView2Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+function WebView2Installed: Boolean;
+begin
+  Result := HasWebView2(HKCU) or HasWebView2(HKLM32) or HasWebView2(HKLM64);
+end;
+
+function OnDownloadProgress(const Url, FileName: String; const Progress, ProgressMax: Int64): Boolean;
+begin
+  Result := True;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+begin
+  if (CurStep = ssPostInstall) and not WebView2Installed then
+  begin
+    WizardForm.StatusLabel.Caption := 'Installo un componente di Windows necessario (WebView2)...';
+    try
+      DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'MicrosoftEdgeWebview2Setup.exe', '', @OnDownloadProgress);
+      Exec(ExpandConstant('{tmp}\MicrosoftEdgeWebview2Setup.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    except
+      Log('WebView2 download failed: ' + GetExceptionMessage);
+    end;
+  end;
+end;

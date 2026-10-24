@@ -40,7 +40,7 @@ def heavy_processes(limit: int = 8) -> list[dict]:
         own_tree = {me} | {c.pid for c in psutil.Process(me).children(recursive=True)}
     except psutil.Error:
         own_tree = {me}
-    procs = list(psutil.process_iter(["pid", "name", "memory_info", "username"]))
+    procs = list(psutil.process_iter(["pid", "name", "memory_info"]))
     for p in procs:
         try:
             p.cpu_percent(None)
@@ -120,7 +120,8 @@ def startup_programs() -> list[str]:
     return sorted(set(names))
 
 
-def temp_size() -> int:
+def temp_size(time_budget: float = 3.0) -> int:
+    deadline = time.time() + time_budget
     total = 0
     tmp = Path(os.environ.get("TEMP", "/tmp"))
     for root, _, files in os.walk(tmp):
@@ -129,16 +130,18 @@ def temp_size() -> int:
                 total += os.path.getsize(os.path.join(root, f))
             except OSError:
                 continue
+        if time.time() > deadline:
+            break
     return total
 
 
-def performance_report() -> dict:
+def performance_report(include_temp: bool = True) -> dict:
     mem = psutil.virtual_memory()
     system_drive = os.environ.get("SystemDrive", "C:") + "\\" if IS_WINDOWS else "/"
     disk = shutil.disk_usage(system_drive)
     uptime_days = (time.time() - psutil.boot_time()) / 86400
     startup = startup_programs()
-    tmp = temp_size()
+    tmp = temp_size() if include_temp else 0
     tips = []
     if mem.percent > 85:
         tips.append(("alta", f"La memoria (RAM) è quasi piena ({mem.percent:.0f}%). Chiudere i programmi più pesanti qui sotto aiuta subito."))

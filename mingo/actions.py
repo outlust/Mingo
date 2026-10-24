@@ -70,6 +70,13 @@ class ActionLog:
             for r in rows
         ]
 
+    def moves(self, action_id: int | None) -> list[tuple[str, str]]:
+        if not action_id:
+            return []
+        with self._lock:
+            row = self._db.execute("SELECT ops FROM actions WHERE id = ?", (action_id,)).fetchone()
+        return [(op["src"], op["dst"]) for op in json.loads(row[0]) if op["op"] == "move"] if row else []
+
     def paths_restored_by(self, action_id: int) -> list[Path]:
         with self._lock:
             row = self._db.execute("SELECT ops FROM actions WHERE id = ?", (action_id,)).fetchone()

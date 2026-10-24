@@ -56,6 +56,7 @@ def main() -> None:
         filename=data_dir() / "mingo.log", level=logging.INFO,
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
+    _install_crash_logging()
     args = set(sys.argv[1:])
     headless = "--server-only" in args
     background_start = "--background" in args
@@ -96,12 +97,35 @@ def _run_headless(server: MingoServer) -> None:
         pass
 
 
+def _ensure_webview2() -> bool:
+    if winsys.webview2_installed():
+        return True
+    winsys.message_box("Sto preparando un componente di Windows che mi serve (WebView2).\nCi vuole circa un minuto, poi ti avviso.")
+    if winsys.install_webview2():
+        return True
+    winsys.message_box(
+        "Non sono riuscito a installare WebView2, un componente di Microsoft che mi serve per mostrarmi.\n"
+        "Controlla la connessione a internet e riapri Mingo.", wait=True)
+    return False
+
+
+def _install_crash_logging() -> None:
+    def thread_hook(args):
+        log.error("uncaught error in thread %s", args.thread.name if args.thread else "?",
+                  exc_info=(args.exc_type, args.exc_value, args.exc_traceback))
+
+    threading.excepthook = thread_hook
+    sys.excepthook = lambda t, v, tb: log.critical("uncaught error", exc_info=(t, v, tb))
+
+
 def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool) -> None:
     try:
         import webview
     except ImportError:
         webbrowser.open(server.url)
         _run_headless(server)
+        return
+    if not _ensure_webview2():
         return
 
     from mingo.shell import Bar
@@ -122,6 +146,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     tray.start()
     background.start()
     hotkey_ok = winsys.start_hotkey(bar.toggle)
+    log.info("desktop ready: tray started, hotkey %s, show at start %s", "ok" if hotkey_ok else "unavailable", show_at_start)
 
     def on_ready():
         if show_at_start:

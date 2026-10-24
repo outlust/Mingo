@@ -15,7 +15,7 @@ HOUR = 3600
 DAY = 24 * HOUR
 
 JOBS = {
-    "index_refresh": {"every": 30 * 60, "heavy": False, "setting": None},
+    "index_refresh": {"every": 6 * HOUR, "heavy": True, "setting": None},
     "health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"},
     "tidy_downloads": {"every": DAY, "heavy": True, "setting": "tidy_downloads"},
     "duplicate_scan": {"every": 7 * DAY, "heavy": True, "setting": "duplicate_scan"},
@@ -111,10 +111,12 @@ class Background:
         ]
 
     def run(self, name: str) -> None:
+        started = time.time()
         try:
             getattr(self, f"job_{name}")()
         except Exception:
             log.exception("background job %s failed", name)
+        log.info("background job %s done in %.1fs", name, time.time() - started)
         self.last_run[name] = time.time()
         try:
             self.state_path.write_text(json.dumps(self.last_run), encoding="utf-8")
@@ -131,7 +133,8 @@ class Background:
     # ---- jobs -----------------------------------------------------------------
 
     def job_index_refresh(self) -> None:
-        self.assistant.index.build()
+        if self.assistant.index.is_stale(max_age=5 * HOUR):
+            self.assistant.index.build()
 
     def job_tidy_downloads(self) -> None:
         folder = user_folders()["Download"]
@@ -145,7 +148,7 @@ class Background:
         action_id, moved = files.apply_organize(self.assistant.log, folder, plan, summary=summary)
         if not moved:
             return
-        self.assistant.index.build_async()
+        self.assistant.reindex_moves(action_id)
         self.assistant.news.add(
             "🧹", f"{summary} (più vecchi di {days} giorni), divisi in sottocartelle.",
             [{"label": "Annulla", "action": "undo", "args": {"id": action_id}, "style": "ghost"},
@@ -164,7 +167,7 @@ class Background:
         self.notify("File doppi", text)
 
     def job_health_watch(self) -> None:
-        report = system.performance_report()
+        report = system.performance_report(include_temp=False)
         if report["disk_free_percent"] < 10 and not self._throttled("disk", DAY):
             text = f"Il disco è quasi pieno: restano {report['disk_free']}. Posso aiutarti a fare spazio."
             self.assistant.news.add("💾", text, [{"label": "Libera spazio", "action": "chat", "args": {"text": "libera spazio"}, "style": "primary"}], key="disk")

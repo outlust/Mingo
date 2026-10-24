@@ -1,7 +1,9 @@
 import json
+import logging
 import mimetypes
 import secrets
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -9,6 +11,7 @@ from urllib.parse import parse_qs, urlsplit
 from mingo import __version__
 from mingo.assistant import Assistant
 
+log = logging.getLogger(__name__)
 UI_DIR = Path(__file__).resolve().parent / "ui"
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("text/javascript", ".js")
@@ -66,7 +69,29 @@ class MingoServer:
             def _authorized(self) -> bool:
                 return secrets.compare_digest(self.headers.get("X-Mingo-Token", ""), server.token)
 
+            def _safely(self, method, handler):
+                started = time.time()
+                try:
+                    handler()
+                except (BrokenPipeError, ConnectionResetError):
+                    pass
+                except Exception:
+                    log.exception("%s %s failed", method, self.path.split("?")[0])
+                    try:
+                        self._json({"text": "Qualcosa è andato storto. Riprova.", "blocks": [], "kind": "error"}, 500)
+                    except OSError:
+                        pass
+                took = time.time() - started
+                if took > 3:
+                    log.warning("%s %s took %.1fs", method, self.path.split("?")[0], took)
+
             def do_GET(self):
+                self._safely("GET", self._get)
+
+            def do_POST(self):
+                self._safely("POST", self._post)
+
+            def _get(self):
                 if not self._host_ok():
                     return self._send(403, b"forbidden", "text/plain")
                 parts = urlsplit(self.path)
@@ -93,7 +118,7 @@ class MingoServer:
                     return self._json(a.events.since(after))
                 return self._json({"error": "not found"}, 404)
 
-            def do_POST(self):
+            def _post(self):
                 if not self._host_ok() or not self._authorized():
                     return self._json({"error": "unauthorized"}, 401)
                 length = int(self.headers.get("Content-Length", 0))
