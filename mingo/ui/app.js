@@ -81,10 +81,7 @@ function setView(view) {
 
 function setBusy(delta) {
   state.busy = Math.max(0, state.busy + delta);
-  const active = state.busy > 0 || state.listening;
-  const src = active && !REDUCED_MOTION ? "/ui/mingo.webp" : "/ui/mingo.png";
-  if (!$("mascot").src.endsWith(src)) $("mascot").src = src;
-  $("badge").classList.toggle("busy", active);
+  $("avatar").classList.toggle("busy", state.busy > 0 || state.listening);
 }
 
 function hideBar() {
@@ -464,8 +461,6 @@ async function refreshStatus() {
     const llmReady = s.llm.state === "ready" || s.llm.state === "running";
     const downloading = s.llm.state === "download" || s.voice.state === "download";
     $("dot").className = "dot " + (llmReady ? "ok" : "warn");
-    $("badge").classList.toggle("ok", llmReady && !downloading);
-    $("badge").classList.toggle("warn", !llmReady || downloading);
     let text = "Tutto resta sul tuo PC";
     if (s.llm.state === "download") {
       const d = s.llm.download;
@@ -533,6 +528,7 @@ window.addEventListener("blur", () => {
 window.addEventListener("resize", fitWindow);
 
 (async function init() {
+  if (REDUCED_MOTION) $("mascot").src = "/ui/mingo.png";
   try { applySettings(await api("/api/settings")); $("view-settings").replaceChildren(); } catch { /* ignore */ }
   setView("home");
   refreshStatus();

@@ -75,10 +75,40 @@ def install_webview2() -> bool:
     return ok
 
 
-def style_window(hwnd: int) -> None:
-    """Windows 11: native rounded corners, dark frame and a subtle dark border for the frameless bar."""
+GWL_EXSTYLE = -20
+WS_EX_TOOLWINDOW = 0x00000080
+WS_EX_APPWINDOW = 0x00040000
+SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0001, 0x0004, 0x0010
+
+
+class MONITORINFO(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT),
+                ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+
+
+def _user32():
+    user32 = ctypes.windll.user32
+    user32.GetWindowLongPtrW.restype = ctypes.c_ssize_t
+    user32.GetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.SetWindowLongPtrW.restype = ctypes.c_ssize_t
+    user32.SetWindowLongPtrW.argtypes = [wintypes.HWND, ctypes.c_int, ctypes.c_ssize_t]
+    user32.MonitorFromPoint.restype = wintypes.HMONITOR
+    user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MONITORINFO)]
+    user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                    ctypes.c_int, ctypes.c_int, wintypes.UINT]
+    return user32
+
+
+def prepare_bar_window(hwnd: int) -> None:
+    """No taskbar button / Alt+Tab entry; on Windows 11 also rounded corners and a dark border."""
     if not IS_WINDOWS:
         return
+    user32 = _user32()
+    style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW)
+
     dwm = ctypes.windll.dwmapi
 
     def set_attr(attr: int, value: int) -> None:
@@ -88,6 +118,30 @@ def style_window(hwnd: int) -> None:
     set_attr(20, 1)            # DWMWA_USE_IMMERSIVE_DARK_MODE
     set_attr(33, 2)            # DWMWA_WINDOW_CORNER_PREFERENCE = round
     set_attr(34, 0x002E2A27)   # DWMWA_BORDER_COLOR (COLORREF 0x00BBGGRR)
+
+
+def place_top_center(hwnd: int, margin_dip: int = 24) -> None:
+    """Centre the bar at the top of the monitor under the mouse, all in physical pixels (any DPI scaling)."""
+    if not IS_WINDOWS:
+        return
+    user32 = _user32()
+    cursor = wintypes.POINT()
+    user32.GetCursorPos(ctypes.byref(cursor))
+    monitor = user32.MonitorFromPoint(cursor, 2)  # MONITOR_DEFAULTTONEAREST
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(MONITORINFO)
+    user32.GetMonitorInfoW(monitor, ctypes.byref(info))
+    rect = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    try:
+        dpi = user32.GetDpiForWindow(wintypes.HWND(hwnd)) or 96
+    except AttributeError:
+        dpi = 96
+    work = info.rcWork
+    width = rect.right - rect.left
+    x = work.left + (work.right - work.left - width) // 2
+    y = work.top + margin_dip * dpi // 96
+    user32.SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
 
 
 def start_hotkey(callback, key: str = "M") -> bool:
