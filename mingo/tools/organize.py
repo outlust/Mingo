@@ -175,7 +175,7 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
     try:
         entries = sorted(os.scandir(folder), key=lambda e: e.name.lower())
     except OSError:
-        return {"items": [], "left": [], "installers": 0}
+        return {"items": [], "left": [], "installers": 0, "ai_calls": 0}
     installers = 0
     for entry in entries:
         if not entry.is_file(follow_symlinks=False) or entry.name.startswith((".", "~$")):
@@ -221,7 +221,7 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
         else:
             left.append(path.name)
     log.info("organize plan for %s: %d to move, %d left, %d AI calls", folder, len(items), len(left), ai_calls)
-    return {"items": items, "left": left, "installers": installers}
+    return {"items": items, "left": left, "installers": installers, "ai_calls": ai_calls}
 
 
 def summarize(plan: dict) -> list[dict]:

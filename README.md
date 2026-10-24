@@ -50,7 +50,7 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 | | Funzione | Esempio | Serve l'IA? |
 |---|---|---|---|
 | 🔎 | **Trova file in un attimo** cercando solo nelle tue cartelle e prima di tutto dove gli hai detto che tieni le cose | «trovami il pdf del contratto» | No |
-| 🧹 | **Mette in ordine** una cartella in sottocartelle (Documenti, Immagini, Installer…) | «metti in ordine la cartella Download» | No |
+| 🧹 | **Mette in ordine** Download, Desktop e Documenti per argomento (Bollette, Banca, Salute…), con un solo «Annulla»; il desktop resta pieno ma raggruppato | «metti in ordine download, desktop e documenti», «riordina tutto», «sistema il desktop» | No |
 | 👯 | **Trova i file doppi** (contenuto identico, non solo nome) e mette da parte le copie | «trova i file doppi» | No |
 | 💾 | **Spazio su disco**: file più grandi, vecchi installer, file temporanei | «libera spazio» | No |
 | 🐢 | **PC lento**: programmi più pesanti (con pulsante Chiudi), consigli chiari, programmi all'avvio | «il pc è lento» | No |

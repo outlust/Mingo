@@ -32,7 +32,7 @@ SETTING_LABELS = [
 
 QUICK_TASKS = [
     {"icon": "search", "label": "Trova un file", "hint": "anche se ricordi solo una parola", "text": "trova "},
-    {"icon": "tidy", "label": "Metti in ordine Download", "hint": "per argomento, sempre annullabile", "text": "metti in ordine la cartella download"},
+    {"icon": "tidy", "label": "Metti in ordine i file", "hint": "Download, Desktop e Documenti, per argomento", "text": "metti in ordine download, desktop e documenti"},
     {"icon": "gauge", "label": "Il PC è lento?", "hint": "cosa pesa e come velocizzarlo", "text": "il pc è lento"},
     {"icon": "disk", "label": "Libera spazio", "hint": "file grandi e vecchi installer", "text": "libera spazio"},
     {"icon": "copy", "label": "File doppi", "hint": "copie identiche da togliere", "text": "trova i file doppi"},
@@ -66,6 +66,12 @@ def btn(label: str, action: str, args: dict | None = None, style: str = "ghost",
 
 def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
     return {"text": text, "blocks": [b for b in blocks if b], "kind": kind}
+
+
+def _folder_names(paths: list[Path]) -> str:
+    """«Download», «Desktop» e «Documenti»"""
+    names = [f"«{organize.friendly_path(p)}»" for p in paths]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " e " + names[-1]
 
 
 class EventBus:
@@ -419,12 +425,26 @@ class Assistant:
             {"type": "buttons", "buttons": [btn(f"Togli {len(to_move)} copie", "dup_apply", {"plan": pid}, style="primary")]},
         )
 
-    def do_organize(self, folder: str = "Download") -> dict:
-        path = self._resolve_folder(folder)
-        if not files.is_allowed(path, self.roots()):
+    def do_organize(self, folder: str = "Download", folders: list[str] | None = None) -> dict:
+        paths = [self._resolve_folder(f) for f in (folders or [folder])]
+        paths = list(dict.fromkeys(paths))
+        roots = self.roots()
+        if not all(files.is_allowed(p, roots) for p in paths):
             return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
-        on_desktop = path == user_folders()["Desktop"]
-        plan = organize.plan_by_topic(path, memory=self.memory, llm=self._llm_if_ready(), group_in_place=on_desktop)
+        desktop = user_folders()["Desktop"]
+        llm = self._llm_if_ready()
+        deadline, ai_left = time.time() + 90, 25  # shared by all the folders
+        plan = {"items": [], "left": [], "installers": 0}
+        per_folder = []
+        for path in paths:
+            part = organize.plan_by_topic(path, memory=self.memory, llm=llm, ai_budget=ai_left,
+                                          time_budget=max(5.0, deadline - time.time()), group_in_place=path == desktop)
+            ai_left = max(0, ai_left - part["ai_calls"])
+            for key in ("items", "left"):
+                plan[key] += part[key]
+            plan["installers"] += part["installers"]
+            per_folder.append((path, len(part["items"])))
+        where = _folder_names(paths)
         notes = []
         left, inst = len(plan["left"]), plan["installers"]
         if left:
@@ -434,13 +454,20 @@ class Assistant:
             notes.append(("C'è 1 programma di installazione" if inst == 1 else f"Ci sono {inst} programmi di installazione")
                          + ": se vuoi li metto da parte con «Libera spazio».")
         if not plan["items"]:
-            return reply(f"In «{path.name}» non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
-        pid = self._plan("organize", folder=str(path), items=plan["items"])
+            return reply(f"In {where} non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
+        pid = self._plan("organize", folders=[str(p) for p in paths], items=plan["items"])
         rows = organize.summarize(plan)
-        how = ("li raggruppo in cartelle sul desktop stesso, divisi per argomento"
-               if on_desktop else "divisi per argomento")
+        if len(paths) > 1:
+            counts = ", ".join(f"{organize.friendly_path(p)} {n}" for p, n in per_folder if n)
+            how = f"divisi per argomento ({counts})"
+            if desktop in paths:
+                how += ". Quelli del desktop li raggruppo in cartelle sul desktop stesso"
+        elif paths[0] == desktop:
+            how = "li raggruppo in cartelle sul desktop stesso, divisi per argomento"
+        else:
+            how = "divisi per argomento"
         return reply(
-            f"Ecco come metterei in ordine «{path.name}»: {len(plan['items'])} file, {how}. "
+            f"Ecco come metterei in ordine {where}: {len(plan['items'])} file, {how}. "
             "Collegamenti e programmi restano dove sono. Non cancello niente e puoi annullare. " + " ".join(notes),
             {"type": "list", "items": [{
                 "icon": "folder",
@@ -641,15 +668,16 @@ class Assistant:
 
     def act_organize_apply(self, plan: str) -> dict:
         data = self._take_plan(plan, "organize")
-        folder = Path(data["folder"])
-        if not files.is_allowed(folder, self.roots()):
-            raise PermissionError("Questa cartella non la tocco.")
+        folders = [Path(f) for f in data["folders"]]
         roots = self.roots()
+        if not all(files.is_allowed(f, roots) for f in folders):
+            raise PermissionError("Questa cartella non la tocco.")
         items = [i for i in data["items"] if files.is_allowed(Path(i["dest"]), roots)]
-        summary = f"Ho messo in ordine «{folder.name}»: {len(items)} file divisi per argomento"
-        action_id, moved = files.apply_plan(self.log, folder, items, summary)
+        where = _folder_names(folders)
+        summary = f"Ho messo in ordine {where}: {len(items)} file divisi per argomento"
+        action_id, moved = files.apply_plan(self.log, folders, items, summary)
         self.reindex_moves(action_id)
-        return reply(f"Fatto! Ho sistemato {moved} file di «{folder.name}» per argomento.", self._undo_block(action_id), kind="ok")
+        return reply(f"Fatto! Ho sistemato {moved} file di {where} per argomento.", self._undo_block(action_id), kind="ok")
 
     def act_dup_apply(self, plan: str) -> dict:
         data = self._take_plan(plan, "duplicates")
