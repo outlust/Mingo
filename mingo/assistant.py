@@ -14,7 +14,7 @@ from mingo.config import IS_WINDOWS, Settings, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import browser, files, security, system, writing
+from mingo.tools import browser, files, organize, security, system, writing
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
 
@@ -366,19 +366,29 @@ class Assistant:
         path = self._resolve_folder(folder)
         if not files.is_allowed(path, self.roots()):
             return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
-        plan = files.plan_organize(path)
-        if not plan:
-            return reply(f"La cartella «{path.name}» è già in ordine (o è vuota).", kind="ok")
-        counts: dict[str, int] = {}
-        for item in plan:
-            counts[item["category"]] = counts.get(item["category"], 0) + 1
-        pid = self._plan("organize", folder=str(path), items=plan)
+        plan = organize.plan_by_topic(path, memory=self.memory, llm=self._llm_if_ready())
+        notes = []
+        if plan["left"]:
+            notes.append(f"{len(plan['left'])} file li lascio dove sono perché non sono sicuro di cosa siano.")
+        if plan["installers"]:
+            notes.append(f"Ci sono {plan['installers']} programmi di installazione: se vuoi li metto da parte con «Libera spazio».")
+        if not plan["items"]:
+            return reply(f"In «{path.name}» non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
+        pid = self._plan("organize", folder=str(path), items=plan["items"])
+        rows = organize.summarize(plan)
         return reply(
-            f"Ecco come metterei in ordine «{path.name}» ({len(plan)} file). Sposto i file in sottocartelle, "
-            "non cancello niente e puoi annullare.",
-            {"type": "list", "items": [{"title": f"📁 {cat}", "subtitle": f"{n} file"} for cat, n in sorted(counts.items(), key=lambda x: -x[1])]},
+            f"Ecco come metterei in ordine «{path.name}»: {len(plan['items'])} file, divisi per argomento. "
+            "Non cancello niente e puoi annullare. " + " ".join(notes),
+            {"type": "list", "items": [{
+                "title": f"📁 {r['label']} · {r['count']} file",
+                "subtitle": f"→ {r['dest']}\n" + ", ".join(r["examples"]) + (" …" if r["count"] > 3 else "")
+                            + (f"\n(riconosciuti con l'IA: {r['ai']})" if r["ai"] else ""),
+            } for r in rows]},
             {"type": "buttons", "buttons": [btn("Metti in ordine", "organize_apply", {"plan": pid}, style="primary")]},
         )
+
+    def _llm_if_ready(self):
+        return self.llm if self.llm.status()["state"] in ("ready", "running") else None
 
     def do_space(self) -> dict:
         report = files.folder_report(self.roots())
@@ -567,9 +577,12 @@ class Assistant:
         folder = Path(data["folder"])
         if not files.is_allowed(folder, self.roots()):
             raise PermissionError("Questa cartella non la tocco.")
-        action_id, moved = files.apply_organize(self.log, folder, data["items"])
+        roots = self.roots()
+        items = [i for i in data["items"] if files.is_allowed(Path(i["dest"]), roots)]
+        summary = f"Ho messo in ordine «{folder.name}»: {len(items)} file divisi per argomento"
+        action_id, moved = files.apply_plan(self.log, folder, items, summary)
         self.reindex_moves(action_id)
-        return reply(f"Fatto! Ho sistemato {moved} file in «{folder.name}».", self._undo_block(action_id), kind="ok")
+        return reply(f"Fatto! Ho sistemato {moved} file di «{folder.name}» per argomento.", self._undo_block(action_id), kind="ok")
 
     def act_dup_apply(self, plan: str) -> dict:
         data = self._take_plan(plan, "duplicates")

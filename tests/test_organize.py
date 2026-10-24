@@ -1,0 +1,145 @@
+import json
+import os
+import time
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from mingo.assistant import Assistant
+from mingo.config import user_folders
+from mingo.memory import Memory
+from mingo.tools import organize
+from mingo.tools.textract import extract_text
+
+
+def _old(path: Path, content: bytes = b"x" * 100, days: float = 1) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    past = time.time() - days * 86400
+    os.utime(path, (past, past))
+    return path
+
+
+def _pdf_with_text(text: str) -> bytes:
+    """Smallest valid PDF with one line of text (no external tools)."""
+    stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length " + str(len(stream)).encode() + b" >>\nstream\n" + stream + b"\nendstream",
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += f"{i} 0 obj\n".encode() + obj + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n".encode()
+    out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
+    out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return out
+
+
+def _docx_with_text(text: str) -> bytes:
+    import io
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", f"<w:document><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>")
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("name,topic", [
+    ("bolletta_enel_agosto.pdf", "Bollette"),
+    ("Estratto Conto Intesa Sanpaolo 2026.pdf", "Banca e pagamenti"),
+    ("CV_Mario_Rossi.docx", "Lavoro"),
+    ("referto analisi del sangue.pdf", "Salute"),
+    ("carta d'identità fronte.jpg", "Documenti personali"),
+    ("biglietto trenitalia roma.pdf", "Viaggi"),
+    ("scontrino_garanzia_frigo.jpg", "Acquisti e garanzie"),
+    ("bollo-auto-2026.pdf", "Auto e trasporti"),
+])
+def test_topics_from_file_names(name, topic):
+    assert organize.topic_by_keywords(Path(name).stem)[0] == topic
+
+
+def test_unrelated_names_are_not_guessed():
+    assert organize.topic_by_keywords("Tim Burton intervista")[0] is None
+    assert organize.topic_by_keywords("documento senza nome 3")[0] is None
+
+
+def test_text_is_read_from_pdf_and_docx(tmp_path):
+    pdf = tmp_path / "scan001.pdf"
+    pdf.write_bytes(_pdf_with_text("Enel Energia bolletta luce kWh consumati"))
+    assert "bolletta" in extract_text(pdf).lower()
+    docx = tmp_path / "doc1.docx"
+    docx.write_bytes(_docx_with_text("Referto della visita medica"))
+    assert "Referto" in extract_text(docx)
+
+
+def test_plan_by_topic_end_to_end():
+    downloads = user_folders()["Download"]
+    docs = user_folders()["Documenti"]
+    _old(downloads / "bolletta_enel_agosto.pdf")
+    _old(downloads / "scan0042.pdf", _pdf_with_text("Estratto conto corrente IBAN bonifico"))
+    _old(downloads / "IMG_20240512.jpg")
+    _old(downloads / "Screenshot 2026-10-24.png")
+    _old(downloads / "film.mp4")
+    _old(downloads / "documento misterioso.pdf", _pdf_with_text("Lorem ipsum dolor sit amet"))
+    _old(downloads / "setup_chrome.exe")
+    (downloads / "appena_scaricato_bolletta.pdf").write_bytes(b"x")
+
+    plan = organize.plan_by_topic(downloads)
+    dest = {i["name"]: Path(i["dest"]) for i in plan["items"]}
+    assert dest["bolletta_enel_agosto.pdf"] == docs / "Bollette"
+    assert dest["scan0042.pdf"] == docs / "Banca e pagamenti"
+    assert dest["IMG_20240512.jpg"].parent == user_folders()["Immagini"]
+    assert dest["Screenshot 2026-10-24.png"] == user_folders()["Immagini"] / "Screenshot"
+    assert dest["film.mp4"] == user_folders()["Video"]
+    assert plan["left"] == ["documento misterioso.pdf"]
+    assert plan["installers"] == 1
+    assert "appena_scaricato_bolletta.pdf" not in dest
+    rows = organize.summarize(plan)
+    assert rows[0]["count"] >= 1 and "›" in rows[0]["dest"]
+
+
+def test_ai_is_used_only_when_unsure():
+    downloads = user_folders()["Download"]
+    _old(downloads / "bolletta_a2a.pdf")
+    _old(downloads / "documento 7.pdf", _pdf_with_text("Gentile cliente le confermiamo la prenotazione del tavolo"))
+    calls = []
+
+    class FakeLLM:
+        def chat(self, system, user, **kw):
+            calls.append(user)
+            return json.dumps({"categoria": "Viaggi"})
+
+    plan = organize.plan_by_topic(downloads, llm=FakeLLM())
+    assert len(calls) == 1 and "documento 7.pdf" in calls[0]
+    how = {i["name"]: i["how"] for i in plan["items"]}
+    assert how == {"bolletta_a2a.pdf": "nome", "documento 7.pdf": "IA"}
+
+
+def test_remembered_place_wins():
+    downloads = user_folders()["Download"]
+    _old(downloads / "bolletta_iren.pdf")
+    memory = Memory()
+    memory.remember_place("bollette", Path("/srv/casa/Bollette"))
+    plan = organize.plan_by_topic(downloads, memory=memory)
+    assert plan["items"][0]["dest"] == "/srv/casa/Bollette"
+
+
+def test_organize_command_and_undo():
+    downloads = user_folders()["Download"]
+    _old(downloads / "bolletta_enel.pdf")
+    assistant = Assistant()
+    reply = assistant.do_organize("Download")
+    assert "Bollette" in reply["blocks"][0]["items"][0]["title"]
+    plan_id = reply["blocks"][-1]["buttons"][0]["args"]["plan"]
+    done = assistant.act("organize_apply", {"plan": plan_id})
+    assert (user_folders()["Documenti"] / "Bollette" / "bolletta_enel.pdf").exists()
+    undo = next(b for blk in done["blocks"] for b in blk.get("buttons", []) if b["action"] == "undo")
+    assistant.act("undo", undo["args"])
+    assert (downloads / "bolletta_enel.pdf").exists()

@@ -1,0 +1,67 @@
+"""Reads the first lines of common documents so Mingo can tell what they are about (all local)."""
+import logging
+import re
+import zipfile
+from pathlib import Path
+
+log = logging.getLogger(__name__)
+logging.getLogger("pypdf").setLevel(logging.ERROR)  # damaged PDFs are common, not worth a log line
+
+MAX_CHARS = 2000
+OFFICE_PARTS = {
+    ".docx": ["word/document.xml"],
+    ".xlsx": ["xl/sharedStrings.xml"],
+    ".pptx": [f"ppt/slides/slide{i}.xml" for i in range(1, 4)],
+    ".odt": ["content.xml"], ".ods": ["content.xml"], ".odp": ["content.xml"],
+}
+PLAIN = {".txt", ".md", ".csv", ".rtf", ".eml"}
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()[:MAX_CHARS]
+
+
+def _office(path: Path, parts: list[str]) -> str:
+    chunks = []
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        for part in parts:
+            if part in names:
+                xml = z.read(part)[:400_000].decode("utf-8", errors="ignore")
+                chunks.append(re.sub(r"<[^>]+>", " ", xml))
+            if sum(len(c) for c in chunks) > MAX_CHARS * 2:
+                break
+    return " ".join(chunks)
+
+
+def _pdf(path: Path) -> str:
+    try:
+        from pypdf import PdfReader
+    except ImportError:
+        return ""
+    reader = PdfReader(str(path))
+    if reader.is_encrypted:
+        return ""
+    text = []
+    for page in reader.pages[:2]:
+        text.append(page.extract_text() or "")
+        if sum(len(t) for t in text) > MAX_CHARS:
+            break
+    return " ".join(text)
+
+
+def extract_text(path: Path) -> str:
+    ext = path.suffix.lower()
+    try:
+        if path.stat().st_size > 60 * 1024 * 1024:
+            return ""
+        if ext == ".pdf":
+            return _clean(_pdf(path))
+        if ext in OFFICE_PARTS:
+            return _clean(_office(path, OFFICE_PARTS[ext]))
+        if ext in PLAIN:
+            with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                return _clean(f.read(MAX_CHARS * 2))
+    except Exception:
+        log.debug("cannot read text from %s", path, exc_info=True)
+    return ""

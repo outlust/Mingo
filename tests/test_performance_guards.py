@@ -36,7 +36,7 @@ def test_organize_and_undo_update_index_without_rescan(monkeypatch):
     reply = assistant.do_organize("Download")
     plan_id = reply["blocks"][-1]["buttons"][0]["args"]["plan"]
     result = assistant.act("organize_apply", {"plan": plan_id})
-    assert assistant.index.search("bolletta")[0]["folder"].endswith("Documenti")
+    assert assistant.index.search("bolletta")[0]["folder"] == str(user_folders()["Documenti"] / "Bollette")
 
     undo_id = next(b for blk in result["blocks"] for b in blk.get("buttons", []) if b["action"] == "undo")["args"]["id"]
     assistant.act("undo", {"id": undo_id})
