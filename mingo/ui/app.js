@@ -71,7 +71,7 @@ function addUser(text) {
 }
 
 function addThinking() {
-  const node = el("div", { class: "msg bot" }, el("div", { class: "thinking", text: "Ci penso" }));
+  const node = el("div", { class: "msg bot busy" }, el("div", { class: "thinking", text: "Ci penso" }));
   messages.append(node);
   scrollDown();
   return node;
@@ -80,7 +80,12 @@ function addThinking() {
 function renderReply(data, target) {
   const node = target || el("div");
   node.className = "msg bot " + (data.kind && data.kind !== "info" ? data.kind : "");
-  node.replaceChildren(richText(data.text));
+  if (data.hero) {
+    node.classList.add("has-hero");
+    node.replaceChildren(el("div", { class: "hero" }, mascot(), el("h1", { text: data.text })));
+  } else {
+    node.replaceChildren(richText(data.text));
+  }
   for (const block of data.blocks || []) {
     const rendered = renderBlock(block);
     if (rendered) node.append(rendered);
@@ -88,6 +93,11 @@ function renderReply(data, target) {
   if (!target) messages.append(node);
   scrollDown();
   return node;
+}
+
+function mascot() {
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return el("div", { class: "stage" }, el("img", { src: reduce ? "/ui/mingo.png" : "/ui/mingo.webp", alt: "Mingo, il fenicottero" }));
 }
 
 function button(b) {

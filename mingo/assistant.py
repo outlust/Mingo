@@ -159,7 +159,7 @@ class Assistant:
 
     def do_greeting(self) -> dict:
         return reply("Ciao! Sono Mingo, il tuo amico del computer. Dimmi cosa ti serve oppure scegli qui sotto.",
-                     {"type": "chips", "items": [t for _, t in HELP_EXAMPLES]})
+                     {"type": "chips", "items": [t for _, t in HELP_EXAMPLES]}) | {"hero": True}
 
     def do_help(self) -> dict:
         return reply(

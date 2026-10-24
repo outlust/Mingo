@@ -10,6 +10,9 @@ from mingo import __version__
 from mingo.assistant import Assistant
 
 UI_DIR = Path(__file__).resolve().parent / "ui"
+mimetypes.add_type("image/webp", ".webp")
+mimetypes.add_type("text/javascript", ".js")
+mimetypes.add_type("text/css", ".css")
 MAX_BODY = 2 * 1024 * 1024
 
 

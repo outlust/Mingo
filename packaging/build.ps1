@@ -14,10 +14,15 @@ if (-not (Test-Path (Join-Path $bin "llama-server.exe"))) {
     New-Item -ItemType Directory -Force $bin | Out-Null
     $headers = @{ "User-Agent" = "mingo-build" }
     if ($env:GITHUB_TOKEN) { $headers["Authorization"] = "Bearer $env:GITHUB_TOKEN" }
-    $release = Invoke-RestMethod "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest" -Headers $headers
-    $asset = $release.assets | Where-Object { $_.name -match "bin-win-cpu-x64\.zip$" } | Select-Object -First 1
-    if (-not $asset) { $asset = $release.assets | Where-Object { $_.name -match "bin-win-avx2-x64\.zip$" } | Select-Object -First 1 }
-    if (-not $asset) { throw "llama.cpp Windows CPU build not found in release $($release.tag_name)" }
+    # Binary builds are published as pre-releases, which /releases/latest skips: scan the recent ones.
+    $releases = Invoke-RestMethod "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" -Headers $headers
+    $release = $null; $asset = $null
+    foreach ($r in $releases) {
+        $asset = $r.assets | Where-Object { $_.name -match "-bin-win-cpu-x64\.zip$" } | Select-Object -First 1
+        if ($asset) { $release = $r; break }
+    }
+    if (-not $asset) { throw "llama.cpp Windows CPU build not found in the last 30 releases" }
+    Write-Host "Using llama.cpp $($release.tag_name): $($asset.name)"
     $zip = Join-Path $env:TEMP $asset.name
     Invoke-WebRequest $asset.browser_download_url -OutFile $zip
     $tmp = Join-Path $env:TEMP "llama-extract"
