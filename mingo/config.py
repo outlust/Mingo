@@ -25,6 +25,7 @@ DEFAULT_JOBS = {
     "tidy_downloads": True,
     "duplicate_scan": True,
     "health_watch": True,
+    "clickfix_guard": True,
 }
 
 HOTKEY_LABEL = "Ctrl+Alt+M"

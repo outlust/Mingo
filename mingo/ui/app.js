@@ -545,6 +545,9 @@ async function pollEvents() {
   try {
     for (const ev of await api("/api/events?after=" + state.lastEvent)) {
       state.lastEvent = Math.max(state.lastEvent, ev.id);
+      if (ev.type === "security_alert") {
+        renderReply({ text: ev.text, kind: "error" });
+      }
       if (ev.type === "download_alert") {
         renderReply({ text: "Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });
       }
