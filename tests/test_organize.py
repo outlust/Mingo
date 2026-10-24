@@ -65,6 +65,20 @@ def test_topics_from_file_names(name, topic):
     assert organize.topic_by_keywords(Path(name).stem)[0] == topic
 
 
+def test_photo_year_from_name_exif_or_date(tmp_path):
+    from PIL import Image
+
+    assert organize.photo_year(Path("IMG_20240812_mare.jpg"), time.time()) == 2024
+    assert organize.photo_year(Path("WhatsApp Image 2023-05-01 at 10.02.jpeg"), time.time()) == 2023
+    shot = tmp_path / "foto.jpg"
+    img = Image.new("RGB", (4, 4))
+    exif = img.getexif()
+    exif[306] = "2019:07:14 10:00:00"
+    img.save(shot, exif=exif)
+    assert organize.photo_year(shot, time.time()) == 2019
+    assert organize.photo_year(tmp_path / "x.png", 0) == time.localtime(0).tm_year
+
+
 def test_unrelated_names_are_not_guessed():
     assert organize.topic_by_keywords("Tim Burton intervista")[0] is None
     assert organize.topic_by_keywords("documento senza nome 3")[0] is None

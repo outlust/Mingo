@@ -341,6 +341,7 @@ function applySettings(data) {
   $("view-settings").replaceChildren(
     el("p", { class: "hello", text: "Impostazioni" }),
     list,
+    googleRow(data.google),
     el("div", { class: "settings-actions" },
       el("button", { class: "btn", type: "button", text: "🧠 Apri la memoria", onclick: () => runAction("open_vault", {}, true) }),
       el("button", { class: "btn danger", type: "button", text: "Esci da Mingo",
@@ -349,6 +350,29 @@ function applySettings(data) {
   );
   refreshStatus();
   fitWindow();
+}
+
+let googleTimer = null;
+function googleRow(g) {
+  clearTimeout(googleTimer);
+  if (!g) return null;
+  let status, action = null;
+  if (!g.configured) {
+    status = "Non ancora attivo in questa versione";
+  } else if (g.connecting) {
+    status = "Collegamento in corso… completa l'accesso nel browser";
+    googleTimer = setTimeout(() => { if (state.view === "settings") refreshSettings(); }, 2000);
+  } else if (g.connected) {
+    status = "Collegato" + (g.email ? " come " + g.email : "") + " · cartella «Mingo» e ponte con l'altra IA";
+    action = el("button", { class: "btn small", type: "button", text: "Scollega",
+      onclick: async () => { if (await confirmBox("Scollego Google Drive? I file già caricati restano sul tuo Drive.")) { await runAction("google_disconnect", { quiet: true }, true); refreshSettings(); } } });
+  } else {
+    status = g.error ? "Collegamento non riuscito: riprova" : "Carica file e collega Mingo all'altra IA";
+    action = el("button", { class: "btn small primary", type: "button", text: "Collega",
+      onclick: async () => { await runAction("google_connect", { quiet: true }, true); refreshSettings(); } });
+  }
+  return el("ul", { class: "settings google" },
+    el("li", {}, el("span", {}, el("strong", { text: "☁️ Google Drive" }), el("br"), el("small", { class: "muted", text: status })), action));
 }
 
 async function toggleSpeak() {

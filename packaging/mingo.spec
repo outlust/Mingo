@@ -13,7 +13,8 @@ a = Analysis(
     [str(ROOT / "mingo" / "__main__.py")],
     pathex=[str(ROOT)],
     binaries=binaries,
-    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui")],
+    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui")]
+    + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32"],
     excludes=["tkinter", "unittest", "pydoc", "test"],
     noarchive=False,

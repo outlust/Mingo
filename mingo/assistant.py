@@ -10,6 +10,8 @@ from pathlib import Path
 from mingo import router, winsys
 from mingo.actions import ActionLog
 from mingo.background import News
+from mingo.cloud.bridge import Bridge
+from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
 from mingo.config import IS_WINDOWS, Settings, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
@@ -92,6 +94,9 @@ class Assistant:
         self.whisper = Whisper(self.settings.voice_model)
         self.recorder = Recorder()
         self.speaker = Speaker()
+        self.google = GoogleAccount()
+        self.drive = Drive(self.google)
+        self.bridge = Bridge(self, self.drive)
         self.events = EventBus()
         self.news = News()
         self.index = files.FileIndex(self.roots)
@@ -134,7 +139,15 @@ class Assistant:
             items.append({"key": "autostart", "label": "Avvia Mingo quando accendi il PC", "value": winsys.autostart_enabled()})
         items.append({"key": "speak_replies", "label": "Leggi le risposte ad alta voce", "value": s.speak_replies,
                       "disabled": not self.speaker.available})
-        return {"items": items, "memory": str(self.memory.root)}
+        return {"items": items, "memory": str(self.memory.root), "google": self.google_status()}
+
+    def google_status(self) -> dict:
+        g = self.google
+        status = {"configured": g.configured, "connected": g.connected, "connecting": g.flow["active"],
+                  "error": g.flow["error"], "email": "", "device": self.bridge.device}
+        if g.connected:
+            status["email"] = self.drive.cached_email()
+        return status
 
     def set_setting(self, key: str, value: bool) -> dict:
         s = self.settings
@@ -296,6 +309,8 @@ class Assistant:
             buttons = [btn("Mostra", "open_location", {"path": r["path"]})]
             if Path(r["path"]).suffix.lower() not in security.RISKY_EXT:
                 buttons.insert(0, btn("Apri", "open_file", {"path": r["path"]}, style="primary"))
+            if self.google.connected:
+                buttons.append(btn("Drive", "drive_upload", {"path": r["path"]}))
             items.append({"title": r["name"], "subtitle": f"{r['folder']} · {r['size']} · {r['modified']}", "buttons": buttons})
         return {"type": "list", "items": items}
 
@@ -368,10 +383,13 @@ class Assistant:
             return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
         plan = organize.plan_by_topic(path, memory=self.memory, llm=self._llm_if_ready())
         notes = []
-        if plan["left"]:
-            notes.append(f"{len(plan['left'])} file li lascio dove sono perché non sono sicuro di cosa siano.")
-        if plan["installers"]:
-            notes.append(f"Ci sono {plan['installers']} programmi di installazione: se vuoi li metto da parte con «Libera spazio».")
+        left, inst = len(plan["left"]), plan["installers"]
+        if left:
+            notes.append("1 file lo lascio dov'è perché non sono sicuro di cosa sia." if left == 1 else
+                         f"{left} file li lascio dove sono perché non sono sicuro di cosa siano.")
+        if inst:
+            notes.append(("C'è 1 programma di installazione" if inst == 1 else f"Ci sono {inst} programmi di installazione")
+                         + ": se vuoi li metto da parte con «Libera spazio».")
         if not plan["items"]:
             return reply(f"In «{path.name}» non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
         pid = self._plan("organize", folder=str(path), items=plan["items"])
@@ -528,6 +546,7 @@ class Assistant:
         except (ValueError, PermissionError, FileNotFoundError) as exc:
             return reply(str(exc), kind="warn")
         except Exception as exc:
+            log.exception("action %s failed", name)
             return reply(f"Qualcosa è andato storto: {exc}", kind="error")
 
     def act_chat(self, text: str) -> dict:
@@ -658,6 +677,69 @@ class Assistant:
     def act_save_note(self, title: str, text: str) -> dict:
         path = self.memory.save_note(title, text)
         return reply(f"Salvato in «{path.name}».", {"type": "buttons", "buttons": [btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
+
+    # ---- Google Drive & the bridge to the other AI ---------------------------------------
+
+    def _drive_needed(self) -> dict:
+        if not self.google.configured:
+            return reply("Il collegamento a Google Drive non è ancora attivo in questa versione di Mingo.", kind="warn")
+        return reply("Prima devo collegarmi al tuo Google Drive (una volta sola).",
+                     {"type": "buttons", "buttons": [btn("Collega Google Drive", "google_connect", style="primary")]}, kind="warn")
+
+    def do_drive_upload(self, query: str) -> dict:
+        if not self.google.connected:
+            return self._drive_needed()
+        results = self.index.search(query)
+        if not results:
+            return reply(f"Non trovo file per «{query}». Prova con un'altra parola del nome.", kind="warn")
+        items = [{"title": r["name"], "subtitle": f"{r['folder']} · {r['size']}",
+                  "buttons": [btn("Carica su Drive", "drive_upload", {"path": r["path"]}, style="primary")]}
+                 for r in results[:5]]
+        return reply("Quale carico nella cartella «Mingo» del tuo Drive?", {"type": "list", "items": items})
+
+    def upload_to_drive(self, path: Path) -> dict:
+        if not path.is_file() or not files.is_allowed(path, self.roots()):
+            raise PermissionError("Posso caricare solo file delle tue cartelle personali.")
+        if path.stat().st_size > 2 * 1024**3:
+            raise PermissionError("Il file è più grande di 2 GB: meglio caricarlo a mano.")
+        info = self.drive.upload(path)
+        log.info("uploaded %s to Drive", path.name)
+        return info
+
+    def act_drive_upload(self, path: str) -> dict:
+        if not self.google.connected:
+            return self._drive_needed()
+        try:
+            info = self.upload_to_drive(Path(path))
+        except NotConnected:
+            return self._drive_needed()
+        except GoogleError as exc:
+            return reply(f"Drive non ha accettato il file: {exc}", kind="error")
+        buttons = [btn("Apri su Drive", "open_url", {"url": info["webViewLink"]})] if info.get("webViewLink") else []
+        return reply(f"Fatto: «{info.get('name', Path(path).name)}» è nella cartella «Mingo» del tuo Drive.",
+                     {"type": "buttons", "buttons": buttons}, kind="ok")
+
+    def do_send_to_phone(self, text: str) -> dict:
+        if not self.google.connected:
+            return self._drive_needed()
+        self.bridge.send("phone", "note", text)
+        return reply(f"Mandato al telefono: «{text}». Lo vedrà appena si collega.", kind="ok")
+
+    def act_google_connect(self, quiet: bool = False) -> dict:
+        if not self.google.configured:
+            return self._drive_needed()
+        self.google.start_connect()
+        if quiet:
+            return {"text": "", "blocks": [], "silent": True}
+        return reply("Ho aperto il browser: accedi con il tuo account Google e premi «Consenti». "
+                     "Mingo vedrà solo i file che crea lui, non il resto del tuo Drive.", kind="ok")
+
+    def act_google_disconnect(self, quiet: bool = False) -> dict:
+        self.google.disconnect()
+        self.drive.forget()
+        if quiet:
+            return {"text": "", "blocks": [], "silent": True}
+        return reply("Ho scollegato Google Drive.", kind="ok")
 
     def act_download_model(self) -> dict:
         self.llm.download.start()
