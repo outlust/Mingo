@@ -54,7 +54,6 @@ jobs:
           if (-not (Test-Path "dist\Mingo\_internal\bin\llama-server.exe")) { throw "llama-server.exe not bundled" }
           Stop-Process -Id $p.Id
       - name: Desktop smoke test (tray + quick bar start without errors)
-        continue-on-error: true
         shell: pwsh
         run: |
           $env:MINGO_DATA_DIR = "$env:RUNNER_TEMP\mingo-desktop"
@@ -68,8 +67,11 @@ jobs:
           $r = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/bar" -Method Post -Headers $h -ContentType "application/json" -Body '{"op":"show"}'
           Write-Host "bar show -> shell attached: $($r.shell)"
           Start-Sleep -Seconds 3
-          if ((Get-Content $log -Raw) -match "Traceback|ERROR") { throw "errors in mingo.log" }
+          $text = Get-Content $log -Raw
+          Write-Host "---- mingo.log ----"; Write-Host $text
+          if ($text -match "Traceback|ERROR") { throw "errors in mingo.log" }
           if (-not $r.shell) { throw "quick bar not attached" }
+          if ($text -notmatch "bar placed at .*'taskbar_hidden': True") { throw "bar not placed / still in the taskbar" }
           Stop-Process -Id $p.Id -Force
       - uses: actions/upload-artifact@v4
         with:
