@@ -5,12 +5,14 @@ import queue
 import threading
 import time
 
+from mingo import winsys
+
 log = logging.getLogger(__name__)
 
 WIDTH = 640
 MIN_HEIGHT = 150
 MAX_HEIGHT = 620
-TOP_MARGIN = 56
+TOP_MARGIN = 24
 
 
 class Bar:
@@ -24,7 +26,7 @@ class Bar:
         self.quitting = False
         self.height = 420
         self.shown_at = 0.0
-        self._styled = False
+        self._prepared = False
         self._jobs: queue.Queue = queue.Queue()
         self.window = webview.create_window(
             "Mingo", url, width=WIDTH, height=self.height, frameless=True, easy_drag=False,
@@ -56,29 +58,29 @@ class Bar:
         self._do("hide", self._hide)
         return False
 
+    def _hwnd(self) -> int:
+        return int(self.window.native.Handle.ToInt64())
+
+    def _prepare(self) -> None:
+        if self._prepared:
+            return
+        self._prepared = True
+        try:
+            winsys.prepare_bar_window(self._hwnd())
+        except Exception:
+            log.exception("cannot prepare the bar window")
+
     def _place(self) -> None:
         try:
-            screen = self.webview.screens[0]
-            self.window.move(screen.x + (screen.width - WIDTH) // 2, screen.y + TOP_MARGIN)
+            winsys.place_top_center(self._hwnd(), TOP_MARGIN)
         except Exception:
             log.exception("cannot place the bar")
 
-    def _style(self) -> None:
-        if self._styled:
-            return
-        self._styled = True
-        try:
-            from mingo import winsys
-
-            winsys.style_window(int(self.window.native.Handle.ToInt64()))
-        except Exception:
-            log.exception("cannot style the bar window")
-
     def _show(self, command: str | None, listen: bool) -> None:
         if not self.visible:
+            self._prepare()
             self._place()
             self.window.show()
-            self._style()
             self.visible = True
             self.shown_at = time.time()
         payload = json.dumps({"command": command, "listen": listen})
