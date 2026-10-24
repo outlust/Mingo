@@ -10,22 +10,12 @@
 <body>
   <div class="frame" id="frame">
     <nav class="topbar">
-      <div class="tabs">
-        <button class="ico tab" data-view="home" type="button" title="Inizio" aria-label="Inizio">
-          <svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
-        </button>
-        <button class="ico tab" data-view="chat" type="button" title="Chat" aria-label="Chat">
-          <svg viewBox="0 0 24 24"><path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>
-        </button>
-        <button class="ico" id="new-chat" type="button" title="Nuova chat" aria-label="Nuova chat">
-          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-        </button>
-      </div>
+      <button class="ico-text" id="clear" type="button" title="Cancella la chat" aria-label="Cancella la chat" disabled>
+        <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
+        <span>Cancella</span>
+      </button>
       <div class="drag pywebview-drag-region"></div>
       <div class="tools">
-        <button class="ico tab" data-view="settings" type="button" title="Impostazioni" aria-label="Impostazioni">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        </button>
         <button class="ico" id="speak" type="button" title="Leggi le risposte ad alta voce" aria-label="Leggi le risposte ad alta voce" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave1" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="wave2" d="M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg>
         </button>
@@ -50,9 +40,7 @@
 
         <div class="scroll" id="scroll">
           <div id="scroll-inner">
-            <div class="view" id="view-home"></div>
-            <div class="view messages" id="view-chat" aria-live="polite"></div>
-            <div class="view" id="view-settings"></div>
+            <div class="messages" id="view-chat" aria-live="polite"></div>
           </div>
         </div>
 

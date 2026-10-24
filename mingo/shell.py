@@ -1,4 +1,4 @@
-"""Mingo's two small windows: the quick bar (top centre) and the tray menu (next to the clock).
+"""Mingo's two small windows: the chat bar (top centre) and the tray menu (next to the clock).
 
 Both are frameless tool windows (no taskbar button), hidden until needed. Every window call runs on
 one worker thread per window, so the tray icon, the hotkey and the local server never wait on the GUI.
@@ -132,19 +132,20 @@ class Bar(Panel):
         if placed:
             log.info("bar placed at %s", placed)
 
-    def _show(self, command: str | None, listen: bool, view: str | None) -> None:
+    def _show(self, command: str | None, listen: bool, run: dict | None) -> None:
         self._open()
-        self._js({"command": command, "listen": listen, "view": view})
+        self._js({"command": command, "listen": listen, "run": run})
 
-    def show(self, command: str | None = None, listen: bool = False, view: str | None = None) -> None:
-        self._do("show", lambda: self._show(command, listen, view))
+    def show(self, command: str | None = None, listen: bool = False, run: dict | None = None) -> None:
+        """run: an action picked in the tray menu, answered in the chat ({action, args, confirm})."""
+        self._do("show", lambda: self._show(command, listen, run))
 
     def toggle(self) -> None:
         self._do("toggle", lambda: self._hide() if self.visible else self._show(None, False, None))
 
 
 class Menu(Panel):
-    """The dark menu that replaces Windows' grey right-click menu on the tray icon."""
+    """The dark menu on the tray icon (left or right click): Mingo is managed from here."""
 
     def __init__(self, url: str):
         super().__init__("Mingo menu", url, MENU_WIDTH, 440)

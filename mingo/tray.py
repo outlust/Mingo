@@ -1,4 +1,5 @@
-"""The flamingo next to the clock: left click opens the quick bar, right click opens Mingo's own dark menu.
+"""The flamingo next to the clock: any click opens Mingo's own dark menu, the control centre.
+The chat opens from the menu or with the hotkey.
 
 Windows' grey native menu is kept only as a fallback, if the custom menu window is not available.
 """
@@ -53,16 +54,16 @@ class Tray:
         self.on_quit = on_quit
         M, Item = pystray.Menu, pystray.MenuItem
         fallback = M(
-            Item(f"Apri Mingo   ({HOTKEY_LABEL})", lambda icon, item: bar.show(), default=True),
+            Item(f"Apri la chat   ({HOTKEY_LABEL})", lambda icon, item: bar.show(), default=True),
             Item("Parla con Mingo", lambda icon, item: bar.show(listen=True)),
-            Item("Impostazioni", lambda icon, item: bar.show(view="settings")),
             M.SEPARATOR,
             Item("Esci da Mingo", lambda icon, item: on_quit()),
         )
-        self.icon = _icon_class()("Mingo", _icon_image(), f"Mingo · clic per chiamarmi ({HOTKEY_LABEL})", menu=fallback)
-        self.icon.on_left = bar.toggle
+        self.icon = _icon_class()("Mingo", _icon_image(), f"Mingo · clic per il menu, {HOTKEY_LABEL} per la chat", menu=fallback)
         if menu is not None:
-            self.icon.on_right = menu.show
+            self.icon.on_left = self.icon.on_right = menu.show
+        else:
+            self.icon.on_left = bar.toggle
 
     def start(self) -> None:
         self.icon.run_detached()

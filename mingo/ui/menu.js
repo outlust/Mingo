@@ -1,7 +1,10 @@
 "use strict";
+// The tray menu is Mingo's control centre: chat, news, quick actions and settings all start here.
 
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
+let page = "main";
+let googleTimer = null;
 
 async function api(path, body) {
   const opts = { headers: { "X-Mingo-Token": TOKEN } };
@@ -43,33 +46,158 @@ function item(icon, label, onclick, extra = {}) {
 }
 
 function fit() {
-  requestAnimationFrame(() => api("/api/menu", { op: "resize", height: Math.ceil($("menu").offsetHeight + 2) }).catch(() => {}));
+  requestAnimationFrame(() => api("/api/menu", { op: "resize", height: Math.ceil($("menu").scrollHeight + 2) }).catch(() => {}));
+}
+
+function timeAgo(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 60) return "adesso";
+  if (s < 3600) return Math.floor(s / 60) + " min fa";
+  if (s < 86400) return Math.floor(s / 3600) + " ore fa";
+  if (s < 172800) return "ieri";
+  return new Date(ts * 1000).toLocaleDateString("it-IT");
+}
+
+// ---- main page -------------------------------------------------------------------
+
+function newsItem(n) {
+  const dismiss = el("button", { class: "x", type: "button", title: "Togli", "aria-label": "Togli",
+    onclick: async () => { await api("/api/action", { action: "dismiss_news", args: { ts: n.ts } }).catch(() => {}); render(); } },
+    mingoIcon("close"));
+  return el("li", {},
+    el("span", { class: "tile small" }, mingoIcon(MINGO_ICONS[n.icon] ? n.icon : "alert")),
+    el("div", { class: "news-main" },
+      el("div", { class: "menu-news-text", text: n.text, title: "Clic per leggere tutto",
+        onclick: (e) => { e.currentTarget.classList.toggle("open"); fit(); } }),
+      el("div", { class: "news-meta" }, el("span", { text: timeAgo(n.ts) }),
+        (n.buttons || []).map((b) => el("button", { class: "btn small", type: "button", text: b.label,
+          // the answer appears in the chat, which also asks for confirmation when needed
+          onclick: () => openBar({ run: { action: b.action, args: b.args || {}, confirm: b.confirm || null } }) })))),
+    dismiss);
 }
 
 async function render() {
-  let home = { tasks: [] };
+  page = "main";
+  clearTimeout(googleTimer);
+  let home = { tasks: [], news: [] };
   try { home = await api("/api/home"); } catch { /* ignore */ }
   const quick = home.tasks.filter((t) => !t.text.endsWith(" ")).slice(0, 5);
+  // only the newest piece of news, so the whole menu always fits on screen; dismissing it shows the next
+  const allNews = home.news || [];
+  const news = allNews.slice(0, 1);
   const ready = home.llm && (home.llm.state === "ready" || home.llm.state === "running");
   $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
   $("menu-status").textContent = home.llm && home.llm.state === "download" ? "Sto scaricando il cervello IA…" : "Tutto sul tuo PC";
 
-  $("menu-items").replaceChildren(
-    item("chat", "Apri Mingo", () => openBar({}), { key: "Ctrl+Alt+M" }),
+  $("menu-items").replaceChildren(...[
+    item("chat", "Apri la chat", () => openBar({}), { key: "Ctrl+Alt+M" }),
     item("mic", "Parla con Mingo", () => openBar({ listen: true })),
+    news.length ? el("div", { class: "menu-sep" }) : null,
+    news.length ? el("p", { class: "menu-section", text: allNews.length > 1 ? `Novità · ${allNews.length}` : "Novità" }) : null,
+    news.length ? el("ul", { class: "news menu-news" }, news.map(newsItem)) : null,
     el("div", { class: "menu-sep" }),
     el("p", { class: "menu-section", text: "Azioni rapide" }),
     ...quick.map((t) => item(t.icon, t.label, () => openBar({ command: t.text }))),
     el("div", { class: "menu-sep" }),
     item("undo", "Annulla l'ultima cosa fatta", () => openBar({ command: "annulla" })),
-    item("settings", "Impostazioni", () => openBar({ view: "settings" })),
+    item("settings", "Impostazioni", renderSettings),
     item("power", "Esci da Mingo", () => { closeMenu(); api("/api/quit", {}).catch(() => {}); }, { danger: true }),
-  );
+  ].filter(Boolean));
   fit();
+}
+
+// ---- settings page -----------------------------------------------------------------
+
+function engineLabel(s, name, size) {
+  if (s.state === "download") {
+    const d = s.download;
+    return `${name}: scarico ${d.total ? Math.floor((d.done / d.total) * 100) : 0}%`;
+  }
+  if (s.state === "missing") return `${name}: da scaricare (${size})`;
+  if (s.state === "no_engine") return `${name}: non disponibile`;
+  return `${name}: pronta`;
+}
+
+// Two clicks instead of a pop-up: a dialog would take the focus away and close the menu.
+function confirmButton(label, ask, onconfirm) {
+  const b = el("button", { class: "btn small", type: "button", text: label });
+  b.addEventListener("click", () => {
+    if (b.dataset.armed) { b.disabled = true; onconfirm(); return; }
+    b.dataset.armed = "1";
+    b.textContent = ask;
+    b.classList.add("danger");
+    fit();
+  });
+  return b;
+}
+
+function googleRow(g) {
+  if (!g) return null;
+  let status, action = null;
+  if (!g.configured) {
+    status = "Non ancora attivo in questa versione";
+  } else if (g.connecting) {
+    status = "Completa l'accesso nel browser…";
+    googleTimer = setTimeout(() => { if (page === "settings") renderSettings(); }, 2000);
+  } else if (g.connected) {
+    status = "Collegato" + (g.email ? " come " + g.email : "");
+    action = confirmButton("Scollega", "Sicuro? Scollega", async () => {
+      await api("/api/action", { action: "google_disconnect", args: { quiet: true } }).catch(() => {});
+      renderSettings();
+    });
+  } else {
+    status = g.error ? "Collegamento non riuscito: riprova" : "Carica file e collega l'altra IA";
+    action = el("button", { class: "btn small primary", type: "button", text: "Collega",
+      onclick: async () => { await api("/api/action", { action: "google_connect", args: { quiet: true } }).catch(() => {}); renderSettings(); } });
+  }
+  return el("ul", { class: "settings google" },
+    el("li", {},
+      el("span", { class: "google-main" }, mingoIcon("cloud"),
+        el("span", {}, el("strong", { text: "Google Drive" }), el("br"), el("small", { class: "muted", text: status }))),
+      action));
+}
+
+function showSettings(data, status) {
+  page = "settings";
+  clearTimeout(googleTimer);
+  const switches = el("ul", { class: "settings" }, data.items.map((it) => {
+    const sw = el("button", {
+      class: "switch", type: "button", role: "switch", "aria-checked": String(it.value), "aria-label": it.label,
+      disabled: it.disabled ? "" : null,
+      onclick: async () => {
+        sw.disabled = true;
+        try { showSettings(await api("/api/settings", { key: it.key, value: !it.value }), status); } catch { sw.disabled = false; }
+      },
+    });
+    return el("li", {}, el("span", { text: it.label }), sw);
+  }));
+  $("menu-items").replaceChildren(...[
+    el("button", { class: "menu-item menu-back", type: "button", onclick: render },
+      mingoIcon("back"), el("span", { class: "menu-label", text: "Impostazioni" })),
+    switches,
+    googleRow(data.google),
+    item("memory", "Apri la memoria (Obsidian)", () => { closeMenu(); api("/api/action", { action: "open_vault", args: {} }).catch(() => {}); }),
+    status ? el("div", { class: "engines" },
+      el("span", { text: engineLabel(status.llm, "Cervello IA", "~1 GB") }),
+      el("span", { text: engineLabel(status.voice, "Voce", "~190 MB") }),
+      el("span", { text: `Mingo ${status.version}` })) : null,
+  ].filter(Boolean));
+  fit();
+}
+
+async function renderSettings() {
+  let data, status = null;
+  try { data = await api("/api/settings"); } catch { return; }
+  try { status = await api("/api/status"); } catch { /* ignore */ }
+  showSettings(data, status);
 }
 
 window.mingo = { onShow: render };
 window.addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) closeMenu(); }, 120));
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (page === "settings") render();
+  else closeMenu();
+});
 if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) $("menu-mascot").src = "/ui/mingo.png";
 render();

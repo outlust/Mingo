@@ -162,8 +162,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             bar.show()
         settings = assistant.settings
         if not settings.welcomed:
-            how = f"cliccami o premi {HOTKEY_LABEL}" if hotkey_ok else "cliccami"
-            tray.notify("Ciao, sono Mingo!", f"Mi trovi qui, vicino all'orologio: {how} quando ti servo. Intanto lavoro io in silenzio.")
+            how = f"cliccami per il menu, premi {HOTKEY_LABEL} per la chat" if hotkey_ok else "cliccami per il menu"
+            tray.notify("Ciao, sono Mingo!", f"Mi trovi qui, vicino all'orologio: {how}. Intanto lavoro io in silenzio.")
             settings.welcomed = True
             settings.save()
             threading.Timer(8, winsys.promote_tray_icon).start()

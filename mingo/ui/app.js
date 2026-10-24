@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const input = $("input");
 const chat = $("view-chat");
 const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const state = { busy: 0, listening: false, modal: false, lastEvent: 0, view: "home", speak: false };
+const state = { busy: 0, listening: false, modal: false, lastEvent: 0, speak: false };
 
 async function api(path, body) {
   const opts = { headers: { "X-Mingo-Token": TOKEN } };
@@ -32,8 +32,6 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
-const ICON_X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
-
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
@@ -57,7 +55,7 @@ function richText(text) {
   return box;
 }
 
-// ---- window size, views, mascot ------------------------------------------------
+// ---- window size, mascot -------------------------------------------------------
 
 let fitTimer = null;
 function fitWindow() {
@@ -67,16 +65,6 @@ function fitWindow() {
     const wanted = window.innerHeight - scroll.clientHeight + $("scroll-inner").offsetHeight;
     api("/api/bar", { op: "resize", height: Math.ceil(wanted) }).catch(() => {});
   }, 30);
-}
-
-function setView(view) {
-  state.view = view;
-  for (const v of ["home", "chat", "settings"]) $("view-" + v).hidden = v !== view;
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.view === view));
-  if (view === "home") refreshHome();
-  if (view === "settings") refreshSettings();
-  if (view === "chat" && !chat.children.length) showEmptyChat();
-  fitWindow();
 }
 
 function setBusy(delta) {
@@ -200,7 +188,7 @@ function compareBlock(b) {
   const copy = el("button", {
     class: "btn primary", type: "button", text: "Copia il testo",
     onclick: async () => {
-      try { await navigator.clipboard.writeText(b.result); copy.textContent = "Copiato ✔"; }
+      try { await navigator.clipboard.writeText(b.result); copy.textContent = "Copiato"; }
       catch { copy.textContent = "Seleziona e copia a mano"; }
     },
   });
@@ -211,8 +199,9 @@ function compareBlock(b) {
 // ---- chat ------------------------------------------------------------------------
 
 function showEmptyChat() {
+  $("clear").disabled = true;
   chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" },
-    el("p", { class: "hello", text: "Ciao! Scrivimi o premi 🎤 e parla." }),
+    el("p", { class: "hello", text: "Ciao! Scrivimi qui sotto o premi il microfono e parla." }),
     el("div", { class: "chips" }, ["Il PC è lento", "Trovami la bolletta", "Libera spazio", "È sicuro questo sito?"].map((t) =>
       el("button", { class: "chip", type: "button", text: t, onclick: () => (t.endsWith("?") ? prefill("È sicuro ") : send(t)) })))));
 }
@@ -220,6 +209,7 @@ function showEmptyChat() {
 function clearEmpty() {
   const empty = chat.querySelector("[data-empty]");
   if (empty) empty.remove();
+  $("clear").disabled = false;
 }
 
 function prefill(text) {
@@ -242,7 +232,6 @@ function addTyping() {
 }
 
 function renderReply(data, target, speak = true) {
-  if (state.view !== "chat") setView("chat");
   clearEmpty();
   const node = target || el("div");
   node.className = "msg bot " + (data.kind && data.kind !== "info" ? data.kind : "");
@@ -265,159 +254,28 @@ function showStartOf(node) {
   scroll.scrollTop = Math.max(0, anchor.offsetTop - scroll.offsetTop - 4);
 }
 
-function newChat() {
-  chat.replaceChildren();
-  setView("chat");
+function clearChat() {
+  showEmptyChat();
   input.value = "";
   input.focus();
-}
-
-// ---- home ------------------------------------------------------------------------
-
-function timeAgo(ts) {
-  const s = Date.now() / 1000 - ts;
-  if (s < 60) return "adesso";
-  if (s < 3600) return Math.floor(s / 60) + " min fa";
-  if (s < 86400) return Math.floor(s / 3600) + " ore fa";
-  if (s < 172800) return "ieri";
-  return new Date(ts * 1000).toLocaleDateString("it-IT");
-}
-
-function xButton(title, onclick) {
-  const b = el("button", { class: "x", type: "button", title, "aria-label": title, onclick });
-  b.innerHTML = ICON_X;
-  return b;
-}
-
-// The home is a command list (like Windows search): typing filters it, arrows + Enter run an action.
-const palette = { data: null, shown: [], index: -1 };
-
-function fold(s) {
-  return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-}
-
-function runTask(t) {
-  if (t.text.endsWith(" ")) prefill(t.text);
-  else send(t.text);
-}
-
-async function refreshHome() {
-  try { palette.data = await api("/api/home"); } catch { return; }
-  renderHome();
-}
-
-function renderHome() {
-  const data = palette.data;
-  if (!data) return;
-  const words = fold(input.value).split(/\s+/).filter(Boolean);
-  palette.shown = data.tasks.filter((t) => words.every((w) => fold(t.label + " " + t.hint).includes(w)));
-  if (palette.index >= palette.shown.length) palette.index = palette.shown.length - 1;
-
-  const rows = palette.shown.map((t, i) =>
-    el("button", {
-      class: "cmd" + (i === palette.index ? " sel" : ""), type: "button",
-      onclick: () => runTask(t), onmouseenter: () => { palette.index = i; markSelected(); },
-    },
-      el("span", { class: "tile" }, mingoIcon(t.icon)),
-      el("span", { class: "cmd-main" }, el("span", { class: "cmd-label", text: t.label }), el("span", { class: "cmd-hint", text: t.hint })),
-      mingoIcon("arrow", "cmd-go")));
-
-  const typed = input.value.trim();
-  const list = rows.length
-    ? el("div", { class: "cmds" }, rows)
-    : el("p", { class: "calm", text: `Premi Invio e chiedo a Mingo: «${typed}»` });
-
-  const news = !typed && data.news.length
-    ? el("ul", { class: "news" }, data.news.map((n) =>
-        el("li", {},
-          el("span", { class: "tile small" }, mingoIcon(MINGO_ICONS[n.icon] ? n.icon : "alert")),
-          el("div", { class: "news-main" },
-            el("div", { text: n.text }),
-            el("div", { class: "news-meta" }, el("span", { text: timeAgo(n.ts) }), (n.buttons || []).map(button))),
-          xButton("Togli", async () => { await runAction("dismiss_news", { ts: n.ts }, true); refreshHome(); }))))
-    : null;
-
-  const actions = !typed && data.actions.length
-    ? el("ul", { class: "recent" }, data.actions.map((a) =>
-        el("li", {}, mingoIcon("check", "recent-ic"), el("span", { class: "recent-text", text: a.summary }),
-          el("span", { class: "recent-meta" }, el("span", { text: timeAgo(a.ts) }),
-            a.undoable ? el("button", { class: "btn small", type: "button", text: "Annulla",
-              onclick: async () => { if (await confirmBox("Rimetto tutto com'era prima?")) runAction("undo", { id: a.id }); } }) : null))))
-    : null;
-
-  $("view-home").replaceChildren(...[
-    news ? el("p", { class: "section", text: "Novità" }) : null, news,
-    el("p", { class: "section", text: typed ? "Azioni" : "Cosa posso fare" }), list,
-    actions ? el("p", { class: "section", text: "Fatto di recente" }) : null, actions,
-  ].filter(Boolean));
   fitWindow();
 }
 
-function markSelected() {
-  document.querySelectorAll("#view-home .cmd").forEach((b, i) => b.classList.toggle("sel", i === palette.index));
-}
+// ---- reading replies aloud (the other settings live in the tray menu) ----------------
 
-// ---- settings ------------------------------------------------------------------
-
-async function refreshSettings() {
-  let data;
-  try { data = await api("/api/settings"); } catch { return; }
-  applySettings(data);
-}
-
-function applySettings(data) {
+function applySpeak(data) {
   const speak = data.items.find((i) => i.key === "speak_replies");
   state.speak = !!(speak && speak.value);
   $("speak").setAttribute("aria-pressed", String(state.speak));
-  if (speak && speak.disabled) $("speak").hidden = true;
-  const list = el("ul", { class: "settings" }, data.items.map((it) => {
-    const sw = el("button", {
-      class: "switch", type: "button", role: "switch", "aria-checked": String(it.value), "aria-label": it.label,
-      disabled: it.disabled ? "" : null,
-      onclick: async () => { sw.disabled = true; applySettings(await api("/api/settings", { key: it.key, value: !it.value })); },
-    });
-    return el("li", {}, el("span", { text: it.label }), sw);
-  }));
-  $("view-settings").replaceChildren(
-    el("p", { class: "hello", text: "Impostazioni" }),
-    list,
-    googleRow(data.google),
-    el("div", { class: "settings-actions" },
-      el("button", { class: "btn", type: "button", text: "🧠 Apri la memoria", onclick: () => runAction("open_vault", {}, true) }),
-      el("button", { class: "btn danger", type: "button", text: "Esci da Mingo",
-        onclick: async () => { if (await confirmBox("Chiudo Mingo? Smetterò di lavorare per te finché non mi riapri.")) api("/api/quit", {}).catch(() => {}); } })),
-    el("div", { class: "engines", id: "engines" }),
-  );
-  refreshStatus();
-  fitWindow();
+  $("speak").hidden = !speak || !!speak.disabled;
 }
 
-let googleTimer = null;
-function googleRow(g) {
-  clearTimeout(googleTimer);
-  if (!g) return null;
-  let status, action = null;
-  if (!g.configured) {
-    status = "Non ancora attivo in questa versione";
-  } else if (g.connecting) {
-    status = "Collegamento in corso… completa l'accesso nel browser";
-    googleTimer = setTimeout(() => { if (state.view === "settings") refreshSettings(); }, 2000);
-  } else if (g.connected) {
-    status = "Collegato" + (g.email ? " come " + g.email : "") + " · cartella «Mingo» e ponte con l'altra IA";
-    action = el("button", { class: "btn small", type: "button", text: "Scollega",
-      onclick: async () => { if (await confirmBox("Scollego Google Drive? I file già caricati restano sul tuo Drive.")) { await runAction("google_disconnect", { quiet: true }, true); refreshSettings(); } } });
-  } else {
-    status = g.error ? "Collegamento non riuscito: riprova" : "Carica file e collega Mingo all'altra IA";
-    action = el("button", { class: "btn small primary", type: "button", text: "Collega",
-      onclick: async () => { await runAction("google_connect", { quiet: true }, true); refreshSettings(); } });
-  }
-  return el("ul", { class: "settings google" },
-    el("li", {}, el("span", {}, el("strong", { text: "☁️ Google Drive" }), el("br"), el("small", { class: "muted", text: status })), action));
+async function refreshSpeak() {
+  try { applySpeak(await api("/api/settings")); } catch { /* ignore */ }
 }
 
 async function toggleSpeak() {
-  try { applySettings(await api("/api/settings", { key: "speak_replies", value: !state.speak })); } catch { /* ignore */ }
-  if (state.view !== "settings") $("view-settings").replaceChildren();
+  try { applySpeak(await api("/api/settings", { key: "speak_replies", value: !state.speak })); } catch { /* ignore */ }
 }
 
 // ---- actions, chat, voice ----------------------------------------------------------
@@ -444,7 +302,6 @@ function confirmBox(text) {
 async function runAction(action, args, quiet = false) {
   if (action === "chat") return send(args.text);
   const holder = quiet ? null : addTyping();
-  if (!quiet) setView("chat");
   setBusy(+1);
   try {
     const data = await api("/api/action", { action, args });
@@ -462,7 +319,6 @@ async function send(text) {
   text = (text || "").trim();
   if (!text) return;
   input.value = "";
-  setView("chat");
   addUser(text);
   const holder = addTyping();
   setBusy(+1);
@@ -534,8 +390,6 @@ async function refreshStatus() {
     }
     $("status").textContent = text;
     $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~190 MB");
-    const engines = $("engines");
-    if (engines) engines.replaceChildren(el("span", { text: engineLabel(s.llm, "Cervello IA", "~1 GB") }), el("span", { text: engineLabel(s.voice, "Voce", "~190 MB") }), el("span", { text: `Mingo ${s.version} · Ctrl+Alt+M per chiamarmi` }));
     if (downloading) delay = 2000;
   } catch (e) { delay = 4000; }
   statusTimer = setTimeout(refreshStatus, delay);
@@ -558,46 +412,35 @@ async function pollEvents() {
 
 // ---- wiring --------------------------------------------------------------------------
 
+// A button pressed in the tray menu (e.g. "Annulla" on a news item) runs here, where the answer can be shown.
+async function runFromMenu(run) {
+  if (run.confirm && !(await confirmBox(run.confirm))) return;
+  runAction(run.action, run.args || {});
+}
+
 window.mingo = {
   onShow(opts = {}) {
     input.focus();
     refreshStatus();
+    refreshSpeak();
+    if (!chat.children.length) showEmptyChat();
     if (opts.command) {
       if (opts.command.endsWith(" ")) prefill(opts.command);
       else send(opts.command);
-    } else if (opts.view) {
-      setView(opts.view);
-    } else {
-      setView(chat.querySelector(".msg") ? "chat" : "home");
+    } else if (opts.run) {
+      runFromMenu(opts.run);
     }
+    fitWindow();
     if (opts.listen) startListening();
   },
 };
 
-document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => setView(t.dataset.view)));
-$("new-chat").addEventListener("click", newChat);
+$("clear").addEventListener("click", clearChat);
 $("speak").addEventListener("click", toggleSpeak);
 $("close").addEventListener("click", hideBar);
 $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
-  if (state.view === "home" && palette.index >= 0 && palette.shown[palette.index]) {
-    const t = palette.shown[palette.index];
-    palette.index = -1;
-    input.value = "";
-    runTask(t);
-    return;
-  }
   send(input.value);
-});
-input.addEventListener("input", () => {
-  if (state.view === "home") { palette.index = input.value.trim() ? 0 : -1; renderHome(); }
-});
-input.addEventListener("keydown", (e) => {
-  if (state.view !== "home" || !palette.shown.length || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
-  e.preventDefault();
-  const n = palette.shown.length;
-  palette.index = e.key === "ArrowDown" ? (palette.index + 1) % n : (palette.index - 1 + n) % n;
-  markSelected();
 });
 $("mic").addEventListener("click", () => (state.listening ? stopListening() : startListening()));
 $("stop").addEventListener("click", stopListening);
@@ -618,9 +461,10 @@ window.addEventListener("resize", fitWindow);
 
 (async function init() {
   if (REDUCED_MOTION) $("mascot").src = "/ui/mingo.png";
-  try { applySettings(await api("/api/settings")); $("view-settings").replaceChildren(); } catch { /* ignore */ }
-  setView("home");
+  showEmptyChat();
+  refreshSpeak();
   refreshStatus();
   pollEvents();
+  fitWindow();
   input.focus();
 })();

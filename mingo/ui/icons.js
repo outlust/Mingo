@@ -22,6 +22,9 @@ const MINGO_ICONS = {
   check: '<path d="M5 12.5 10 17 19 7"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
   open: '<path d="M7 17 17 7M9 7h8v8"/>',
+  trash: '<path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
+  back: '<path d="M15 6l-6 6 6 6"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
 };
 
 function mingoIcon(name, cls = "") {
