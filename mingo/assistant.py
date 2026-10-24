@@ -87,7 +87,8 @@ class Assistant:
         self.notify = lambda title, text: None
 
     def start_background(self) -> None:
-        self.index.build_async()
+        if self.index.is_stale():
+            self.index.build_async()
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
         self.set_download_guard(self.settings.job("download_guard"))
 
@@ -526,7 +527,7 @@ class Assistant:
         if not files.is_allowed(folder, self.roots()):
             raise PermissionError("Questa cartella non la tocco.")
         action_id, moved = files.apply_organize(self.log, folder, data["items"])
-        self.index.build_async()
+        self.reindex_moves(action_id)
         return reply(f"Fatto! Ho sistemato {moved} file in «{folder.name}».", self._undo_block(action_id), kind="ok")
 
     def act_dup_apply(self, plan: str) -> dict:
@@ -546,11 +547,17 @@ class Assistant:
         if not safe:
             return reply("Non c'è più niente da spostare (i file sono già stati spostati o eliminati).", kind="warn")
         action_id, moved, freed = files.move_to_quarantine(self.log, safe, reason)
-        self.index.build_async()
+        self.reindex_moves(action_id)
         return reply(
             f"Fatto: {moved} file messi da parte, {files.human_size(freed)} liberati da dove erano. "
             "Restano in un'area sicura per 30 giorni, poi vanno nel Cestino.",
             self._undo_block(action_id), kind="ok")
+
+    def reindex_moves(self, action_id: int | None, undo: bool = False) -> None:
+        moves = self.log.moves(action_id)
+        if undo:
+            moves = [(dst, src) for src, dst in moves]
+        self.index.apply_moves(moves, keep_under=self.roots())
 
     def _undo_block(self, action_id: int | None) -> dict | None:
         if not action_id:
@@ -562,7 +569,7 @@ class Assistant:
             self.guard.ignore(self.log.paths_restored_by(int(id)))
         restored, problems = self.log.undo(int(id))
         self.news.drop_action(int(id))
-        self.index.build_async()
+        self.reindex_moves(int(id), undo=True)
         text = f"Annullato: ho rimesso a posto {restored} file."
         if problems:
             text += " Alcuni non li ho potuti ripristinare: " + "; ".join(problems[:5])

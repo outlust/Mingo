@@ -1,11 +1,16 @@
 """Small Windows integrations: global hotkey, start with Windows, keep the tray icon visible."""
 import ctypes
 import logging
+import subprocess
 import sys
 import threading
+import urllib.request
 from ctypes import wintypes
 
-from mingo.config import IS_WINDOWS
+from mingo.config import IS_WINDOWS, data_dir
+
+WEBVIEW2_KEY = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+WEBVIEW2_BOOTSTRAPPER = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
 
 log = logging.getLogger(__name__)
 
@@ -13,6 +18,61 @@ RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 APP_NAME = "Mingo"
 MOD_ALT, MOD_CONTROL, MOD_NOREPEAT = 0x0001, 0x0002, 0x4000
 WM_HOTKEY = 0x0312
+
+
+def webview2_installed() -> bool:
+    """Same registry check pywebview uses; without WebView2 it silently falls back to Internet Explorer."""
+    if not IS_WINDOWS:
+        return True
+    import winreg
+
+    places = [
+        (winreg.HKEY_CURRENT_USER, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_KEY}"),
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_KEY}"),
+        (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{WEBVIEW2_KEY}"),
+    ]
+    for hive, path in places:
+        try:
+            with winreg.OpenKey(hive, path) as key:
+                version, _ = winreg.QueryValueEx(key, "pv")
+                if version and str(version) != "0.0.0.0":
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def message_box(text: str, title: str = "Mingo", wait: bool = False) -> None:
+    if not IS_WINDOWS:
+        return
+
+    def show():
+        ctypes.windll.user32.MessageBoxW(None, text, title, 0x40 | 0x10000)  # MB_ICONINFORMATION | MB_SETFOREGROUND
+
+    if wait:
+        show()
+    else:
+        threading.Thread(target=show, daemon=True).start()
+
+
+def install_webview2() -> bool:
+    """Downloads Microsoft's small WebView2 bootstrapper and installs silently (per user, no admin needed)."""
+    if not IS_WINDOWS:
+        return True
+    target = data_dir() / "MicrosoftEdgeWebview2Setup.exe"
+    try:
+        log.info("WebView2 missing: downloading the bootstrapper")
+        with urllib.request.urlopen(WEBVIEW2_BOOTSTRAPPER, timeout=60) as resp, open(target, "wb") as f:
+            f.write(resp.read())
+        subprocess.run([str(target), "/silent", "/install"], timeout=600,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        log.exception("WebView2 install failed")
+    finally:
+        target.unlink(missing_ok=True)
+    ok = webview2_installed()
+    log.info("WebView2 installed: %s", ok)
+    return ok
 
 
 def start_hotkey(callback, key: str = "M") -> bool:

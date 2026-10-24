@@ -1,4 +1,6 @@
 import hashlib
+import heapq
+import logging
 import os
 import sqlite3
 import threading
@@ -9,6 +11,8 @@ from pathlib import Path
 from mingo.actions import ActionLog
 from mingo.config import IS_WINDOWS, data_dir, home_dir, user_folders
 from mingo.memory import normalize
+
+log = logging.getLogger(__name__)
 
 CATEGORIES = {
     "Documenti": {".pdf", ".doc", ".docx", ".odt", ".txt", ".rtf", ".md", ".epub"},
@@ -29,6 +33,11 @@ SKIP_DIRS = {
     "program files", "program files (x86)", "programdata", ".cache", ".venv", "venv",
 }
 SYSTEM_ROOTS = ["C:\\Windows", "C:\\Program Files", "C:\\Program Files (x86)", "C:\\ProgramData"]
+# FILE_ATTRIBUTE_OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS
+CLOUD_ATTRIBUTES = 0x1000 | 0x40000 | 0x400000
+FULL_HASH_LIMIT = 256 * 1024 * 1024
+MAX_INDEXED_FILES = 400_000
+INDEX_MAX_AGE = 6 * 3600
 
 KIND_WORDS = {
     "pdf": {".pdf"}, "word": {".doc", ".docx", ".odt"}, "excel": {".xls", ".xlsx", ".csv", ".ods"},
@@ -106,16 +115,26 @@ class FileIndex:
         )
         self.db.execute("CREATE INDEX IF NOT EXISTS idx_name ON files(name)")
         self.db.commit()
+        self.db.execute("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value REAL)")
+        self.db.commit()
         self._lock = threading.Lock()
-        self.last_build = 0.0
+        self._build_lock = threading.Lock()
+        row = self.db.execute("SELECT value FROM meta WHERE key = 'last_build'").fetchone()
+        self.last_build = row[0] if row else 0.0
         self.building = False
 
     def build(self) -> int:
-        if self.building:
+        """Rebuilds the index in batches into a side table, then swaps it in: low memory, search keeps working."""
+        if not self._build_lock.acquire(blocking=False):
             return 0
         self.building = True
+        started = time.time()
+        count = 0
         try:
-            rows = []
+            with self._lock:
+                self.db.execute("DROP TABLE IF EXISTS files_new")
+                self.db.execute("CREATE TABLE files_new (path TEXT PRIMARY KEY, name TEXT, ext TEXT, size INTEGER, mtime REAL)")
+            batch = []
             for root in self.roots_provider():
                 for entry in _walk(root):
                     try:
@@ -123,18 +142,59 @@ class FileIndex:
                     except OSError:
                         continue
                     p = Path(entry.path)
-                    rows.append((str(p), normalize(p.stem), p.suffix.lower(), st.st_size, st.st_mtime))
+                    batch.append((str(p), normalize(p.stem), p.suffix.lower(), st.st_size, st.st_mtime))
+                    if len(batch) >= 5000:
+                        count += self._insert(batch)
+                        batch = []
+                    if count >= MAX_INDEXED_FILES:
+                        break
+                if count >= MAX_INDEXED_FILES:
+                    log.warning("file index capped at %d files", MAX_INDEXED_FILES)
+                    break
+            count += self._insert(batch)
             with self._lock:
-                self.db.execute("DELETE FROM files")
-                self.db.executemany("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?)", rows)
+                self.db.execute("DROP TABLE files")
+                self.db.execute("ALTER TABLE files_new RENAME TO files")
+                self.db.execute("CREATE INDEX IF NOT EXISTS idx_name ON files(name)")
+                self.last_build = time.time()
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('last_build', ?)", (self.last_build,))
                 self.db.commit()
-            self.last_build = time.time()
-            return len(rows)
+            log.info("file index: %d files in %.1fs", count, time.time() - started)
+            return count
         finally:
             self.building = False
+            self._build_lock.release()
+
+    def _insert(self, rows: list[tuple]) -> int:
+        if not rows:
+            return 0
+        with self._lock:
+            self.db.executemany("INSERT OR REPLACE INTO files_new VALUES (?, ?, ?, ?, ?)", rows)
+            self.db.commit()
+        return len(rows)
+
+    def apply_moves(self, moves: list[tuple[str, str]], keep_under: list[Path]) -> None:
+        """Keeps the index right after Mingo moves files, without rescanning the disk."""
+        roots = [r.resolve() for r in keep_under]
+        with self._lock:
+            for old, new in moves:
+                p = Path(new)
+                visible = any(r == p.parent.resolve() or r in p.parent.resolve().parents for r in roots)
+                if visible:
+                    self.db.execute(
+                        "UPDATE OR REPLACE files SET path = ?, name = ?, ext = ? WHERE path = ?",
+                        (str(p), normalize(p.stem), p.suffix.lower(), old),
+                    )
+                else:
+                    self.db.execute("DELETE FROM files WHERE path = ?", (old,))
+            self.db.commit()
+
+    def is_stale(self, max_age: float = INDEX_MAX_AGE) -> bool:
+        return time.time() - self.last_build > max_age
 
     def build_async(self) -> None:
-        threading.Thread(target=self.build, daemon=True).start()
+        if not self.building:
+            threading.Thread(target=self.build, name="file-index", daemon=True).start()
 
     def search(self, query: str, priority: list[Path] | None = None, limit: int = 15) -> list[dict]:
         words = [w for w in normalize(query).split() if w not in STOP_WORDS]
@@ -148,7 +208,7 @@ class FileIndex:
                 words.remove(w)
         if not words and not exts:
             return []
-        if time.time() - self.last_build > 600 and not self.building:
+        if self.is_stale():
             self.build_async()
         sql = "SELECT path, size, mtime FROM files WHERE 1=1"
         params: list = []
@@ -189,39 +249,55 @@ class FileIndex:
         return found
 
 
-def _hash(path: Path, chunk: int | None = None) -> str:
+def is_cloud_only(st: os.stat_result) -> bool:
+    """OneDrive/Drive 'online-only' placeholders: reading them would download the whole file."""
+    return bool(getattr(st, "st_file_attributes", 0) & CLOUD_ATTRIBUTES)
+
+
+def _hash(path: Path, size: int, quick: bool) -> str:
     h = hashlib.blake2b(digest_size=20)
     with open(path, "rb") as f:
-        if chunk:
-            h.update(f.read(chunk))
-        else:
+        if quick:
+            h.update(f.read(64 * 1024))
+        elif size <= FULL_HASH_LIMIT:
             for block in iter(lambda: f.read(1 << 20), b""):
                 h.update(block)
+        else:
+            # Very big files (videos, disk images): compare 8 samples spread across the file.
+            step = size // 8
+            for i in range(8):
+                f.seek(i * step)
+                h.update(f.read(1 << 20))
+            f.seek(max(0, size - (1 << 20)))
+            h.update(f.read(1 << 20))
     return h.hexdigest()
 
 
-def find_duplicates(roots: list[Path], min_size: int = 1024, time_budget: float = 60.0) -> list[list[dict]]:
+def find_duplicates(roots: list[Path], min_size: int = 1024, time_budget: float = 45.0) -> list[list[dict]]:
     deadline = time.time() + time_budget
     by_size: dict[int, list[Path]] = defaultdict(list)
     for root in roots:
         for entry in _walk(root):
             try:
-                size = entry.stat().st_size
+                st = entry.stat()
             except OSError:
                 continue
-            if size >= min_size:
-                by_size[size].append(Path(entry.path))
+            if st.st_size >= min_size and not is_cloud_only(st):
+                by_size[st.st_size].append(Path(entry.path))
             if time.time() > deadline:
                 break
 
     groups = []
-    for size, paths in by_size.items():
+    for size in sorted(by_size, reverse=True):
+        paths = by_size[size]
         if len(paths) < 2:
             continue
+        if time.time() > deadline:
+            break
         by_quick: dict[str, list[Path]] = defaultdict(list)
         for p in paths:
             try:
-                by_quick[_hash(p, 64 * 1024)].append(p)
+                by_quick[_hash(p, size, quick=True)].append(p)
             except OSError:
                 continue
         for candidates in by_quick.values():
@@ -229,15 +305,15 @@ def find_duplicates(roots: list[Path], min_size: int = 1024, time_budget: float 
                 continue
             by_full: dict[str, list[Path]] = defaultdict(list)
             for p in candidates:
+                if time.time() > deadline:
+                    break
                 try:
-                    by_full[_hash(p) if size > 64 * 1024 else "same"].append(p)
+                    by_full[_hash(p, size, quick=False) if size > 64 * 1024 else "same"].append(p)
                 except OSError:
                     continue
             for same in by_full.values():
                 if len(same) >= 2:
                     groups.append(_describe_group(same, size))
-        if time.time() > deadline:
-            break
     groups.sort(key=lambda g: -g[0]["bytes"] * (len(g) - 1))
     return groups
 
@@ -337,11 +413,13 @@ def apply_organize(log: ActionLog, folder: Path, plan: list[dict], summary: str 
     return action_id, moved
 
 
-def folder_report(roots: list[Path], top: int = 10) -> dict:
+def folder_report(roots: list[Path], top: int = 10, time_budget: float = 20.0) -> dict:
+    deadline = time.time() + time_budget
     sizes: dict[str, int] = {}
     big: list[tuple[int, str]] = []
     old_installers: list[tuple[int, str]] = []
     month_ago = time.time() - 30 * 86400
+    installer_ext = CATEGORIES["Programmi di installazione"] | CATEGORIES["Immagini disco"]
     for root in roots:
         total = 0
         for entry in _walk(root):
@@ -349,12 +427,21 @@ def folder_report(roots: list[Path], top: int = 10) -> dict:
                 st = entry.stat()
             except OSError:
                 continue
+            if is_cloud_only(st):
+                continue
             total += st.st_size
-            big.append((st.st_size, entry.path))
-            ext = Path(entry.name).suffix.lower()
-            if ext in CATEGORIES["Programmi di installazione"] | CATEGORIES["Immagini disco"] and st.st_mtime < month_ago:
+            if len(big) < top:
+                heapq.heappush(big, (st.st_size, entry.path))
+            elif st.st_size > big[0][0]:
+                heapq.heapreplace(big, (st.st_size, entry.path))
+            if Path(entry.name).suffix.lower() in installer_ext and st.st_mtime < month_ago:
                 old_installers.append((st.st_size, entry.path))
+            if time.time() > deadline:
+                break
         sizes[root.name] = total
+        if time.time() > deadline:
+            log.warning("folder report stopped after %.0fs", time_budget)
+            break
     big.sort(reverse=True)
     old_installers.sort(reverse=True)
     return {
