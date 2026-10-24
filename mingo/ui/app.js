@@ -126,6 +126,7 @@ function renderBlock(b) {
     case "list":
       wrap.append(el("ul", { class: "list" }, b.items.map((it) =>
         el("li", { class: it.chip ? "clickable" : "", onclick: it.chip ? () => send(it.chip) : null },
+          it.icon ? el("span", { class: "tile small" }, mingoIcon(it.icon)) : null,
           el("div", { class: "item-main" },
             el("div", { class: "item-title", text: it.title }),
             it.subtitle ? el("div", { class: "item-sub", text: it.subtitle }) : null),
@@ -149,6 +150,13 @@ function renderBlock(b) {
       break;
     case "compare":
       wrap.append(compareBlock(b));
+      break;
+    case "changes":
+      wrap.append(el("div", { class: "compare changes" }, b.items.map((h) => {
+        const d = el("div", { class: "diff" });
+        d.innerHTML = h;
+        return d;
+      })));
       break;
     default:
       return null;
@@ -281,40 +289,72 @@ function xButton(title, onclick) {
   return b;
 }
 
-async function refreshHome() {
-  let data;
-  try { data = await api("/api/home"); } catch { return; }
-  const tasks = el("div", { class: "tasks" }, data.tasks.map((t) =>
-    el("button", {
-      class: "task", type: "button",
-      onclick: () => (t.text.endsWith(" ") ? prefill(t.text) : send(t.text)),
-    }, el("span", { text: t.icon }), el("span", { text: t.label }))));
+// The home is a command list (like Windows search): typing filters it, arrows + Enter run an action.
+const palette = { data: null, shown: [], index: -1 };
 
-  const news = data.news.length
+function fold(s) {
+  return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+}
+
+function runTask(t) {
+  if (t.text.endsWith(" ")) prefill(t.text);
+  else send(t.text);
+}
+
+async function refreshHome() {
+  try { palette.data = await api("/api/home"); } catch { return; }
+  renderHome();
+}
+
+function renderHome() {
+  const data = palette.data;
+  if (!data) return;
+  const words = fold(input.value).split(/\s+/).filter(Boolean);
+  palette.shown = data.tasks.filter((t) => words.every((w) => fold(t.label + " " + t.hint).includes(w)));
+  if (palette.index >= palette.shown.length) palette.index = palette.shown.length - 1;
+
+  const rows = palette.shown.map((t, i) =>
+    el("button", {
+      class: "cmd" + (i === palette.index ? " sel" : ""), type: "button",
+      onclick: () => runTask(t), onmouseenter: () => { palette.index = i; markSelected(); },
+    },
+      el("span", { class: "tile" }, mingoIcon(t.icon)),
+      el("span", { class: "cmd-main" }, el("span", { class: "cmd-label", text: t.label }), el("span", { class: "cmd-hint", text: t.hint })),
+      mingoIcon("arrow", "cmd-go")));
+
+  const typed = input.value.trim();
+  const list = rows.length
+    ? el("div", { class: "cmds" }, rows)
+    : el("p", { class: "calm", text: `Premi Invio e chiedo a Mingo: «${typed}»` });
+
+  const news = !typed && data.news.length
     ? el("ul", { class: "news" }, data.news.map((n) =>
         el("li", {},
-          el("span", { class: "news-icon", text: n.icon }),
+          el("span", { class: "tile small" }, mingoIcon(MINGO_ICONS[n.icon] ? n.icon : "alert")),
           el("div", { class: "news-main" },
             el("div", { text: n.text }),
             el("div", { class: "news-meta" }, el("span", { text: timeAgo(n.ts) }), (n.buttons || []).map(button))),
           xButton("Togli", async () => { await runAction("dismiss_news", { ts: n.ts }, true); refreshHome(); }))))
-    : el("p", { class: "calm", text: "Tutto tranquillo: tengo d'occhio il PC per te." });
+    : null;
 
-  const actions = data.actions.length
+  const actions = !typed && data.actions.length
     ? el("ul", { class: "recent" }, data.actions.map((a) =>
-        el("li", {}, el("span", { text: a.summary }),
+        el("li", {}, mingoIcon("check", "recent-ic"), el("span", { class: "recent-text", text: a.summary }),
           el("span", { class: "recent-meta" }, el("span", { text: timeAgo(a.ts) }),
             a.undoable ? el("button", { class: "btn small", type: "button", text: "Annulla",
               onclick: async () => { if (await confirmBox("Rimetto tutto com'era prima?")) runAction("undo", { id: a.id }); } }) : null))))
     : null;
 
   $("view-home").replaceChildren(...[
-    el("p", { class: "hello", text: "Cosa facciamo?" }),
-    tasks,
-    el("p", { class: "section", text: "Novità" }), news,
-    actions ? el("p", { class: "section", text: "Ultime cose fatte" }) : null, actions,
+    news ? el("p", { class: "section", text: "Novità" }) : null, news,
+    el("p", { class: "section", text: typed ? "Azioni" : "Cosa posso fare" }), list,
+    actions ? el("p", { class: "section", text: "Fatto di recente" }) : null, actions,
   ].filter(Boolean));
   fitWindow();
+}
+
+function markSelected() {
+  document.querySelectorAll("#view-home .cmd").forEach((b, i) => b.classList.toggle("sel", i === palette.index));
 }
 
 // ---- settings ------------------------------------------------------------------
@@ -522,6 +562,8 @@ window.mingo = {
     if (opts.command) {
       if (opts.command.endsWith(" ")) prefill(opts.command);
       else send(opts.command);
+    } else if (opts.view) {
+      setView(opts.view);
     } else {
       setView(chat.querySelector(".msg") ? "chat" : "home");
     }
@@ -533,7 +575,27 @@ document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () 
 $("new-chat").addEventListener("click", newChat);
 $("speak").addEventListener("click", toggleSpeak);
 $("close").addEventListener("click", hideBar);
-$("composer").addEventListener("submit", (e) => { e.preventDefault(); send(input.value); });
+$("composer").addEventListener("submit", (e) => {
+  e.preventDefault();
+  if (state.view === "home" && palette.index >= 0 && palette.shown[palette.index]) {
+    const t = palette.shown[palette.index];
+    palette.index = -1;
+    input.value = "";
+    runTask(t);
+    return;
+  }
+  send(input.value);
+});
+input.addEventListener("input", () => {
+  if (state.view === "home") { palette.index = input.value.trim() ? 0 : -1; renderHome(); }
+});
+input.addEventListener("keydown", (e) => {
+  if (state.view !== "home" || !palette.shown.length || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+  e.preventDefault();
+  const n = palette.shown.length;
+  palette.index = e.key === "ArrowDown" ? (palette.index + 1) % n : (palette.index - 1 + n) % n;
+  markSelected();
+});
 $("mic").addEventListener("click", () => (state.listening ? stopListening() : startListening()));
 $("stop").addEventListener("click", stopListening);
 

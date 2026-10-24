@@ -273,7 +273,7 @@ def defender_scan(path: Path) -> dict:
     if proc.returncode == 0:
         return {"ok": True, "threat": False, "text": "Windows Defender non ha trovato virus in questo file."}
     if proc.returncode == 2:
-        return {"ok": True, "threat": True, "text": "⚠ Windows Defender ha trovato una minaccia in questo file! Non aprirlo."}
+        return {"ok": True, "threat": True, "text": "Windows Defender ha trovato una minaccia in questo file! Non aprirlo."}
     return {"ok": False, "text": "Windows Defender non è riuscito a controllare il file (forse è disattivato o c'è un altro antivirus)."}
 
 

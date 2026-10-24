@@ -141,7 +141,7 @@ class Background:
         try:
             self.assistant.bridge.poll()
         except NotConnected:
-            self.assistant.news.add("☁️", "Il collegamento con Google Drive è scaduto: ricollegalo dalle impostazioni.",
+            self.assistant.news.add("cloud", "Il collegamento con Google Drive è scaduto: ricollegalo dalle impostazioni.",
                                     [{"label": "Ricollega", "action": "google_connect", "args": {}, "style": "primary"}],
                                     key="drive_expired")
 
@@ -167,7 +167,7 @@ class Background:
         self.assistant.reindex_moves(action_id)
         topics = ", ".join(r["label"] for r in organize.summarize({"items": items})[:4])
         self.assistant.news.add(
-            "🧹", f"{summary} (più vecchi di {days} giorni), per argomento: {topics}.",
+            "tidy", f"{summary} (più vecchi di {days} giorni), per argomento: {topics}.",
             [{"label": "Annulla", "action": "undo", "args": {"id": action_id}, "style": "ghost"},
              {"label": "Apri Download", "action": "open_location", "args": {"path": str(folder)}, "style": "ghost"}],
         )
@@ -180,14 +180,14 @@ class Background:
         if copies < 3 and wasted < 50 * 1024**2:
             return
         text = f"Ho trovato {copies} copie di file identici: togliendole recuperi {files.human_size(wasted)}."
-        self.assistant.news.add("👯", text, [{"label": "Vedi e sistema", "action": "chat", "args": {"text": "trova i file doppi"}, "style": "primary"}], key="duplicates")
+        self.assistant.news.add("copy", text, [{"label": "Vedi e sistema", "action": "chat", "args": {"text": "trova i file doppi"}, "style": "primary"}], key="duplicates")
         self.notify("File doppi", text)
 
     def job_health_watch(self) -> None:
         report = system.performance_report(include_temp=False)
         if report["disk_free_percent"] < 10 and not self._throttled("disk", DAY):
             text = f"Il disco è quasi pieno: restano {report['disk_free']}. Posso aiutarti a fare spazio."
-            self.assistant.news.add("💾", text, [{"label": "Libera spazio", "action": "chat", "args": {"text": "libera spazio"}, "style": "primary"}], key="disk")
+            self.assistant.news.add("disk", text, [{"label": "Libera spazio", "action": "chat", "args": {"text": "libera spazio"}, "style": "primary"}], key="disk")
             self.notify("Disco quasi pieno", text)
         if report["ram_percent"] >= 90:
             self._ram_high += 1
@@ -197,5 +197,5 @@ class Background:
             top = system.heavy_processes(limit=1)
             who = f" {top[0]['label']} usa {top[0]['ram']}." if top else ""
             text = f"Il PC è in affanno: la memoria è piena al {report['ram_percent']}%.{who}"
-            self.assistant.news.add("🐢", text, [{"label": "Vedi cosa pesa", "action": "chat", "args": {"text": "il pc è lento"}, "style": "primary"}], key="ram")
+            self.assistant.news.add("gauge", text, [{"label": "Vedi cosa pesa", "action": "chat", "args": {"text": "il pc è lento"}, "style": "primary"}], key="ram")
             self.notify("PC in affanno", text + " Apri Mingo per vedere cosa chiudere.")

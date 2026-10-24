@@ -116,6 +116,11 @@ def route(text: str) -> Intent | None:
     if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
         return Intent("performance")
 
+    m = re.search(r"\b(?:correggi|controlla gli errori (?:del|nel)|sistema gli errori (?:del|nel))\s+(?:il\s+|nel\s+|dentro\s+(?:il\s+)?)?(?:file|documento|doc)\s+(.+)", raw, re.I) \
+        or re.search(r"\bcorreggi\s+(?:il\s+|la\s+)?(.+?\.(?:docx|txt|md))\b", raw, re.I)
+    if m:
+        return Intent("correct_file", {"query": m.group(1).strip(" .?!\"'«»")})
+
     write_modes = [
         (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese)", "formale"),
         (r"\b(semplific|piu semplice)", "semplifica"), (r"\b(riassum|riassunto)", "riassumi"),

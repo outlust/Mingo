@@ -34,7 +34,7 @@ def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
     assert (downloads / "appena_scaricato.pdf").exists()
     assert notes and "2 file" in notes[0][1]
     news = assistant.news.recent()
-    assert news[0]["icon"] == "🧹"
+    assert news[0]["icon"] == "tidy"
     undo = next(b for b in news[0]["buttons"] if b["action"] == "undo")
     assistant.act("undo", undo["args"])
     assert (downloads / "vecchia_bolletta.pdf").exists()
@@ -54,9 +54,9 @@ def test_due_jobs_respect_settings_and_schedule():
 
 def test_news_keeps_one_item_per_key(tmp_path):
     news = News(tmp_path / "news.json")
-    news.add("💾", "Disco quasi pieno", key="disk")
-    news.add("💾", "Disco quasi pieno (ancora)", key="disk")
-    news.add("👯", "Doppioni")
+    news.add("disk", "Disco quasi pieno", key="disk")
+    news.add("disk", "Disco quasi pieno (ancora)", key="disk")
+    news.add("copy", "Doppioni")
     items = news.recent(10)
     assert [i["text"] for i in items] == ["Doppioni", "Disco quasi pieno (ancora)"]
     assert News(tmp_path / "news.json").recent(10) == items
@@ -64,7 +64,7 @@ def test_news_keeps_one_item_per_key(tmp_path):
 
 def test_home_lists_tasks_news_and_actions():
     assistant = Assistant()
-    assistant.news.add("🛡️", "Prova")
+    assistant.news.add("shield", "Prova")
     data = assistant.home()
     assert len(data["tasks"]) >= 5
     assert data["news"][0]["text"] == "Prova"

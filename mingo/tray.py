@@ -1,89 +1,68 @@
-"""The flamingo next to the clock: left click opens the quick bar, right click shows the task menu."""
+"""The flamingo next to the clock: left click opens the quick bar, right click opens Mingo's own dark menu.
+
+Windows' grey native menu is kept only as a fallback, if the custom menu window is not available.
+"""
 import logging
 
-from mingo import winsys
 from mingo.config import HOTKEY_LABEL, bundled_dir
 
 log = logging.getLogger(__name__)
 
-TASKS = [
-    ("Il PC è lento?", "il pc è lento"),
-    ("Metti in ordine Download", "metti in ordine la cartella download"),
-    ("Trova i file doppi", "trova i file doppi"),
-    ("Libera spazio", "libera spazio"),
-    ("Controlla i download", "controlla i download"),
-    ("Correggi un testo", "correggi un testo"),
-]
-
-JOB_LABELS = [
-    ("download_guard", "Sorveglia i file scaricati"),
-    ("tidy_downloads", "Metti in ordine Download ogni giorno"),
-    ("duplicate_scan", "Cerca file doppi ogni settimana"),
-    ("health_watch", "Avvisami se il PC è in difficoltà"),
-]
+WM_LBUTTONUP = 0x0202
+WM_RBUTTONUP = 0x0205
 
 
 def _icon_image():
     from PIL import Image
 
-    candidates = [bundled_dir() / "mingo" / "ui" / "mingo.png"]
-    sprite = None
-    for path in candidates:
-        if path.exists():
-            sprite = Image.open(path).convert("RGBA")
-            break
     canvas = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-    if sprite:
-        sprite.thumbnail((64, 64), Image.NEAREST)
+    path = bundled_dir() / "mingo" / "ui" / "mingo.png"
+    if path.exists():
+        sprite = Image.open(path).convert("RGBA")
+        sprite = sprite.crop(sprite.getbbox())
+        sprite.thumbnail((64, 64), Image.LANCZOS)
         canvas.alpha_composite(sprite, ((64 - sprite.width) // 2, (64 - sprite.height) // 2))
     return canvas
 
 
+def _icon_class():
+    import pystray
+
+    class MingoIcon(pystray.Icon):
+        """Routes clicks to Mingo's own windows (pystray 0.19 Windows backend)."""
+
+        on_left = None
+        on_right = None
+
+        def _on_notify(self, wparam, lparam):
+            if lparam == WM_LBUTTONUP and self.on_left:
+                return self.on_left()
+            if lparam == WM_RBUTTONUP and self.on_right:
+                return self.on_right()
+            return super()._on_notify(wparam, lparam)
+
+    return MingoIcon
+
+
 class Tray:
-    def __init__(self, assistant, bar, on_quit):
+    def __init__(self, assistant, bar, on_quit, menu=None):
         import pystray
 
-        self.pystray = pystray
         self.assistant = assistant
         self.bar = bar
         self.on_quit = on_quit
-        self.icon = pystray.Icon("Mingo", _icon_image(), "Mingo · clicca per chiamarmi", menu=self._menu())
-
-    def _menu(self):
-        M, Item, sep = self.pystray.Menu, self.pystray.MenuItem, self.pystray.Menu.SEPARATOR
-        settings = self.assistant.settings
-
-        def run(command):
-            return lambda icon, item: self.bar.show(command=command)
-
-        def toggle_job(name):
-            def action(icon, item):
-                settings.jobs[name] = not settings.job(name)
-                settings.save()
-                if name == "download_guard":
-                    self.assistant.set_download_guard(settings.job(name))
-            return action
-
-        def job_checked(name):
-            return lambda item: settings.job(name)
-
-        return M(
-            Item(f"Chiedi a Mingo   ({HOTKEY_LABEL})", lambda icon, item: self.bar.show(), default=True),
-            Item("Parla con Mingo 🎤", lambda icon, item: self.bar.show(listen=True)),
-            sep,
-            *[Item(label, run(command)) for label, command in TASKS],
-            Item("Annulla l'ultima cosa fatta", run("annulla")),
-            sep,
-            Item("Lavori automatici", M(*[Item(label, toggle_job(name), checked=job_checked(name)) for name, label in JOB_LABELS])),
-            Item("Avvia con Windows", self._toggle_autostart, checked=lambda item: winsys.autostart_enabled(),
-                 visible=winsys.exe_command() is not None),
-            Item("Apri la memoria di Mingo", lambda icon, item: self.assistant.act("open_vault", {})),
-            sep,
-            Item("Esci da Mingo", lambda icon, item: self.on_quit()),
+        M, Item = pystray.Menu, pystray.MenuItem
+        fallback = M(
+            Item(f"Apri Mingo   ({HOTKEY_LABEL})", lambda icon, item: bar.show(), default=True),
+            Item("Parla con Mingo", lambda icon, item: bar.show(listen=True)),
+            Item("Impostazioni", lambda icon, item: bar.show(view="settings")),
+            M.SEPARATOR,
+            Item("Esci da Mingo", lambda icon, item: on_quit()),
         )
-
-    def _toggle_autostart(self, icon, item):
-        winsys.set_autostart(not winsys.autostart_enabled())
+        self.icon = _icon_class()("Mingo", _icon_image(), f"Mingo · clic per chiamarmi ({HOTKEY_LABEL})", menu=fallback)
+        self.icon.on_left = bar.toggle
+        if menu is not None:
+            self.icon.on_right = menu.show
 
     def start(self) -> None:
         self.icon.run_detached()

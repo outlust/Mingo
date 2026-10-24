@@ -166,7 +166,8 @@ def _ask_ai(llm, name: str, content: str) -> str | None:
 
 
 def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_seconds: float = 120,
-                  ai_budget: int = 25, time_budget: float = 90.0) -> dict:
+                  ai_budget: int = 25, time_budget: float = 90.0, group_in_place: bool = False) -> dict:
+    """group_in_place: keep files in `folder`, grouped in topic sub-folders (used for the Desktop)."""
     deadline = time.time() + time_budget
     recent = time.time() - min_age_seconds
     items, left = [], []
@@ -198,6 +199,9 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
             media = _media_destination(path, st.st_mtime)
             if media:
                 label, dest = media
+                if group_in_place:
+                    label = "Screenshot" if label == "Screenshot" else ("Foto" if label.startswith("Foto") else label)
+                    dest = folder / label
                 items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": label, "how": "tipo"})
                 continue
         if not topic and ext in TEXT_LIKE and not is_cloud_only(st) and time.time() < deadline:
@@ -212,7 +216,7 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
                     log.warning("AI could not classify %s", path.name, exc_info=True)
                     llm = None  # do not keep trying if the engine is down
         if topic:
-            dest = topic_destination(topic, memory)
+            dest = folder / topic if group_in_place else topic_destination(topic, memory)
             items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": topic, "how": how})
         else:
             left.append(path.name)
