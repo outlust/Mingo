@@ -75,6 +75,11 @@ jobs:
           if (-not $r.shell) { throw "quick bar not attached" }
           if ($text -notmatch "bar placed at .*'taskbar_hidden': True") { throw "bar not placed / still in the taskbar" }
           Stop-Process -Id $p.Id -Force
+      - name: Windows API checks (clipboard guard)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          python -c "from mingo.tools import clickfix as c; u, k = c._dlls(); assert c.write_clipboard(u, k, 'prova Mingo'); assert c.read_clipboard(u, k) == 'prova Mingo'; print('clipboard read/write ok, owner:', c.clipboard_owner_process(u) or '-')"
       - uses: actions/upload-artifact@v4
         with:
           name: MingoSetup

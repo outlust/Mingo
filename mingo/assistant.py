@@ -16,7 +16,7 @@ from mingo.config import IS_WINDOWS, Settings, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import browser, docfix, files, organize, security, system, writing
+from mingo.tools import browser, clickfix, docfix, files, organize, security, system, writing
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
 
@@ -27,6 +27,7 @@ SETTING_LABELS = [
     ("tidy_downloads", "Metti in ordine Download ogni giorno"),
     ("duplicate_scan", "Cerca file doppi ogni settimana"),
     ("health_watch", "Avvisami se il PC è in difficoltà"),
+    ("clickfix_guard", "Blocca i comandi truffa copiati dai siti (ClickFix)"),
 ]
 
 QUICK_TASKS = [
@@ -102,6 +103,8 @@ class Assistant:
         self.index = files.FileIndex(self.roots)
         self.plans: dict[str, dict] = {}
         self.guard: security.DownloadGuard | None = None
+        self.clipboard_guard: clickfix.ClipboardGuard | None = None
+        self.command_sentinel: clickfix.CommandSentinel | None = None
         self.notify = lambda title, text: None
 
     def start_background(self) -> None:
@@ -109,6 +112,41 @@ class Assistant:
             self.index.build_async()
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
         self.set_download_guard(self.settings.job("download_guard"))
+        self.set_clickfix_guard(self.settings.job("clickfix_guard"))
+
+    def set_clickfix_guard(self, enabled: bool) -> None:
+        if enabled and not self.clipboard_guard:
+            self.clipboard_guard = clickfix.ClipboardGuard(self._on_clickfix_clipboard)
+            self.command_sentinel = clickfix.CommandSentinel(self._on_clickfix_command)
+            if not (self.clipboard_guard.start() and self.command_sentinel.start()):
+                self.clipboard_guard = self.command_sentinel = None
+        elif not enabled and self.clipboard_guard:
+            self.clipboard_guard.stop()
+            self.command_sentinel.stop()
+            self.clipboard_guard = self.command_sentinel = None
+
+    def _on_clickfix_clipboard(self, text: str, source: str, reasons: list[str]) -> None:
+        site = source.replace(".exe", "").capitalize()
+        message = (f"Una pagina aperta in {site} ha copiato di nascosto un comando pericoloso: "
+                   + ", ".join(reasons) + ". L'ho tolto dagli appunti: se ti chiede di premere Win+R e Ctrl+V, è una truffa.")
+        self.news.add("shield", message, [btn("Era voluto, ripristina", "restore_clipboard", style="ghost",
+                                              confirm="Rimetto il comando negli appunti? Fallo solo se l'hai copiato tu da un sito di cui ti fidi.")],
+                      key="clickfix")
+        self.events.push({"type": "security_alert", "text": message})
+        self.notify("Truffa bloccata", "Una pagina web ha provato a farti eseguire un comando pericoloso. L'ho bloccato.")
+
+    def _on_clickfix_command(self, command: str, reasons: list[str]) -> None:
+        message = ("Ho fermato un comando pericoloso appena avviato: " + ", ".join(reasons)
+                   + ". Se te l'ha chiesto una pagina web («verifica di non essere un robot»), era una truffa.")
+        self.news.add("shield", message, [btn("Controlla i download", "chat", {"text": "controlla i download"}, style="primary")],
+                      key="clickfix_cmd")
+        self.events.push({"type": "security_alert", "text": message})
+        self.notify("Comando pericoloso fermato", "Ho bloccato un comando che stava per scaricare un programma sospetto.")
+
+    def act_restore_clipboard(self) -> dict:
+        if self.clipboard_guard and self.clipboard_guard.restore():
+            return reply("Ho rimesso il comando negli appunti.", kind="warn")
+        return reply("Non c'è niente da ripristinare.")
 
     def set_download_guard(self, enabled: bool) -> None:
         if enabled and not self.guard:
@@ -155,6 +193,8 @@ class Assistant:
             s.jobs[key] = bool(value)
             if key == "download_guard":
                 self.set_download_guard(bool(value))
+            elif key == "clickfix_guard":
+                self.set_clickfix_guard(bool(value))
         elif key == "autostart":
             winsys.set_autostart(bool(value))
         elif key == "speak_replies":
