@@ -1,0 +1,21 @@
+name: Windows check
+
+# Mingo's Windows integrations (typing into programs, copy, hotkeys) on a real Windows. No installer is built.
+on:
+  push:
+    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install psutil
+      - run: python packaging/windows_check.py
