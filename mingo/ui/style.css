@@ -159,6 +159,17 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .editor textarea:focus { border-color: var(--line-strong); }
 .compare .diff, .compare .result { background: var(--card-2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; margin-bottom: 6px; overflow-wrap: anywhere; font-size: 14px; }
 .compare .result { white-space: pre-wrap; }
+.progress { margin-top: 2px; }
+.progress-track { height: 8px; border-radius: 99px; background: var(--pill); overflow: hidden; }
+.progress-track i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .5s ease; }
+.progress.waiting .progress-track i { width: 30%; animation: slide 1.3s ease-in-out infinite; }
+@keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(340%); } }
+.progress-label { display: block; margin-top: 6px; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.progress.done .progress-track i { background: var(--ok); }
+.progress.done .progress-label { color: var(--ok); }
+.progress.failed .progress-track i { background: var(--bad); }
+.progress.failed .progress-label { color: var(--bad); }
+.progress .buttons { margin-top: 8px; }
 .compare del { background: var(--bad-soft); color: var(--bad); }
 .compare ins { background: var(--ok-soft); color: var(--ok); text-decoration: none; font-weight: 600; }
 
@@ -181,7 +192,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 @media (prefers-reduced-motion: reduce) {
-  .wave i, .mic.on, .typing i, .avatar.busy img { animation: none; }
+  .wave i, .mic.on, .typing i, .avatar.busy img, .progress.waiting .progress-track i { animation: none; }
 }
 
 /* tray menu */

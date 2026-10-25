@@ -229,10 +229,7 @@ class Assistant:
         status = self.whisper.status()
         if status["state"] in ("missing", "download"):
             self.whisper.download.start()
-            d = self.whisper.download.state
-            pct = int(d["done"] / d["total"] * 100) if d["total"] else 0
-            text = voice_message("missing") + (f" ({pct}%)" if pct else "")
-            return {"error": text, "downloading": True}
+            return {"error": voice_message("missing"), "downloading": True, "progress": "voice"}
         try:
             wav = self.recorder.record()
             if not wav:
@@ -303,19 +300,22 @@ class Assistant:
     def _not_understood(self, text: str) -> dict:
         state = self.llm.status()["state"]
         suggestions = {"type": "chips", "items": HELP_EXAMPLES[:6]}
-        if state == "missing":
+        if state in ("missing", "download"):
             return reply(
                 "Non ho capito bene. Per ora capisco i comandi più comuni; scaricando il mio cervello IA "
                 "(una volta sola, poi funziona offline) capisco anche frasi più libere.",
-                suggestions,
-                {"type": "buttons", "buttons": [btn("Scarica il cervello IA (~1 GB)", "download_model", style="primary")]},
+                suggestions, self._llm_download_block(),
             )
         return reply("Non ho capito bene. Prova con una di queste:", suggestions)
 
+    def _llm_download_block(self) -> dict:
+        """A live progress bar while the AI model downloads, otherwise the button that starts it."""
+        if self.llm.download.state["active"]:
+            return {"type": "progress", "engine": "llm"}
+        return {"type": "buttons", "buttons": [btn("Scarica il cervello IA (~1 GB)", "download_model", style="primary")]}
+
     def _llm_missing(self, reason: str) -> dict:
-        blocks = []
-        if reason == "missing":
-            blocks.append({"type": "buttons", "buttons": [btn("Scarica il cervello IA (~1 GB)", "download_model", style="primary")]})
+        blocks = [self._llm_download_block()] if reason == "missing" else []
         return reply(unavailable_message(reason), *blocks, kind="warn")
 
     # ---- intents ------------------------------------------------------------
@@ -871,4 +871,9 @@ class Assistant:
 
     def act_download_model(self) -> dict:
         self.llm.download.start()
-        return reply("Sto scaricando il cervello IA: vedi l'avanzamento in alto. Puoi continuare a usarmi nel frattempo.", kind="ok")
+        return reply("Sto scaricando il cervello IA. Puoi continuare a usarmi nel frattempo.",
+                     {"type": "progress", "engine": "llm"}, kind="ok")
+
+    def act_download_voice(self) -> dict:
+        self.whisper.download.start()
+        return reply("Riprovo a scaricare la voce.", {"type": "progress", "engine": "voice"})

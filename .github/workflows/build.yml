@@ -4,6 +4,7 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
+    paths-ignore: ["packaging/voice_bench.py", ".github/workflows/voice-bench.yml"]
   pull_request:
   workflow_dispatch:
 
