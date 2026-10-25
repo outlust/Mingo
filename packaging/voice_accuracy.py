@@ -11,17 +11,25 @@ import sys
 import time
 import wave
 
+# (what is said, what Mingo should understand: None = only the transcription is measured)
 SENTENCES = [
-    "Mingo, trovami la bolletta della luce di marzo.",
-    "Metti in ordine la cartella download e il desktop.",
-    "Prendi un appunto: domani alle dieci devo chiamare il commercialista per la dichiarazione dei redditi.",
-    "Il computer è lentissimo, quali programmi posso chiudere?",
-    "Ricordati che le fatture del condominio sono nella cartella documenti.",
-    "Cerca su internet gli orari della farmacia di turno a Bologna.",
-    "Appunto per la riunione di lunedì: portare il preventivo aggiornato, controllare le ferie di agosto e prenotare la sala grande.",
+    ("Mingo, trovami la bolletta della luce di marzo.", "find_file"),
+    ("Metti in ordine la cartella download e il desktop.", "organize"),
+    ("Prendi un appunto: domani alle dieci devo chiamare il commercialista per la dichiarazione dei redditi.", None),
+    ("Il computer è lentissimo, quali programmi posso chiudere?", "performance"),
+    ("Ricordati che le fatture del condominio sono nella cartella documenti.", "remember_place"),
+    ("Cerca su internet gli orari della farmacia di turno a Bologna.", "web_search"),
+    ("Appunto per la riunione di lunedì: portare il preventivo aggiornato, controllare le ferie di agosto e prenotare la sala grande.", None),
+    ("Che tempo farà domani a Milano?", "weather"),
+    ("Che ore sono?", "time"),
+    ("Ricordami tra mezz'ora di togliere la torta dal forno.", "reminder"),
+    ("Quanti giorni mancano a Natale?", "countdown"),
+    ("Quanto fa il venti per cento di trecentocinquanta?", "calc"),
+    ("In che giorno della settimana cade il quindici agosto?", "date"),
 ]
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo.voice import AUDIO_CTX_MIN, PROMPT  # noqa: E402  the exact settings Mingo uses
+from mingo.router import route  # noqa: E402
+from mingo.voice import AUDIO_CTX_MIN, PROMPT, clean_transcript  # noqa: E402  the exact settings Mingo uses
 
 
 def words(text: str) -> list[str]:
@@ -46,7 +54,7 @@ def seconds(path: str) -> float:
 
 def synth(out_dir: str, voices: list[str]) -> None:
     os.makedirs(out_dir, exist_ok=True)
-    for i, text in enumerate(SENTENCES):
+    for i, (text, _) in enumerate(SENTENCES):
         raw = os.path.join(out_dir, f"raw{i + 1}.wav")
         subprocess.run([sys.executable, "-m", "piper", "-m", voices[i % len(voices)], "-f", raw],
                        input=text, text=True, check=True)
@@ -63,9 +71,9 @@ def main() -> None:
     threads = str(min(8, os.cpu_count() or 4))
     for model in models:
         print(f"\n== {os.path.basename(model)}")
-        for label in ("beam5+ac", "beam5+prompt+ac"):
-            total_err, total_time, lines = 0.0, 0.0, []
-            for ref, wav in zip(SENTENCES, wavs):
+        for label in ("beam5+prompt+ac",):
+            total_err, total_time, understood, asked, lines = 0.0, 0.0, 0, 0, []
+            for (ref, intent), wav in zip(SENTENCES, wavs):
                 cmd = [cli, "-m", model, "-f", wav, "-l", "it", "-t", threads, "-bs", "5", "-nt", "-np"]
                 if "prompt" in label:
                     cmd += ["--prompt", PROMPT]
@@ -74,11 +82,19 @@ def main() -> None:
                 start = time.time()
                 out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8").stdout
                 total_time += time.time() - start
-                hyp = " ".join(out.split())
+                hyp = clean_transcript(out)
                 err = wer(ref, hyp)
                 total_err += err
-                lines.append(f"     {err:4.0%}  {hyp}")
-            print(f"  {label:<16} WER {total_err / len(SENTENCES):5.1%}   {total_time / len(SENTENCES):5.1f}s per sentence")
+                verdict = ""
+                if intent:
+                    asked += 1
+                    got = route(hyp)
+                    ok = got is not None and got.name == intent
+                    understood += ok
+                    verdict = f"  [{'capito' if ok else 'NON capito'}: {got.name if got else '-'}]"
+                lines.append(f"     {err:4.0%}  {hyp}{verdict}")
+            print(f"  {label:<16} WER {total_err / len(SENTENCES):5.1%}   {total_time / len(SENTENCES):5.1f}s per sentence"
+                  f"   Mingo capisce {understood}/{asked}")
             print("\n".join(lines))
 
 
