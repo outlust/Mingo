@@ -129,6 +129,8 @@ class ManagedServer:
 
     def _drop_legacy(self) -> None:
         for name in self.legacy_files:
+            if name == self.model_path.name:
+                continue  # on a weaker PC the "old" model is still the one in use
             try:
                 self.model_path.with_name(name).unlink(missing_ok=True)
             except OSError:
@@ -150,7 +152,8 @@ class ManagedServer:
             state = "running"
         else:
             state = "ready"
-        return {"state": state, "model": self.model["name"], "download": dict(self.download.state),
+        return {"state": state, "model": self.model["name"], "size": self.model.get("size", ""),
+                "download": dict(self.download.state),
                 "upgrading": usable not in (None, self.model_path) and self.download.state["active"]}
 
     def ensure_running(self) -> None:

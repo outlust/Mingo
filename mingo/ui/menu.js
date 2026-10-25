@@ -195,7 +195,7 @@ function showSettings(data, status) {
     item("memory", "Apri la memoria (Obsidian)", () => { closeMenu(); api("/api/action", { action: "open_vault", args: {} }).catch(() => {}); }),
     status ? el("div", { class: "engines" },
       el("span", { text: engineLabel(status.llm, "Cervello IA", "~1 GB") }),
-      el("span", { text: engineLabel(status.voice, "Voce", "~550 MB") }),
+      el("span", { text: engineLabel(status.voice, "Voce", "~" + (status.voice.size || "500 MB")) }),
       el("span", { text: `Mingo ${status.version}` })) : null,
   ].filter(Boolean));
   fit();
