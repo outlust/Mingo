@@ -3,6 +3,7 @@ import io
 import json
 import re
 import threading
+from collections import deque
 import time
 import urllib.request
 import uuid
@@ -11,12 +12,13 @@ from pathlib import Path
 
 import psutil
 
-from mingo.config import LEGACY_VOICE_FILES
+from mingo.config import VOICE_MODELS
 from mingo.engine import EngineUnavailable, ManagedServer
 
 RATE = 16000
 BLOCK = 1600  # 100 ms
 AUDIO_CTX_MIN = 750  # never shorter than this: very short contexts make the recogniser invent text
+SLOW_SECONDS = 8.0  # a short phrase that takes longer than this to understand makes the voice feel broken
 # Context for the recogniser: Mingo's words and a punctuated Italian sentence, so it writes them right.
 # It must not end with words people start with: the recogniser skips them, taking them as already said
 # (with "... prendi un appunto." at the end, medium dropped "Prendi un appunto" from the dictation).
@@ -33,7 +35,15 @@ class Whisper(ManagedServer):
     binary_subdir = "whisper"
     health_path = "/health"
     idle_shutdown = 300
-    legacy_files = LEGACY_VOICE_FILES
+
+    def __init__(self, model: dict):
+        super().__init__(model)
+        self.legacy_files = tuple(m["file"] for m in VOICE_MODELS.values() if m["file"] != model["file"])
+        self.recent: deque[float] = deque(maxlen=3)  # seconds taken by the last short phrases
+
+    def too_slow(self) -> bool:
+        """Measured on this PC: the last three short phrases all took too long."""
+        return len(self.recent) == self.recent.maxlen and min(self.recent) > SLOW_SECONDS
 
     def command(self, binary: Path) -> list[str]:
         threads = max(1, min(psutil.cpu_count(logical=False) or 2, 8))
@@ -44,7 +54,7 @@ class Whisper(ManagedServer):
 
     def transcribe(self, wav: bytes) -> str:
         self.ensure_running()
-        self.last_used = time.time()
+        self.last_used = started = time.time()
         boundary = uuid.uuid4().hex
         parts = []
         fields = {
@@ -68,14 +78,19 @@ class Whisper(ManagedServer):
         with urllib.request.urlopen(req, timeout=120) as resp:
             data = json.loads(resp.read())
         self.last_used = time.time()
+        if wav_seconds(wav) <= 10:
+            self.recent.append(self.last_used - started)
         return clean_transcript(data.get("text", ""))
+
+
+def wav_seconds(wav: bytes) -> float:
+    with wave.open(io.BytesIO(wav)) as w:
+        return w.getnframes() / w.getframerate()
 
 
 def audio_ctx(wav: bytes) -> int:
     """Whisper always listens to a 30 s window (1500 steps): sized on the clip it is several times faster."""
-    with wave.open(io.BytesIO(wav)) as w:
-        seconds = w.getnframes() / w.getframerate()
-    return min(1500, max(AUDIO_CTX_MIN, int(50 * seconds) + 128))
+    return min(1500, max(AUDIO_CTX_MIN, int(50 * wav_seconds(wav)) + 128))
 
 
 def clean_transcript(text: str) -> str:

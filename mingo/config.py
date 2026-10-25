@@ -141,6 +141,7 @@ class Settings:
     extra_folders: list[str] = field(default_factory=list)
     welcomed: bool = False
     speak_replies: bool = False
+    voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
 
     def job(self, name: str) -> bool:
         return bool(self.jobs.get(name, DEFAULT_JOBS.get(name, False)))
@@ -153,7 +154,8 @@ class Settings:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
                 voice = known.get("voice_model")
-                if isinstance(voice, dict) and voice.get("file") in (*LEGACY_VOICE_FILES, "ggml-large-v3-turbo-q5_0.bin"):
+                if (not known.get("voice_choice") and isinstance(voice, dict)
+                        and voice.get("file") in (*LEGACY_VOICE_FILES, "ggml-large-v3-turbo-q5_0.bin")):
                     known["voice_model"] = default_voice_model()  # the recogniser chosen for this PC
                 return cls(**known)
             except (ValueError, TypeError):

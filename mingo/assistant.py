@@ -13,7 +13,7 @@ from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
-from mingo.config import IS_WINDOWS, Settings, data_dir, user_folders
+from mingo.config import IS_WINDOWS, VOICE_MODELS, Settings, data_dir, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
@@ -228,15 +228,33 @@ class Assistant:
         }
 
     def start_voice_upgrade(self) -> None:
-        """Downloads the better voice model in the background; the old one keeps working meanwhile."""
+        """Downloads the voice model chosen for this PC in the background; the one on disk keeps working meanwhile."""
         if not self.whisper.upgrade_pending() or self.whisper.download.state["active"]:
             return
         if shutil.disk_usage(data_dir()).free < 2 * 1024**3:
             return
         self.whisper.download.start()
         self._voice_upgrading = True
-        self.news.add("mic", f"Sto scaricando una voce più precisa (circa {self.whisper.model.get('size', '540 MB')}). "
-                             "Intanto uso quella di prima: quando ha finito passo da sola alla nuova.", key="voice_upgrade")
+        size = self.whisper.model.get("size", "")
+        if self.settings.voice_choice == "small":
+            text = (f"Su questo PC la voce precisa era lenta: scarico quella veloce (circa {size}). "
+                    "Intanto continuo con quella di prima.")
+        else:
+            text = (f"Sto scaricando una voce più precisa (circa {size}). "
+                    "Intanto uso quella di prima: quando ha finito passo da sola alla nuova.")
+        self.news.add("mic", text, key="voice_upgrade")
+
+    def _check_voice_speed(self) -> None:
+        """Measured, not guessed: if the precise voice is too slow on this PC, Mingo moves to the light one."""
+        small = VOICE_MODELS["small"]
+        if self.whisper.model["file"] == small["file"] or not self.whisper.too_slow():
+            return
+        log.info("precise voice too slow here (%s s per phrase): switching to the light one", list(self.whisper.recent))
+        self.whisper.stop()
+        self.settings.voice_model, self.settings.voice_choice = dict(small), "small"
+        self.settings.save()
+        self.whisper = Whisper(self.settings.voice_model)
+        self.start_voice_upgrade()
 
     def listen(self) -> dict:
         status = self.whisper.status()
@@ -246,7 +264,8 @@ class Assistant:
         self.start_voice_upgrade()
         if self._voice_upgrading and not self.whisper.upgrade_pending():
             self._voice_upgrading = False
-            self.news.add("mic", "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
+            self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice == "small"
+                          else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
             wav = self.recorder.record()
             if not wav:
@@ -256,6 +275,7 @@ class Assistant:
             return {"error": voice_message(str(exc))}
         except OSError as exc:
             return {"error": f"Non sono riuscito a capire l'audio: {exc}"}
+        self._check_voice_speed()
         if not text:
             return {"error": "Non ho capito bene. Puoi ripetere?"}
         return {"text": text}

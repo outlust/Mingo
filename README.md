@@ -33,7 +33,7 @@ I lavori pesanti partono solo quando il PC è poco usato e non con la batteria s
 
 ### Voce
 
-Il riconoscimento vocale usa **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello: *medium* (circa 540 MB, più preciso) sui PC con almeno 4 core, *small* (circa 190 MB) sui PC più deboli, così la risposta resta veloce.
+Il riconoscimento vocale usa **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello: *medium* (circa 540 MB, più preciso) sui PC con almeno 4 core, *small* (circa 190 MB) sui PC più deboli, così la risposta resta veloce. Mingo misura comunque quanto ci mette: se sul tuo PC la voce precisa impiega più di 8 secondi a frase per tre volte di fila, passa da sola a quella veloce (e te lo dice nelle Novità).
 
 ### Google Drive e ponte tra due IA
 

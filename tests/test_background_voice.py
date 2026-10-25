@@ -150,3 +150,28 @@ def test_audio_context_follows_the_length_of_the_clip():
     assert audio_ctx(clip(2)) == AUDIO_CTX_MIN
     assert audio_ctx(clip(20)) == 50 * 20 + 128
     assert audio_ctx(clip(40)) == 1500
+
+
+def test_precise_voice_measured_too_slow_moves_to_the_light_one(monkeypatch):
+    from mingo import config
+    from mingo.voice import Whisper
+
+    monkeypatch.setattr(config.psutil, "cpu_count", lambda logical=True: 8)
+    monkeypatch.setattr(Whisper, "upgrade_pending", lambda self: True)
+    started = []
+    monkeypatch.setattr("mingo.engine.Download.start", lambda self: started.append(self.dest.name))
+    assistant = Assistant()
+    assert assistant.whisper.model["file"] == "ggml-medium-q5_0.bin"
+
+    assistant.whisper.recent.extend([9.5, 3.0, 11.0])  # one phrase was quick: not enough to decide
+    assistant._check_voice_speed()
+    assert assistant.whisper.model["file"] == "ggml-medium-q5_0.bin"
+
+    assistant.whisper.recent.extend([9.5, 12.0, 10.1])
+    assistant._check_voice_speed()
+    assert assistant.whisper.model["file"] == "ggml-small-q5_1.bin"
+    assert "ggml-medium-q5_0.bin" in assistant.whisper.legacy_files  # keeps working while the light one downloads
+    assert started == ["ggml-small-q5_1.bin"]
+    assert "veloce" in assistant.news.recent()[0]["text"]
+    # the choice survives a restart, even on a PC with many cores
+    assert config.Settings.load().voice_model["file"] == "ggml-small-q5_1.bin"
