@@ -20,7 +20,8 @@ SENTENCES = [
     "Cerca su internet gli orari della farmacia di turno a Bologna.",
     "Appunto per la riunione di lunedì: portare il preventivo aggiornato, controllare le ferie di agosto e prenotare la sala grande.",
 ]
-PROMPT = "Ciao Mingo. Trovami la bolletta della luce in PDF, metti in ordine Download, Desktop e Documenti, prendi un appunto."
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from mingo.voice import AUDIO_CTX_MIN, PROMPT  # noqa: E402  the exact settings Mingo uses
 
 
 def words(text: str) -> list[str]:
@@ -62,15 +63,14 @@ def main() -> None:
     threads = str(min(8, os.cpu_count() or 4))
     for model in models:
         print(f"\n== {os.path.basename(model)}")
-        for label in ("beam5", "beam5+prompt", "beam5+prompt+ac", "beam5+prompt+ac750"):
+        for label in ("beam5+ac", "beam5+prompt+ac"):
             total_err, total_time, lines = 0.0, 0.0, []
             for ref, wav in zip(SENTENCES, wavs):
                 cmd = [cli, "-m", model, "-f", wav, "-l", "it", "-t", threads, "-bs", "5", "-nt", "-np"]
                 if "prompt" in label:
                     cmd += ["--prompt", PROMPT]
-                if "+ac" in label:  # a shorter audio context: faster, but how much worse?
-                    ctx = int(50 * seconds(wav)) + 128
-                    cmd += ["-ac", str(min(1500, max(750, ctx) if label.endswith("750") else ctx))]
+                if "+ac" in label:  # the audio context Mingo uses: sized on the clip, never below the minimum
+                    cmd += ["-ac", str(min(1500, max(AUDIO_CTX_MIN, int(50 * seconds(wav)) + 128)))]
                 start = time.time()
                 out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8").stdout
                 total_time += time.time() - start
