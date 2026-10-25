@@ -1,4 +1,6 @@
+import array
 import io
+import json
 import os
 import time
 import wave
@@ -76,7 +78,7 @@ def test_listen_without_voice_model_starts_download(monkeypatch):
     started = []
     monkeypatch.setattr(assistant.whisper.download, "start", lambda: started.append(True))
     result = assistant.listen()
-    assert started and result["downloading"] and "190 MB" in result["error"]
+    assert started and result["downloading"] and "550 MB" in result["error"]
     assert result["progress"] == "voice"  # the chat shows a live progress bar
 
 
@@ -102,3 +104,21 @@ def test_wav_and_level_helpers():
 def test_clean_transcript_drops_whisper_noise():
     assert clean_transcript(" [BLANK_AUDIO] ") == ""
     assert clean_transcript("\n Trovami la fattura della luce.\n") == "Trovami la fattura della luce"
+
+
+def test_quiet_voice_is_raised_and_noise_words_are_dropped():
+    from mingo.voice import PROMPT, normalize
+
+    quiet = array.array("h", [0, 1000, -2000, 500]).tobytes()
+    louder = array.array("h", normalize(quiet))
+    assert max(map(abs, louder)) > 14000
+    assert normalize(array.array("h", [0, 30000]).tobytes()) == array.array("h", [0, 30000]).tobytes()
+    assert clean_transcript(" Apri i download. [Musica] Sottotitoli creati dalla comunità Amara.org ") == "Apri i download"
+    assert clean_transcript(PROMPT) == ""
+
+
+def test_saved_small_voice_model_is_upgraded():
+    from mingo.config import DEFAULT_VOICE_MODEL, Settings, data_dir
+
+    (data_dir() / "settings.json").write_text(json.dumps({"voice_model": {"file": "ggml-small-q5_1.bin", "name": "x", "url": "y"}}))
+    assert Settings.load().voice_model == DEFAULT_VOICE_MODEL

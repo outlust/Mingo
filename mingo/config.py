@@ -14,11 +14,13 @@ DEFAULT_MODEL = {
 }
 
 DEFAULT_VOICE_MODEL = {
-    "name": "Whisper small (Q5_1)",
-    "file": "ggml-small-q5_1.bin",
-    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+    "name": "Whisper large-v3-turbo (Q5_0)",
+    "file": "ggml-large-v3-turbo-q5_0.bin",
+    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
     "sha256": "",
 }
+# Voice models of earlier versions: still used while the new one downloads, then deleted.
+LEGACY_VOICE_FILES = ("ggml-small-q5_1.bin",)
 
 DEFAULT_JOBS = {
     "download_guard": True,
@@ -133,6 +135,9 @@ class Settings:
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
+                voice = known.get("voice_model")
+                if isinstance(voice, dict) and voice.get("file") in LEGACY_VOICE_FILES:
+                    known["voice_model"] = dict(DEFAULT_VOICE_MODEL)  # upgrade to the better recogniser
                 return cls(**known)
             except (ValueError, TypeError):
                 pass

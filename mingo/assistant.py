@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import shutil
 import subprocess
 import threading
 import time
@@ -12,7 +13,7 @@ from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
-from mingo.config import IS_WINDOWS, Settings, user_folders
+from mingo.config import IS_WINDOWS, Settings, data_dir, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
@@ -99,6 +100,7 @@ class Assistant:
         self.log = log or ActionLog()
         self.llm = LocalLLM(self.settings)
         self.whisper = Whisper(self.settings.voice_model)
+        self._voice_upgrading = False
         self.recorder = Recorder()
         self.speaker = Speaker()
         self.google = GoogleAccount()
@@ -225,11 +227,26 @@ class Assistant:
             "voice": self.whisper.status(),
         }
 
+    def start_voice_upgrade(self) -> None:
+        """Downloads the better voice model in the background; the old one keeps working meanwhile."""
+        if not self.whisper.upgrade_pending() or self.whisper.download.state["active"]:
+            return
+        if shutil.disk_usage(data_dir()).free < 2 * 1024**3:
+            return
+        self.whisper.download.start()
+        self._voice_upgrading = True
+        self.news.add("mic", "Sto scaricando una voce più precisa (circa 550 MB). Intanto uso quella di prima: "
+                             "quando ha finito passo da sola alla nuova.", key="voice_upgrade")
+
     def listen(self) -> dict:
         status = self.whisper.status()
         if status["state"] in ("missing", "download"):
             self.whisper.download.start()
             return {"error": voice_message("missing"), "downloading": True, "progress": "voice"}
+        self.start_voice_upgrade()
+        if self._voice_upgrading and not self.whisper.upgrade_pending():
+            self._voice_upgrading = False
+            self.news.add("mic", "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
             wav = self.recorder.record()
             if not wav:
