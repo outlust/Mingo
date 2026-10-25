@@ -13,8 +13,8 @@ WM_LBUTTONUP = 0x0202
 WM_RBUTTONUP = 0x0205
 
 
-def _icon_image():
-    from PIL import Image
+def _icon_image(recording: bool = False):
+    from PIL import Image, ImageDraw
 
     canvas = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
     path = bundled_dir() / "mingo" / "ui" / "mingo.png"
@@ -23,6 +23,8 @@ def _icon_image():
         sprite = sprite.crop(sprite.getbbox())
         sprite.thumbnail((64, 64), Image.LANCZOS)
         canvas.alpha_composite(sprite, ((64 - sprite.width) // 2, (64 - sprite.height) // 2))
+    if recording:  # a red dot, like a recorder: Mingo is listening and writing
+        ImageDraw.Draw(canvas).ellipse((38, 38, 63, 63), fill=(239, 68, 68, 255), outline=(255, 255, 255, 255), width=3)
     return canvas
 
 
@@ -59,7 +61,8 @@ class Tray:
             M.SEPARATOR,
             Item("Esci da Mingo", lambda icon, item: on_quit()),
         )
-        self.icon = _icon_class()("Mingo", _icon_image(), f"Mingo · clic per il menu, {HOTKEY_LABEL} per la chat", menu=fallback)
+        self.title = f"Mingo · clic per il menu, {HOTKEY_LABEL} per la chat"
+        self.icon = _icon_class()("Mingo", _icon_image(), self.title, menu=fallback)
         if menu is not None:
             self.icon.on_left = self.icon.on_right = menu.show
         else:
@@ -67,6 +70,13 @@ class Tray:
 
     def start(self) -> None:
         self.icon.run_detached()
+
+    def set_recording(self, on: bool) -> None:
+        try:
+            self.icon.icon = _icon_image(recording=on)
+            self.icon.title = "Mingo · dettatura in corso: Ctrl+Alt+D per fermarla" if on else self.title
+        except Exception:
+            log.exception("cannot update the tray icon")
 
     def notify(self, title: str, text: str) -> None:
         try:

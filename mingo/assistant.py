@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mingo import router, winsys
+from mingo.dictation import Dictation
 from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
@@ -113,6 +114,10 @@ class Assistant:
         self.weather = everyday.Weather()
         self.reminders = everyday.Reminders(lambda text, late: self._on_reminder(text, late))
         self.recorder = Recorder()
+        self.dictation = Dictation(self.recorder, lambda: self.whisper, winsys.type_text, winsys.backspace,
+                                   self._on_dictation_change)
+        self.foreground = winsys.ForegroundTracker()  # started by the desktop app
+        self.on_dictation = lambda active: None  # the tray icon turns red while dictating
         self.speaker = Speaker()
         self.google = GoogleAccount()
         self.drive = Drive(self.google)
@@ -237,6 +242,7 @@ class Assistant:
             "actions": [a for a in self.log.recent(4) if not a["undone"] and a["id"] not in in_news][:3],
             "llm": self.llm.status(),
             "voice": self.whisper.status(),
+            "dictation": self.dictation.active,
         }
 
     def start_voice_upgrade(self) -> None:
@@ -269,6 +275,8 @@ class Assistant:
         self.start_voice_upgrade()
 
     def listen(self) -> dict:
+        if self.dictation.active:
+            return {"error": "Sto scrivendo sotto dettatura: premi Ctrl+Alt+D (o di' «fine dettatura») per fermarla."}
         status = self.whisper.status()
         if status["state"] in ("missing", "download"):
             self.whisper.download.start()
@@ -728,6 +736,77 @@ class Assistant:
     def do_reminders_cancel(self) -> dict:
         n = self.reminders.cancel_all()
         return reply("Non c'era niente da annullare." if not n else f"Fatto: ho annullato {n} promemoria e timer.", kind="ok")
+
+    # ---- writing with the voice, correcting in any program --------------------------
+
+    def act_dictation_toggle(self, from_menu: bool = False) -> dict:
+        """Ctrl+Alt+D: what you say is written into the program in front, phrase by phrase."""
+        if self.dictation.active:
+            self.dictation.stop()
+            return {"text": "", "blocks": [], "silent": True}
+        if not IS_WINDOWS:
+            return reply("La dettatura nei documenti funziona su Windows.", kind="warn")
+        if self.whisper.status()["state"] in ("missing", "download"):
+            self.whisper.download.start()
+            text = voice_message("missing", self.whisper.model.get("size", ""))
+            self.notify("Prima scarico la voce", text)
+            return reply(text, {"type": "progress", "engine": "voice"})
+        if self.recorder.active:
+            return reply("Il microfono è già in uso: finisci prima la domanda a Mingo.", kind="warn")
+        if from_menu:
+            self.foreground.focus_last()
+        self.dictation.start()
+        return {"text": "", "blocks": [], "silent": True}
+
+    def _on_dictation_change(self, active: bool, message: str) -> None:
+        self.notify("Dettatura" if active else "Dettatura finita", message)
+        self.events.push({"type": "dictation", "active": active, "text": message})
+        self.on_dictation(active)
+
+    def act_correct_selection(self, from_menu: bool = False) -> dict:
+        """Ctrl+Alt+C: the text selected in any program is replaced by its corrected version (Ctrl+Z undoes it)."""
+        if not IS_WINDOWS:
+            return reply("La correzione nei programmi funziona su Windows.", kind="warn")
+        if self.llm.status()["state"] not in ("ready", "running"):
+            self.notify("Mi serve il cervello IA", "Per correggere i testi scarica il cervello IA dalla chat di Mingo.")
+            return self._llm_missing("missing")
+        threading.Thread(target=self._correct_selection, args=(from_menu,), name="correct-selection", daemon=True).start()
+        return {"text": "", "blocks": [], "silent": True}
+
+    def _correct_selection(self, from_menu: bool) -> None:
+        if from_menu:
+            self.foreground.focus_last()
+        user32, kernel32 = clickfix._dlls()
+        saved = clickfix.read_clipboard(user32, kernel32)
+        seq = user32.GetClipboardSequenceNumber()
+        winsys.press_ctrl("c")
+        for _ in range(40):  # the program needs a moment to copy
+            if user32.GetClipboardSequenceNumber() != seq:
+                break
+            time.sleep(0.025)
+        text = clickfix.read_clipboard(user32, kernel32) if user32.GetClipboardSequenceNumber() != seq else None
+        if not text or not text.strip():
+            self.notify("Niente da correggere", "Seleziona prima il testo (anche solo una frase), poi premi Ctrl+Alt+C.")
+            return
+        if len(text) > 12000:
+            self.notify("Testo troppo lungo", "Seleziona un pezzo più corto, o usa «correggi il file …» nella chat.")
+            return
+        try:
+            fixed = writing.rewrite(self.llm, text, "correggi")
+        except EngineUnavailable as exc:
+            self.notify("Non riesco a correggere", unavailable_message(str(exc)))
+            return
+        changed = writing.changed_words(text, fixed)
+        if not changed:
+            self.notify("Nessun errore", "Il testo selezionato mi sembra già corretto.")
+        else:
+            clickfix.write_clipboard(user32, kernel32, fixed)
+            winsys.press_ctrl("v")
+            time.sleep(0.5)  # let the program paste before giving the clipboard back
+            self.notify("Testo corretto", f"Ho sistemato {changed} {'parola' if changed == 1 else 'parole'}. "
+                                          "Se non ti piace, premi Ctrl+Z nel programma.")
+        if saved is not None:
+            clickfix.write_clipboard(user32, kernel32, saved)
 
     def act_reminder_cancel(self, id: str) -> dict:
         ok = self.reminders.cancel(id)

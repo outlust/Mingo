@@ -1,9 +1,11 @@
-"""Small Windows integrations: global hotkey, start with Windows, keep the tray icon visible."""
+"""Small Windows integrations: global hotkeys, typing into other programs, start with Windows, tray icon."""
 import ctypes
 import logging
+import os
 import subprocess
 import sys
 import threading
+import time
 import urllib.request
 from ctypes import wintypes
 
@@ -195,31 +197,169 @@ def place_top_center(hwnd: int, margin_dip: int = 24) -> dict | None:
     }
 
 
-def start_hotkey(callback, key: str = "M") -> bool:
-    """Ctrl+Alt+<key> from anywhere in Windows."""
+def start_hotkeys(bindings: dict[str, "callable"]) -> dict[str, bool]:
+    """Ctrl+Alt+<key> from anywhere in Windows, one callback per key. Returns which keys could be taken."""
     if not IS_WINDOWS:
-        return False
+        return {key: False for key in bindings}
     ready = threading.Event()
-    ok = {"value": False}
+    taken: dict[str, bool] = {}
+    keys = list(bindings)
 
     def loop():
         user32 = _dll("user32")
-        ok["value"] = bool(user32.RegisterHotKey(None, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord(key)))
+        for i, key in enumerate(keys, 1):
+            taken[key] = bool(user32.RegisterHotKey(None, i, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, ord(key)))
+            if not taken[key]:
+                log.warning("hotkey Ctrl+Alt+%s already taken", key)
         ready.set()
-        if not ok["value"]:
-            log.warning("hotkey Ctrl+Alt+%s already taken", key)
+        if not any(taken.values()):
             return
         msg = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-            if msg.message == WM_HOTKEY:
-                try:
-                    callback()
-                except Exception:
-                    log.exception("hotkey callback failed")
+            if msg.message == WM_HOTKEY and 1 <= msg.wParam <= len(keys):
+                # the callback may take seconds (dictation, correction): never block the other hotkeys
+                threading.Thread(target=_safe, args=(bindings[keys[msg.wParam - 1]],), daemon=True).start()
 
-    threading.Thread(target=loop, daemon=True).start()
+    threading.Thread(target=loop, name="hotkeys", daemon=True).start()
     ready.wait(2)
-    return ok["value"]
+    return taken
+
+
+def _safe(callback) -> None:
+    try:
+        callback()
+    except Exception:
+        log.exception("hotkey callback failed")
+
+
+def start_hotkey(callback, key: str = "M") -> bool:
+    return start_hotkeys({key: callback}).get(key, False)
+
+
+# ---- typing into the program in front -----------------------------------------------------------
+
+INPUT_KEYBOARD, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 1, 0x0002, 0x0004
+VK_BACK, VK_RETURN, VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN = 0x08, 0x0D, 0x10, 0x11, 0x12, 0x5B, 0x5C
+
+
+class KEYBDINPUT(ctypes.Structure):
+    _fields_ = [("wVk", wintypes.WORD), ("wScan", wintypes.WORD), ("dwFlags", wintypes.DWORD),
+                ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class MOUSEINPUT(ctypes.Structure):
+    _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("mouseData", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD), ("time", wintypes.DWORD), ("dwExtraInfo", ctypes.c_size_t)]
+
+
+class _INPUTUNION(ctypes.Union):
+    _fields_ = [("ki", KEYBDINPUT), ("mi", MOUSEINPUT)]  # the mouse member gives INPUT its real size
+
+
+class INPUT(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("u", _INPUTUNION)]
+
+
+def _key(vk: int = 0, scan: int = 0, flags: int = 0) -> INPUT:
+    return INPUT(INPUT_KEYBOARD, _INPUTUNION(ki=KEYBDINPUT(vk, scan, flags, 0, 0)))
+
+
+def _send(events: list[INPUT]) -> bool:
+    if not events:
+        return True
+    user32 = _dll("user32")
+    user32.SendInput.argtypes = [wintypes.UINT, ctypes.POINTER(INPUT), ctypes.c_int]
+    array = (INPUT * len(events))(*events)
+    return user32.SendInput(len(events), array, ctypes.sizeof(INPUT)) == len(events)
+
+
+def wait_keys_released(timeout: float = 2.0) -> None:
+    """After Ctrl+Alt+D the user may still hold Ctrl and Alt: typed letters would become shortcuts."""
+    user32 = _dll("user32")
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        if not any(user32.GetAsyncKeyState(vk) & 0x8000 for vk in (VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN)):
+            return
+        time.sleep(0.03)
+
+
+def type_text(text: str) -> bool:
+    """Types text into the program in front, as if from the keyboard (any language, accents, emoji)."""
+    if not IS_WINDOWS:
+        return False
+    wait_keys_released()
+    events: list[INPUT] = []
+    for ch in text.replace("\r\n", "\n"):
+        if ch == "\n":
+            events += [_key(VK_RETURN), _key(VK_RETURN, flags=KEYEVENTF_KEYUP)]
+            continue
+        data = ch.encode("utf-16-le")
+        for i in range(0, len(data), 2):
+            unit = int.from_bytes(data[i:i + 2], "little")
+            events += [_key(scan=unit, flags=KEYEVENTF_UNICODE), _key(scan=unit, flags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]
+    ok = True
+    for i in range(0, len(events), 200):  # in small groups, so slow programs keep up
+        ok = _send(events[i:i + 200]) and ok
+        time.sleep(0.01)
+    return ok
+
+
+def backspace(count: int) -> bool:
+    if not IS_WINDOWS or count <= 0:
+        return False
+    wait_keys_released()
+    return _send([e for _ in range(count) for e in (_key(VK_BACK), _key(VK_BACK, flags=KEYEVENTF_KEYUP))])
+
+
+def press_ctrl(letter: str) -> bool:
+    """Ctrl+C, Ctrl+V... in the program in front."""
+    if not IS_WINDOWS:
+        return False
+    wait_keys_released()
+    vk = ord(letter.upper())
+    return _send([_key(VK_CONTROL), _key(vk), _key(vk, flags=KEYEVENTF_KEYUP), _key(VK_CONTROL, flags=KEYEVENTF_KEYUP)])
+
+
+class ForegroundTracker:
+    """Remembers the last program the user was working in (not Mingo, not the taskbar): actions started from
+    Mingo's menu (dictation, correction) go back to it."""
+
+    SHELL = {"Shell_TrayWnd", "Shell_SecondaryTrayWnd", "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland",
+             "Progman", "WorkerW"}
+
+    def __init__(self):
+        self.last: int | None = None
+
+    def start(self) -> None:
+        if IS_WINDOWS:
+            threading.Thread(target=self._loop, name="foreground", daemon=True).start()
+
+    def _loop(self) -> None:
+        user32 = _dll("user32")
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        me = os.getpid()
+        name = ctypes.create_unicode_buffer(256)
+        while True:
+            time.sleep(0.4)
+            hwnd = user32.GetForegroundWindow()
+            if not hwnd:
+                continue
+            pid = wintypes.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            user32.GetClassNameW(hwnd, name, 256)
+            if pid.value != me and name.value not in self.SHELL:
+                self.last = hwnd
+
+    def focus_last(self) -> bool:
+        if not (IS_WINDOWS and self.last):
+            return False
+        user32 = _dll("user32")
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        ok = bool(user32.SetForegroundWindow(self.last))
+        time.sleep(0.25)  # let the window take the keyboard before typing
+        return ok
 
 
 def exe_command() -> str | None:

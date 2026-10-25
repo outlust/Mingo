@@ -58,6 +58,8 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 | 📥 | **Sorveglia i download**: avvisa subito se scarichi un file pericoloso (es. `fattura.pdf.exe`) e lo fa controllare a Windows Defender | automatico | No |
 | 🌐 | **Browser al posto tuo**: cerca su internet, apre siti solo dopo averli controllati, legge e riassume una pagina | «riassumi https://…» | Sì (riassunto) |
 | ✍️ | **Scrittura**: corregge errori, trova le frasi che possono essere fraintese, rende un testo più formale o più semplice | «correggi un testo» | Sì |
+| 🎙️ | **Dettatura nei documenti**: premi **Ctrl+Alt+D** (o «Detta nel documento» nel menu) e quello che dici viene scritto nel programma aperto (Word, email, Blocco note…), frase per frase. Comandi a voce: «a capo», «nuovo paragrafo», «virgola», «punto», «cancella», «fine dettatura» | Ctrl+Alt+D | No |
+| ✅ | **Correzione in qualsiasi programma**: selezioni il testo, premi **Ctrl+Alt+C** e viene sostituito con la versione corretta (Ctrl+Z per tornare indietro) | Ctrl+Alt+C | Sì |
 | 🧠 | **Memoria** in file Markdown compatibili con **Obsidian** (`Documenti\Mingo`) | «ricorda che le fatture sono in C:\Lavoro\Fatture» | No |
 | 🕒 | **Vita di tutti i giorni**: ora, che giorno è, quanto manca a una data o a una festa, calcoli e percentuali, conversioni (km, kg, °C…) | «quanti giorni mancano a Natale?», «quanto fa il 22% di 350?» | No |
 | ⏰ | **Timer e promemoria** che suonano anche dopo un riavvio | «ricordami tra 10 minuti di togliere la pasta», «sveglia alle 7» | No |

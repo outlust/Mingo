@@ -155,8 +155,15 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     background.notify = tray.notify
     tray.start()
     background.start()
-    hotkey_ok = winsys.start_hotkey(bar.toggle)
-    log.info("desktop ready: tray started, hotkey %s, show at start %s", "ok" if hotkey_ok else "unavailable", show_at_start)
+    assistant.foreground.start()
+    assistant.on_dictation = tray.set_recording
+    keys = winsys.start_hotkeys({
+        "M": bar.toggle,  # the chat
+        "D": lambda: assistant.act("dictation_toggle", {}),  # dictation into the program in front
+        "C": lambda: assistant.act("correct_selection", {}),  # correct the selected text
+    })
+    hotkey_ok = keys.get("M", False)
+    log.info("desktop ready: tray started, hotkeys %s, show at start %s", keys, show_at_start)
 
     def on_ready():
         if show_at_start:
