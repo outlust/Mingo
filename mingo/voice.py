@@ -16,6 +16,7 @@ from mingo.engine import EngineUnavailable, ManagedServer
 
 RATE = 16000
 BLOCK = 1600  # 100 ms
+AUDIO_CTX_MIN = 750  # never shorter than this: very short contexts make the recogniser invent text
 # Context for the recogniser: Mingo's words and a punctuated Italian sentence, so it writes them right.
 PROMPT = "Ciao Mingo. Trovami la bolletta della luce in PDF, metti in ordine Download, Desktop e Documenti, prendi un appunto."
 NOISE = re.compile(
@@ -47,6 +48,7 @@ class Whisper(ManagedServer):
         fields = {
             "language": "it", "response_format": "json", "temperature": "0.0",
             "beam_size": "5",  # the server default is greedy: beam search makes fewer mistakes
+            "audio_ctx": str(audio_ctx(wav)),
             "suppress_nst": "true",  # no "(musica)" or "[applausi]" invented on background noise
             "prompt": PROMPT,
         }
@@ -65,6 +67,13 @@ class Whisper(ManagedServer):
             data = json.loads(resp.read())
         self.last_used = time.time()
         return clean_transcript(data.get("text", ""))
+
+
+def audio_ctx(wav: bytes) -> int:
+    """Whisper always listens to a 30 s window (1500 steps): sized on the clip it is several times faster."""
+    with wave.open(io.BytesIO(wav)) as w:
+        seconds = w.getnframes() / w.getframerate()
+    return min(1500, max(AUDIO_CTX_MIN, int(50 * seconds) + 128))
 
 
 def clean_transcript(text: str) -> str:
