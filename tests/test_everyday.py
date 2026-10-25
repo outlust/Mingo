@@ -115,7 +115,7 @@ def test_weather_remembers_the_town(monkeypatch):
     assert Settings.load().city == "Bologna"
     text = a.handle("che tempo fa oggi?")["text"]
     assert text.startswith("Oggi a Bologna: poco nuvoloso, tra 8 e 16 °C")
-    assert a.handle("domani piove?")["text"].startswith("Sì: domani a Bologna è previsto pioggia")
+    assert a.handle("domani piove?")["text"] == "Sì: domani a Bologna le previsioni dicono pioggia (probabilità di pioggia: 80%)."
     assert len([c for c in calls if "geocoding" in c]) == 1  # cached
 
 
@@ -126,3 +126,23 @@ def test_no_internet_is_said_plainly(monkeypatch):
     monkeypatch.setattr(everyday, "_get_json", offline)
     r = Assistant().handle("meteo a Torino")
     assert r["kind"] == "warn" and "internet" in r["text"]
+
+
+def test_towns_with_an_official_longer_name(monkeypatch):
+    def fake(url, timeout=8):
+        if "geocoding" in url:
+            if "Reggio+Emilia" in url or "Reggio%20Emilia" in url:
+                return {}
+            return {"results": [{"name": "Reggio di Calabria", "admin1": "Calabria", "latitude": 38.1, "longitude": 15.6},
+                                {"name": "Reggio nell'Emilia", "admin1": "Emilia-Romagna", "latitude": 44.7, "longitude": 10.6}]}
+        return _fake_forecast(date.today())
+
+    monkeypatch.setattr(everyday, "_get_json", fake)
+    assert everyday.Weather().forecast("Reggio Emilia")["place"] == "Reggio nell'Emilia"
+
+
+def test_weekend_is_the_coming_one():
+    monday = date(2026, 10, 26)
+    data = {"place": "Roma", "daily": _fake_forecast(monday)["daily"]}
+    text = everyday.describe_weather(data, "meteo del weekend", monday)
+    assert text.startswith("Meteo a Roma: sabato") and "domenica" in text and "lunedì" not in text
