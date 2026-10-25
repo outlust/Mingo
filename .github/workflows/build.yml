@@ -5,7 +5,8 @@ on:
     branches: ["**"]
     tags: ["v*"]
     paths-ignore: ["packaging/voice_bench.py", ".github/workflows/voice-bench.yml",
-                   "packaging/voice_accuracy.py", ".github/workflows/voice-accuracy.yml"]
+                   "packaging/voice_accuracy.py", ".github/workflows/voice-accuracy.yml",
+                   "packaging/live_check.py", ".github/workflows/live-check.yml"]
   pull_request:
   workflow_dispatch:
 

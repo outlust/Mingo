@@ -259,7 +259,7 @@ function showEmptyChat() {
   $("clear").disabled = true;
   chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" },
     el("p", { class: "hello", text: "Ciao! Scrivimi qui sotto o premi il microfono e parla." }),
-    el("div", { class: "chips" }, ["Il PC è lento", "Trovami la bolletta", "Libera spazio", "È sicuro questo sito?"].map((t) =>
+    el("div", { class: "chips" }, ["Il PC è lento", "Trovami la bolletta", "Che tempo fa domani?", "Quanto manca a Natale?", "È sicuro questo sito?"].map((t) =>
       el("button", { class: "chip", type: "button", text: t, onclick: () => (t.endsWith("?") ? prefill("È sicuro ") : send(t)) })))));
 }
 
@@ -467,6 +467,9 @@ async function pollEvents() {
       state.lastEvent = Math.max(state.lastEvent, ev.id);
       if (ev.type === "security_alert") {
         renderReply({ text: ev.text, kind: "error" });
+      }
+      if (ev.type === "reminder") {
+        renderReply({ text: ev.text, kind: "warn" });
       }
       if (ev.type === "download_alert") {
         renderReply({ text: "Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });

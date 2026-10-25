@@ -1,0 +1,126 @@
+from datetime import date, datetime, timedelta
+
+import pytest
+
+from mingo.assistant import Assistant
+from mingo.config import Settings
+from mingo.router import route
+from mingo.tools import everyday
+
+NOW = datetime(2026, 10, 25, 14, 32)  # a Sunday
+
+
+@pytest.mark.parametrize("text,name", [
+    ("che ore sono?", "time"),
+    ("Mingo, mi dici l'ora?", "time"),
+    ("che giorno è oggi", "date"),
+    ("in che giorno cade il 15 agosto?", "date"),
+    ("quanti giorni mancano a Natale?", "countdown"),
+    ("che tempo fa domani a Milano?", "weather"),
+    ("domani piove?", "weather"),
+    ("mi serve l'ombrello?", "weather"),
+    ("ricordami tra 10 minuti di togliere la pasta", "reminder"),
+    ("metti un timer di 5 minuti", "reminder"),
+    ("sveglia alle 7", "reminder"),
+    ("quanto fa il 20% di 350?", "calc"),
+    ("12 per 7", "calc"),
+    ("quanti km sono 10 miglia?", "convert"),
+    ("abito a Bologna", "set_city"),
+    ("quali promemoria ho?", "reminders_list"),
+    ("annulla il timer", "reminders_cancel"),
+])
+def test_everyday_requests_are_understood(text, name):
+    assert route(text).name == name, text
+
+
+@pytest.mark.parametrize("text,name", [
+    ("trova la foto della pioggia", "find_file"),
+    ("ricordami di chiamare il commercialista", "remember_fact"),
+    ("il pc fa caldo ed è lento", "performance"),
+])
+def test_work_requests_stay_work_requests(text, name):
+    assert route(text).name == name, text
+
+
+def test_dates_holidays_and_countdowns():
+    assert everyday.easter(2027) == date(2027, 3, 28)
+    assert everyday.answer_date("che giorno è domani", NOW) == "Domani è lunedì 26 ottobre."
+    assert everyday.answer_date("in che giorno cade il 3/11", NOW) == "Il 3 novembre sarà martedì (tra 9 giorni)."
+    assert everyday.answer_countdown("quanto manca a natale", NOW).startswith("Mancano 61 giorni")
+    assert "Pasqua è domenica 28 marzo 2027" in everyday.answer_countdown("quanto manca a pasqua", NOW)
+    assert everyday.answer_time(NOW) == "Sono le 14:32."
+
+
+def test_sums_and_conversions():
+    assert everyday.calculate("quanto fa il 20% di 350") == "Il 20% di 350 fa 70."
+    assert everyday.calculate("quanto fa venticinque per quattro") == "Fa 100."
+    assert everyday.calculate("1.500 diviso 3") == "Fa 500."
+    assert everyday.calculate("ciao come stai") is None
+    assert everyday.convert("10 miglia in km") == "10 miglia sono 16,09 km."
+    assert everyday.convert("quanti gradi celsius sono 100 gradi fahrenheit") == "100 °F sono 37,8 °C."
+    assert everyday.convert("2 etti in grammi") == "2 etti sono 200 grammi."
+
+
+def test_reminders_are_read_kept_and_ring(tmp_path):
+    due, what = everyday.parse_reminder("Ricordami tra mezz'ora di chiamare la mamma", NOW)
+    assert due == NOW + timedelta(minutes=30) and what == "chiamare la mamma"
+    assert everyday.parse_reminder("domani alle 9 ricordami di chiamare Luca", NOW) == (datetime(2026, 10, 26, 9, 0), "chiamare Luca")
+    rang = []
+    reminders = everyday.Reminders(lambda text, late: rang.append((text, late)), tmp_path / "r.json")
+    item = reminders.add(datetime.now() - timedelta(seconds=5), "togliere la pasta")
+    reminders.add(datetime.now() + timedelta(hours=1), "dopo")
+    again = everyday.Reminders(lambda *a: None, tmp_path / "r.json")  # survives a restart
+    assert {i["id"] for i in again.pending()} >= {item["id"]}
+    reminders.check()
+    assert rang == [("togliere la pasta", False)] and len(reminders.pending()) == 1
+
+
+def test_reminder_command_and_ring_reach_the_user():
+    a = Assistant()
+    notes = []
+    a.notify = lambda title, text: notes.append((title, text))
+    r = a.handle("ricordami tra 10 minuti di togliere la pasta")
+    assert "togliere la pasta" in r["text"] and r["blocks"][0]["buttons"][0]["action"] == "reminder_cancel"
+    assert len(a.reminders.pending()) == 1
+    a.reminders.check(now=a.reminders.pending()[0]["due"] + 1)
+    assert notes == [("Promemoria", "Togliere la pasta")]
+    assert a.events.since(0)[-1]["type"] == "reminder"
+
+
+FAKE_PLACES = {"results": [{"name": "Bologna", "latitude": 44.5, "longitude": 11.3, "country_code": "IT"}]}
+
+
+def _fake_forecast(today):
+    days = [(today + timedelta(i)).isoformat() for i in range(7)]
+    return {"current": {"temperature_2m": 14.2, "weather_code": 2},
+            "daily": {"time": days, "weather_code": [2, 63, 0, 0, 3, 61, 0],
+                      "temperature_2m_max": [16, 13, 18, 19, 17, 12, 15], "temperature_2m_min": [8, 9, 7, 6, 9, 8, 5],
+                      "precipitation_probability_max": [10, 80, 0, 5, 20, 70, 0]}}
+
+
+def test_weather_remembers_the_town(monkeypatch):
+    today = date.today()
+    calls = []
+
+    def fake(url, timeout=8):
+        calls.append(url)
+        return FAKE_PLACES if "geocoding" in url else _fake_forecast(today)
+
+    monkeypatch.setattr(everyday, "_get_json", fake)
+    a = Assistant()
+    assert "abiti" in a.handle("che tempo fa?")["text"] or "città" in a.handle("che tempo fa?")["text"]
+    a.handle("abito a Bologna")
+    assert Settings.load().city == "Bologna"
+    text = a.handle("che tempo fa oggi?")["text"]
+    assert text.startswith("Oggi a Bologna: poco nuvoloso, tra 8 e 16 °C")
+    assert a.handle("domani piove?")["text"].startswith("Sì: domani a Bologna è previsto pioggia")
+    assert len([c for c in calls if "geocoding" in c]) == 1  # cached
+
+
+def test_no_internet_is_said_plainly(monkeypatch):
+    def offline(url, timeout=8):
+        raise OSError("no network")
+
+    monkeypatch.setattr(everyday, "_get_json", offline)
+    r = Assistant().handle("meteo a Torino")
+    assert r["kind"] == "warn" and "internet" in r["text"]

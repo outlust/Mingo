@@ -1,7 +1,9 @@
 import re
 from dataclasses import dataclass, field
+from datetime import date
 
 from mingo.memory import normalize
+from mingo.tools import everyday
 
 URL_RE = re.compile(
     r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
@@ -20,8 +22,11 @@ EVERYDAY_FOLDERS = ["Download", "Desktop", "Documenti"]
 
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
-    "close_program", "write", "recall", "remember_fact", "check_downloads", "help", "chat",
+    "close_program", "write", "recall", "remember_fact", "check_downloads", "help",
+    "time", "date", "countdown", "weather", "reminder", "calc", "convert", "chat",
 ]
+# Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
+EVERYDAY_INTENTS = {"time", "date", "countdown", "weather", "reminder", "calc", "convert"}
 
 
 @dataclass
@@ -58,6 +63,38 @@ def _after(pattern: str, text: str) -> str:
     return text[m.end():].strip(" :,.?!\"'«»") if m else ""
 
 
+def route_everyday(raw: str, n: str) -> Intent | None:
+    """Time, dates, weather, timers, sums: questions from everyday life, not about the PC."""
+    if re.match(r"(?:mingo,?\s+)?(trova|trovami|cerca|cercami|apri|aprimi|dove)\b", n):
+        return None  # "trova la foto della pioggia" is a file search
+    if re.search(r"\b(quali|che|quanti) (promemoria|timer|sveglie)\b|\bi miei promemoria\b", n):
+        return Intent("reminders_list")
+    if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
+        return Intent("reminders_cancel")
+    if (re.search(r"\b(ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
+            and everyday.parse_reminder(raw):
+        return Intent("reminder", {"text": raw})
+    m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
+    if m:
+        return Intent("set_city", {"city": (m.group(1) or m.group(2)).strip(" .!?")})
+    if re.search(r"\b(meteo|che tempo|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
+                 r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di))\b", n):
+        return Intent("weather", {"text": raw})
+    if re.search(r"\bche or[ae]\b.*\b(sono|e|è)\b|\bche ora\b|\bl['’ ]?ora esatta\b|\b(?:dimmi|mi dici|sai) l['’ ]?ora\b", n):
+        return Intent("time")
+    if re.search(r"\b(quanti giorni|quante settimane|quanto) manca(no)?\b", n) and everyday.find_date(raw, date.today()):
+        return Intent("countdown", {"text": raw})
+    if re.search(r"\b(che giorno|che data|in che giorno|giorno della settimana|di che giorno|che settimana|"
+                 r"(?:che giorno|quando) cade)\b", n):
+        return Intent("date", {"text": raw})
+    if re.search(r"\b(quanto fa|quanto fanno|calcola|calcolami|radice quadrata)\b|\d\s*(%|per ?cento)\s*(di|su)\b|"
+                 r"^\s*\d[\d.,]*\s*(\+|-|\*|x|per|diviso|piu|meno)\s*\d", n) and everyday.calculate(raw):
+        return Intent("calc", {"text": raw})
+    if re.search(r"\b(converti|quanti|quante|quanto|in)\b", n) and everyday.convert(raw):
+        return Intent("convert", {"text": raw})
+    return None
+
+
 def route(text: str) -> Intent | None:
     raw = text.strip()
     n = normalize(raw)
@@ -72,6 +109,10 @@ def route(text: str) -> Intent | None:
         return Intent("greeting")
     if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion|help)\b", n):
         return Intent("help")
+
+    everyday_intent = route_everyday(raw, n)
+    if everyday_intent:
+        return everyday_intent
 
     m = re.match(r"(?:mingo,?\s+)?(?:manda|invia|scrivi|passa)\s+(?:al|sul|nel)\s+(?:telefono|cellulare|telefonino)\s*[:,]?\s*(.+)", raw, re.I)
     if m:
@@ -163,7 +204,10 @@ LLM_SYSTEM = (
     "duplicates (file doppi), organize (mettere in ordine una cartella), space (liberare spazio su disco), "
     "performance (PC lento, programmi pesanti), close_program (chiudere un programma), "
     "write (correggere o riscrivere un testo), recall (cosa ricordi di...), remember_fact (ricordare un'informazione), "
-    "check_downloads (controllare file scaricati), help (cosa sai fare), chat (nessuna delle precedenti). "
+    "check_downloads (controllare file scaricati), help (cosa sai fare), time (che ore sono), "
+    "date (che giorno è, in che giorno cade una data), countdown (quanto manca a una data o festa), "
+    "weather (meteo, pioggia, temperatura, serve l'ombrello), reminder (promemoria, timer, sveglia a un'ora), "
+    "calc (calcoli e percentuali), convert (conversioni di unità), chat (nessuna delle precedenti). "
     "In «arg» metti la parte importante della richiesta (nome del file, ricerca, programma, cartella, testo), altrimenti stringa vuota. /no_think"
 )
 LLM_SCHEMA = {
