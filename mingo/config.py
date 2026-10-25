@@ -4,6 +4,8 @@ import sys
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
+import psutil
+
 IS_WINDOWS = sys.platform == "win32"
 
 DEFAULT_MODEL = {
@@ -13,14 +15,29 @@ DEFAULT_MODEL = {
     "sha256": "",
 }
 
-DEFAULT_VOICE_MODEL = {
-    "name": "Whisper large-v3-turbo (Q5_0)",
-    "file": "ggml-large-v3-turbo-q5_0.bin",
-    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
-    "sha256": "",
+# Measured on Italian sentences (packaging/voice_accuracy.py): medium makes fewer mistakes than small but is
+# about 3 times slower, so it is used only where the PC has the cores to answer in a few seconds.
+VOICE_MODELS = {
+    "medium": {
+        "name": "Whisper medium (Q5_0)", "file": "ggml-medium-q5_0.bin", "size": "540 MB",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin",
+        "sha256": "19fea4b380c3a618ec4723c3eef2eb785ffba0d0538cf43f8f235e7b3b34220f",
+    },
+    "small": {
+        "name": "Whisper small (Q5_1)", "file": "ggml-small-q5_1.bin", "size": "190 MB",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+        "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
+    },
 }
+MEDIUM_VOICE_MIN_CORES = 4
 # Voice models of earlier versions: still used while the new one downloads, then deleted.
 LEGACY_VOICE_FILES = ("ggml-small-q5_1.bin",)
+
+
+def default_voice_model() -> dict:
+    """The more precise recogniser where the PC runs it fast enough, the light one on weaker PCs."""
+    cores = psutil.cpu_count(logical=False) or 2
+    return dict(VOICE_MODELS["medium" if cores >= MEDIUM_VOICE_MIN_CORES else "small"])
 
 DEFAULT_JOBS = {
     "download_guard": True,
@@ -116,7 +133,7 @@ def bundled_dir() -> Path:
 @dataclass
 class Settings:
     model: dict = field(default_factory=lambda: dict(DEFAULT_MODEL))
-    voice_model: dict = field(default_factory=lambda: dict(DEFAULT_VOICE_MODEL))
+    voice_model: dict = field(default_factory=default_voice_model)
     llm_threads: int = 0
     llm_context: int = 4096
     jobs: dict = field(default_factory=lambda: dict(DEFAULT_JOBS))
@@ -136,8 +153,8 @@ class Settings:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
                 voice = known.get("voice_model")
-                if isinstance(voice, dict) and voice.get("file") in LEGACY_VOICE_FILES:
-                    known["voice_model"] = dict(DEFAULT_VOICE_MODEL)  # upgrade to the better recogniser
+                if isinstance(voice, dict) and voice.get("file") in (*LEGACY_VOICE_FILES, "ggml-large-v3-turbo-q5_0.bin"):
+                    known["voice_model"] = default_voice_model()  # the recogniser chosen for this PC
                 return cls(**known)
             except (ValueError, TypeError):
                 pass

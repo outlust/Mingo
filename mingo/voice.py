@@ -18,7 +18,9 @@ RATE = 16000
 BLOCK = 1600  # 100 ms
 AUDIO_CTX_MIN = 750  # never shorter than this: very short contexts make the recogniser invent text
 # Context for the recogniser: Mingo's words and a punctuated Italian sentence, so it writes them right.
-PROMPT = "Ciao Mingo. Trovami la bolletta della luce in PDF, metti in ordine Download, Desktop e Documenti, prendi un appunto."
+# It must not end with words people start with: the recogniser skips them, taking them as already said
+# (with "... prendi un appunto." at the end, medium dropped "Prendi un appunto" from the dictation).
+PROMPT = "Ciao Mingo, prendi un appunto e trova la bolletta della luce in PDF. Metti in ordine Download, Desktop e Documenti sul computer."
 NOISE = re.compile(
     r"\[[^\]]*\]|\((?:musica|applausi|risate|silenzio)\)|sottotitoli (?:creati|a cura|e revisione)[^.]*(?:amara\.org|qtss)\.?"
     r"|grazie (?:a tutti )?per la visione\.?", re.I)
@@ -168,9 +170,10 @@ class Recorder:
         self.stop_event.set()
 
 
-def voice_message(reason: str) -> str:
+def voice_message(reason: str, size: str = "") -> str:
     return {
-        "missing": "Per capire bene la voce mi serve un modello (circa 550 MB). Lo sto scaricando: una volta sola, poi funziona senza internet.",
+        "missing": f"Per capire bene la voce mi serve un modello{f' (circa {size})' if size else ''}. "
+                   "Lo sto scaricando: una volta sola, poi funziona senza internet.",
         "no_engine": "Manca il motore della voce nell'installazione. Reinstalla Mingo.",
         "no_mic": "Non trovo il microfono. Controlla che sia collegato e che Windows permetta alle app di usarlo (Impostazioni → Privacy → Microfono).",
         "crashed": "Il motore della voce si è fermato. Riprova tra poco.",

@@ -235,14 +235,14 @@ class Assistant:
             return
         self.whisper.download.start()
         self._voice_upgrading = True
-        self.news.add("mic", "Sto scaricando una voce più precisa (circa 550 MB). Intanto uso quella di prima: "
-                             "quando ha finito passo da sola alla nuova.", key="voice_upgrade")
+        self.news.add("mic", f"Sto scaricando una voce più precisa (circa {self.whisper.model.get('size', '540 MB')}). "
+                             "Intanto uso quella di prima: quando ha finito passo da sola alla nuova.", key="voice_upgrade")
 
     def listen(self) -> dict:
         status = self.whisper.status()
         if status["state"] in ("missing", "download"):
             self.whisper.download.start()
-            return {"error": voice_message("missing"), "downloading": True, "progress": "voice"}
+            return {"error": voice_message("missing", self.whisper.model.get("size", "")), "downloading": True, "progress": "voice"}
         self.start_voice_upgrade()
         if self._voice_upgrading and not self.whisper.upgrade_pending():
             self._voice_upgrading = False

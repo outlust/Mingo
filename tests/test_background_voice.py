@@ -78,7 +78,7 @@ def test_listen_without_voice_model_starts_download(monkeypatch):
     started = []
     monkeypatch.setattr(assistant.whisper.download, "start", lambda: started.append(True))
     result = assistant.listen()
-    assert started and result["downloading"] and "550 MB" in result["error"]
+    assert started and result["downloading"] and assistant.whisper.model["size"] in result["error"]
     assert result["progress"] == "voice"  # the chat shows a live progress bar
 
 
@@ -117,11 +117,28 @@ def test_quiet_voice_is_raised_and_noise_words_are_dropped():
     assert clean_transcript(PROMPT) == ""
 
 
-def test_saved_small_voice_model_is_upgraded():
-    from mingo.config import DEFAULT_VOICE_MODEL, Settings, data_dir
+def test_voice_model_follows_the_pc(monkeypatch):
+    from mingo import config
 
-    (data_dir() / "settings.json").write_text(json.dumps({"voice_model": {"file": "ggml-small-q5_1.bin", "name": "x", "url": "y"}}))
-    assert Settings.load().voice_model == DEFAULT_VOICE_MODEL
+    monkeypatch.setattr(config.psutil, "cpu_count", lambda logical=True: 8)
+    assert config.default_voice_model()["file"] == "ggml-medium-q5_0.bin"
+    # a saved setting from an older version is upgraded on a capable PC...
+    (config.data_dir() / "settings.json").write_text(json.dumps({"voice_model": {"file": "ggml-small-q5_1.bin", "name": "x", "url": "y"}}))
+    assert config.Settings.load().voice_model == config.VOICE_MODELS["medium"]
+    # ...and stays light on a weak one
+    monkeypatch.setattr(config.psutil, "cpu_count", lambda logical=True: 2)
+    assert config.Settings.load().voice_model == config.VOICE_MODELS["small"]
+
+
+def test_the_model_in_use_is_never_deleted_as_old():
+    from mingo.config import VOICE_MODELS, data_dir
+    from mingo.voice import Whisper
+
+    small = data_dir() / "models" / "ggml-small-q5_1.bin"
+    small.parent.mkdir(parents=True, exist_ok=True)
+    small.write_bytes(b"x")
+    Whisper(dict(VOICE_MODELS["small"]))._drop_legacy()
+    assert small.exists()
 
 
 def test_audio_context_follows_the_length_of_the_clip():
