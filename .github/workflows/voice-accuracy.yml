@@ -1,0 +1,44 @@
+name: Voice accuracy
+
+# How well each voice model understands Italian (synthetic voices reading Mingo-like sentences).
+# Runs when the test changes; it does not build the installer.
+on:
+  push:
+    paths: ["packaging/voice_accuracy.py", ".github/workflows/voice-accuracy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  italian:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build whisper.cpp
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp wcpp
+          cmake -S wcpp -B wcpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build wcpp/build -j 4 --target whisper-cli
+      - name: Italian speech samples (Piper voices)
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          pip install piper-tts
+          mkdir voices
+          for v in paola/medium/it_IT-paola-medium riccardo/x_low/it_IT-riccardo-x_low; do
+            curl -sSfL -o voices/$(basename $v).onnx "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/$v.onnx"
+            curl -sSfL -o voices/$(basename $v).onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/$v.onnx.json"
+          done
+          python packaging/voice_accuracy.py synth samples voices/it_IT-paola-medium.onnx voices/it_IT-riccardo-x_low.onnx
+      - name: Models
+        run: |
+          mkdir models
+          for m in small-q5_1 medium-q5_0 large-v3-turbo-q5_0; do
+            curl -sSfL -o models/ggml-$m.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin"
+          done
+          sha256sum models/*.bin
+      - name: Accuracy
+        run: python packaging/voice_accuracy.py wcpp/build/bin/whisper-cli samples models/ggml-small-q5_1.bin models/ggml-medium-q5_0.bin models/ggml-large-v3-turbo-q5_0.bin
