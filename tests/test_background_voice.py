@@ -122,3 +122,14 @@ def test_saved_small_voice_model_is_upgraded():
 
     (data_dir() / "settings.json").write_text(json.dumps({"voice_model": {"file": "ggml-small-q5_1.bin", "name": "x", "url": "y"}}))
     assert Settings.load().voice_model == DEFAULT_VOICE_MODEL
+
+
+def test_audio_context_follows_the_length_of_the_clip():
+    from mingo.voice import AUDIO_CTX_MIN, audio_ctx
+
+    def clip(seconds):
+        return to_wav(b"\x00\x00" * int(16000 * seconds))
+
+    assert audio_ctx(clip(2)) == AUDIO_CTX_MIN
+    assert audio_ctx(clip(20)) == 50 * 20 + 128
+    assert audio_ctx(clip(40)) == 1500
