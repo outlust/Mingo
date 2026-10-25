@@ -1,4 +1,5 @@
 import hashlib
+import http.client
 import logging
 import shutil
 import socket
@@ -67,8 +68,10 @@ class Download:
                             while chunk := resp.read(1 << 20):
                                 f.write(chunk)
                                 self.state["done"] += len(chunk)
+                    if total and self.state["done"] < total:
+                        raise ConnectionError("download ended early")  # retried, resuming where it stopped
                     break
-                except (urllib.error.URLError, TimeoutError, ConnectionError):
+                except (urllib.error.URLError, http.client.HTTPException, TimeoutError, ConnectionError):
                     if attempt == 4:
                         raise
                     time.sleep(2 ** (attempt + 1))
@@ -155,7 +158,7 @@ class ManagedServer:
             self.last_used = time.time()
             wanted = self.usable_model()
             alive = self.proc is not None and self.proc.poll() is None
-            if alive and wanted is not None and wanted != self.loaded_model:
+            if alive and self.ready and wanted is not None and wanted != self.loaded_model:
                 logger.info("%s: the new model is ready, switching to %s", self.binary_name, wanted.name)
                 self._terminate()
                 alive = False

@@ -289,6 +289,7 @@ function addTyping() {
 }
 
 function renderReply(data, target, speak = true) {
+  if (target && !target.isConnected) return target;  // the chat was cleared while Mingo was answering
   clearEmpty();
   const node = target || el("div");
   node.className = "msg bot " + (data.kind && data.kind !== "info" ? data.kind : "");
@@ -312,6 +313,7 @@ function showStartOf(node) {
 }
 
 function clearChat() {
+  progressBars.clear();
   showEmptyChat();
   input.value = "";
   input.focus();
@@ -362,7 +364,10 @@ async function runAction(action, args, quiet = false) {
   setBusy(+1);
   try {
     const data = await api("/api/action", { action, args });
-    if (data.silent) { if (holder) holder.remove(); }
+    if (data.silent) {
+      if (holder) holder.remove();
+      if (!chat.querySelector(".msg")) showEmptyChat();
+    }
     else renderReply(data, holder || undefined);
   } catch (e) {
     if (holder) renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder, false);

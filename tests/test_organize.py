@@ -186,3 +186,13 @@ def test_quick_button_tidies_downloads_desktop_and_documents_with_one_undo():
     assert (downloads / "bolletta_enel.pdf").exists()
     assert (desktop / "estratto conto marzo.pdf").exists()
     assert (docs / "referto visita.pdf").exists()
+
+
+def test_files_already_in_their_place_are_not_renamed():
+    videos = user_folders()["Video"]
+    _old(videos / "film.mp4")
+    memory = Memory()
+    memory.remember_place("bollette", user_folders()["Download"])
+    _old(user_folders()["Download"] / "bolletta_enel.pdf")
+    assert organize.plan_by_topic(videos)["items"] == []
+    assert organize.plan_by_topic(user_folders()["Download"], memory=memory)["items"] == []

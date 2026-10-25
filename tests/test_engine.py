@@ -5,7 +5,8 @@ import time
 from pathlib import Path
 
 from mingo.config import data_dir
-from mingo.engine import ManagedServer
+from mingo import engine as engine_module
+from mingo.engine import Download, ManagedServer
 
 FAKE_SERVER = textwrap.dedent("""
     import sys, time
@@ -89,3 +90,38 @@ def test_old_model_works_while_the_new_one_downloads_then_is_replaced(tmp_path):
     assert engine.loaded_model == models / "fake.bin"
     assert not old.exists() and not engine.upgrade_pending()
     engine.stop()
+
+
+def test_download_that_stops_early_is_resumed(tmp_path, monkeypatch):
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    body = bytes(range(256)) * 400
+
+    class Flaky(BaseHTTPRequestHandler):
+        def do_GET(self):
+            rng = self.headers.get("Range")
+            if rng:  # second attempt: the rest of the file
+                start = int(rng.split("=")[1].rstrip("-"))
+                self.send_response(206)
+                self.send_header("Content-Length", str(len(body) - start))
+                self.end_headers()
+                self.wfile.write(body[start:])
+            else:  # first attempt: the connection drops halfway
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body[: len(body) // 2])
+                self.close_connection = True
+
+        def log_message(self, *a):
+            pass
+
+    server = HTTPServer(("127.0.0.1", 0), Flaky)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    monkeypatch.setattr(engine_module.time, "sleep", lambda s: None)
+    dest = tmp_path / "model.bin"
+    d = Download(f"http://127.0.0.1:{server.server_port}/model.bin", dest)
+    d._run()
+    server.shutdown()
+    assert d.state["error"] is None
+    assert dest.read_bytes() == body

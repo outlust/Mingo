@@ -9,6 +9,8 @@ from mingo.router import intent_from_llm, route
     ("sistema il desktop", "organize", {"folder": "Desktop"}),
     ("metti in ordine download, desktop e documenti", "organize", {"folders": ["Download", "Desktop", "Documenti"]}),
     ("riordina tutto", "organize", {"folders": ["Download", "Desktop", "Documenti"]}),
+    ("metti in ordine tutte le cartelle", "organize", {"folders": ["Download", "Desktop", "Documenti"]}),
+    ("metti in ordine tutto il desktop", "organize", {"folder": "Desktop"}),
     ("sistema la scrivania e i documenti", "organize", {"folders": ["Desktop", "Documenti"]}),
     ("trova i file doppi", "duplicates", {"folder": None}),
     ("ci sono doppioni nelle foto?", "duplicates", {"folder": "Immagini"}),
@@ -63,3 +65,8 @@ def test_llm_output_is_restricted_to_closed_list():
     assert intent_from_llm({"intent": "find_file", "arg": ""}) is None
     intent = intent_from_llm({"intent": "find_file", "arg": "contratto affitto"})
     assert intent.name == "find_file" and intent.args == {"query": "contratto affitto"}
+
+
+def test_fixing_problems_is_not_tidying():
+    intent = route("sistema tutti i problemi del pc")
+    assert intent is None or intent.name != "organize"
