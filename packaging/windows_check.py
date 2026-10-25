@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from mingo import winsys  # noqa: E402
 from mingo.tools import clickfix  # noqa: E402
 
+sys.stdout.reconfigure(encoding="utf-8")  # the CI console is cp1252: "✓" could not be printed
 EXPECTED = "Ciao, è già pronto: «perché» ✓\nSeconda riga"
 results: dict[str, bool] = {}
 
