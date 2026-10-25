@@ -351,12 +351,7 @@ class Weather:
         if hit and time.time() - hit[0] < 900:
             return hit[1]
         try:
-            q = urllib.parse.urlencode({"name": city, "count": 5, "language": "it", "format": "json"})
-            places = _get_json(f"https://geocoding-api.open-meteo.com/v1/search?{q}").get("results") or []
-            if not places:
-                raise WeatherError(f"Non trovo la località «{city}».")
-            place = next((p for p in places if p.get("country_code") == "IT"), places[0]) \
-                if normalize(places[0].get("name", "")) != key else places[0]
+            place = self._place(city)
             q = urllib.parse.urlencode({
                 "latitude": place["latitude"], "longitude": place["longitude"], "timezone": "auto", "forecast_days": 7,
                 "current": "temperature_2m,weather_code",
@@ -371,6 +366,27 @@ class Weather:
         self._cache[key] = (time.time(), data)
         return data
 
+    @staticmethod
+    def _search(name: str) -> list[dict]:
+        q = urllib.parse.urlencode({"name": name, "count": 10, "language": "it", "format": "json"})
+        return _get_json(f"https://geocoding-api.open-meteo.com/v1/search?{q}").get("results") or []
+
+    def _place(self, city: str) -> dict:
+        """'Reggio Emilia' is officially 'Reggio nell'Emilia': if the whole name is unknown, search the first word
+        and keep the place whose region or province contains the other words."""
+        places = self._search(city)
+        if places:
+            exact = [p for p in places if normalize(p.get("name", "")) == normalize(city)]
+            return next((p for p in exact or places if p.get("country_code") == "IT"), (exact or places)[0])
+        words = normalize(city).split()
+        if len(words) > 1:
+            rest = words[1:]
+            for p in self._search(words[0]):
+                where = normalize(" ".join(str(p.get(k, "")) for k in ("name", "admin1", "admin2", "admin3")))
+                if all(w in where for w in rest if len(w) > 2):
+                    return p
+        raise WeatherError(f"Non trovo la località «{city}».")
+
 
 def describe_weather(data: dict, text: str, today: date) -> str:
     place = data["place"]
@@ -379,7 +395,12 @@ def describe_weather(data: dict, text: str, today: date) -> str:
     found = find_date(text, today)
     n = normalize(text)
     if "settimana" in n or "prossimi giorni" in n or "weekend" in n or "fine settimana" in n:
-        wanted = [i for i, d in enumerate(days) if d.weekday() >= 5] if ("weekend" in n or "fine settimana" in n) else range(len(days))
+        if "weekend" in n or "fine settimana" in n:
+            # this weekend if we are in it, otherwise the next one
+            saturday = today - timedelta(1) if today.weekday() == 6 else today + timedelta((5 - today.weekday()) % 7)
+            wanted = [i for i, d in enumerate(days) if d in (saturday, saturday + timedelta(1)) and d >= today]
+        else:
+            wanted = list(range(len(days)))
         parts = [f"{WEEKDAYS[days[i].weekday()]} {WEATHER_CODES.get(daily['weather_code'][i], 'variabile')}, "
                  f"{round(daily['temperature_2m_min'][i])}–{round(daily['temperature_2m_max'][i])} °C" for i in wanted]
         return f"Meteo a {place}: " + "; ".join(parts) + "."
@@ -400,7 +421,8 @@ def describe_weather(data: dict, text: str, today: date) -> str:
         wet = code in RAINY or code in SNOWY or (rain or 0) >= 50
         yes_no = "Sì" if wet else "Probabilmente no"
         extra = " Porta l'ombrello." if wet and "ombrello" in n else ""
-        return f"{yes_no}: {label.lower()} a {place} è previsto {sky}" + (f", pioggia al {rain}%" if rain is not None else "") + f".{extra}"
+        chance = f" (probabilità di pioggia: {rain}%)" if rain is not None else ""
+        return f"{yes_no}: {label.lower()} a {place} le previsioni dicono {sky}{chance}.{extra}"
     return f"{label} a {place}: {sky}, {temps}" + (f", probabilità di pioggia {rain}%" if rain is not None else "") + f".{now}"
 
 
