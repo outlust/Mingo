@@ -45,6 +45,7 @@ def _write_instance(server: MingoServer) -> None:
 
 
 def _maybe_download_models(assistant: Assistant) -> None:
+    assistant.start_voice_upgrade()  # who used the old voice model gets the better one, in the background
     if (data_dir() / "models").exists():
         return
     if shutil.disk_usage(data_dir()).free > 5 * 1024**3:

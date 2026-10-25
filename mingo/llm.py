@@ -26,7 +26,7 @@ class LocalLLM(ManagedServer):
 
     def command(self, binary: Path) -> list[str]:
         return [
-            str(binary), "-m", str(self.model_path), "--host", "127.0.0.1", "--port", str(self.port),
+            str(binary), "-m", str(self.loaded_model), "--host", "127.0.0.1", "--port", str(self.port),
             "-c", str(self.settings.llm_context), "-t", str(self._threads()), "--jinja",
             "-ctk", "q8_0", "-ctv", "q8_0", "-np", "1",
         ]

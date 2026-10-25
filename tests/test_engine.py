@@ -66,3 +66,26 @@ def test_engine_is_never_considered_idle_while_starting(tmp_path):
     finally:
         engine.stop()
     assert engine.proc is None and not engine.ready
+
+
+def test_old_model_works_while_the_new_one_downloads_then_is_replaced(tmp_path):
+    script = tmp_path / "fake_server.py"
+    script.write_text(FAKE_SERVER)
+    models = data_dir() / "models"
+    models.mkdir(parents=True, exist_ok=True)
+    old = models / "old.bin"
+    old.write_bytes(b"old")
+
+    class Upgraded(FakeEngine):
+        legacy_files = ("old.bin",)
+
+    engine = Upgraded(script)
+    assert engine.upgrade_pending() and engine.status()["state"] == "ready"
+    engine.ensure_running()
+    assert engine.loaded_model == old and old.exists()
+
+    (models / "fake.bin").write_bytes(b"new")  # the download finished
+    engine.ensure_running()
+    assert engine.loaded_model == models / "fake.bin"
+    assert not old.exists() and not engine.upgrade_pending()
+    engine.stop()

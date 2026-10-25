@@ -94,6 +94,7 @@ class ManagedServer:
     binary_subdir = ""
     health_path = "/health"
     idle_shutdown = 600
+    legacy_files: tuple[str, ...] = ()  # older models still used while the current one downloads
 
     def __init__(self, model: dict):
         self.model = model
@@ -101,6 +102,7 @@ class ManagedServer:
         self.port = 0
         self.last_used = 0.0
         self.ready = False
+        self.loaded_model: Path | None = None
         self._lock = threading.Lock()
         self.download = Download(model["url"], self.model_path, model.get("sha256", ""))
         threading.Thread(target=self._idle_watch, daemon=True).start()
@@ -109,6 +111,26 @@ class ManagedServer:
     def model_path(self) -> Path:
         return data_dir() / "models" / self.model["file"]
 
+    def usable_model(self) -> Path | None:
+        """The model to run now: the current one, or an older one while the current one downloads."""
+        if self.model_path.exists():
+            return self.model_path
+        for name in self.legacy_files:
+            old = self.model_path.with_name(name)
+            if old.exists():
+                return old
+        return None
+
+    def upgrade_pending(self) -> bool:
+        return not self.model_path.exists() and self.usable_model() is not None
+
+    def _drop_legacy(self) -> None:
+        for name in self.legacy_files:
+            try:
+                self.model_path.with_name(name).unlink(missing_ok=True)
+            except OSError:
+                logger.warning("cannot delete the old model %s", name)
+
     def binary(self) -> Path | None:
         return find_binary(self.binary_name, self.binary_subdir)
 
@@ -116,32 +138,38 @@ class ManagedServer:
         raise NotImplementedError
 
     def status(self) -> dict:
-        if self.download.state["active"]:
-            state = "download"
-        elif not self.model_path.exists():
-            state = "missing"
+        usable = self.usable_model()
+        if usable is None:
+            state = "download" if self.download.state["active"] else "missing"
         elif not self.binary():
             state = "no_engine"
         elif self.proc and self.proc.poll() is None:
             state = "running"
         else:
             state = "ready"
-        return {"state": state, "model": self.model["name"], "download": dict(self.download.state)}
+        return {"state": state, "model": self.model["name"], "download": dict(self.download.state),
+                "upgrading": usable not in (None, self.model_path) and self.download.state["active"]}
 
     def ensure_running(self) -> None:
         with self._lock:
             self.last_used = time.time()
+            wanted = self.usable_model()
             alive = self.proc is not None and self.proc.poll() is None
+            if alive and wanted is not None and wanted != self.loaded_model:
+                logger.info("%s: the new model is ready, switching to %s", self.binary_name, wanted.name)
+                self._terminate()
+                alive = False
             if alive and self.ready:
                 return
             if not alive:
                 binary = self.binary()
-                if not self.model_path.exists():
+                if wanted is None:
                     raise EngineUnavailable("missing")
                 if not binary:
                     raise EngineUnavailable("no_engine")
                 self.port = free_port()
                 self.ready = False
+                self.loaded_model = wanted
                 out = open(data_dir() / f"{self.binary_name}.log", "ab")
                 self.proc = subprocess.Popen(
                     self.command(binary), stdout=out, stderr=out, cwd=str(binary.parent), creationflags=NO_WINDOW,
@@ -159,6 +187,8 @@ class ManagedServer:
                         with self._lock:
                             self.ready = True
                             self.last_used = time.time()
+                            if self.loaded_model == self.model_path:
+                                self._drop_legacy()
                         logger.info("%s ready in %.1fs", self.binary_name, time.time() - started)
                         return
             except (urllib.error.URLError, ConnectionError, TimeoutError):
@@ -168,14 +198,17 @@ class ManagedServer:
 
     def stop(self) -> None:
         with self._lock:
-            if self.proc and self.proc.poll() is None:
-                self.proc.terminate()
-                try:
-                    self.proc.wait(5)
-                except subprocess.TimeoutExpired:
-                    self.proc.kill()
-            self.proc = None
-            self.ready = False
+            self._terminate()
+
+    def _terminate(self) -> None:
+        if self.proc and self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        self.proc = None
+        self.ready = False
 
     def idle_expired(self) -> bool:
         """Only an engine that finished starting can be idle: never stop one that is still loading."""

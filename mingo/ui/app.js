@@ -437,19 +437,19 @@ async function refreshStatus() {
   try {
     const s = await api("/api/status");
     const llmReady = s.llm.state === "ready" || s.llm.state === "running";
-    const downloading = s.llm.state === "download" || s.voice.state === "download";
+    const downloading = s.llm.state === "download" || s.voice.state === "download" || s.voice.upgrading;
     $("dot").className = "dot " + (llmReady ? "ok" : "warn");
     const pct = (d) => (d.total ? Math.floor((d.done / d.total) * 100) : 0);
     let text = "Tutto resta sul tuo PC";
     if (s.llm.state === "download") {
       text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
-    } else if (s.voice.state === "download") {
-      text = `Scarico la voce… ${pct(s.voice.download)}%`;
+    } else if (s.voice.state === "download" || s.voice.upgrading) {
+      text = `Scarico la voce${s.voice.upgrading ? " nuova" : ""}… ${pct(s.voice.download)}%`;
     } else if (s.indexing) {
       text = "Sto imparando dove sono i tuoi file…";
     }
     $("status").textContent = text;
-    $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~190 MB");
+    $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~550 MB");
     updateProgress(s);
     if (downloading || progressBars.size) delay = 1000;
   } catch (e) { delay = 4000; }

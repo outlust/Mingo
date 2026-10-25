@@ -1,6 +1,7 @@
 import array
 import io
 import json
+import re
 import threading
 import time
 import urllib.request
@@ -10,10 +11,16 @@ from pathlib import Path
 
 import psutil
 
+from mingo.config import LEGACY_VOICE_FILES
 from mingo.engine import EngineUnavailable, ManagedServer
 
 RATE = 16000
 BLOCK = 1600  # 100 ms
+# Context for the recogniser: Mingo's words and a punctuated Italian sentence, so it writes them right.
+PROMPT = "Ciao Mingo. Trovami la bolletta della luce in PDF, metti in ordine Download, Desktop e Documenti, prendi un appunto."
+NOISE = re.compile(
+    r"\[[^\]]*\]|\((?:musica|applausi|risate|silenzio)\)|sottotitoli (?:creati|a cura|e revisione)[^.]*(?:amara\.org|qtss)\.?"
+    r"|grazie (?:a tutti )?per la visione\.?", re.I)
 
 
 class Whisper(ManagedServer):
@@ -23,11 +30,12 @@ class Whisper(ManagedServer):
     binary_subdir = "whisper"
     health_path = "/health"
     idle_shutdown = 300
+    legacy_files = LEGACY_VOICE_FILES
 
     def command(self, binary: Path) -> list[str]:
         threads = max(1, min(psutil.cpu_count(logical=False) or 2, 8))
         return [
-            str(binary), "-m", str(self.model_path), "--host", "127.0.0.1", "--port", str(self.port),
+            str(binary), "-m", str(self.loaded_model), "--host", "127.0.0.1", "--port", str(self.port),
             "-l", "it", "-t", str(threads), "-nt",
         ]
 
@@ -36,7 +44,13 @@ class Whisper(ManagedServer):
         self.last_used = time.time()
         boundary = uuid.uuid4().hex
         parts = []
-        for name, value in (("language", "it"), ("response_format", "json"), ("temperature", "0.0")):
+        fields = {
+            "language": "it", "response_format": "json", "temperature": "0.0",
+            "beam_size": "5",  # the server default is greedy: beam search makes fewer mistakes
+            "suppress_nst": "true",  # no "(musica)" or "[applausi]" invented on background noise
+            "prompt": PROMPT,
+        }
+        for name, value in fields.items():
             parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
         parts.append(
             f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="voce.wav"\r\n'
@@ -54,9 +68,9 @@ class Whisper(ManagedServer):
 
 
 def clean_transcript(text: str) -> str:
-    text = " ".join(text.replace("\n", " ").split())
-    for noise in ("[BLANK_AUDIO]", "(musica)", "[Musica]", "Sottotitoli a cura di QTSS", "Grazie per la visione"):
-        text = text.replace(noise, "")
+    text = " ".join(NOISE.sub(" ", text).split())
+    if text.rstrip(".").lower() == PROMPT.rstrip(".").lower():
+        return ""  # on near-silence the recogniser may just repeat its prompt
     return text.strip(" .")
 
 
@@ -65,6 +79,18 @@ def level(chunk: bytes) -> float:
     if not samples:
         return 0.0
     return sum(abs(s) for s in samples) / len(samples)
+
+
+def normalize(pcm: bytes, target: float = 0.9, max_gain: float = 8.0) -> bytes:
+    """Raises a quiet microphone (laptops often are) so the recogniser hears every word."""
+    samples = array.array("h", pcm)
+    peak = max(map(abs, samples), default=0)
+    if not peak:
+        return pcm
+    gain = min(max_gain, target * 32767 / peak)
+    if gain <= 1.05:
+        return pcm
+    return array.array("h", (max(-32768, min(32767, int(s * gain))) for s in samples)).tobytes()
 
 
 def to_wav(pcm: bytes) -> bytes:
@@ -84,7 +110,7 @@ class Recorder:
         self.stop_event = threading.Event()
         self.active = False
 
-    def record(self, max_seconds: float = 15.0, silence_after_speech: float = 1.2, wait_for_speech: float = 6.0) -> bytes:
+    def record(self, max_seconds: float = 30.0, silence_after_speech: float = 1.6, wait_for_speech: float = 6.0) -> bytes:
         try:
             import sounddevice as sd
         except (ImportError, OSError) as exc:
@@ -93,6 +119,7 @@ class Recorder:
         self.active = True
         frames: list[bytes] = []
         noise_floor, spoke, quiet_since = None, False, None
+        first = last = None  # first and last block with speech
         start = time.time()
         try:
             with sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK) as stream:
@@ -103,11 +130,14 @@ class Recorder:
                     lvl = level(chunk)
                     elapsed = time.time() - start
                     if elapsed < 0.4:
-                        noise_floor = lvl if noise_floor is None else max(noise_floor, lvl)
+                        # the quietest block is the room noise, even if the user already started talking
+                        noise_floor = lvl if noise_floor is None else min(noise_floor, lvl)
                         continue
-                    threshold = max(350.0, (noise_floor or 0) * 2.5)
+                    threshold = max(300.0, (noise_floor or 0) * 3)
                     if lvl > threshold:
                         spoke, quiet_since = True, None
+                        first = len(frames) - 1 if first is None else first
+                        last = len(frames) - 1
                     elif spoke:
                         quiet_since = quiet_since or time.time()
                         if time.time() - quiet_since > silence_after_speech:
@@ -122,7 +152,8 @@ class Recorder:
             self.active = False
         if not spoke:
             return b""
-        return to_wav(b"".join(frames))
+        # keep a little air around the words, drop the long silences (they make the recogniser invent text)
+        return to_wav(normalize(b"".join(frames[max(0, first - 5):last + 6])))
 
     def stop(self) -> None:
         self.stop_event.set()
@@ -130,7 +161,7 @@ class Recorder:
 
 def voice_message(reason: str) -> str:
     return {
-        "missing": "Per capire la voce mi serve un piccolo modello (circa 190 MB). Lo sto scaricando: una volta sola, poi funziona senza internet.",
+        "missing": "Per capire bene la voce mi serve un modello (circa 550 MB). Lo sto scaricando: una volta sola, poi funziona senza internet.",
         "no_engine": "Manca il motore della voce nell'installazione. Reinstalla Mingo.",
         "no_mic": "Non trovo il microfono. Controlla che sia collegato e che Windows permetta alle app di usarlo (Impostazioni → Privacy → Microfono).",
         "crashed": "Il motore della voce si è fermato. Riprova tra poco.",

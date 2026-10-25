@@ -67,9 +67,11 @@ function showStatus(s) {
   $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
   let text = "Tutto sul tuo PC";
   if (s.llm.state === "download") text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
-  else if (s.voice.state === "download") text = `Scarico la voce… ${pct(s.voice.download)}%`;
+  else if (s.voice.state === "download" || s.voice.upgrading) {
+    text = `Scarico la voce${s.voice.upgrading ? " nuova" : ""}… ${pct(s.voice.download)}%`;
+  }
   $("menu-status").textContent = text;
-  if (s.llm.state === "download" || s.voice.state === "download") {
+  if (s.llm.state === "download" || s.voice.state === "download" || s.voice.upgrading) {
     statusTimer = setTimeout(async () => { try { showStatus(await api("/api/status")); } catch { /* ignore */ } }, 1000);
   }
 }
@@ -193,7 +195,7 @@ function showSettings(data, status) {
     item("memory", "Apri la memoria (Obsidian)", () => { closeMenu(); api("/api/action", { action: "open_vault", args: {} }).catch(() => {}); }),
     status ? el("div", { class: "engines" },
       el("span", { text: engineLabel(status.llm, "Cervello IA", "~1 GB") }),
-      el("span", { text: engineLabel(status.voice, "Voce", "~190 MB") }),
+      el("span", { text: engineLabel(status.voice, "Voce", "~550 MB") }),
       el("span", { text: `Mingo ${status.version}` })) : null,
   ].filter(Boolean));
   fit();
