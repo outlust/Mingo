@@ -56,6 +56,8 @@ def test_sums_and_conversions():
     assert everyday.calculate("quanto fa venticinque per quattro") == "Fa 100."
     assert everyday.calculate("1.500 diviso 3") == "Fa 500."
     assert everyday.calculate("ciao come stai") is None
+    assert everyday.calculate("Quanto fa il venti per cento di trecentocinquanta?") == "Il 20% di 350 fa 70."
+    assert [everyday.word_number(w) for w in ("centottanta", "duemilaventisei", "trentotto", "cento")] == [180, 2026, 38, 100]
     assert everyday.convert("10 miglia in km") == "10 miglia sono 16,09 km."
     assert everyday.convert("quanti gradi celsius sono 100 gradi fahrenheit") == "100 °F sono 37,8 °C."
     assert everyday.convert("2 etti in grammi") == "2 etti sono 200 grammi."

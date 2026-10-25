@@ -29,12 +29,26 @@ TENS = {"venti": 20, "trenta": 30, "quaranta": 40, "cinquanta": 50, "sessanta": 
 # ---- numbers said in words -----------------------------------------------------------------------
 
 def word_number(word: str) -> int | None:
-    """'venticinque' -> 25, 'trentuno' -> 31, '7' -> 7 (0-99 is enough for minutes, hours and days)."""
+    """'venticinque' -> 25, 'trecentocinquanta' -> 350, 'duemilaventi' -> 2020, '7' -> 7."""
     w = normalize(word)
+    if not w:
+        return None
     if w.isdigit():
         return int(w)
     if w in UNITS:
         return UNITS[w]
+    for sep, base in (("mila", 1000), ("mille", 1000), ("cent", 100)):
+        if sep in w:
+            left, rest = w.split(sep, 1)
+            if sep == "mille" and left:
+                continue
+            times = 1 if not left else word_number(left)
+            tail = 0 if not rest else word_number(rest)
+            if sep == "cent" and rest.startswith("o"):  # trecentocinquanta, but centottanta
+                tail = 0 if rest == "o" else word_number(rest[1:]) if word_number(rest[1:]) is not None else tail
+            if times is not None and tail is not None and tail < base:
+                return times * base + tail
+            return None
     for name, value in TENS.items():
         stem = name[:-1]
         if w == name:
@@ -213,7 +227,7 @@ def nice(n: float) -> str:
 
 def calculate(text: str) -> str | None:
     """'quanto fa il 20% di 350', '12 per 7', 'radice quadrata di 81', '3 alla seconda'."""
-    t = numbers_to_digits(normalize(text))
+    t = numbers_to_digits(re.sub(r"\bper ?cento\b", "%", normalize(text)))
     t = re.sub(r"(\d)\.(\d{3})\b", r"\1\2", t)  # 1.500 -> 1500
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)  # 2,5 -> 2.5
     m = re.search(r"(\d+(?:\.\d+)?) ?(?:%|per ?cento) (?:di|su) (\d+(?:\.\d+)?)", t)
