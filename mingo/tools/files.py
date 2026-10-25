@@ -11,6 +11,7 @@ from pathlib import Path
 from mingo.actions import ActionLog
 from mingo.config import IS_WINDOWS, data_dir, home_dir, user_folders
 from mingo.memory import normalize
+from mingo.tools import finder
 
 log = logging.getLogger(__name__)
 
@@ -43,12 +44,10 @@ KIND_WORDS = {
     "foto": CATEGORIES["Immagini"], "immagine": CATEGORIES["Immagini"], "immagini": CATEGORIES["Immagini"],
     "video": CATEGORIES["Video"], "canzone": CATEGORIES["Musica"], "musica": CATEGORIES["Musica"],
     "presentazione": CATEGORIES["Presentazioni"], "powerpoint": CATEGORIES["Presentazioni"],
-    "zip": CATEGORIES["Archivi compressi"],
-}
-STOP_WORDS = {
-    "il", "lo", "la", "i", "gli", "le", "un", "una", "uno", "di", "del", "della", "dei", "delle",
-    "da", "in", "con", "per", "su", "file", "documento", "mio", "mia", "miei", "mie", "quel", "quello",
-    "quella", "che", "ho", "e", "a", "al", "alla", "nel", "nella",
+    "zip": CATEGORIES["Archivi compressi"], "foglio": CATEGORIES["Fogli di calcolo"],
+    "fogli": CATEGORIES["Fogli di calcolo"], "audio": CATEGORIES["Musica"], "slide": CATEGORIES["Presentazioni"],
+    # "trova il docx del preventivo": every known extension is also a word
+    **{ext[1:]: {ext} for exts in CATEGORIES.values() for ext in exts},
 }
 
 
@@ -121,6 +120,8 @@ class FileIndex:
         row = self.db.execute("SELECT value FROM meta WHERE key = 'last_build'").fetchone()
         self.last_build = row[0] if row else 0.0
         self.building = False
+        self._vocab = finder.Vocabulary(set())
+        self._vocab_of = -1.0  # last_build the vocabulary was made from
 
     def build(self) -> int:
         """Rebuilds the index in batches into a side table, then swaps it in: low memory, search keeps working."""
@@ -159,6 +160,7 @@ class FileIndex:
                 self.db.execute("INSERT OR REPLACE INTO meta VALUES ('last_build', ?)", (self.last_build,))
                 self.db.commit()
             log.info("file index: %d files in %.1fs", count, time.time() - started)
+            self.vocabulary()  # ready before the first search
             return count
         finally:
             self.building = False
@@ -184,6 +186,7 @@ class FileIndex:
                         "UPDATE OR REPLACE files SET path = ?, name = ?, ext = ? WHERE path = ?",
                         (str(p), normalize(p.stem), p.suffix.lower(), old),
                     )
+                    self._vocab_of = -1.0  # a renamed file may bring new words
                 else:
                     self.db.execute("DELETE FROM files WHERE path = ?", (old,))
             self.db.commit()
@@ -195,56 +198,75 @@ class FileIndex:
         if not self.building:
             threading.Thread(target=self.build, name="file-index", daemon=True).start()
 
+    def vocabulary(self) -> "finder.Vocabulary":
+        """Every word that appears in a file name: used to forgive typos ("boletta" -> "bolletta")."""
+        if self._vocab_of != self.last_build:
+            stamp = self.last_build
+            with self._lock:
+                names = self.db.execute("SELECT name FROM files").fetchall()
+            words: set[str] = set()
+            for (name,) in names:
+                words.update(finder.tokens(name))
+            self._vocab, self._vocab_of = finder.Vocabulary(words), stamp
+        return self._vocab
+
     def search(self, query: str, priority: list[Path] | None = None, limit: int = 15) -> list[dict]:
-        words = [w for w in normalize(query).split() if w not in STOP_WORDS]
-        exts: set[str] = set()
-        for w in list(words):
-            if w in KIND_WORDS:
-                exts |= KIND_WORDS[w]
-                words.remove(w)
-            elif w.startswith(".") and len(w) <= 6:
-                exts.add(w)
-                words.remove(w)
-        if not words and not exts:
+        """Loose search: plurals, typos, everyday words and folder names all count (see finder.py)."""
+        q = finder.parse(query, KIND_WORDS)
+        if q.empty:
             return []
         if self.is_stale():
             self.build_async()
-        sql = "SELECT path, size, mtime FROM files WHERE 1=1"
-        params: list = []
-        for w in words:
-            sql += " AND name LIKE ?"
-            params.append(f"%{w}%")
-        if exts:
-            sql += f" AND ext IN ({','.join('?' * len(exts))})"
-            params += sorted(exts)
-        sql += " ORDER BY mtime DESC LIMIT 200"
-        with self._lock:
-            rows = self.db.execute(sql, params).fetchall()
-        if not rows and words:
-            rows = self._fallback_walk(words, exts, priority or [])
-        prio = [p.resolve() for p in (priority or []) if p.exists()]
+        finder.add_typos(q, self.vocabulary())
+        rows = self._candidates(q)
+        if not rows and q.words:
+            rows = self._fallback_walk(priority or [])
+        roots = sorted((str(r) for r in self.roots_provider()), key=len, reverse=True)
 
-        def score(row):
-            path = Path(row[0])
-            in_prio = any(pr in path.parents for pr in prio)
-            return (0 if in_prio else 1, -row[2])
+        def folder_tokens(path: str) -> list[str]:
+            for root in roots:
+                if path.startswith(root + os.sep):
+                    return [t for part in path[len(root) + 1:].split(os.sep)[:-1] for t in finder.tokens(part)]
+            return []
 
-        rows.sort(key=score)
+        prio = [str(p.resolve()) + os.sep for p in (priority or []) if p.exists()]
+        folders = user_folders()
+        place_roots = [str(folders[label]) + os.sep for label in q.places if label in folders]
+        ranked = finder.rank(q, rows, folder_tokens, prio, place_roots)
         return [
             {"path": r[0], "name": Path(r[0]).name, "folder": str(Path(r[0]).parent),
              "size": human_size(r[1]), "modified": time.strftime("%d/%m/%Y", time.localtime(r[2]))}
-            for r in rows[:limit]
+            for r in ranked[:limit]
         ]
 
-    def _fallback_walk(self, words, exts, priority) -> list[tuple]:
+    def _candidates(self, q: "finder.Query") -> list[tuple]:
+        """Files whose name or folders contain any of the words (or their variants): ranking comes after."""
+        name_terms = sorted(set().union(*(c.name_terms() for c in q.words))) if q.words else []
+        folder_terms = sorted(set().union(*(c.folder_terms() for c in q.words))) if q.words else []
+        where, params = [], []
+        if name_terms or folder_terms:
+            where.append("(" + " OR ".join(["instr(name, ?) > 0"] * len(name_terms) + ["path LIKE ?"] * len(folder_terms)) + ")")
+            params += name_terms + [f"%{t}%" for t in folder_terms]
+        if q.exts:
+            where.append(f"ext IN ({','.join('?' * len(q.exts))})")
+            params += sorted(q.exts)
+        if q.recent_days:
+            where.append("mtime > ?")
+            params.append(time.time() - q.recent_days * 86400)
+        sql = "SELECT path, size, mtime FROM files" + (" WHERE " + " AND ".join(where) if where else "")
+        with self._lock:
+            return self.db.execute(sql + " ORDER BY mtime DESC LIMIT 3000", params).fetchall()
+
+    def _fallback_walk(self, priority: list[Path]) -> list[tuple]:
+        """While the index is still being built, look in the remembered places directly."""
         found = []
         for root in priority:
             for entry in _walk(root, max_depth=4):
-                p = Path(entry.path)
-                n = normalize(p.stem)
-                if all(w in n for w in words) and (not exts or p.suffix.lower() in exts):
+                try:
                     st = entry.stat()
-                    found.append((str(p), st.st_size, st.st_mtime))
+                except OSError:
+                    continue
+                found.append((entry.path, st.st_size, st.st_mtime))
         return found
 
 
