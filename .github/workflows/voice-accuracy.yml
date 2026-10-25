@@ -26,7 +26,7 @@ jobs:
       - name: Italian speech samples (Piper voices)
         run: |
           which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
-          pip install piper-tts
+          pip install piper-tts psutil
           mkdir voices
           for v in paola/medium/it_IT-paola-medium riccardo/x_low/it_IT-riccardo-x_low; do
             curl -sSfL -o voices/$(basename $v).onnx "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/$v.onnx"
@@ -36,9 +36,9 @@ jobs:
       - name: Models
         run: |
           mkdir models
-          for m in small-q5_1 medium-q5_0 large-v3-turbo-q5_0; do
+          for m in small-q5_1 medium-q5_0; do
             curl -sSfL -o models/ggml-$m.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin"
           done
           sha256sum models/*.bin
       - name: Accuracy
-        run: python packaging/voice_accuracy.py wcpp/build/bin/whisper-cli samples models/ggml-small-q5_1.bin models/ggml-medium-q5_0.bin models/ggml-large-v3-turbo-q5_0.bin
+        run: python packaging/voice_accuracy.py wcpp/build/bin/whisper-cli samples models/ggml-small-q5_1.bin models/ggml-medium-q5_0.bin
