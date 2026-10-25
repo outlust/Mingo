@@ -1,0 +1,43 @@
+name: Voice benchmark
+
+# Compares voice models' speed on a Windows runner when the benchmark changes. It does not build the installer.
+on:
+  push:
+    paths: ["packaging/voice_bench.py", ".github/workflows/voice-bench.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download whisper.cpp, a speech sample and the models
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{ "User-Agent" = "mingo-bench"; "Authorization" = "Bearer $env:GITHUB_TOKEN" }
+          $releases = Invoke-RestMethod "https://api.github.com/repos/ggml-org/whisper.cpp/releases?per_page=30" -Headers $headers
+          foreach ($r in $releases) {
+            $asset = $r.assets | Where-Object { $_.name -eq "whisper-bin-x64.zip" } | Select-Object -First 1
+            if ($asset) { Write-Host "whisper.cpp $($r.tag_name)"; break }
+          }
+          Invoke-WebRequest $asset.browser_download_url -OutFile whisper.zip
+          Expand-Archive whisper.zip whisper
+          Invoke-WebRequest "https://github.com/ggml-org/whisper.cpp/raw/master/samples/jfk.wav" -OutFile jfk.wav
+          New-Item -ItemType Directory models | Out-Null
+          foreach ($m in "small-q5_1", "medium-q5_0", "large-v3-turbo-q5_0") {
+            Invoke-WebRequest "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-$m.bin" -OutFile "models\ggml-$m.bin"
+          }
+          Get-ChildItem models | ForEach-Object { "{0} {1:N0} MiB" -f $_.Name, ($_.Length / 1MB) }
+      - name: Benchmark
+        shell: pwsh
+        run: |
+          $server = (Get-ChildItem whisper -Recurse -Filter "whisper-server.exe" | Select-Object -First 1).FullName
+          python packaging/voice_bench.py $server jfk.wav models\ggml-small-q5_1.bin models\ggml-medium-q5_0.bin models\ggml-large-v3-turbo-q5_0.bin
