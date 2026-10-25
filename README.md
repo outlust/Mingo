@@ -49,7 +49,7 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 
 | | Funzione | Esempio | Serve l'IA? |
 |---|---|---|---|
-| 🔎 | **Trova file in un attimo** cercando solo nelle tue cartelle e prima di tutto dove gli hai detto che tieni le cose | «trovami il pdf del contratto» | No |
+| 🔎 | **Trova file in un attimo** anche senza il nome esatto: perdona plurali ed errori di battitura, capisce le parole di tutti i giorni (luce → Enel, busta paga → cedolino), guarda le cartelle e mette in cima i file più probabili | «trovami la bolletta della luce di marzo» | No |
 | 🧹 | **Mette in ordine** Download, Desktop e Documenti per argomento (Bollette, Banca, Salute…), con un solo «Annulla»; il desktop resta pieno ma raggruppato | «metti in ordine download, desktop e documenti», «riordina tutto», «sistema il desktop» | No |
 | 👯 | **Trova i file doppi** (contenuto identico, non solo nome) e mette da parte le copie | «trova i file doppi» | No |
 | 💾 | **Spazio su disco**: file più grandi, vecchi installer, file temporanei | «libera spazio» | No |
@@ -59,6 +59,9 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 | 🌐 | **Browser al posto tuo**: cerca su internet, apre siti solo dopo averli controllati, legge e riassume una pagina | «riassumi https://…» | Sì (riassunto) |
 | ✍️ | **Scrittura**: corregge errori, trova le frasi che possono essere fraintese, rende un testo più formale o più semplice | «correggi un testo» | Sì |
 | 🧠 | **Memoria** in file Markdown compatibili con **Obsidian** (`Documenti\Mingo`) | «ricorda che le fatture sono in C:\Lavoro\Fatture» | No |
+| 🕒 | **Vita di tutti i giorni**: ora, che giorno è, quanto manca a una data o a una festa, calcoli e percentuali, conversioni (km, kg, °C…) | «quanti giorni mancano a Natale?», «quanto fa il 22% di 350?» | No |
+| ⏰ | **Timer e promemoria** che suonano anche dopo un riavvio | «ricordami tra 10 minuti di togliere la pasta», «sveglia alle 7» | No |
+| 🌦️ | **Meteo** di oggi, domani o della settimana (Open-Meteo: niente account, esce solo il nome della città) | «abito a Bologna», «domani piove?» | No |
 
 ## Le regole di Mingo
 

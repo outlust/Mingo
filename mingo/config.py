@@ -140,6 +140,7 @@ class Settings:
     tidy_after_days: int = 7
     extra_folders: list[str] = field(default_factory=list)
     welcomed: bool = False
+    city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
     voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
 

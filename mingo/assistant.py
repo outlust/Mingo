@@ -6,6 +6,7 @@ import subprocess
 import threading
 import time
 import uuid
+from datetime import datetime
 from pathlib import Path
 
 from mingo import router, winsys
@@ -17,7 +18,7 @@ from mingo.config import IS_WINDOWS, VOICE_MODELS, Settings, data_dir, user_fold
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import browser, clickfix, docfix, files, organize, security, system, writing
+from mingo.tools import browser, clickfix, docfix, everyday, files, organize, security, system, writing
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
 
@@ -52,8 +53,16 @@ HELP_EXAMPLES = [
     "Cerca su internet orari farmacia di turno",
     "Ricorda che le fatture sono in C:\\Lavoro\\Fatture",
     "Controlla i download",
+    "Che tempo fa domani?",
+    "Ricordami tra 10 minuti di togliere la pasta",
+    "Quanti giorni mancano a Natale?",
+    "Quanto fa il 22% di 350?",
 ]
 
+CHAT_LIVE = (
+    "Oggi è {today}, sono le {now}.{city} Se ti chiedono notizie recenti, prezzi, risultati sportivi o altre cose "
+    "che cambiano e non le sai, dillo e suggerisci di scrivere «cerca su internet» seguito dalla domanda."
+)
 CHAT_SYSTEM = (
     "Sei Mingo, un amico esperto di computer che aiuta persone non tecniche su Windows. "
     "Rispondi in italiano semplice, in massimo 5 frasi, senza termini tecnici. "
@@ -101,6 +110,8 @@ class Assistant:
         self.llm = LocalLLM(self.settings)
         self.whisper = Whisper(self.settings.voice_model)
         self._voice_upgrading = False
+        self.weather = everyday.Weather()
+        self.reminders = everyday.Reminders(lambda text, late: self._on_reminder(text, late))
         self.recorder = Recorder()
         self.speaker = Speaker()
         self.google = GoogleAccount()
@@ -121,6 +132,7 @@ class Assistant:
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
         self.set_download_guard(self.settings.job("download_guard"))
         self.set_clickfix_guard(self.settings.job("clickfix_guard"))
+        self.reminders.start()
 
     def set_clickfix_guard(self, enabled: bool) -> None:
         if enabled and not self.clipboard_guard:
@@ -329,7 +341,10 @@ class Assistant:
             return None
         try:
             raw = self.llm.chat(router.LLM_SYSTEM, text, max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
-            return router.intent_from_llm(json.loads(raw))
+            intent = router.intent_from_llm(json.loads(raw))
+            if intent and intent.name in router.EVERYDAY_INTENTS:
+                intent.args = {} if intent.name == "time" else {"text": text}  # dates, places and numbers: the whole sentence
+            return intent
         except Exception:
             log.exception("AI could not classify %r", text[:80])
             return None
@@ -642,8 +657,91 @@ class Assistant:
                 "reasons": result["reasons"], "buttons": buttons}
 
     def do_chat(self, text: str) -> dict:
-        answer = self.llm.chat(CHAT_SYSTEM, text, max_tokens=400, temperature=0.4)
+        now = datetime.now()
+        live = CHAT_LIVE.format(today=everyday.say_date(now.date(), now.date()) + f" {now.year}",
+                                now=f"{now.hour}:{now.minute:02d}",
+                                city=f" L'utente abita a {self.settings.city}." if self.settings.city else "")
+        answer = self.llm.chat(CHAT_SYSTEM.replace(" /no_think", " ") + live + " /no_think", text, max_tokens=400, temperature=0.4)
         return reply(answer)
+
+    # ---- everyday life ------------------------------------------------------
+
+    def do_time(self) -> dict:
+        return reply(everyday.answer_time())
+
+    def do_date(self, text: str) -> dict:
+        return reply(everyday.answer_date(text))
+
+    def do_countdown(self, text: str) -> dict:
+        return reply(everyday.answer_countdown(text))
+
+    def do_calc(self, text: str) -> dict:
+        return reply(everyday.calculate(text) or "Non ho capito il calcolo: prova «quanto fa 12 per 7» o «il 20% di 350».")
+
+    def do_convert(self, text: str) -> dict:
+        return reply(everyday.convert(text) or "Non ho capito la conversione: prova «10 miglia in km» o «37 gradi in fahrenheit».")
+
+    def do_set_city(self, city: str) -> dict:
+        self.settings.city = city[:60]
+        self.settings.save()
+        return reply(f"Fatto, mi ricordo che abiti a {self.settings.city}: ora chiedimi pure il meteo.", kind="ok")
+
+    def do_weather(self, text: str) -> dict:
+        city = everyday.find_city(text) or self.settings.city
+        if not city:
+            return reply("Per il meteo mi serve la città. Dimmi dove abiti, per esempio «abito a Bologna», e me lo ricordo. "
+                         "Oppure chiedi «che tempo fa a Milano».")
+        try:
+            data = self.weather.forecast(city)
+        except everyday.WeatherError as exc:
+            return reply(str(exc), kind="warn")
+        return reply(everyday.describe_weather(data, text, datetime.now().date()))
+
+    def do_reminder(self, text: str) -> dict:
+        parsed = everyday.parse_reminder(text)
+        if not parsed:
+            return reply("Non ho capito quando: prova «ricordami tra 10 minuti di …», «timer di 5 minuti» o «alle 15 ricordami …».")
+        due, what = parsed
+        item = self.reminders.add(due, what)
+        minutes = max(1, round((due - datetime.now()).total_seconds() / 60))
+        when = f"alle {due.hour}:{due.minute:02d}"
+        if due.date() != datetime.now().date():
+            when = f"{everyday.say_date(due.date(), datetime.now().date())} {when}"
+        left = f"tra {minutes} minuti" if minutes < 120 else f"tra circa {round(minutes / 60)} ore"
+        text = (f"Ok, {when} ({left}) ti ricordo: {what}." if what
+                else f"Timer partito: suono {when} ({left}).")
+        return reply(text, {"type": "buttons", "buttons": [btn("Annulla", "reminder_cancel", {"id": item["id"]})]}, kind="ok")
+
+    def do_reminders_list(self) -> dict:
+        items = self.reminders.pending()
+        if not items:
+            return reply("Non hai promemoria né timer attivi.")
+        today = datetime.now().date()
+        rows = []
+        for i in items:
+            due = datetime.fromtimestamp(i["due"])
+            day = "" if due.date() == today else everyday.say_date(due.date(), today) + " "
+            rows.append({"title": i["text"] or "Timer", "subtitle": f"{day}alle {due.hour}:{due.minute:02d}",
+                         "buttons": [btn("Annulla", "reminder_cancel", {"id": i["id"]})]})
+        return reply(f"Hai {len(items)} promemoria attivi:", {"type": "list", "items": rows})
+
+    def do_reminders_cancel(self) -> dict:
+        n = self.reminders.cancel_all()
+        return reply("Non c'era niente da annullare." if not n else f"Fatto: ho annullato {n} promemoria e timer.", kind="ok")
+
+    def act_reminder_cancel(self, id: str) -> dict:
+        ok = self.reminders.cancel(id)
+        return reply("Annullato." if ok else "Questo promemoria non c'è più.", kind="ok" if ok else "info")
+
+    def _on_reminder(self, text: str, late: bool) -> None:
+        title = "Promemoria" if text else "Timer finito"
+        body = (text[0].upper() + text[1:]) if text else "Il tempo è scaduto."
+        if late:
+            body += " (mentre Mingo era spento)"
+        self.notify(title, body)
+        self.events.push({"type": "reminder", "text": f"{title}: {body}"})
+        if self.settings.speak_replies:
+            self.speaker.say(f"{title}. {body}")
 
     # ---- button actions -----------------------------------------------------
 
