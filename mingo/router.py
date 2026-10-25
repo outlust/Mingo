@@ -38,8 +38,9 @@ def find_folder_word(text: str) -> str | None:
     return None
 
 
-def organize_args(text: str) -> dict:
-    """One folder -> {"folder"}; several ("download, desktop e documenti") -> {"folders"}."""
+def organize_args(text: str, everything: bool = False) -> dict:
+    """One folder -> {"folder"}; several ("download, desktop e documenti") -> {"folders"};
+    none named -> Download, or the everyday folders when the user asked for everything."""
     found = []
     for word in re.findall(r"\w+", normalize(text)):
         label = FOLDER_WORDS.get(word)
@@ -47,7 +48,9 @@ def organize_args(text: str) -> dict:
             found.append(label)
     if len(found) > 1:
         return {"folders": found}
-    return {"folder": found[0] if found else "Download"}
+    if found:
+        return {"folder": found[0]}
+    return {"folders": list(EVERYDAY_FOLDERS)} if everything else {"folder": "Download"}
 
 
 def _after(pattern: str, text: str) -> str:
@@ -117,10 +120,11 @@ def route(text: str) -> Intent | None:
 
     if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
         return Intent("duplicates", {"folder": find_folder_word(raw)})
-    if re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\b.*\b(tutto|tutti i file|i miei file|le mie cartelle)\b", n):
-        return Intent("organize", {"folders": list(EVERYDAY_FOLDERS)})
-    if re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
-        return Intent("organize", organize_args(raw))
+    # "riordina tutto", "metti in ordine tutte le cartelle" (but "tutto il desktop" is just the desktop)
+    everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
+                           r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
+    if everything or re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
+        return Intent("organize", organize_args(raw, everything=bool(everything)))
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n):
         return Intent("check_downloads")
     if re.search(r"\b(spazio|disco pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):

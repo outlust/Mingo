@@ -202,6 +202,8 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
                 if group_in_place:
                     label = "Screenshot" if label == "Screenshot" else ("Foto" if label.startswith("Foto") else label)
                     dest = folder / label
+                if Path(dest) == folder:
+                    continue  # e.g. a video already in Video: nothing to do
                 items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": label, "how": "tipo"})
                 continue
         if not topic and ext in TEXT_LIKE and not is_cloud_only(st) and time.time() < deadline:
@@ -217,6 +219,8 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
                     llm = None  # do not keep trying if the engine is down
         if topic:
             dest = folder / topic if group_in_place else topic_destination(topic, memory)
+            if Path(dest) == folder:
+                continue  # a remembered place can be this very folder: the file is already where it belongs
             items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": topic, "how": how})
         else:
             left.append(path.name)
