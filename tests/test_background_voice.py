@@ -77,6 +77,17 @@ def test_listen_without_voice_model_starts_download(monkeypatch):
     monkeypatch.setattr(assistant.whisper.download, "start", lambda: started.append(True))
     result = assistant.listen()
     assert started and result["downloading"] and "190 MB" in result["error"]
+    assert result["progress"] == "voice"  # the chat shows a live progress bar
+
+
+def test_download_actions_show_live_progress(monkeypatch):
+    assistant = Assistant()
+    monkeypatch.setattr(assistant.whisper.download, "start", lambda: None)
+    monkeypatch.setattr(assistant.llm.download, "start", lambda: None)
+    assert assistant.act("download_voice", {})["blocks"] == [{"type": "progress", "engine": "voice"}]
+    assert assistant.act("download_model", {})["blocks"] == [{"type": "progress", "engine": "llm"}]
+    assistant.llm.download.state["active"] = True
+    assert assistant._llm_missing("missing")["blocks"] == [{"type": "progress", "engine": "llm"}]
 
 
 def test_wav_and_level_helpers():

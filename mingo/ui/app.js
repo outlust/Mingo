@@ -139,6 +139,9 @@ function renderBlock(b) {
     case "compare":
       wrap.append(compareBlock(b));
       break;
+    case "progress":
+      wrap.append(progressBlock(b.engine));
+      break;
     case "changes":
       wrap.append(el("div", { class: "compare changes" }, b.items.map((h) => {
         const d = el("div", { class: "diff" });
@@ -194,6 +197,60 @@ function compareBlock(b) {
   });
   box.append(el("div", { class: "buttons" }, copy));
   return box;
+}
+
+// ---- model downloads: a bar that moves every second, so it never looks stuck ----------
+
+const ENGINES = {
+  voice: { ready: "Fatto! La voce è pronta: premi il microfono e parla.", retry: "download_voice" },
+  llm: { ready: "Fatto! Il cervello IA è pronto: ora capisco anche frasi più libere.", retry: "download_model" },
+};
+const progressBars = new Set();
+
+function size(bytes) {
+  const mb = bytes / 1048576;
+  if (mb >= 1024) return (mb / 1024).toFixed(2).replace(".", ",") + " GB";
+  return (mb < 10 ? mb.toFixed(1).replace(".", ",") : Math.round(mb)) + " MB";
+}
+
+function progressBlock(engine) {
+  const fill = el("i");
+  const label = el("span", { class: "progress-label", text: "Mi collego…" });
+  const box = el("div", { class: "progress waiting", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100" },
+    el("div", { class: "progress-track" }, fill), label);
+  progressBars.add({ engine, box, fill, label });
+  setTimeout(refreshStatus, 0);  // poll every second while the bar is on screen
+  return box;
+}
+
+function updateProgress(status) {
+  for (const p of progressBars) {
+    const s = status[p.engine];
+    if (!s) continue;
+    const d = s.download || {};
+    if (s.state === "download" || (s.state === "missing" && !d.error)) {
+      const pct = d.total ? Math.min(100, Math.floor((d.done / d.total) * 100)) : 0;
+      p.box.classList.toggle("waiting", !d.total);
+      p.fill.style.width = d.total ? pct + "%" : "";
+      p.box.setAttribute("aria-valuenow", String(pct));
+      p.label.textContent = d.total ? `${pct}% · ${size(d.done)} di ${size(d.total)}` : "Mi collego…";
+      continue;
+    }
+    progressBars.delete(p);
+    p.box.classList.remove("waiting");
+    if (s.state === "ready" || s.state === "running") {
+      p.box.classList.add("done");
+      p.fill.style.width = "100%";
+      p.label.textContent = ENGINES[p.engine].ready;
+    } else {
+      p.box.classList.add("failed");
+      p.label.textContent = s.state === "no_engine"
+        ? "Scaricato, ma manca il motore: reinstalla Mingo."
+        : "Download interrotto: controlla la connessione a internet.";
+      if (s.state !== "no_engine") p.box.append(buttonsRow([{ label: "Riprova", action: ENGINES[p.engine].retry, style: "primary" }]));
+    }
+    fitWindow();
+  }
 }
 
 // ---- chat ------------------------------------------------------------------------
@@ -342,7 +399,8 @@ async function startListening() {
   try {
     const res = await api("/api/voice", { op: "listen" });
     if (res.text) send(res.text);
-    else if (res.error) renderReply({ text: res.error, kind: res.downloading ? "info" : "warn" });
+    else if (res.error) renderReply({ text: res.error, kind: res.downloading ? "info" : "warn",
+      blocks: res.progress ? [{ type: "progress", engine: res.progress }] : [] });
   } catch (e) {
     renderReply({ text: "La voce non funziona in questo momento.", kind: "error" }, undefined, false);
   } finally {
@@ -381,16 +439,19 @@ async function refreshStatus() {
     const llmReady = s.llm.state === "ready" || s.llm.state === "running";
     const downloading = s.llm.state === "download" || s.voice.state === "download";
     $("dot").className = "dot " + (llmReady ? "ok" : "warn");
+    const pct = (d) => (d.total ? Math.floor((d.done / d.total) * 100) : 0);
     let text = "Tutto resta sul tuo PC";
     if (s.llm.state === "download") {
-      const d = s.llm.download;
-      text = `Scarico il cervello IA… ${d.total ? Math.floor((d.done / d.total) * 100) : 0}%`;
+      text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
+    } else if (s.voice.state === "download") {
+      text = `Scarico la voce… ${pct(s.voice.download)}%`;
     } else if (s.indexing) {
       text = "Sto imparando dove sono i tuoi file…";
     }
     $("status").textContent = text;
     $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~190 MB");
-    if (downloading) delay = 2000;
+    updateProgress(s);
+    if (downloading || progressBars.size) delay = 1000;
   } catch (e) { delay = 4000; }
   statusTimer = setTimeout(refreshStatus, delay);
 }

@@ -5,6 +5,7 @@ const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
 let page = "main";
 let googleTimer = null;
+let statusTimer = null;
 
 async function api(path, body) {
   const opts = { headers: { "X-Mingo-Token": TOKEN } };
@@ -58,6 +59,21 @@ function timeAgo(ts) {
   return new Date(ts * 1000).toLocaleDateString("it-IT");
 }
 
+function showStatus(s) {
+  clearTimeout(statusTimer);
+  if (!s.llm || !s.voice) return;
+  const ready = s.llm.state === "ready" || s.llm.state === "running";
+  const pct = (d) => (d.total ? Math.floor((d.done / d.total) * 100) : 0);
+  $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
+  let text = "Tutto sul tuo PC";
+  if (s.llm.state === "download") text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
+  else if (s.voice.state === "download") text = `Scarico la voce… ${pct(s.voice.download)}%`;
+  $("menu-status").textContent = text;
+  if (s.llm.state === "download" || s.voice.state === "download") {
+    statusTimer = setTimeout(async () => { try { showStatus(await api("/api/status")); } catch { /* ignore */ } }, 1000);
+  }
+}
+
 // ---- main page -------------------------------------------------------------------
 
 function newsItem(n) {
@@ -85,9 +101,7 @@ async function render() {
   // only the newest piece of news, so the whole menu always fits on screen; dismissing it shows the next
   const allNews = home.news || [];
   const news = allNews.slice(0, 1);
-  const ready = home.llm && (home.llm.state === "ready" || home.llm.state === "running");
-  $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
-  $("menu-status").textContent = home.llm && home.llm.state === "download" ? "Sto scaricando il cervello IA…" : "Tutto sul tuo PC";
+  showStatus(home);
 
   $("menu-items").replaceChildren(...[
     item("chat", "Apri la chat", () => openBar({}), { key: "Ctrl+Alt+M" }),
