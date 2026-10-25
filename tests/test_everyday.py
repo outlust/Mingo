@@ -146,3 +146,25 @@ def test_weekend_is_the_coming_one():
     data = {"place": "Roma", "daily": _fake_forecast(monday)["daily"]}
     text = everyday.describe_weather(data, "meteo del weekend", monday)
     assert text.startswith("Meteo a Roma: sabato") and "domenica" in text and "lunedì" not in text
+
+
+@pytest.mark.parametrize("heard,name", [  # real transcriptions from the voice test (synthetic voices)
+    ("Cetca su internet i orari della farmacia di turno a Bologna", "web_search"),
+    ("Metti in ordinie la cartella da download e il desktop", "organize"),
+    ("E cordati che le fatture del condominio sono nella catella Documenti", "remember_place"),
+    ("I corda mi da mezz'ora di togliere la totta dal fuono", "reminder"),
+    ("Ricorda metà mezz'ora di togliere la totta dal fono", "reminder"),
+    ("E tento farà domani a Milano", "weather"),
+    ("Che ora sono?", "time"),
+    ("Quanto fai 20% di 350?", "calc"),
+])
+def test_slightly_misheard_commands_are_still_understood(heard, name):
+    got = route(heard)
+    assert got is not None and got.name == name, (heard, got)
+
+
+def test_names_and_notes_are_not_corrected():
+    from mingo.router import fix_command_words
+
+    assert fix_command_words("trovami la tesi di Carla") == "trovami la tesi di Carla"
+    assert fix_command_words("ricordami tra 5 minuti di chiamare Cesca") == "ricordami tra 5 minuti di chiamare Cesca"
