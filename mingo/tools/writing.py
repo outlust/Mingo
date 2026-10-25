@@ -61,6 +61,13 @@ def rewrite(llm: LocalLLM, text: str, mode: str) -> str:
     return "".join(out)
 
 
+def changed_words(before: str, after: str) -> int:
+    """How many words differ between two versions of a text."""
+    a, b = re.findall(r"\w+|[^\w\s]", before), re.findall(r"\w+|[^\w\s]", after)
+    return sum(max(i2 - i1, j2 - j1) for op, i1, i2, j1, j2
+               in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op != "equal")
+
+
 def diff_html(before: str, after: str) -> str:
     a, b = re.findall(r"\s+|\w+|[^\w\s]", before), re.findall(r"\s+|\w+|[^\w\s]", after)
     out = []

@@ -52,7 +52,8 @@ class Whisper(ManagedServer):
             "-l", "it", "-t", str(threads), "-nt",
         ]
 
-    def transcribe(self, wav: bytes) -> str:
+    def transcribe(self, wav: bytes, prompt: str = PROMPT, raw: bool = False) -> str:
+        """raw: keep punctuation as heard (dictation); otherwise a cleaned command."""
         self.ensure_running()
         self.last_used = started = time.time()
         boundary = uuid.uuid4().hex
@@ -62,7 +63,7 @@ class Whisper(ManagedServer):
             "beam_size": "5",  # the server default is greedy: beam search makes fewer mistakes
             "audio_ctx": str(audio_ctx(wav)),
             "suppress_nst": "true",  # no "(musica)" or "[applausi]" invented on background noise
-            "prompt": PROMPT,
+            "prompt": prompt,
         }
         for name, value in fields.items():
             parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
@@ -80,7 +81,8 @@ class Whisper(ManagedServer):
         self.last_used = time.time()
         if wav_seconds(wav) <= 10:
             self.recent.append(self.last_used - started)
-        return clean_transcript(data.get("text", ""))
+        text = data.get("text", "")
+        return " ".join(NOISE.sub(" ", text).split()) if raw else clean_transcript(text)
 
 
 def wav_seconds(wav: bytes) -> float:
@@ -129,57 +131,112 @@ def to_wav(pcm: bytes) -> bytes:
     return buf.getvalue()
 
 
+class PhraseDetector:
+    """Decides, 100 ms block by block, when a phrase starts and ends: speech is louder than the room noise,
+    measured on the quietest of the first blocks (even if the user starts talking at once)."""
+
+    CALIBRATION = 4  # blocks
+    PRE_ROLL = 5  # blocks of air kept before the first word
+
+    def __init__(self, silence_after_speech: float, max_seconds: float):
+        self.silence_blocks = round(silence_after_speech * RATE / BLOCK)
+        self.max_blocks = round(max_seconds * RATE / BLOCK)
+        self.noise: float | None = None
+        self.seen = 0
+        self.reset()
+
+    def reset(self) -> None:
+        self.frames: list[bytes] = []
+        self.first = self.last = None
+        self.quiet = 0
+
+    @property
+    def spoke(self) -> bool:
+        return self.first is not None
+
+    def feed(self, chunk: bytes) -> bool:
+        """Adds a block; True when the phrase is finished (enough silence after speech, or too long)."""
+        lvl = level(chunk)
+        self.seen += 1
+        self.frames.append(chunk)
+        if self.seen <= self.CALIBRATION:
+            self.noise = lvl if self.noise is None else min(self.noise, lvl)
+            return False
+        if lvl > max(300.0, (self.noise or 0) * 3):
+            if self.first is None:
+                self.first = len(self.frames) - 1
+            self.last, self.quiet = len(self.frames) - 1, 0
+        elif self.spoke:
+            self.quiet += 1
+        else:
+            del self.frames[:-self.PRE_ROLL - 1]  # waiting: keep just a little air, not minutes of silence
+        if self.spoke and (self.quiet >= self.silence_blocks or len(self.frames) >= self.max_blocks):
+            return True
+        return False
+
+    def wav(self) -> bytes:
+        # keep a little air around the words, drop the long silences (they make the recogniser invent text)
+        return to_wav(normalize(b"".join(self.frames[max(0, self.first - self.PRE_ROLL):self.last + 6])))
+
+
 class Recorder:
-    """Records until the user stops talking (or presses stop). Needs no numpy."""
+    """The microphone: one phrase for a question, or phrase after phrase for a dictation. Needs no numpy."""
 
     def __init__(self):
         self.stop_event = threading.Event()
         self.active = False
 
-    def record(self, max_seconds: float = 30.0, silence_after_speech: float = 1.6, wait_for_speech: float = 6.0) -> bytes:
+    def _stream(self):
         try:
             import sounddevice as sd
         except (ImportError, OSError) as exc:
             raise EngineUnavailable("no_mic") from exc
+        try:
+            return sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK)
+        except Exception as exc:
+            raise EngineUnavailable("no_mic") from exc
+
+    def record(self, max_seconds: float = 30.0, silence_after_speech: float = 1.6, wait_for_speech: float = 6.0) -> bytes:
+        """One phrase: returns when the user stops talking (or presses stop); empty if nobody spoke."""
+        detector = PhraseDetector(silence_after_speech, max_seconds)
+        wait_blocks = round(wait_for_speech * RATE / BLOCK)
         self.stop_event.clear()
         self.active = True
-        frames: list[bytes] = []
-        noise_floor, spoke, quiet_since = None, False, None
-        first = last = None  # first and last block with speech
-        start = time.time()
         try:
-            with sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=BLOCK) as stream:
+            with self._stream() as stream:
                 while not self.stop_event.is_set():
                     chunk, _ = stream.read(BLOCK)
-                    chunk = bytes(chunk)
-                    frames.append(chunk)
-                    lvl = level(chunk)
-                    elapsed = time.time() - start
-                    if elapsed < 0.4:
-                        # the quietest block is the room noise, even if the user already started talking
-                        noise_floor = lvl if noise_floor is None else min(noise_floor, lvl)
-                        continue
-                    threshold = max(300.0, (noise_floor or 0) * 3)
-                    if lvl > threshold:
-                        spoke, quiet_since = True, None
-                        first = len(frames) - 1 if first is None else first
-                        last = len(frames) - 1
-                    elif spoke:
-                        quiet_since = quiet_since or time.time()
-                        if time.time() - quiet_since > silence_after_speech:
-                            break
-                    if elapsed > max_seconds or (not spoke and elapsed > wait_for_speech):
+                    if detector.feed(bytes(chunk)) or (not detector.spoke and detector.seen > wait_blocks):
                         break
+        except EngineUnavailable:
+            raise
         except Exception as exc:
-            if isinstance(exc, EngineUnavailable):
-                raise
             raise EngineUnavailable("no_mic") from exc
         finally:
             self.active = False
-        if not spoke:
-            return b""
-        # keep a little air around the words, drop the long silences (they make the recogniser invent text)
-        return to_wav(normalize(b"".join(frames[max(0, first - 5):last + 6])))
+        return detector.wav() if detector.spoke else b""
+
+    def phrases(self, silence_after_speech: float = 1.0, max_seconds: float = 25.0):
+        """Dictation: yields each phrase as soon as the user pauses, until stop(). The microphone stays open,
+        so nothing is lost while the previous phrase is being written (read this from its own thread)."""
+        detector = PhraseDetector(silence_after_speech, max_seconds)
+        self.stop_event.clear()
+        self.active = True
+        try:
+            with self._stream() as stream:
+                while not self.stop_event.is_set():
+                    chunk, _ = stream.read(BLOCK)
+                    if detector.feed(bytes(chunk)):
+                        yield detector.wav()
+                        detector.reset()
+                if detector.spoke:
+                    yield detector.wav()  # the last words, said right before "stop"
+        except EngineUnavailable:
+            raise
+        except Exception as exc:
+            raise EngineUnavailable("no_mic") from exc
+        finally:
+            self.active = False
 
     def stop(self) -> None:
         self.stop_event.set()

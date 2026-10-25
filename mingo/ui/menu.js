@@ -4,6 +4,7 @@
 const TOKEN = new URLSearchParams(location.search).get("t") || "";
 const $ = (id) => document.getElementById(id);
 let page = "main";
+let newsOpen = false;
 let googleTimer = null;
 let statusTimer = null;
 
@@ -38,6 +39,12 @@ function closeMenu() {
 function openBar(opts) {
   closeMenu();
   api("/api/bar", { op: "show", ...opts }).catch(() => {});
+}
+
+// Dictation and correction act on the program the user was working in: Mingo gives it the keyboard back first.
+function inProgram(action) {
+  closeMenu();
+  api("/api/action", { action, args: { from_menu: true } }).catch(() => {});
 }
 
 function item(icon, label, onclick, extra = {}) {
@@ -100,17 +107,21 @@ async function render() {
   let home = { tasks: [], news: [] };
   try { home = await api("/api/home"); } catch { /* ignore */ }
   const quick = home.tasks.filter((t) => !t.text.endsWith(" ")).slice(0, 5);
-  // only the newest piece of news, so the whole menu always fits on screen; dismissing it shows the next
-  const allNews = home.news || [];
-  const news = allNews.slice(0, 1);
+  const news = home.news || [];
   showStatus(home);
 
   $("menu-items").replaceChildren(...[
     item("chat", "Apri la chat", () => openBar({}), { key: "Ctrl+Alt+M" }),
     item("mic", "Parla con Mingo", () => openBar({ listen: true })),
-    news.length ? el("div", { class: "menu-sep" }) : null,
-    news.length ? el("p", { class: "menu-section", text: allNews.length > 1 ? `Novità · ${allNews.length}` : "Novità" }) : null,
-    news.length ? el("ul", { class: "news menu-news" }, news.map(newsItem)) : null,
+    item("dictate", home.dictation ? "Ferma la dettatura" : "Detta nel documento", () => inProgram("dictation_toggle"),
+      { key: "Ctrl+Alt+D", danger: home.dictation }),
+    item("pen", "Correggi il testo selezionato", () => inProgram("correct_selection"), { key: "Ctrl+Alt+C" }),
+    // news stay folded in one line (with how many there are), so the menu always fits on the screen
+    news.length ? el("button", { class: "menu-item news-toggle", type: "button", "aria-expanded": String(newsOpen),
+      onclick: () => { newsOpen = !newsOpen; render(); } },
+      mingoIcon("bell"), el("span", { class: "menu-label", text: "Novità" }), el("span", { class: "badge", text: String(news.length) }),
+      mingoIcon("chevron", newsOpen ? "open-down" : "")) : null,
+    news.length && newsOpen ? el("ul", { class: "news menu-news" }, news.map(newsItem)) : null,
     el("div", { class: "menu-sep" }),
     el("p", { class: "menu-section", text: "Azioni rapide" }),
     ...quick.map((t) => item(t.icon, t.label, () => openBar({ command: t.text }))),
@@ -208,7 +219,7 @@ async function renderSettings() {
   showSettings(data, status);
 }
 
-window.mingo = { onShow: render };
+window.mingo = { onShow: () => { newsOpen = false; render(); } };
 window.addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) closeMenu(); }, 120));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
