@@ -71,15 +71,17 @@ def route_everyday(raw: str, n: str) -> Intent | None:
         return Intent("reminders_list")
     if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
         return Intent("reminders_cancel")
-    if (re.search(r"\b(ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
+    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
             and everyday.parse_reminder(raw):
         return Intent("reminder", {"text": raw})
     m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
     if m:
         return Intent("set_city", {"city": (m.group(1) or m.group(2)).strip(" .!?")})
-    if re.search(r"\b(meteo|che tempo|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
+    if re.search(r"\b(meteo|che tempo|tempo fara|tempo fa oggi|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
                  r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di))\b", n):
         return Intent("weather", {"text": raw})
+    if re.search(r"\bfara (domani|oggi|stasera|dopodomani|nel weekend|questo weekend)\b", n) and everyday.find_city(raw):
+        return Intent("weather", {"text": raw})  # "(che) tempo farà domani a Milano", even if "tempo" was misheard
     if re.search(r"\bche or[ae]\b.*\b(sono|e|è)\b|\bche ora\b|\bl['’ ]?ora esatta\b|\b(?:dimmi|mi dici|sai) l['’ ]?ora\b", n):
         return Intent("time")
     if re.search(r"\b(quanti giorni|quante settimane|quanto) manca(no)?\b", n) and everyday.find_date(raw, date.today()):
@@ -95,7 +97,36 @@ def route_everyday(raw: str, n: str) -> Intent | None:
     return None
 
 
+# The words that start Mingo's commands: a misheard or mistyped one ("cetca", "ordinie") is corrected.
+COMMAND_WORDS = {
+    "cerca", "cercami", "trova", "trovami", "metti", "ordine", "ordina", "riordina", "sistema", "cartella",
+    "ricordami", "ricordati", "avvisami", "svegliami", "controlla", "correggi", "libera", "chiudi", "tempo",
+    "meteo", "quanto", "quanti", "giorni", "mancano", "internet", "promemoria", "documenti", "download",
+}
+
+
+def fix_command_words(text: str) -> str:
+    """Heard or typed a bit wrong: 'Cetca su internet' -> 'Cerca su internet', 'I corda mi tra...' -> 'Ricordami tra...'.
+    Only the first words are touched, where the command is; the rest (names, notes) stays as said."""
+    text = re.sub(r"^(\W*)(?:[ie] ?|ri ?)corda ?(mi|ti)\b", r"\1ricorda\2", text, flags=re.I)
+    words = text.split(" ")
+    for i, w in enumerate(words[:5]):
+        core = re.sub(r"\W", "", w).lower()
+        if len(core) < 5 or core in COMMAND_WORDS or not core.isalpha():
+            continue
+        match = next((c for c in COMMAND_WORDS if abs(len(c) - len(core)) <= 1 and everyday_close(core, c)), None)
+        if match and not (len(match) == len(core) and match[:-1] == core[:-1]):  # giorno/giorni: both real words
+            words[i] = w.lower().replace(core, match)
+    return " ".join(words)
+
+
+def everyday_close(a: str, b: str) -> bool:
+    from mingo.tools.finder import close
+    return close(a, b)
+
+
 def route(text: str) -> Intent | None:
+    text = fix_command_words(text)
     raw = text.strip()
     n = normalize(raw)
     url_m = URL_RE.search(raw)

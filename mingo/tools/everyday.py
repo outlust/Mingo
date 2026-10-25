@@ -441,7 +441,7 @@ def parse_reminder(text: str, now: datetime | None = None) -> tuple[datetime, st
     t = re.sub(r"\bun quarto d['’ ]?ora\b", "15 minuti", t, flags=re.I)
     t = re.sub(r"\bun['’ ]ora\b", "1 ora", t, flags=re.I)
     due = None
-    m = re.search(r"\b(?:tra|fra|di|da)\s+(\d+)\s*(ore|ora|minuti|minuto|min|secondi|secondo)\b"
+    m = re.search(r"\b(?:(?:tra|fra|di|da)\s+)?(\d+)\s*(ore|ora|minuti|minuto|min|secondi|secondo)\b"
                   r"(?:\s+e\s+(\d+)\s*(?:minuti|minuto))?", t, re.I)
     if m:
         n, unit = int(m.group(1)), m.group(2).lower()
