@@ -63,6 +63,34 @@ def scenario():
     print("copied:", repr(copied))
     results["press_ctrl(c) copies the selection"] = copied == "Ciao"
 
+    try:  # PC audio for live transcription (WASAPI loopback): a CI runner may have no sound card at all
+        import importlib.metadata
+        import pyaudiowpatch as pyaudio
+
+        print("PyAudioWPatch", importlib.metadata.version("PyAudioWPatch"))
+        pa = pyaudio.PyAudio()
+        try:
+            device = pa.get_default_wasapi_loopback()
+            print("loopback device:", device["name"], int(device["defaultSampleRate"]), "Hz", device["maxInputChannels"], "ch")
+            from mingo.live import pc_blocks
+
+            stop = threading.Event()
+            got = []
+            for block in pc_blocks(stop):
+                got.append(block)
+                if len(got) >= 10:
+                    stop.set()
+            print("captured", len(got), "blocks of 100 ms from the PC audio")
+            results["PC audio capture"] = len(got) >= 10
+        except (OSError, LookupError) as exc:
+            print("no loopback device on this machine:", exc)
+        finally:
+            pa.terminate()
+        results["PyAudioWPatch installed"] = True
+    except ImportError as exc:
+        print("PyAudioWPatch missing:", exc)
+        results["PyAudioWPatch installed"] = False
+
     taken = winsys.start_hotkeys({"M": lambda: None, "D": lambda: None, "C": lambda: None})
     print("hotkeys:", taken)
     results["hotkeys Ctrl+Alt+M/D/C"] = all(taken.values())
