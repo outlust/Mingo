@@ -237,3 +237,15 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .badge { background: var(--accent); color: #fff; border-radius: 99px; font-size: 11px; font-weight: 700; padding: 1px 7px; }
 .news-toggle .ic:last-child { color: var(--ink-3); transition: transform .15s; }
 .news-toggle .open-down { transform: rotate(90deg); }
+/* live transcription */
+.live { border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); overflow: hidden; }
+.live-head { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.live.on .live-dot { background: var(--bad); box-shadow: 0 0 8px var(--bad); animation: pulse 1.2s infinite; }
+.live-clock { color: var(--ink-3); font-variant-numeric: tabular-nums; font-size: 13px; }
+.live-behind { margin-left: auto; color: var(--ink-3); font-size: 12px; }
+.live-lines { max-height: 240px; overflow-y: auto; padding: 8px 12px; font-size: 14px; }
+.live-lines p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.live-lines b { color: var(--ink-3); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
+.live-wait { color: var(--ink-3); }
+@media (prefers-reduced-motion: reduce) { .live.on .live-dot { animation: none; } }

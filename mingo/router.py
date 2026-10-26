@@ -23,7 +23,8 @@ EVERYDAY_FOLDERS = ["Download", "Desktop", "Documenti"]
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
     "close_program", "write", "recall", "remember_fact", "check_downloads", "help",
-    "time", "date", "countdown", "weather", "reminder", "calc", "convert", "chat",
+    "time", "date", "countdown", "weather", "reminder", "calc", "convert",
+    "live_start", "live_stop", "live_summary", "quiz_start", "explain", "chat",
 ]
 # Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
 EVERYDAY_INTENTS = {"time", "date", "countdown", "weather", "reminder", "calc", "convert"}
@@ -61,6 +62,30 @@ def organize_args(text: str, everything: bool = False) -> dict:
 def _after(pattern: str, text: str) -> str:
     m = re.search(pattern, text, re.I)
     return text[m.end():].strip(" :,.?!\"'«»") if m else ""
+
+
+def route_study(raw: str, n: str) -> Intent | None:
+    """Lessons, meetings and oral exams: live transcription, summary, questions, difficult words."""
+    events = (r"(lezione|lezioni|riunione|conferenza|call|videochiamata|webinar|interrogazione|seminario|incontro|"
+              r"corso|video|audio del pc|dal vivo|in diretta)")
+    if re.search(r"\b(ferma|fermati|stoppa|termina|basta|chiudi|smetti|finisci)\b.*\b(trascrizione|trascrivere|registrazione|"
+                 r"ascolto|ascoltare|lezione|riunione)\b", n):
+        return Intent("live_stop")
+    if re.search(r"\b(riassunto|riassumi|riassumimi|punti chiave|sintesi)\b.*\b(lezione|riunione|conferenza|trascrizione|"
+                 r"call|incontro|seminario)\b", n):
+        return Intent("live_summary")
+    if re.search(rf"\b(trascrivi|trascrivimi|trascrivere|ascolta|registra|prendi appunti|prendimi appunti)\b.*\b{events}\b", n) \
+            or re.search(r"\b(avvia|inizia|attiva|fai partire|parti con) (la )?trascrizione\b|^trascrivi( dal vivo)?[.!]?$", n):
+        return Intent("live_start", {"text": raw})
+    if re.search(r"\binterrogami\b|\bfammi (delle |qualche |un paio di |alcune |una )?domand[ae]\b|\bsimula(mi)? (un |una |l |l')?"
+                 r"interrogazione\b|\bmettimi alla prova\b", n):
+        return Intent("quiz_start")
+    m = re.match(r"(?:mingo,?\s+)?(?:cosa|che cosa|che) (?:vuol dire|vuole dire|significa)\s+(.+?)[?.!]*$", raw, re.I) \
+        or re.match(r"(?:mingo,?\s+)?(?:spiegami|mi spieghi|spiega)\s+(?:cos['’ ]?(?:e|è)\s+|cosa (?:vuol dire|significa)\s+|"
+                    r"il significato di\s+|la parola\s+)(.+?)[?.!]*$", raw, re.I)
+    if m:
+        return Intent("explain", {"term": m.group(1).strip(" «»\"'")})
+    return None
 
 
 def route_everyday(raw: str, n: str) -> Intent | None:
@@ -138,6 +163,9 @@ def route(text: str) -> Intent | None:
         return Intent("undo_last")
     if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!. ]*", n):
         return Intent("greeting")
+    study_intent = route_study(raw, n)
+    if study_intent:
+        return study_intent
     if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion|help)\b", n):
         return Intent("help")
 
@@ -238,7 +266,9 @@ LLM_SYSTEM = (
     "check_downloads (controllare file scaricati), help (cosa sai fare), time (che ore sono), "
     "date (che giorno è, in che giorno cade una data), countdown (quanto manca a una data o festa), "
     "weather (meteo, pioggia, temperatura, serve l'ombrello), reminder (promemoria, timer, sveglia a un'ora), "
-    "calc (calcoli e percentuali), convert (conversioni di unità), chat (nessuna delle precedenti). "
+    "calc (calcoli e percentuali), convert (conversioni di unità), live_start (trascrivere dal vivo una lezione o "
+    "riunione), live_stop (fermare la trascrizione), live_summary (riassunto della lezione), quiz_start (interrogazione "
+    "o domande per ripassare), explain (cosa vuol dire una parola), chat (nessuna delle precedenti). "
     "In «arg» metti la parte importante della richiesta (nome del file, ricerca, programma, cartella, testo), altrimenti stringa vuota. /no_think"
 )
 LLM_SCHEMA = {
@@ -256,8 +286,8 @@ def intent_from_llm(data: dict) -> Intent | None:
         "find_file": {"query": arg}, "where_is": {"query": arg}, "web_search": {"query": arg},
         "duplicates": {"folder": find_folder_word(arg)}, "organize": organize_args(arg),
         "close_program": {"name": arg}, "write": {"mode": "correggi", "text": arg},
-        "recall": {"query": arg}, "remember_fact": {"fact": arg},
+        "recall": {"query": arg}, "remember_fact": {"fact": arg}, "explain": {"term": arg}, "live_start": {"text": arg},
     }.get(name, {})
-    if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact") and not arg:
+    if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact", "explain") and not arg:
         return None
     return Intent(name, args, confidence=0.6)

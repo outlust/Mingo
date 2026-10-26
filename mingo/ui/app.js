@@ -102,7 +102,7 @@ function buttonsRow(list) {
 
 function renderBlock(b) {
   const wrap = el("div", { class: "block" });
-  if (b.title && b.type !== "verdict") wrap.append(el("p", { class: "block-title", text: b.title }));
+  if (b.title && b.type !== "verdict" && b.type !== "live") wrap.append(el("p", { class: "block-title", text: b.title }));
   switch (b.type) {
     case "chips":
       wrap.append(el("div", { class: "chips" }, b.items.map((t) => el("button", { class: "chip", type: "button", text: t, onclick: () => send(t) }))));
@@ -141,6 +141,9 @@ function renderBlock(b) {
       break;
     case "progress":
       wrap.append(progressBlock(b.engine));
+      break;
+    case "live":
+      wrap.append(liveBlock(b));
       break;
     case "changes":
       wrap.append(el("div", { class: "compare changes" }, b.items.map((h) => {
@@ -251,6 +254,49 @@ function updateProgress(status) {
     }
     fitWindow();
   }
+}
+
+// ---- live transcription: the text of the lesson appears line by line ---------------
+
+const live = { box: null, timer: null };
+
+function liveBlock(b) {
+  const started = Date.now();
+  const clock = el("span", { class: "live-clock", text: "00:00" });
+  const lines = el("div", { class: "live-lines", "aria-live": "polite" },
+    el("p", { class: "live-wait", text: "Aspetto che qualcuno parli…" }));
+  const behind = el("span", { class: "live-behind" });
+  const box = el("div", { class: "live on" },
+    el("div", { class: "live-head" }, el("i", { class: "live-dot" }), el("strong", { text: b.title }), clock, behind),
+    lines);
+  clearInterval(live.timer);
+  live.timer = setInterval(() => {
+    const s = Math.floor((Date.now() - started) / 1000);
+    clock.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+  }, 1000);
+  live.box = { box, lines, behind };
+  return box;
+}
+
+function liveLine(ev) {
+  if (!live.box) return;
+  const { lines, behind } = live.box;
+  const wait = lines.querySelector(".live-wait");
+  if (wait) wait.remove();
+  const atBottom = lines.scrollHeight - lines.scrollTop - lines.clientHeight < 30;
+  lines.append(el("p", {}, el("b", { text: ev.t + " " }), ev.text));
+  if (atBottom) lines.scrollTop = lines.scrollHeight;  // follow the speaker, unless the user scrolled back to read
+  behind.textContent = ev.behind > 1 ? `recupero ${ev.behind} frasi…` : "";
+  fitWindow();
+}
+
+function liveEnded() {
+  clearInterval(live.timer);
+  if (live.box) {
+    live.box.box.classList.remove("on");
+    live.box.behind.textContent = "finita";
+  }
+  live.box = null;
 }
 
 // ---- chat ------------------------------------------------------------------------
@@ -448,6 +494,8 @@ async function refreshStatus() {
     let text = "Tutto resta sul tuo PC";
     if (s.llm.state === "download") {
       text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
+    } else if (s.live) {
+      text = `Trascrivo «${s.live.title}» · ${s.live.elapsed}`;
     } else if (s.voice.state === "download" || s.voice.upgrading) {
       text = `Scarico la voce${s.voice.upgrading ? " nuova" : ""}… ${pct(s.voice.download)}%`;
     } else if (s.indexing) {
@@ -456,7 +504,7 @@ async function refreshStatus() {
     $("status").textContent = text;
     $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~" + (s.voice.size || "500 MB"));
     updateProgress(s);
-    if (downloading || progressBars.size) delay = 1000;
+    if (downloading || progressBars.size || s.live) delay = 1000;
   } catch (e) { delay = 4000; }
   statusTimer = setTimeout(refreshStatus, delay);
 }
@@ -471,6 +519,10 @@ async function pollEvents() {
       if (ev.type === "reminder") {
         renderReply({ text: ev.text, kind: "warn" });
       }
+      if (ev.type === "live_line") liveLine(ev);
+      if (ev.type === "live_state" && !ev.active) liveEnded();
+      if (ev.type === "live_info") renderReply({ text: ev.text });
+      if (ev.type === "live_done") renderReply(ev.reply);
       if (ev.type === "download_alert") {
         renderReply({ text: "Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });
       }
