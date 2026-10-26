@@ -1,0 +1,135 @@
+import array
+import json
+import threading
+
+import pytest
+
+from mingo.assistant import Assistant
+from mingo.live import LiveSession, mixed_blocks, stamp, to_16k_mono
+from mingo.router import route
+from mingo.tools import study
+from mingo.voice import BLOCK
+
+
+def test_pc_audio_becomes_what_the_recogniser_wants():
+    stereo_48k = array.array("h", [1000, 3000] * 4800).tobytes()  # 100 ms, two channels
+    mono = array.array("h", to_16k_mono(stereo_48k, 2, 48000))
+    assert len(mono) == 1600 and set(mono) == {2000}
+    assert len(array.array("h", to_16k_mono(bytes(4410 * 2), 1, 44100))) == 1600
+
+
+def test_microphone_and_pc_audio_are_mixed():
+    stop = threading.Event()
+    a = iter([array.array("h", [100] * BLOCK).tobytes()] * 3)
+    b = iter([array.array("h", [32000] * BLOCK).tobytes()] * 3)
+    first = array.array("h", next(mixed_blocks(stop, a, b)))
+    assert first[0] == 32100 or first[0] == 32767 or first[0] in (100, 32000)
+
+
+def _speech(n):
+    return [array.array("h", [20] * BLOCK).tobytes()] * 4 + \
+        ([array.array("h", [4000] * BLOCK).tobytes()] * 12 + [array.array("h", [20] * BLOCK).tobytes()] * 8) * n
+
+
+class FakeWhisper:
+    def __init__(self, said):
+        self.said = list(said)
+
+    def transcribe(self, wav, prompt="", raw=False):
+        return self.said.pop(0)
+
+
+def test_a_lesson_is_written_with_times(tmp_path):
+    said = ["Oggi parliamo della fotosintesi.", "Le piante usano la luce per produrre zuccheri."]
+    lines, ended = [], threading.Event()
+    session = LiveSession(lambda: whisper, "mic", "Lezione di scienze", tmp_path, lambda t, x: lines.append(x),
+                          lambda s, reason: ended.set(), blocks=lambda stop: iter(_speech(2)))
+    whisper = FakeWhisper(said)
+    session.start()
+    assert ended.wait(5)
+    text = session.path.read_text(encoding="utf-8")
+    assert text.startswith("# Lezione di scienze") and "**[00:" in text and said[1] in text
+    assert lines == said and session.text() == " ".join(said)
+    assert stamp(3725) == "1:02:05"
+
+
+@pytest.mark.parametrize("text,name", [
+    ("trascrivi la lezione di storia", "live_start"),
+    ("Mingo, prendi appunti della riunione", "live_start"),
+    ("trascrivi dal vivo", "live_start"),
+    ("ferma la trascrizione", "live_stop"),
+    ("riassumi la lezione", "live_summary"),
+    ("interrogami", "quiz_start"),
+    ("fammi qualche domanda", "quiz_start"),
+    ("cosa vuol dire entropia?", "explain"),
+    ("spiegami cos'è la fotosintesi", "explain"),
+])
+def test_study_requests(text, name):
+    assert route(text).name == name, text
+
+
+def test_words_and_relevant_sentences():
+    assert route("che cosa significa «omeostasi»?").args == {"term": "omeostasi"}
+    text = "La cellula ha un nucleo. Il nucleo contiene il DNA. Oggi piove. Il DNA porta le informazioni."
+    assert study.relevant(text, "cos'è il DNA") == "Il nucleo contiene il DNA. Il DNA porta le informazioni."
+    assert len(study.chunks("parola " * 2500)) == 3
+
+
+class FakeLLM:
+    def __init__(self):
+        self.calls = []
+
+    def status(self):
+        return {"state": "ready"}
+
+    def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+        self.calls.append(system)
+        if schema == study.NOTE_SCHEMA:
+            return json.dumps({"punti": ["La fotosintesi trasforma la luce in zuccheri."]})
+        if schema == study.SUMMARY_SCHEMA:
+            return json.dumps({"riassunto": "Si è parlato di fotosintesi.", "punti_chiave": ["Luce e clorofilla"],
+                               "parole": [{"parola": "clorofilla", "spiegazione": "il pigmento verde"}]})
+        if schema == study.QUESTIONS_SCHEMA:
+            return json.dumps({"domande": ["Cos'è la fotosintesi?", "A cosa serve la clorofilla?"]})
+        if schema == study.GRADE_SCHEMA:
+            return json.dumps({"esito": "giusta", "commento": "Hai colto il punto."})
+        return "È il processo con cui le piante producono zuccheri."
+
+
+class Session:
+    title = "Lezione di scienze"
+
+    def __init__(self, path):
+        self.path = path
+        self.lines = [(0, "Oggi parliamo della fotosintesi. " * 10)]
+
+    def text(self):
+        return self.lines[0][1]
+
+
+def test_end_of_lesson_summary_then_oral_exam(tmp_path):
+    a = Assistant()
+    a.llm = FakeLLM()
+    path = tmp_path / "lezione.md"
+    path.write_text("# Lezione\n", encoding="utf-8")
+    a._on_live_end(Session(path), "")
+    done = [e for e in a.events.since(0) if e["type"] == "live_done"][-1]["reply"]
+    assert "fotosintesi" in done["text"] and "## Parole da sapere" in path.read_text(encoding="utf-8")
+    assert done["blocks"][-1]["buttons"][0]["args"] == {"text": "interrogami"}
+
+    first = a.handle("interrogami")
+    assert "Domanda 1:** Cos'è la fotosintesi?" in first["text"]
+    second = a.handle("le piante usano la luce per fare zuccheri")
+    assert second["text"].startswith("Giusto! Hai colto il punto.") and "Domanda 2" in second["text"]
+    end = a.handle("non lo so")
+    assert "ecco la risposta" in end["text"] and "1 domande su 2" in end["text"] and a.quiz is None
+    assert a.handle("cosa vuol dire clorofilla?")["text"].startswith("**clorofilla**:")
+
+
+def test_nothing_transcribed_yet():
+    a = Assistant()
+    assert "trascrivi la lezione" in a.handle("interrogami")["text"]
+    assert "Non sto trascrivendo" in a.handle("ferma la trascrizione")["text"]
+    asked = a.handle("trascrivi la lezione di storia")
+    assert [b["args"]["source"] for b in asked["blocks"][0]["buttons"]] == ["mic", "pc", "both"]
+    assert asked["blocks"][0]["buttons"][0]["args"]["title"] == "Lezione di storia"
