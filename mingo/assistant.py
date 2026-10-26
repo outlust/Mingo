@@ -12,7 +12,7 @@ from pathlib import Path
 
 from mingo import router, winsys
 from mingo.dictation import Dictation
-from mingo.live import SOURCES, LiveSession, stamp
+from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
@@ -89,13 +89,6 @@ def _lesson_title(text: str) -> str:
         return "Trascrizione"
     title = (m.group(1) + (m.group(2) or "")).strip()
     return title[0].upper() + title[1:]
-
-
-def _has_loopback() -> bool:
-    """Is the component that listens to the PC audio installed? (Windows only)"""
-    import importlib.util
-
-    return importlib.util.find_spec("pyaudiowpatch") is not None
 
 
 def _folder_names(paths: list[Path]) -> str:
@@ -804,10 +797,13 @@ class Assistant:
         if self.whisper.status()["state"] in ("missing", "download"):
             self.whisper.download.start()
             return reply(voice_message("missing", self.whisper.model.get("size", "")), {"type": "progress", "engine": "voice"})
-        if source != "mic" and IS_WINDOWS and not _has_loopback():
-            return reply("Non riesco ad ascoltare l'audio del PC su questo computer. Posso usare il microfono:",
-                         {"type": "buttons", "buttons": [btn("Usa il microfono", "live_start", {"source": "mic", "title": title}, style="primary")]},
-                         kind="warn")
+        note = ""
+        if source != "mic" and not loopback_available():
+            if source == "pc":
+                return reply("Non riesco ad ascoltare l'audio del PC su questo computer. Posso usare il microfono:",
+                             {"type": "buttons", "buttons": [btn("Usa il microfono", "live_start", {"source": "mic", "title": title}, style="primary")]},
+                             kind="warn")
+            source, note = "mic", " (l'audio del PC qui non riesco ad ascoltarlo, quindi uso solo il microfono)"
         if self.recorder.active or self.dictation.active:
             return reply("Il microfono è già in uso: finisci prima la domanda o la dettatura.", kind="warn")
         self.quiz = None
@@ -818,7 +814,7 @@ class Assistant:
         self.events.push({"type": "live_state", "active": True, "title": title})
         self.on_dictation(True)
         return reply(
-            f"Ascolto {'il ' if source == 'mic' else 'l' if source == 'pc' else ''}{SOURCES[source]} e scrivo tutto qui sotto "
+            f"Ascolto {'il ' if source == 'mic' else 'l' if source == 'pc' else ''}{SOURCES[source]}{note} e scrivo tutto qui sotto "
             f"e nel file «{session.path.name}», nella memoria di Mingo. Mentre ascolto puoi chiedermi «cosa vuol dire …».",
             {"type": "live", "title": title, "file": str(session.path)},
             {"type": "buttons", "buttons": [btn("Ferma", "live_stop", style="primary"),
