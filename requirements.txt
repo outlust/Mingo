@@ -6,3 +6,4 @@ pystray==0.19.5
 pillow==13.0.0
 sounddevice==0.5.6
 pypdf==6.21.2
+PyAudioWPatch==0.2.12.9; sys_platform == "win32"

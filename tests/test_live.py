@@ -133,3 +133,16 @@ def test_nothing_transcribed_yet():
     asked = a.handle("trascrivi la lezione di storia")
     assert [b["args"]["source"] for b in asked["blocks"][0]["buttons"]] == ["mic", "pc", "both"]
     assert asked["blocks"][0]["buttons"][0]["args"]["title"] == "Lezione di storia"
+
+
+def test_without_pc_audio_a_meeting_uses_the_microphone(monkeypatch):
+    from mingo import assistant as assistant_module
+
+    a = Assistant()
+    monkeypatch.setattr(assistant_module, "loopback_available", lambda: False)
+    monkeypatch.setattr(a.whisper, "status", lambda: {"state": "ready"})
+    started = []
+    monkeypatch.setattr(assistant_module.LiveSession, "start", lambda self: started.append(self.source))
+    assert "Usa il microfono" in str(a.act("live_start", {"source": "pc", "title": "Video"}))
+    r = a.act("live_start", {"source": "both", "title": "Riunione"})
+    assert started == ["mic"] and "uso solo il microfono" in r["text"]

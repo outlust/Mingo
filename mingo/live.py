@@ -91,6 +91,22 @@ def pc_blocks(stop: threading.Event):
         pa.terminate()
 
 
+def loopback_available() -> bool:
+    """Can the PC audio be heard? (the component is installed and Windows has an output device to listen to)"""
+    try:
+        import pyaudiowpatch as pyaudio
+    except ImportError:
+        return False
+    pa = pyaudio.PyAudio()
+    try:
+        pa.get_default_wasapi_loopback()
+        return True
+    except (OSError, LookupError):
+        return False
+    finally:
+        pa.terminate()
+
+
 def mixed_blocks(stop: threading.Event, *sources):
     """Microphone and PC audio together (you, and the people in the call): their blocks are added up."""
     queues = [queue.Queue(maxsize=50) for _ in sources]
