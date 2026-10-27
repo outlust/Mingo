@@ -15,8 +15,8 @@ def pc(monkeypatch, cores, ram, battery=False):
     (2, 8, "leggero", "small", "small"),     # old dual core
     (4, 3.8, "leggero", "small", "small"),   # 4 GB of RAM
     (4, 7.8, "medio", "small", "medium"),    # the average work PC
-    (6, 15.7, "forte", "large", "medium"),   # 16 GB, 6 cores
-    (8, 31.8, "forte", "large", "medium"),
+    (6, 15.7, "forte", "small", "medium"),   # 16 GB, 6 cores: the big AI only if you choose it
+    (8, 31.8, "forte", "small", "medium"),
 ])
 def test_the_pc_decides_the_models(cores, ram, tier, brain, voice):
     p = plan(Machine(cores, ram))
@@ -42,11 +42,15 @@ def test_engines_run_at_low_priority(monkeypatch):
     assert engine.LOW_PRIORITY == getattr(__import__("subprocess"), "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
 
-def test_a_strong_pc_gets_the_big_ai_also_after_an_update(monkeypatch):
+def test_the_big_ai_only_when_chosen_also_after_an_update(monkeypatch):
     pc(monkeypatch, 8, 16)
     (config.data_dir() / "settings.json").write_text(json.dumps({"model": config.LLM_MODELS["small"], "llm_context": 4096}))
     s = config.Settings.load()
-    assert s.model == config.LLM_MODELS["large"] and s.context() == 8192
+    assert s.model == config.LLM_MODELS["small"] and s.context() == 8192
+    s.profile = "forte"
+    s.save()
+    s = config.Settings.load()
+    assert s.model == config.LLM_MODELS["large"]
     s.brain_choice = "small"  # measured too slow
     s.save()
     assert config.Settings.load().model == config.LLM_MODELS["small"]
@@ -62,7 +66,7 @@ def models(*names):
 def test_short_of_memory_the_small_ai_answers(monkeypatch):
     pc(monkeypatch, 8, 16)
     models("small", "large")
-    brain = llm_module.LocalLLM(config.Settings())
+    brain = llm_module.LocalLLM(config.Settings(profile="forte", model=dict(config.LLM_MODELS["large"])))
     monkeypatch.setattr(llm_module, "free_ram_gb", lambda: 9.0)
     assert brain.usable_model().name == config.LLM_MODELS["large"]["file"]
     monkeypatch.setattr(llm_module, "free_ram_gb", lambda: 2.5)
@@ -76,6 +80,7 @@ def test_short_of_memory_the_small_ai_answers(monkeypatch):
 def test_the_big_ai_measured_too_slow_moves_to_the_small_one(monkeypatch):
     pc(monkeypatch, 8, 16)
     models("small", "large")
+    (config.data_dir() / "settings.json").write_text(json.dumps({"profile": "forte"}))
     a = Assistant()
     assert a.llm.model["file"] == config.LLM_MODELS["large"]["file"]
     a.llm.loaded_model = a.llm.model_path
@@ -102,7 +107,7 @@ def test_choosing_a_profile_in_the_settings(monkeypatch):
     assert view["profile"] == "forte" and "Qwen3-4B" in view["brain"]
     assert started == [config.LLM_MODELS["large"]["file"]]  # downloads in the background...
     assert a.llm.usable_model().name == config.LLM_MODELS["small"]["file"]  # ...the small one answers meanwhile
-    assert "potente" in a.news.recent()[0]["text"]
+    assert "IA grande" in a.news.recent()[0]["text"]
     with pytest.raises(ValueError):
         a.set_profile("turbo")
     assert machine.PROFILES[a.set_profile("leggero")["performance"]["profile"]] == "Leggero"

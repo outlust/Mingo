@@ -7,18 +7,19 @@ from pathlib import Path
 
 IS_WINDOWS = sys.platform == "win32"
 
-# The AI ("brain"): the small one everywhere, the big one where the PC has memory and cores for it
-# (packaging/brain_bench.py measures both on Windows: speed, memory, wrong concepts corrected).
+# The AI ("brain"). Measured with packaging/brain_bench.py (4 cores): the big one is 2 times slower, takes 2 times
+# the memory (4.8 GB) and corrected the same wrong concepts (8 of 10) as the small one, so it is used only when
+# chosen in the settings ("Potente"), never automatically.
 LLM_MODELS = {
     "small": {
-        "name": "Qwen3-1.7B (Q4_K_M)", "file": "Qwen3-1.7B-Q4_K_M.gguf", "size": "1,1 GB", "ram_gb": 2.0,
+        "name": "Qwen3-1.7B (Q4_K_M)", "file": "Qwen3-1.7B-Q4_K_M.gguf", "size": "1,1 GB", "ram_gb": 2.4,
         "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
-        "sha256": "",
+        "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
     },
     "large": {
-        "name": "Qwen3-4B (Q4_K_M)", "file": "Qwen3-4B-Q4_K_M.gguf", "size": "2,5 GB", "ram_gb": 3.6,
+        "name": "Qwen3-4B (Q4_K_M)", "file": "Qwen3-4B-Q4_K_M.gguf", "size": "2,5 GB", "ram_gb": 4.8,
         "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
-        "sha256": "",
+        "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
     },
 }
 DEFAULT_MODEL = LLM_MODELS["small"]

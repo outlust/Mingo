@@ -2,8 +2,8 @@
 
 The goal is the best answers the PC can give without ever slowing down what you are doing: engines run at
 low priority (your programs come first), leave one core free, use half the cores on battery, and the big AI
-is used only where there is the memory and the cores for it. Then the real speed is measured while you use
-Mingo: if a model turns out too slow on this PC, Mingo moves to the lighter one by itself.
+is used only if you choose it (measured: twice as slow, twice the memory, not more often right). Then the real
+speed is measured while you use Mingo: if a model turns out too slow on this PC, it moves to the lighter one.
 """
 from dataclasses import dataclass
 
@@ -18,7 +18,8 @@ PROFILES = {
 PROFILE_HINTS = {
     "leggero": "AI e voce leggere, memoria liberata subito: per PC con poca RAM o vecchi.",
     "medio": "AI leggera e voce precisa: veloce sui PC da lavoro normali.",
-    "forte": "AI grande (capisce meglio i concetti difficili) e voce precisa: per PC con 16 GB e 6+ core.",
+    "forte": "Voce precisa e memoria tenuta più a lungo. Se lo scegli tu, anche l'IA grande (2,5 GB): più lenta e "
+             "pesante, nelle prove corregge come quella leggera, a volte meglio.",
 }
 
 
@@ -63,7 +64,7 @@ def plan(machine: Machine, profile: str = "auto") -> Plan:
     tier = machine.tier() if profile not in ("leggero", "medio", "forte") else profile
     return Plan(
         tier=tier,
-        brain="large" if tier == "forte" else "small",
+        brain="large" if profile == "forte" else "small",  # measured: not better enough to choose it for you
         voice="small" if tier == "leggero" else "medium",
         context=8192 if tier == "forte" else 4096,
         idle_seconds={"leggero": 120, "medio": 300, "forte": 600}[tier],
