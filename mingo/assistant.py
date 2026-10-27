@@ -281,8 +281,8 @@ class Assistant:
         self.llm.download.start()
         size = self.llm.model.get("size", "")
         if large:
-            text = (f"Il tuo PC è potente: scarico un'IA più grande (circa {size}) che capisce meglio i concetti "
-                    "difficili. Intanto uso quella di prima.")
+            text = (f"Scarico l'IA grande che hai scelto (circa {size}). Intanto uso quella di prima: quando ha finito "
+                    "passo da sola alla nuova.")
         else:
             text = f"Passo all'IA leggera (circa {size}): risponde più in fretta su questo PC. Intanto uso quella di prima."
         self.news.add("memory", text, key="brain_upgrade")

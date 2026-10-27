@@ -8,42 +8,52 @@ right and why, so Mingo can highlight them and you can check.
 import difflib
 import json
 import re
+import unicodedata
 
+# Measured with packaging/brain_bench.py: when the model writes the corrected text first it copies the wrong
+# sentence and only then notices the error (3 of 10 right); listing the wrong concepts first, with two examples,
+# makes the same models fix them (8-9 of 10).
+FIX_EXAMPLES = (
+    "\n\nEsempi.\nTesto: «Il sole gira intorno alla terra ogni 24 ore.» → concetti: [{sbagliato: «Il sole gira intorno "
+    "alla terra», giusto: «La Terra gira su sé stessa», perche: «il giorno dipende dalla rotazione della Terra, che gira "
+    "intorno al Sole in un anno»}], testo: «La Terra gira su sé stessa ogni 24 ore.»\n"
+    "Testo: «l'acqua e fatta di idrogeno e ossigeno» → concetti: [], testo: «L'acqua è fatta di idrogeno e ossigeno.»"
+)
 FIX_SYSTEM = (
-    "Sei un correttore e tutor italiano. Ti do un pezzo di testo (appunti, una relazione, una mail). Correggi: "
-    "ortografia, grammatica, accenti e punteggiatura; le frasi poco chiare o ripetitive, rendendole chiare senza "
-    "cambiare il senso né il modo di scrivere; gli errori di contenuto: se un'affermazione è sbagliata (un fatto, "
-    "una data, una formula, un concetto di scienze, storia, diritto, economia…) scrivi quella giusta. Ogni errore "
-    "di contenuto va anche in «concetti»: cosa c'era scritto, cosa è giusto (le parole esatte che hai messo nel "
-    "testo) e perché. Se non sei sicuro che sia un errore, non cambiarlo. Non aggiungere informazioni nuove. /no_think"
+    "Sei un professore italiano che corregge quello che ha scritto uno studente o chi lavora (appunti, una relazione, "
+    "una mail). Per prima cosa controlla se ogni affermazione è vera (scienze, storia, diritto, economia, date, "
+    "numeri, nomi): ogni affermazione falsa va in «concetti» con cosa c'era scritto, la versione giusta e il perché. "
+    "Gli errori di ortografia, accenti e grammatica non sono concetti. Poi scrivi in «testo» il testo corretto: "
+    "affermazioni false sostituite con quelle giuste, ortografia, accenti, grammatica e punteggiatura sistemati, "
+    "frasi poco chiare rese chiare, stesso stile di chi ha scritto. Non aggiungere informazioni che non c'erano. "
+    "/no_think" + FIX_EXAMPLES
 )
 CONCEPTS = {"type": "array", "items": {"type": "object", "properties": {
     "sbagliato": {"type": "string"}, "giusto": {"type": "string"}, "perche": {"type": "string"}},
     "required": ["sbagliato", "giusto", "perche"]}}
-FIX_SCHEMA = {"type": "object", "properties": {"testo": {"type": "string"}, "concetti": CONCEPTS},
-              "required": ["testo", "concetti"]}
+FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS, "testo": {"type": "string"}},
+              "required": ["concetti", "testo"]}
 
 OUTLINE_SYSTEM = (
     "Sei un tutor italiano. Ti do appunti presi di fretta (frasi spezzate, abbreviazioni, errori, cose sentite male). "
-    "Trasformali in appunti ordinati su cui si possa studiare senza riscriverli: dividili in sezioni con un titolo "
-    "breve, scrivi i concetti come punti chiari e completi, con i dettagli sotto. Tieni TUTTE le informazioni e il "
-    "senso che ha dato chi li ha scritti, sciogli le abbreviazioni, non inventare niente di nuovo. Se c'è un "
-    "concetto sbagliato o capito male, nel punto scrivi quello giusto e mettilo anche in «correzioni» (cosa c'era "
-    "scritto, cosa è giusto con le parole esatte del punto, perché). Se non sei sicuro che sia sbagliato, lascialo "
-    "com'è. /no_think"
+    "Per prima cosa controlla se ogni affermazione è vera (date, nomi, numeri, concetti): quelle sbagliate o capite "
+    "male vanno in «correzioni» (cosa c'era scritto, cosa è giusto, perché). Poi trasformali in appunti ordinati su "
+    "cui si possa studiare senza riscriverli: dividili in sezioni con un titolo breve, scrivi i concetti come punti "
+    "chiari e completi, con i dettagli sotto, usando le versioni giuste. Tieni TUTTE le informazioni e il senso che "
+    "ha dato chi li ha scritti, sciogli le abbreviazioni, non inventare niente di nuovo. /no_think"
 )
 OUTLINE_SCHEMA = {
     "type": "object",
-    "properties": {
+    "properties": {  # the corrections first: the model checks the facts before writing (see FIX_EXAMPLES)
+        "correzioni": CONCEPTS,
         "sezioni": {"type": "array", "items": {"type": "object", "properties": {
             "titolo": {"type": "string"},
             "punti": {"type": "array", "items": {"type": "object", "properties": {
                 "testo": {"type": "string"}, "dettagli": {"type": "array", "items": {"type": "string"}}},
                 "required": ["testo", "dettagli"]}}},
             "required": ["titolo", "punti"]}},
-        "correzioni": CONCEPTS,
     },
-    "required": ["sezioni", "correzioni"],
+    "required": ["correzioni", "sezioni"],
 }
 OUTLINE_WORDS = 600
 CHECK_TITLE = "Da ricontrollare"
@@ -67,11 +77,15 @@ def acceptable(before: str, after: str, concepts: list) -> bool:
     return ratio >= (0.3 if concepts else 0.5)
 
 
+def _plain(text: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()).strip()
+
+
 def _concepts(data: dict, key: str) -> list[dict]:
     out = []
     for c in data.get(key) or []:
         wrong, right, why = (str(c.get(k, "")).strip() for k in ("sbagliato", "giusto", "perche"))
-        if right and wrong and wrong.lower() != right.lower():
+        if right and wrong and _plain(wrong) != _plain(right):  # "e formato" -> "è formato" is spelling, not a concept
             out.append({"sbagliato": wrong, "giusto": right, "perche": why})
     return out
 

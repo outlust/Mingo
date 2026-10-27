@@ -333,3 +333,11 @@ def test_mingo_asks_which_document_before_changing_it(monkeypatch):
     assert [b["args"]["hwnd"] for b in live["blocks"][0]["buttons"]] == [7]  # live only in Word
     a.foreground.history = [8]
     assert "funziona in Word" in a.act("doc_pick", {"mode": "live"})["text"]
+
+
+def test_a_spelling_fix_is_not_a_wrong_concept():
+    llm = FakeLLM({"concetti": [{"sbagliato": "l'ozono e formato da tre atomi", "giusto": "L'ozono è formato da tre atomi",
+                                 "perche": "accento"}], "testo": "L'ozono è formato da tre atomi di ossigeno."})
+    after, concepts = review.fix(llm, "l'ozono e formato da tre atomi di ossigeno")
+    assert after == "L'ozono è formato da tre atomi di ossigeno." and concepts == []
+    assert list(review.FIX_SCHEMA["properties"]) == ["concetti", "testo"]  # facts checked before writing
