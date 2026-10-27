@@ -34,18 +34,19 @@ CONCEPTS = {"type": "array", "items": {"type": "object", "properties": {
 FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS, "testo": {"type": "string"}},
               "required": ["concetti", "testo"]}
 
+# Two steps, measured with packaging/brain_bench.py: asked to check facts AND reorganise in one go, the small
+# model "corrected" every line (spelling, even inventing a wrong fact) and wrote one section; so the facts are
+# checked line by line with fix() (9 of 10 right), and the outline is written from the corrected lines.
 OUTLINE_SYSTEM = (
-    "Sei un tutor italiano. Ti do appunti presi di fretta (frasi spezzate, abbreviazioni, errori, cose sentite male). "
-    "Per prima cosa controlla se ogni affermazione è vera (date, nomi, numeri, concetti): quelle sbagliate o capite "
-    "male vanno in «correzioni» (cosa c'era scritto, cosa è giusto, perché). Poi trasformali in appunti ordinati su "
-    "cui si possa studiare senza riscriverli: dividili in sezioni con un titolo breve, scrivi i concetti come punti "
-    "chiari e completi, con i dettagli sotto, usando le versioni giuste. Tieni TUTTE le informazioni e il senso che "
-    "ha dato chi li ha scritti, sciogli le abbreviazioni, non inventare niente di nuovo. /no_think"
+    "Sei un tutor italiano. Ti do appunti presi di fretta (frasi spezzate, abbreviazioni), già controllati. "
+    "Trasformali in appunti ordinati su cui si possa studiare senza riscriverli: dividili in sezioni con un titolo "
+    "breve (una per argomento), scrivi i concetti come punti chiari e completi, con i dettagli sotto. Tieni TUTTE le "
+    "informazioni e il senso che ha dato chi li ha scritti, sciogli le abbreviazioni, non cambiare date, nomi e "
+    "numeri, non inventare niente di nuovo. /no_think"
 )
 OUTLINE_SCHEMA = {
     "type": "object",
-    "properties": {  # the corrections first: the model checks the facts before writing (see FIX_EXAMPLES)
-        "correzioni": CONCEPTS,
+    "properties": {
         "sezioni": {"type": "array", "items": {"type": "object", "properties": {
             "titolo": {"type": "string"},
             "punti": {"type": "array", "items": {"type": "object", "properties": {
@@ -53,9 +54,9 @@ OUTLINE_SCHEMA = {
                 "required": ["testo", "dettagli"]}}},
             "required": ["titolo", "punti"]}},
     },
-    "required": ["correzioni", "sezioni"],
+    "required": ["sezioni"],
 }
-OUTLINE_WORDS = 600
+OUTLINE_WORDS = 300  # with longer pieces the answer did not fit and came back cut
 CHECK_TITLE = "Da ricontrollare"
 ABBREVIATIONS = {"es", "ecc", "etc", "pag", "pagg", "prof", "prof.ssa", "dott", "dr", "sig", "sig.ra", "cap", "art",
                  "vol", "n", "nr", "fig", "tab", "cfr", "ca", "max", "min", "s", "p", "ss"}
@@ -98,7 +99,10 @@ def fix(llm, text: str, before: str = "") -> tuple[str, list[dict]] | None:
     prompt = (f"Testo che viene prima (solo per capire il discorso, non correggerlo): {before[-400:]}\n\n"
               f"Testo da correggere: {body}") if before.strip() else body
     raw = llm.chat(FIX_SYSTEM, prompt, max_tokens=max(300, len(body) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
-    data = json.loads(raw)
+    try:
+        data = json.loads(raw)
+    except ValueError:
+        return None  # the answer came back cut: better no correction than half a sentence
     after = str(data.get("testo", "")).strip().strip("«»\"")
     concepts = _concepts(data, "concetti")
     if not acceptable(body, after, concepts):
@@ -182,13 +186,22 @@ def _chunks(text: str, size: int = OUTLINE_WORDS) -> list[str]:
 
 def outline(llm, text: str, on_progress=None) -> dict:
     """{"sezioni": [{"titolo", "punti": [{"testo", "dettagli"}]}], "correzioni": [...]} for the whole text."""
-    sections, fixes = [], []
-    parts = _chunks(text)
-    for i, part in enumerate(parts, 1):
+    lines = [line for line in text.split("\n") if line.strip()]
+    fixes, checked = [], []
+    for i, line in enumerate(lines, 1):  # first the facts, line by line
         if on_progress:
-            on_progress(i, len(parts))
-        raw = llm.chat(OUTLINE_SYSTEM, part, max_tokens=1600, temperature=0.2, schema=OUTLINE_SCHEMA)
-        data = json.loads(raw)
+            on_progress(i, len(lines) * 2)
+        result = fix(llm, line, "\n".join(checked[-3:]))
+        if result:
+            line, concepts = result
+            fixes += concepts
+        checked.append(line.strip())
+    sections = []
+    parts = _chunks("\n".join(checked))
+    for i, part in enumerate(parts, 1):  # then the order
+        if on_progress:
+            on_progress(len(lines) + round(i / len(parts) * len(lines)), len(lines) * 2)
+        data = _outline_piece(llm, part)
         for s in data.get("sezioni") or []:
             points = [{"testo": str(p.get("testo", "")).strip(),
                        "dettagli": [str(d).strip() for d in p.get("dettagli") or [] if str(d).strip()]}
@@ -198,8 +211,21 @@ def outline(llm, text: str, on_progress=None) -> dict:
                 sections[-1]["punti"] += points  # a section split between two pieces of the notes
             elif points or title:
                 sections.append({"titolo": title or "Appunti", "punti": points})
-        fixes += _concepts(data, "correzioni")
     return {"sezioni": sections, "correzioni": fixes}
+
+
+def _outline_piece(llm, part: str) -> dict:
+    """One piece of the notes in order; an answer cut short is asked again in two halves."""
+    raw = llm.chat(OUTLINE_SYSTEM, part, max_tokens=1800, temperature=0.2, schema=OUTLINE_SCHEMA)
+    try:
+        return json.loads(raw)
+    except ValueError:
+        half = part.split("\n")
+        if len(half) < 2:
+            return {"sezioni": [{"titolo": "Appunti", "punti": [{"testo": part.strip(), "dettagli": []}]}]}
+        mid = len(half) // 2
+        first, second = _outline_piece(llm, "\n".join(half[:mid])), _outline_piece(llm, "\n".join(half[mid:]))
+        return {"sezioni": (first.get("sezioni") or []) + (second.get("sezioni") or [])}
 
 
 def outline_lines(data: dict) -> list[tuple[str, str, str | None]]:

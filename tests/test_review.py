@@ -122,10 +122,13 @@ def fake_fix(text, before=""):
 
 
 class FakeLLM:
-    def __init__(self, answer):
-        self.answer = answer
+    def __init__(self, answer, fixes=None):
+        self.answer, self.fixes = answer, fixes  # fixes: what the fact check says, line by line
 
     def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+        if self.fixes is not None and schema is review.FIX_SCHEMA:
+            line = user.rsplit("Testo da correggere: ", 1)[-1]
+            return json.dumps(self.fixes.get(line, {"concetti": [], "testo": line}))
         return json.dumps(self.answer(user) if callable(self.answer) else self.answer)
 
 
@@ -208,18 +211,22 @@ def test_other_programs_get_the_whole_text_back():
 
 # ---- notes taken in a hurry -> study notes -----------------------------------------------------------
 
+PIATTA = {"concetti": [{"sbagliato": "la terra è piatta", "giusto": "La Terra è rotonda", "perche": "lo si vede dalle eclissi"}],
+          "testo": "La Terra è rotonda e gira intorno al Sole."}
 OUTLINE = {
     "sezioni": [
         {"titolo": "Il sistema solare", "punti": [
             {"testo": "Il Sole è una stella al centro del sistema solare.", "dettagli": ["È fatto di idrogeno ed elio."]},
             {"testo": "La Terra è rotonda e gira intorno al Sole.", "dettagli": []}]},
     ],
-    "correzioni": [{"sbagliato": "la terra è piatta", "giusto": "La Terra è rotonda", "perche": "lo si vede dalle eclissi"}],
 }
 
 
 def test_notes_become_study_notes_with_the_corrections_marked():
-    data = review.outline(FakeLLM(OUTLINE), "sole stella centro sist sol\nidrogeno elio\nla terra è piatta gira intorno sole")
+    seen = []
+    llm = FakeLLM(lambda user: seen.append(user) or OUTLINE, fixes={"la terra è piatta gira intorno sole": PIATTA})
+    data = review.outline(llm, "sole stella centro sist sol\nidrogeno elio\nla terra è piatta gira intorno sole")
+    assert "La Terra è rotonda e gira intorno al Sole." in seen[0]  # the outline is written from the checked lines
     lines = review.outline_lines(data)
     assert lines[0] == ("h", "Il sistema solare", None)
     assert lines[2] == ("d", "È fatto di idrogeno ed elio.", None)
@@ -238,14 +245,14 @@ def test_long_notes_are_read_in_pieces_and_sections_joined():
         calls.append(user)
         return {"sezioni": [{"titolo": "Storia", "punti": [{"testo": f"Punto {len(calls)}", "dettagli": []}]}], "correzioni": []}
     notes = "\n".join(f"riga {i} " + "parola " * 40 for i in range(40))
-    data = review.outline(FakeLLM(answer), notes)
+    data = review.outline(FakeLLM(answer, fixes={}), notes)
     assert len(calls) > 1 and len(data["sezioni"]) == 1 and len(data["sezioni"][0]["punti"]) == len(calls)
 
 
 def test_word_document_becomes_the_study_notes():
     doc, raw = word("appunti scritti male")
     with doc.one_undo():
-        doc.replace_all(review.outline_lines(OUTLINE))
+        doc.replace_all(review.outline_lines(OUTLINE | {"correzioni": [PIATTA["concetti"][0]]}))
     assert raw.text.startswith("Il sistema solare\rIl Sole è una stella")
     assert ("Il sistema solare", office.STYLES["h"]) in raw.styles
     assert ("È fatto di idrogeno ed elio.", office.STYLES["d"]) in raw.styles
@@ -341,3 +348,29 @@ def test_a_spelling_fix_is_not_a_wrong_concept():
     after, concepts = review.fix(llm, "l'ozono e formato da tre atomi di ossigeno")
     assert after == "L'ozono è formato da tre atomi di ossigeno." and concepts == []
     assert list(review.FIX_SCHEMA["properties"]) == ["concetti", "testo"]  # facts checked before writing
+
+
+def test_a_cut_answer_is_asked_again_in_halves():
+    calls = []
+
+    def answer(user):
+        calls.append(user)
+        return "{\"sezioni\": [{\"titolo\": \"Sto" if len(calls) == 1 else json.dumps(
+            {"sezioni": [{"titolo": "Storia", "punti": [{"testo": user.split(chr(10))[0], "dettagli": []}]}]})
+
+    class CutLLM(FakeLLM):
+        def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+            if schema is review.FIX_SCHEMA:
+                return json.dumps({"concetti": [], "testo": user})
+            return answer(user)
+    data = review.outline(CutLLM(None), "prima riga di appunti lunga\nseconda riga di appunti lunga")
+    assert len(calls) == 3  # cut, then the two halves
+    assert [p["testo"] for s in data["sezioni"] for p in s["punti"]] == \
+        ["prima riga di appunti lunga", "seconda riga di appunti lunga"]
+
+
+def test_a_cut_correction_changes_nothing():
+    class Cut(FakeLLM):
+        def chat(self, *a, **k):
+            return '{"concetti": [], "testo": "La Terra'
+    assert review.fix(Cut(None), "La terra è quadrata e gira intorno al sole.") is None
