@@ -64,53 +64,7 @@ class Client:
         return self.last
 
 
-FEW_SHOT = (
-    "\n\nEsempi.\nTesto: «Il sole gira intorno alla terra ogni 24 ore.» → concetti: [{sbagliato: «Il sole gira intorno "
-    "alla terra», giusto: «La Terra gira su sé stessa», perche: «il giorno dipende dalla rotazione della Terra, che gira "
-    "intorno al Sole in un anno»}], testo: «La Terra gira su sé stessa ogni 24 ore.»\n"
-    "Testo: «l'acqua e fatta di idrogeno e ossigeno» → concetti: [], testo: «L'acqua è fatta di idrogeno e ossigeno.»"
-)
-B_SYSTEM = (
-    "Sei un professore italiano che corregge gli appunti di uno studente. Per prima cosa controlla se ogni "
-    "affermazione è vera (scienze, storia, diritto, economia, date, numeri, nomi): ogni affermazione falsa va in "
-    "«concetti» con cosa c'era scritto, la versione giusta e il perché. Poi scrivi in «testo» il testo corretto: "
-    "affermazioni false sostituite con quelle giuste, ortografia, accenti, grammatica e punteggiatura sistemati, "
-    "stesso stile di chi ha scritto. Non aggiungere informazioni che non c'erano. /no_think" + FEW_SHOT
-)
-B_SCHEMA = {"type": "object", "properties": {"concetti": review.CONCEPTS, "testo": {"type": "string"}},
-            "required": ["concetti", "testo"]}
-C_SYSTEM = (
-    "Sei un professore italiano che corregge gli appunti di uno studente. Dividi il testo nelle sue affermazioni e "
-    "per ognuna decidi se è vera o falsa secondo quello che si studia a scuola e all'università; se è falsa scrivi "
-    "la versione giusta e il perché. Poi scrivi in «testo» il testo corretto (affermazioni false sostituite, "
-    "ortografia, accenti e punteggiatura sistemati, stesso stile). Non aggiungere informazioni nuove. /no_think"
-)
-C_SCHEMA = {"type": "object", "properties": {
-    "controllo": {"type": "array", "items": {"type": "object", "properties": {
-        "affermazione": {"type": "string"}, "vera": {"type": "boolean"}, "giusta": {"type": "string"},
-        "perche": {"type": "string"}}, "required": ["affermazione", "vera", "giusta", "perche"]}},
-    "testo": {"type": "string"}}, "required": ["controllo", "testo"]}
-
-
-def fix_variant(client, text, system, schema):
-    raw = client.chat(system, text, max_tokens=500, temperature=0.1, schema=schema)
-    data = json.loads(raw)
-    after = str(data.get("testo", "")).strip()
-    if "controllo" in data:
-        concepts = [{"sbagliato": c.get("affermazione", ""), "giusto": c.get("giusta", ""), "perche": c.get("perche", "")}
-                    for c in data["controllo"] if c.get("vera") is False and c.get("giusta")]
-    else:
-        concepts = review._concepts(data, "concetti")
-    if not review.acceptable(text, after, concepts):
-        return None, raw
-    return (after, concepts), raw
-
-
-VARIANTS = {
-    "A attuale": lambda c, t: (review.fix(c, t), ""),
-    "B concetti prima + esempi": lambda c, t: fix_variant(c, t, B_SYSTEM, B_SCHEMA),
-    "C controllo affermazioni": lambda c, t: fix_variant(c, t, C_SYSTEM, C_SCHEMA),
-}
+VARIANTS = {"Mingo": lambda c, t: (review.fix(c, t), "")}  # add other prompts here to compare them
 
 
 def sha256(path):
