@@ -29,7 +29,11 @@ CASES = [
     ("Newton ha formulato la teoria della relatività generale.", ["einstein"], ["newton"]),
     ("Nel diritto italiano la legge ordinaria prevale sulla Costituzione.", ["costituzione prevale", "costituzione è superiore",
                                                                          "sopra", "superiore", "non può"], []),
+    ("Napoleone prese il potere nel 1815 con un colpo di stato.", ["1799"], ["1815"]),
     ("La Costituzione italiana è entrata in vigore il 1 gennaio 1948.", None, None),
+    ("Luigi XVI convocò gli Stati generali nel 1789.", None, None),
+    ("La mitosi produce due cellule figlie identiche alla cellula madre.", None, None),
+    ("Il Parlamento italiano è formato dalla Camera dei deputati e dal Senato.", None, None),
     ("l'ozono e formato da tre atomi di ossigeno", None, None),
     ("Il cuore umano ha quattro cavità: due atri e due ventricoli.", None, None),
 ]
