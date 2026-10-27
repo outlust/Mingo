@@ -43,8 +43,8 @@ FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS, "testo": {"
 # go together and gives each group a title; points and details are cut from your own lines.
 GROUP_SYSTEM = (
     "Ti do le righe numerate degli appunti di uno studente. Raggruppale per argomento in sezioni, nell'ordine in cui "
-    "conviene studiarle, e dai a ogni sezione un titolo breve (2-6 parole). Usa ogni numero una volta sola e non "
-    "riscrivere le righe. /no_think"
+    "conviene studiarle, e dai a ogni sezione un titolo breve (2-6 parole) fatto con parole che compaiono nelle sue "
+    "righe. Usa ogni numero una volta sola e non riscrivere le righe. /no_think"
 )
 GROUP_SCHEMA = {
     "type": "object",
@@ -133,7 +133,7 @@ def verified(llm, before: str, after: str) -> bool:
     """A wrong concept is corrected only if the AI, asked again which sentence is true, picks the corrected one
     with the two sentences in both orders (measured: alone it sometimes "corrected" true facts)."""
     for first, second, right in ((before, after, "B"), (after, before, "A")):
-        raw = llm.chat(VERIFY_SYSTEM, f"A: {first}\nB: {second}", max_tokens=10, temperature=0.0, schema=VERIFY_SCHEMA)
+        raw = llm.chat(VERIFY_SYSTEM, f"A: {first}\nB: {second}", max_tokens=40, temperature=0.0, schema=VERIFY_SCHEMA)
         try:
             if json.loads(raw).get("vera") != right:
                 return False
@@ -235,11 +235,22 @@ def _groups(llm, lines: list[str]) -> list[tuple[str, list[int]]]:
                     used.add(base + n - 1)
                     rows.append(base + n - 1)
             if rows:
-                out.append((str(s.get("titolo", "")).strip() or "Appunti", rows))
+                out.append((_title(str(s.get("titolo", "")), [lines[r] for r in rows]), rows))
         missing = [base + i for i in range(len(part)) if base + i not in used]
         if missing:  # lines the AI forgot are never lost
             out.append(("Altri appunti" if out else "Appunti", missing))
     return out
+
+
+def _title(title: str, rows: list[str]) -> str:
+    """The AI's title if it speaks of what is in the lines (measured: it wrote "diritti dell'homo sapiens"),
+    otherwise the start of the first line."""
+    said = {w[:5] for row in rows for w in _plain(row).split()}
+    words = [w for w in _plain(title).split() if len(w) > 3]
+    if title.strip() and words and sum(w[:5] in said for w in words) == len(words):
+        return title.strip()
+    point = split_line(rows[0])[0]
+    return point if len(point) <= 50 else point[:50].rsplit(" ", 1)[0] + "…"
 
 
 def outline(llm, text: str, on_progress=None) -> dict:
