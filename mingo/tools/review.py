@@ -34,29 +34,23 @@ CONCEPTS = {"type": "array", "items": {"type": "object", "properties": {
 FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS, "testo": {"type": "string"}},
               "required": ["concetti", "testo"]}
 
-# Two steps, measured with packaging/brain_bench.py: asked to check facts AND reorganise in one go, the small
-# model "corrected" every line (spelling, even inventing a wrong fact) and wrote one section; so the facts are
-# checked line by line with fix() (9 of 10 right), and the outline is written from the corrected lines.
-OUTLINE_SYSTEM = (
-    "Sei un tutor italiano. Ti do appunti presi di fretta (frasi spezzate, abbreviazioni), già controllati. "
-    "Trasformali in appunti ordinati su cui si possa studiare senza riscriverli: dividili in sezioni con un titolo "
-    "breve (una per argomento), scrivi i concetti come punti chiari e completi, con i dettagli sotto. Tieni TUTTE le "
-    "informazioni e il senso che ha dato chi li ha scritti, sciogli le abbreviazioni, non cambiare date, nomi e "
-    "numeri, non inventare niente di nuovo. /no_think"
+# Measured with packaging/brain_bench.py: asked to rewrite the notes, the small model invents (a "British
+# occupation" at the Bastille, Napoleon "first president"). So it never writes the content: each line is checked
+# with fix() (9 of 10 wrong concepts right, and fix() refuses big rewrites), then the AI only says which lines
+# go together and gives each group a title; points and details are cut from your own lines.
+GROUP_SYSTEM = (
+    "Ti do le righe numerate degli appunti di uno studente. Raggruppale per argomento in sezioni, nell'ordine in cui "
+    "conviene studiarle, e dai a ogni sezione un titolo breve (2-6 parole). Usa ogni numero una volta sola e non "
+    "riscrivere le righe. /no_think"
 )
-OUTLINE_SCHEMA = {
+GROUP_SCHEMA = {
     "type": "object",
-    "properties": {
-        "sezioni": {"type": "array", "items": {"type": "object", "properties": {
-            "titolo": {"type": "string"},
-            "punti": {"type": "array", "items": {"type": "object", "properties": {
-                "testo": {"type": "string"}, "dettagli": {"type": "array", "items": {"type": "string"}}},
-                "required": ["testo", "dettagli"]}}},
-            "required": ["titolo", "punti"]}},
-    },
+    "properties": {"sezioni": {"type": "array", "items": {"type": "object", "properties": {
+        "titolo": {"type": "string"}, "righe": {"type": "array", "items": {"type": "integer"}}},
+        "required": ["titolo", "righe"]}}},
     "required": ["sezioni"],
 }
-OUTLINE_WORDS = 300  # with longer pieces the answer did not fit and came back cut
+GROUP_LINES = 40  # lines per request: the numbered list and the answer fit easily in the model's memory
 CHECK_TITLE = "Da ricontrollare"
 ABBREVIATIONS = {"es", "ecc", "etc", "pag", "pagg", "prof", "prof.ssa", "dott", "dr", "sig", "sig.ra", "cap", "art",
                  "vol", "n", "nr", "fig", "tab", "cfr", "ca", "max", "min", "s", "p", "ss"}
@@ -82,11 +76,31 @@ def _plain(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()).strip()
 
 
+def only_spelling(wrong: str, right: str) -> bool:
+    """"e formato" -> "è formato", "costituz" -> "costituzionale", "debt" -> "debito", "giuramento pallacorda" ->
+    "giuramento di pallacorda": writing, not a concept. A changed number, a different word or a different order is."""
+    a, b = _plain(wrong).split(), _plain(right).split()
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        changed = a[i1:i2] + b[j1:j2]
+        if any(ch.isdigit() for w in changed for ch in w):
+            return False
+        if op == "replace":
+            if i2 - i1 != j2 - j1 or not all(
+                    y.startswith(x) or x.startswith(y) or difflib.SequenceMatcher(None, x, y).ratio() >= 0.75
+                    for x, y in zip(a[i1:i2], b[j1:j2])):
+                return False
+        elif any(len(w) > 4 for w in changed):  # only little words ("di", "il", "della") added or dropped
+            return False
+    return True
+
+
 def _concepts(data: dict, key: str) -> list[dict]:
     out = []
     for c in data.get(key) or []:
         wrong, right, why = (str(c.get(k, "")).strip() for k in ("sbagliato", "giusto", "perche"))
-        if right and wrong and _plain(wrong) != _plain(right):  # "e formato" -> "è formato" is spelling, not a concept
+        if right and wrong and not only_spelling(wrong, right):
             out.append({"sbagliato": wrong, "giusto": right, "perche": why})
     return out
 
@@ -172,16 +186,43 @@ def finished_sentences(text: str, cursor: int | None = None) -> list[tuple[int, 
 
 # ---- notes taken in a hurry -> study notes --------------------------------------------------------
 
-def _chunks(text: str, size: int = OUTLINE_WORDS) -> list[str]:
-    parts, current = [], []
-    for para in [p for p in text.split("\n") if p.strip()]:
-        if current and sum(len(p.split()) for p in current) + len(para.split()) > size:
-            parts.append("\n".join(current))
-            current = []
-        current.append(para)
-    if current:
-        parts.append("\n".join(current))
-    return parts
+def split_line(line: str) -> tuple[str, list[str]]:
+    """A line of notes as a point and its details: "cause: crisi economica, debito" -> ("Cause", [...])."""
+    line = line.strip().lstrip("-•*· ").strip()
+    m = re.match(r"(.{3,60}?)\s*(?::|\s[-–]\s)\s*(.+)$", line)
+    if m and ("," in m.group(2) or ";" in m.group(2)):
+        details = [d.strip(" .") for d in re.split(r"[;,]", m.group(2)) if d.strip(" .")]
+        point = m.group(1).strip()
+    elif m:
+        point, details = m.group(1).strip(), [m.group(2).strip(" .")]
+    else:
+        point, details = line, []
+    return point[:1].upper() + point[1:], [d[:1].upper() + d[1:] for d in details]
+
+
+def _groups(llm, lines: list[str]) -> list[tuple[str, list[int]]]:
+    """(title, line numbers) for each section; every line ends up in exactly one section, in a sensible order."""
+    out: list[tuple[str, list[int]]] = []
+    for base in range(0, len(lines), GROUP_LINES):
+        part = lines[base:base + GROUP_LINES]
+        numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(part, 1))
+        try:
+            data = json.loads(llm.chat(GROUP_SYSTEM, numbered, max_tokens=600, temperature=0.1, schema=GROUP_SCHEMA))
+        except ValueError:
+            data = {}
+        used: set[int] = set()
+        for s in data.get("sezioni") or []:
+            rows = []
+            for n in s.get("righe") or []:
+                if isinstance(n, int) and 1 <= n <= len(part) and base + n - 1 not in used:
+                    used.add(base + n - 1)
+                    rows.append(base + n - 1)
+            if rows:
+                out.append((str(s.get("titolo", "")).strip() or "Appunti", rows))
+        missing = [base + i for i in range(len(part)) if base + i not in used]
+        if missing:  # lines the AI forgot are never lost
+            out.append(("Altri appunti" if out else "Appunti", missing))
+    return out
 
 
 def outline(llm, text: str, on_progress=None) -> dict:
@@ -190,42 +231,26 @@ def outline(llm, text: str, on_progress=None) -> dict:
     fixes, checked = [], []
     for i, line in enumerate(lines, 1):  # first the facts, line by line
         if on_progress:
-            on_progress(i, len(lines) * 2)
+            on_progress(i, len(lines) + 1)
         result = fix(llm, line, "\n".join(checked[-3:]))
         if result:
             line, concepts = result
             fixes += concepts
         checked.append(line.strip())
+    if on_progress:
+        on_progress(len(lines) + 1, len(lines) + 1)
     sections = []
-    parts = _chunks("\n".join(checked))
-    for i, part in enumerate(parts, 1):  # then the order
-        if on_progress:
-            on_progress(len(lines) + round(i / len(parts) * len(lines)), len(lines) * 2)
-        data = _outline_piece(llm, part)
-        for s in data.get("sezioni") or []:
-            points = [{"testo": str(p.get("testo", "")).strip(),
-                       "dettagli": [str(d).strip() for d in p.get("dettagli") or [] if str(d).strip()]}
-                      for p in s.get("punti") or [] if str(p.get("testo", "")).strip()]
-            title = str(s.get("titolo", "")).strip()
-            if sections and title.lower() == sections[-1]["titolo"].lower():
-                sections[-1]["punti"] += points  # a section split between two pieces of the notes
-            elif points or title:
-                sections.append({"titolo": title or "Appunti", "punti": points})
+    for title, rows in _groups(llm, checked):  # then the order: only titles and groups come from the AI
+        points = []
+        for row in rows:
+            point, details = split_line(checked[row])
+            points.append({"testo": point, "dettagli": details})
+        same = next((x for x in sections if x["titolo"].lower() == title.lower()), None)
+        if same:  # the same topic in another piece of long notes
+            same["punti"] += points
+        else:
+            sections.append({"titolo": title, "punti": points})
     return {"sezioni": sections, "correzioni": fixes}
-
-
-def _outline_piece(llm, part: str) -> dict:
-    """One piece of the notes in order; an answer cut short is asked again in two halves."""
-    raw = llm.chat(OUTLINE_SYSTEM, part, max_tokens=1800, temperature=0.2, schema=OUTLINE_SCHEMA)
-    try:
-        return json.loads(raw)
-    except ValueError:
-        half = part.split("\n")
-        if len(half) < 2:
-            return {"sezioni": [{"titolo": "Appunti", "punti": [{"testo": part.strip(), "dettagli": []}]}]}
-        mid = len(half) // 2
-        first, second = _outline_piece(llm, "\n".join(half[:mid])), _outline_piece(llm, "\n".join(half[mid:]))
-        return {"sezioni": (first.get("sezioni") or []) + (second.get("sezioni") or [])}
 
 
 def outline_lines(data: dict) -> list[tuple[str, str, str | None]]:
