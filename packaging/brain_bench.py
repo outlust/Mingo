@@ -60,7 +60,57 @@ class Client:
             self.speeds.append(t["predicted_per_second"])
         if t.get("prompt_per_second"):
             self.prompt_speeds.append(t["prompt_per_second"])
-        return data["choices"][0]["message"]["content"] or ""
+        self.last = data["choices"][0]["message"]["content"] or ""
+        return self.last
+
+
+FEW_SHOT = (
+    "\n\nEsempi.\nTesto: «Il sole gira intorno alla terra ogni 24 ore.» → concetti: [{sbagliato: «Il sole gira intorno "
+    "alla terra», giusto: «La Terra gira su sé stessa», perche: «il giorno dipende dalla rotazione della Terra, che gira "
+    "intorno al Sole in un anno»}], testo: «La Terra gira su sé stessa ogni 24 ore.»\n"
+    "Testo: «l'acqua e fatta di idrogeno e ossigeno» → concetti: [], testo: «L'acqua è fatta di idrogeno e ossigeno.»"
+)
+B_SYSTEM = (
+    "Sei un professore italiano che corregge gli appunti di uno studente. Per prima cosa controlla se ogni "
+    "affermazione è vera (scienze, storia, diritto, economia, date, numeri, nomi): ogni affermazione falsa va in "
+    "«concetti» con cosa c'era scritto, la versione giusta e il perché. Poi scrivi in «testo» il testo corretto: "
+    "affermazioni false sostituite con quelle giuste, ortografia, accenti, grammatica e punteggiatura sistemati, "
+    "stesso stile di chi ha scritto. Non aggiungere informazioni che non c'erano. /no_think" + FEW_SHOT
+)
+B_SCHEMA = {"type": "object", "properties": {"concetti": review.CONCEPTS, "testo": {"type": "string"}},
+            "required": ["concetti", "testo"]}
+C_SYSTEM = (
+    "Sei un professore italiano che corregge gli appunti di uno studente. Dividi il testo nelle sue affermazioni e "
+    "per ognuna decidi se è vera o falsa secondo quello che si studia a scuola e all'università; se è falsa scrivi "
+    "la versione giusta e il perché. Poi scrivi in «testo» il testo corretto (affermazioni false sostituite, "
+    "ortografia, accenti e punteggiatura sistemati, stesso stile). Non aggiungere informazioni nuove. /no_think"
+)
+C_SCHEMA = {"type": "object", "properties": {
+    "controllo": {"type": "array", "items": {"type": "object", "properties": {
+        "affermazione": {"type": "string"}, "vera": {"type": "boolean"}, "giusta": {"type": "string"},
+        "perche": {"type": "string"}}, "required": ["affermazione", "vera", "giusta", "perche"]}},
+    "testo": {"type": "string"}}, "required": ["controllo", "testo"]}
+
+
+def fix_variant(client, text, system, schema):
+    raw = client.chat(system, text, max_tokens=500, temperature=0.1, schema=schema)
+    data = json.loads(raw)
+    after = str(data.get("testo", "")).strip()
+    if "controllo" in data:
+        concepts = [{"sbagliato": c.get("affermazione", ""), "giusto": c.get("giusta", ""), "perche": c.get("perche", "")}
+                    for c in data["controllo"] if c.get("vera") is False and c.get("giusta")]
+    else:
+        concepts = review._concepts(data, "concetti")
+    if not review.acceptable(text, after, concepts):
+        return None, raw
+    return (after, concepts), raw
+
+
+VARIANTS = {
+    "A attuale": lambda c, t: (review.fix(c, t), ""),
+    "B concetti prima + esempi": lambda c, t: fix_variant(c, t, B_SYSTEM, B_SCHEMA),
+    "C controllo affermazioni": lambda c, t: fix_variant(c, t, C_SYSTEM, C_SCHEMA),
+}
 
 
 def sha256(path):
@@ -88,7 +138,8 @@ def bench(server, model, threads):
     cmd = [server, "-m", model, "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-t", str(threads), "--jinja",
            "-ctk", "q8_0", "-ctv", "q8_0", "-np", "1"]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+                            creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+                            env={**os.environ, "LD_LIBRARY_PATH": str(Path(server).parent)})
     started = time.time()
     try:
         while True:
@@ -102,23 +153,30 @@ def bench(server, model, threads):
                 raise SystemExit("server did not start")
         print(f"start: {time.time() - started:.1f}s")
         client = Client(port)
-        good, times = 0, []
-        for case in CASES:
+        for name, run in VARIANTS.items():
+            good, times = 0, []
+            for case in CASES:
+                t0 = time.time()
+                try:
+                    result, raw = run(client, case[0])
+                except Exception as exc:
+                    result, raw = None, f"errore {exc}"
+                times.append(time.time() - t0)
+                ok, what = judge(case, result)
+                good += ok
+                raw = raw or getattr(client, "last", "")
+                print(f"[{name}] {'OK ' if ok else 'NO '} {times[-1]:5.1f}s  {case[0]}  {what}" + (f"  RAW {raw[:300]!r}" if not ok and raw else ""))
+            print(f"VARIANT {Path(model).name} [{name}]: concepts {good}/{len(CASES)}, per sentence {sum(times) / len(times):.1f}s")
+        if os.environ.get("BENCH_OUTLINE"):
             t0 = time.time()
-            result = review.fix(client, case[0])
-            times.append(time.time() - t0)
-            ok, what = judge(case, result)
-            good += ok
-            print(f"{'OK ' if ok else 'NO '} {times[-1]:5.1f}s  {case[0]}  {what}")
-        t0 = time.time()
-        data = review.outline(client, NOTES)
-        outline_s = time.time() - t0
-        print(f"outline: {outline_s:.1f}s  sections={[s['titolo'] for s in data['sezioni']]}  correzioni={data['correzioni']}")
+            data = review.outline(client, NOTES)
+            print(f"outline: {time.time() - t0:.1f}s  sections={[s['titolo'] for s in data['sezioni']]}  correzioni={data['correzioni']}")
+        avg = sum(client.speeds) / max(1, len(client.speeds))
+        pavg = sum(client.prompt_speeds) / max(1, len(client.prompt_speeds))
         rss = psutil.Process(proc.pid).memory_info().rss / 1024**2
         avg = sum(client.speeds) / max(1, len(client.speeds))
         pavg = sum(client.prompt_speeds) / max(1, len(client.prompt_speeds))
-        print(f"SUMMARY {Path(model).name}: concepts {good}/{len(CASES)}, generation {avg:.1f} tok/s, prompt {pavg:.0f} tok/s, "
-              f"per sentence {sum(times) / len(times):.1f}s (max {max(times):.1f}s), outline {outline_s:.0f}s, RAM {rss:,.0f} MiB")
+        print(f"SUMMARY {Path(model).name}: generation {avg:.1f} tok/s, prompt {pavg:.0f} tok/s, RAM {rss:,.0f} MiB")
     finally:
         proc.terminate()
         proc.wait(10)
