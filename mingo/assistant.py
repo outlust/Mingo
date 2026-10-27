@@ -1168,8 +1168,8 @@ class Assistant:
         return reply(f"{what} «{target.name}»… Con un testo lungo ci vuole qualche minuto: ti avviso quando ho finito. "
                      "Puoi continuare a usare il PC, ma non modificare il documento nel frattempo.", kind="ok")
 
-    def _fix(self, text: str, before: str = ""):
-        return review.fix(self.llm, text, before)
+    def _fix(self, text: str):
+        return review.fix(self.llm, text)
 
     def _doc_job(self, mode: str, target: office.Target) -> None:
         try:

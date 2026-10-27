@@ -311,7 +311,7 @@ def correct_paragraphs(paragraphs: list[str], fix, progress=None) -> list[tuple[
     for n, i in enumerate(todo, 1):
         if progress:
             progress(n, len(todo))
-        result = fix(paragraphs[i], paragraphs[i - 1] if i else "")
+        result = fix(paragraphs[i])
         if result:
             out.append((i, result[0], result[1]))
     return out
@@ -363,7 +363,7 @@ class LiveCorrector:
 
     def __init__(self, target: Target, fix, on_fix, on_end, open_doc=None):
         self.target = target
-        self.fix = fix  # (sentence, text before) -> (corrected, concepts) | None
+        self.fix = fix  # sentence -> (corrected, concepts) | None
         self.on_fix = on_fix  # (before, after, concepts)
         self.on_end = on_end  # (corrector, reason)
         self.open_doc = open_doc or (lambda job: in_word(target, job))
@@ -419,7 +419,7 @@ class LiveCorrector:
                 if norm(sentence) in checked or not review.worth_checking(sentence):
                     continue
                 checked.add(norm(sentence))
-                result = self.fix(sentence, p_text[:a])
+                result = self.fix(sentence)
                 if not result:
                     continue
                 after, concepts = result
