@@ -10,10 +10,9 @@ import uuid
 import wave
 from pathlib import Path
 
-import psutil
-
 from mingo.config import VOICE_MODELS
 from mingo.engine import EngineUnavailable, ManagedServer
+from mingo.machine import engine_threads
 
 RATE = 16000
 BLOCK = 1600  # 100 ms
@@ -46,7 +45,7 @@ class Whisper(ManagedServer):
         return len(self.recent) == self.recent.maxlen and min(self.recent) > SLOW_SECONDS
 
     def command(self, binary: Path) -> list[str]:
-        threads = max(1, min(psutil.cpu_count(logical=False) or 2, 8))
+        threads = engine_threads()
         return [
             str(binary), "-m", str(self.loaded_model), "--host", "127.0.0.1", "--port", str(self.port),
             "-l", "it", "-t", str(threads), "-nt",
