@@ -28,6 +28,9 @@ FIX_SYSTEM = (
     "frasi poco chiare rese chiare, stesso stile di chi ha scritto. Non aggiungere informazioni che non c'erano. "
     "/no_think" + FIX_EXAMPLES
 )
+VERIFY_SYSTEM = ("Sei un professore italiano. Ti do due frasi che dicono cose diverse: quale è vera, secondo quello che "
+                 "si studia a scuola e all'università? Rispondi A o B. /no_think")
+VERIFY_SCHEMA = {"type": "object", "properties": {"vera": {"type": "string", "enum": ["A", "B"]}}, "required": ["vera"]}
 CONCEPTS = {"type": "array", "items": {"type": "object", "properties": {
     "sbagliato": {"type": "string"}, "giusto": {"type": "string"}, "perche": {"type": "string"}},
     "required": ["sbagliato", "giusto", "perche"]}}
@@ -69,7 +72,7 @@ def acceptable(before: str, after: str, concepts: list) -> bool:
     if not 0.5 <= len(after) / max(1, len(before)) <= 1.8:
         return False
     ratio = difflib.SequenceMatcher(None, before.lower(), after.lower(), autojunk=False).ratio()
-    return ratio >= (0.3 if concepts else 0.5)
+    return ratio >= 0.45  # also with wrong concepts: a correction changes words, it does not rewrite the text
 
 
 def _plain(text: str) -> str:
@@ -105,14 +108,13 @@ def _concepts(data: dict, key: str) -> list[dict]:
     return out
 
 
-def fix(llm, text: str, before: str = "") -> tuple[str, list[dict]] | None:
-    """The corrected text and its wrong concepts, or None when there is nothing (sure) to change."""
+def fix(llm, text: str) -> tuple[str, list[dict]] | None:
+    """The corrected text and its wrong concepts, or None when there is nothing (sure) to change.
+    The text is corrected on its own: given the text before as context, the model merged the two (measured)."""
     body = text.strip()
     if not worth_checking(body):
         return None
-    prompt = (f"Testo che viene prima (solo per capire il discorso, non correggerlo): {before[-400:]}\n\n"
-              f"Testo da correggere: {body}") if before.strip() else body
-    raw = llm.chat(FIX_SYSTEM, prompt, max_tokens=max(300, len(body) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
+    raw = llm.chat(FIX_SYSTEM, body, max_tokens=max(300, len(body) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
     try:
         data = json.loads(raw)
     except ValueError:
@@ -121,8 +123,23 @@ def fix(llm, text: str, before: str = "") -> tuple[str, list[dict]] | None:
     concepts = _concepts(data, "concetti")
     if not acceptable(body, after, concepts):
         return None
+    if concepts and not verified(llm, body, after):
+        return None  # the "correction" did not survive a second look: leave what you wrote
     lead, tail = text[:len(text) - len(text.lstrip())], text[len(text.rstrip()):]
     return lead + after + tail, concepts
+
+
+def verified(llm, before: str, after: str) -> bool:
+    """A wrong concept is corrected only if the AI, asked again which sentence is true, picks the corrected one
+    with the two sentences in both orders (measured: alone it sometimes "corrected" true facts)."""
+    for first, second, right in ((before, after, "B"), (after, before, "A")):
+        raw = llm.chat(VERIFY_SYSTEM, f"A: {first}\nB: {second}", max_tokens=10, temperature=0.0, schema=VERIFY_SCHEMA)
+        try:
+            if json.loads(raw).get("vera") != right:
+                return False
+        except ValueError:
+            return False
+    return True
 
 
 def edits(before: str, after: str) -> list[tuple[int, int, str]]:
@@ -232,7 +249,7 @@ def outline(llm, text: str, on_progress=None) -> dict:
     for i, line in enumerate(lines, 1):  # first the facts, line by line
         if on_progress:
             on_progress(i, len(lines) + 1)
-        result = fix(llm, line, "\n".join(checked[-3:]))
+        result = fix(llm, line)
         if result:
             line, concepts = result
             fixes += concepts

@@ -126,6 +126,9 @@ class FakeLLM:
         self.answer, self.fixes = answer, fixes  # fixes: what the fact check says, line by line
 
     def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+        if schema is review.VERIFY_SCHEMA:  # asked again: always picks the corrected sentence
+            self.asked = getattr(self, "asked", 0) + 1
+            return json.dumps({"vera": "B" if self.asked % 2 else "A"})
         if self.fixes is not None and schema is review.FIX_SCHEMA:
             line = user.rsplit("Testo da correggere: ", 1)[-1]
             return json.dumps(self.fixes.get(line, {"concetti": [], "testo": line}))
@@ -160,6 +163,17 @@ def test_fix_keeps_corrections_and_drops_rewrites():
     chatty = FakeLLM({"testo": "Ecco a te il testo che mi hai chiesto di correggere con tutte le spiegazioni del caso e molto altro ancora.", "concetti": []})
     assert review.fix(chatty, "La terra è rotonda.") is None
     assert review.fix(FakeLLM({"testo": "ok", "concetti": []}), "ciao") is None  # too short to check
+
+
+def test_a_correction_that_fails_the_second_look_is_dropped():
+    class Unsure(FakeLLM):
+        def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+            if schema is review.VERIFY_SCHEMA:
+                return json.dumps({"vera": "B"})  # always the second sentence: it is not sure at all
+            return super().chat(system, user, max_tokens, temperature, schema)
+    llm = Unsure({"concetti": [{"sbagliato": "Luigi XVI", "giusto": "Luigi XIV", "perche": "?"}],
+                  "testo": "Luigi XIV convocò gli Stati generali nel 1789."})
+    assert review.fix(llm, "Luigi XVI convocò gli Stati generali nel 1789.") is None
 
 
 def test_wrong_concepts_are_found_in_the_corrected_text():
