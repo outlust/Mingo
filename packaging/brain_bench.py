@@ -123,8 +123,12 @@ def bench(server, model, threads):
             print(f"VARIANT {Path(model).name} [{name}]: concepts {good}/{len(CASES)}, per sentence {sum(times) / len(times):.1f}s")
         if os.environ.get("BENCH_OUTLINE"):
             t0 = time.time()
-            data = review.outline(client, NOTES)
-            print(f"outline: {time.time() - t0:.1f}s  sections={[s['titolo'] for s in data['sezioni']]}  correzioni={data['correzioni']}")
+            try:
+                data = review.outline(client, NOTES)
+                print(f"outline: {time.time() - t0:.1f}s  correzioni={data['correzioni']}")
+                print(review.outline_text(review.outline_lines(data)))
+            except Exception as exc:
+                print(f"outline FAILED after {time.time() - t0:.1f}s: {exc!r}")
         avg = sum(client.speeds) / max(1, len(client.speeds))
         pavg = sum(client.prompt_speeds) / max(1, len(client.prompt_speeds))
         rss = psutil.Process(proc.pid).memory_info().rss / 1024**2
