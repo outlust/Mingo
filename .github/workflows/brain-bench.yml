@@ -35,4 +35,4 @@ jobs:
       - name: Benchmark
         run: |
           server=$(find llama -name llama-server -type f | head -1)
-          python packaging/brain_bench.py "$server" models/Qwen3-1.7B-Q4_K_M.gguf models/Qwen3-4B-Q4_K_M.gguf
+          BENCH_OUTLINE=1 python packaging/brain_bench.py "$server" models/Qwen3-1.7B-Q4_K_M.gguf models/Qwen3-4B-Q4_K_M.gguf
