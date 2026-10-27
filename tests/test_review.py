@@ -262,12 +262,12 @@ def test_no_line_is_ever_lost():
 
     def answer(user):
         calls.append(user)
-        return {"sezioni": [{"titolo": "Storia", "righe": [1, 2, 2, 99]}]}  # forgets lines, repeats one, invents one
+        return {"sezioni": [{"titolo": "Qualche parola", "righe": [1, 2, 2, 99]}]}  # forgets lines, repeats one, invents one
     data = review.outline(FakeLLM(answer, fixes={}), notes)
     assert len(calls) == 2  # 40 lines per request
     texts = [p["testo"] for s in data["sezioni"] for p in s["punti"]]
     assert sorted(texts) == sorted(f"Riga {i} con qualche parola" for i in range(1, 46))
-    assert [s["titolo"] for s in data["sezioni"]] == ["Storia", "Altri appunti"]  # joined and kept
+    assert [s["titolo"] for s in data["sezioni"]] == ["Qualche parola", "Altri appunti"]  # joined and kept
 
 
 def test_a_cut_answer_keeps_the_notes():
@@ -394,3 +394,9 @@ def test_a_cut_correction_changes_nothing():
         def chat(self, *a, **k):
             return '{"concetti": [], "testo": "La Terra'
     assert review.fix(Cut(None), "La terra è quadrata e gira intorno al sole.") is None
+
+
+def test_a_title_that_speaks_of_something_else_is_replaced():
+    assert review._title("Dichiarazione dei diritti dell'homo sapiens", ["dichiaraz diritti uomo e cittadino 1789 - libertà"]) \
+        == "Dichiaraz diritti uomo e cittadino 1789"
+    assert review._title("Rivoluzione francese 1789", ["rivoluz francese 1789: cause"]) == "Rivoluzione francese 1789"
