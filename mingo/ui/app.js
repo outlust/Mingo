@@ -502,7 +502,7 @@ async function refreshStatus() {
       text = "Sto imparando dove sono i tuoi file…";
     }
     $("status").textContent = text;
-    $("status").title = engineLabel(s.llm, "IA", "~1 GB") + " · " + engineLabel(s.voice, "Voce", "~" + (s.voice.size || "500 MB"));
+    $("status").title = engineLabel(s.llm, "IA", "~" + (s.llm.size || "1 GB")) + " · " + engineLabel(s.voice, "Voce", "~" + (s.voice.size || "500 MB"));
     updateProgress(s);
     if (downloading || progressBars.size || s.live) delay = 1000;
   } catch (e) { delay = 4000; }

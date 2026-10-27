@@ -4,16 +4,24 @@ import sys
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
-import psutil
 
 IS_WINDOWS = sys.platform == "win32"
 
-DEFAULT_MODEL = {
-    "name": "Qwen3-1.7B (Q4_K_M)",
-    "file": "Qwen3-1.7B-Q4_K_M.gguf",
-    "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
-    "sha256": "",
+# The AI ("brain"): the small one everywhere, the big one where the PC has memory and cores for it
+# (packaging/brain_bench.py measures both on Windows: speed, memory, wrong concepts corrected).
+LLM_MODELS = {
+    "small": {
+        "name": "Qwen3-1.7B (Q4_K_M)", "file": "Qwen3-1.7B-Q4_K_M.gguf", "size": "1,1 GB", "ram_gb": 2.0,
+        "url": "https://huggingface.co/unsloth/Qwen3-1.7B-GGUF/resolve/main/Qwen3-1.7B-Q4_K_M.gguf",
+        "sha256": "",
+    },
+    "large": {
+        "name": "Qwen3-4B (Q4_K_M)", "file": "Qwen3-4B-Q4_K_M.gguf", "size": "2,5 GB", "ram_gb": 3.6,
+        "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
+        "sha256": "",
+    },
 }
+DEFAULT_MODEL = LLM_MODELS["small"]
 
 # Measured on Italian sentences (packaging/voice_accuracy.py): medium makes fewer mistakes than small but is
 # about 3 times slower, so it is used only where the PC has the cores to answer in a few seconds.
@@ -29,15 +37,23 @@ VOICE_MODELS = {
         "sha256": "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb",
     },
 }
-MEDIUM_VOICE_MIN_CORES = 4
 # Voice models of earlier versions: still used while the new one downloads, then deleted.
 LEGACY_VOICE_FILES = ("ggml-small-q5_1.bin",)
 
 
+def pc_plan(profile: str = "auto"):
+    from mingo.machine import Machine, plan
+
+    return plan(Machine.now(), profile)
+
+
 def default_voice_model() -> dict:
     """The more precise recogniser where the PC runs it fast enough, the light one on weaker PCs."""
-    cores = psutil.cpu_count(logical=False) or 2
-    return dict(VOICE_MODELS["medium" if cores >= MEDIUM_VOICE_MIN_CORES else "small"])
+    return dict(VOICE_MODELS[pc_plan().voice])
+
+
+def default_llm_model() -> dict:
+    return dict(LLM_MODELS[pc_plan().brain])
 
 DEFAULT_JOBS = {
     "download_guard": True,
@@ -132,10 +148,11 @@ def bundled_dir() -> Path:
 
 @dataclass
 class Settings:
-    model: dict = field(default_factory=lambda: dict(DEFAULT_MODEL))
+    model: dict = field(default_factory=default_llm_model)
     voice_model: dict = field(default_factory=default_voice_model)
-    llm_threads: int = 0
-    llm_context: int = 4096
+    llm_threads: int = 0  # 0 = decided by Mingo each time the engine starts (mingo/machine.py)
+    llm_context: int = 0  # 0 = decided by the PC profile
+    profile: str = "auto"  # "auto", "leggero", "medio", "forte": how much of the PC Mingo may use
     jobs: dict = field(default_factory=lambda: dict(DEFAULT_JOBS))
     tidy_after_days: int = 7
     extra_folders: list[str] = field(default_factory=list)
@@ -143,6 +160,19 @@ class Settings:
     city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
     voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
+    brain_choice: str = ""  # "" = chosen for this PC; "small" = the big AI turned out too slow here
+
+    def plan(self):
+        return pc_plan(self.profile)
+
+    def apply_profile(self) -> None:
+        """The models the profile wants, unless one was measured too slow on this PC."""
+        p = self.plan()
+        self.model = dict(LLM_MODELS["small" if self.brain_choice == "small" else p.brain])
+        self.voice_model = dict(VOICE_MODELS["small" if self.voice_choice == "small" else p.voice])
+
+    def context(self) -> int:
+        return self.llm_context or self.plan().context
 
     def job(self, name: str) -> bool:
         return bool(self.jobs.get(name, DEFAULT_JOBS.get(name, False)))
@@ -154,11 +184,11 @@ class Settings:
             try:
                 raw = json.loads(path.read_text(encoding="utf-8"))
                 known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
-                voice = known.get("voice_model")
-                if (not known.get("voice_choice") and isinstance(voice, dict)
-                        and voice.get("file") in (*LEGACY_VOICE_FILES, "ggml-large-v3-turbo-q5_0.bin")):
-                    known["voice_model"] = default_voice_model()  # the recogniser chosen for this PC
-                return cls(**known)
+                if known.get("llm_context") == 4096:
+                    known["llm_context"] = 0  # the old fixed value: now the profile decides
+                settings = cls(**known)
+                settings.apply_profile()  # a new PC, more RAM, a new version: the models follow
+                return settings
             except (ValueError, TypeError):
                 pass
         return cls()

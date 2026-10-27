@@ -149,7 +149,10 @@ class MingoServer:
                     return self._json(a.act(str(data.get("action", "")), args))
                 if path == "/api/settings":
                     try:
-                        return self._json(a.set_setting(str(data.get("key", "")), bool(data.get("value"))))
+                        key = str(data.get("key", ""))
+                        if key == "profile":
+                            return self._json(a.set_profile(str(data.get("value", ""))))
+                        return self._json(a.set_setting(key, bool(data.get("value"))))
                     except ValueError as exc:
                         return self._json({"error": str(exc)}, 400)
                 if path == "/api/speak":

@@ -120,13 +120,15 @@ def test_quiet_voice_is_raised_and_noise_words_are_dropped():
 def test_voice_model_follows_the_pc(monkeypatch):
     from mingo import config
 
-    monkeypatch.setattr(config.psutil, "cpu_count", lambda logical=True: 8)
+    from mingo import machine
+
+    monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=8, ram_gb=16)))
     assert config.default_voice_model()["file"] == "ggml-medium-q5_0.bin"
     # a saved setting from an older version is upgraded on a capable PC...
     (config.data_dir() / "settings.json").write_text(json.dumps({"voice_model": {"file": "ggml-small-q5_1.bin", "name": "x", "url": "y"}}))
     assert config.Settings.load().voice_model == config.VOICE_MODELS["medium"]
     # ...and stays light on a weak one
-    monkeypatch.setattr(config.psutil, "cpu_count", lambda logical=True: 2)
+    monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=2, ram_gb=8)))
     assert config.Settings.load().voice_model == config.VOICE_MODELS["small"]
 
 
@@ -156,7 +158,6 @@ def test_precise_voice_measured_too_slow_moves_to_the_light_one(monkeypatch):
     from mingo import config
     from mingo.voice import Whisper
 
-    monkeypatch.setattr(config.psutil, "cpu_count", lambda logical=True: 8)
     monkeypatch.setattr(Whisper, "upgrade_pending", lambda self: True)
     started = []
     monkeypatch.setattr("mingo.engine.Download.start", lambda self: started.append(self.dest.name))

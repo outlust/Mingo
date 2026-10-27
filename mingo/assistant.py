@@ -10,14 +10,14 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import office, router, winsys
+from mingo import machine, office, router, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
-from mingo.config import IS_WINDOWS, VOICE_MODELS, Settings, data_dir, user_folders
+from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
@@ -120,8 +120,8 @@ class Assistant:
         self.settings = settings or Settings.load()
         self.memory = memory or Memory()
         self.log = log or ActionLog()
-        self.llm = LocalLLM(self.settings)
-        self.whisper = Whisper(self.settings.voice_model)
+        self.llm = self._new_llm()
+        self.whisper = self._new_whisper()
         self._voice_upgrading = False
         self.weather = everyday.Weather()
         self.reminders = everyday.Reminders(lambda text, late: self._on_reminder(text, late))
@@ -219,7 +219,88 @@ class Assistant:
             items.append({"key": "autostart", "label": "Avvia Mingo quando accendi il PC", "value": winsys.autostart_enabled()})
         items.append({"key": "speak_replies", "label": "Leggi le risposte ad alta voce", "value": s.speak_replies,
                       "disabled": not self.speaker.available})
-        return {"items": items, "memory": str(self.memory.root), "google": self.google_status()}
+        return {"items": items, "memory": str(self.memory.root), "google": self.google_status(),
+                "performance": self.performance_view()}
+
+    # ---- how much of the PC Mingo uses (mingo/machine.py) ---------------------------
+
+    def _new_llm(self) -> LocalLLM:
+        llm = LocalLLM(self.settings)
+        llm.on_slow = self._brain_too_slow
+        return llm
+
+    def _new_whisper(self) -> Whisper:
+        whisper = Whisper(self.settings.voice_model)
+        whisper.idle_shutdown = min(300, self.settings.plan().idle_seconds)
+        return whisper
+
+    def performance_view(self) -> dict:
+        s, pc = self.settings, machine.Machine.now()
+        tier = s.plan().tier
+        notes = []
+        if s.brain_choice == "small":
+            notes.append("L'IA grande era lenta su questo PC: uso quella leggera.")
+        if s.voice_choice == "small":
+            notes.append("La voce precisa era lenta su questo PC: uso quella veloce.")
+        return {"profile": s.profile, "tier": tier, "machine": pc.describe() + (", a batteria" if pc.on_battery else ""),
+                "options": [{"key": k, "label": label} for k, label in machine.PROFILES.items()],
+                "hint": (f"Scelto per il tuo PC: {machine.PROFILES[tier]}. " if s.profile == "auto" else "")
+                + machine.PROFILE_HINTS[tier], "notes": notes,
+                "brain": f"{s.model['name']} ({s.model.get('size', '')})", "voice": f"{s.voice_model['name']} ({s.voice_model.get('size', '')})"}
+
+    def set_profile(self, profile: str) -> dict:
+        if profile not in machine.PROFILES:
+            raise ValueError("Profilo sconosciuto.")
+        s = self.settings
+        s.profile, s.brain_choice, s.voice_choice = profile, "", ""  # a choice of yours: measure again
+        s.apply_profile()
+        s.save()
+        self._reload_engines()
+        return self.settings_view()
+
+    def _reload_engines(self) -> None:
+        """New models for the new profile: the old ones keep working until the new ones are on disk."""
+        old_llm, old_voice = self.llm, self.whisper
+        if old_llm.model["file"] != self.settings.model["file"] or old_llm.idle_shutdown != self.settings.plan().idle_seconds:
+            self.llm = self._new_llm()
+            threading.Thread(target=old_llm.stop, daemon=True).start()
+        busy = self.live or self.dictation.active or self.recorder.active
+        if old_voice.model["file"] != self.settings.voice_model["file"] and not busy:
+            self.whisper = self._new_whisper()
+            threading.Thread(target=old_voice.stop, daemon=True).start()
+        self.start_brain_upgrade()
+        self.start_voice_upgrade()
+
+    def start_brain_upgrade(self) -> None:
+        """On a capable PC the bigger AI downloads in the background; the small one answers meanwhile."""
+        if not self.llm.upgrade_pending() or self.llm.download.state["active"]:
+            return
+        large = self.llm.model["file"] == LLM_MODELS["large"]["file"]
+        if shutil.disk_usage(data_dir()).free < (5 if large else 2) * 1024**3:
+            return
+        self.llm.download.start()
+        size = self.llm.model.get("size", "")
+        if large:
+            text = (f"Il tuo PC è potente: scarico un'IA più grande (circa {size}) che capisce meglio i concetti "
+                    "difficili. Intanto uso quella di prima.")
+        else:
+            text = f"Passo all'IA leggera (circa {size}): risponde più in fretta su questo PC. Intanto uso quella di prima."
+        self.news.add("memory", text, key="brain_upgrade")
+
+    def _brain_too_slow(self) -> None:
+        """Measured, not guessed: if the big AI answers too slowly here, Mingo moves to the small one."""
+        if self.settings.brain_choice == "small":
+            return
+        log.info("big AI too slow here (%s tokens/s): switching to the small one", list(self.llm.speeds))
+        self.settings.brain_choice = "small"
+        self.settings.apply_profile()
+        self.settings.save()
+        old = self.llm
+        self.llm = self._new_llm()
+        threading.Thread(target=old.stop, daemon=True).start()
+        self.start_brain_upgrade()
+        self.news.add("memory", "L'IA grande era lenta su questo PC: da ora uso quella leggera, risponde prima.",
+                      key="brain_upgrade")
 
     def google_status(self) -> dict:
         g = self.google
@@ -395,7 +476,7 @@ class Assistant:
         """A live progress bar while the AI model downloads, otherwise the button that starts it."""
         if self.llm.download.state["active"]:
             return {"type": "progress", "engine": "llm"}
-        return {"type": "buttons", "buttons": [btn("Scarica il cervello IA (~1 GB)", "download_model", style="primary")]}
+        return {"type": "buttons", "buttons": [btn(f"Scarica il cervello IA (~{self.llm.model.get('size', '1 GB')})", "download_model", style="primary")]}
 
     def _llm_missing(self, reason: str) -> dict:
         blocks = [self._llm_download_block()] if reason == "missing" else []

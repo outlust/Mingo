@@ -183,6 +183,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .switch[aria-checked="true"]::after { left: 19px; background: #fff; }
 .switch:disabled { opacity: .4; cursor: default; }
 .settings.google { margin-top: 8px; }
+.perf { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--card-2); }
+.perf-head { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 8px; }
+.perf-pc { color: var(--ink-3); font-size: 12px; align-self: center; text-align: right; }
+.segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 2px; border-radius: 10px; background: var(--pill-hover); }
+.seg { border: 0; border-radius: 8px; padding: 6px 2px; font: inherit; font-size: 12px; background: transparent; color: var(--ink-2); cursor: pointer; }
+.seg.on { background: var(--accent); color: #fff; }
+.perf-hint, .perf-models { margin: 8px 0 0; font-size: 12px; color: var(--ink-3); line-height: 1.35; }
 .muted { color: var(--ink-3); font-size: 12px; }
 .engines { margin-top: 10px; font-size: 12px; color: var(--ink-3); display: grid; gap: 2px; }
 

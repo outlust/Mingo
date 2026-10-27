@@ -13,6 +13,8 @@ from pathlib import Path
 from mingo.config import IS_WINDOWS, bundled_dir, data_dir
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# The engines work at low priority: when you use the PC your programs come first, so it never feels stuck.
+LOW_PRIORITY = getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
 logger = logging.getLogger(__name__)
 
 
@@ -178,7 +180,7 @@ class ManagedServer:
                 self.loaded_model = wanted
                 out = open(data_dir() / f"{self.binary_name}.log", "ab")
                 self.proc = subprocess.Popen(
-                    self.command(binary), stdout=out, stderr=out, cwd=str(binary.parent), creationflags=NO_WINDOW,
+                    self.command(binary), stdout=out, stderr=out, cwd=str(binary.parent), creationflags=NO_WINDOW | LOW_PRIORITY,
                 )
                 logger.info("%s starting on port %s", self.binary_name, self.port)
             proc, port = self.proc, self.port
