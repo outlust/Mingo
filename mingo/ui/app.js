@@ -523,6 +523,8 @@ async function pollEvents() {
       if (ev.type === "live_state" && !ev.active) liveEnded();
       if (ev.type === "live_info") renderReply({ text: ev.text });
       if (ev.type === "live_done") renderReply(ev.reply);
+      if (ev.type === "doc_info") renderReply({ text: ev.text });
+      if (ev.type === "doc_done") renderReply(ev.reply);
       if (ev.type === "download_alert") {
         renderReply({ text: "Ho controllato un file che hai appena scaricato:", kind: ev.message.level === "pericolo" ? "error" : "warn", blocks: [ev.message] });
       }

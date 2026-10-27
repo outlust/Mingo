@@ -312,12 +312,14 @@ def backspace(count: int) -> bool:
 
 
 def press_ctrl(letter: str) -> bool:
-    """Ctrl+C, Ctrl+V... in the program in front."""
+    """Ctrl+C, Ctrl+V, Ctrl+Home... in the program in front."""
     if not IS_WINDOWS:
         return False
     wait_keys_released()
-    vk = ord(letter.upper())
-    return _send([_key(VK_CONTROL), _key(vk), _key(vk, flags=KEYEVENTF_KEYUP), _key(VK_CONTROL, flags=KEYEVENTF_KEYUP)])
+    vk = {"home": 0x24, "end": 0x23}.get(letter) or ord(letter.upper())
+    ext = 0x0001 if letter in ("home", "end") else 0  # KEYEVENTF_EXTENDEDKEY: the real Home/End, not the keypad's
+    return _send([_key(VK_CONTROL), _key(vk, flags=ext), _key(vk, flags=ext | KEYEVENTF_KEYUP),
+                  _key(VK_CONTROL, flags=KEYEVENTF_KEYUP)])
 
 
 class ForegroundTracker:
@@ -329,6 +331,7 @@ class ForegroundTracker:
 
     def __init__(self):
         self.last: int | None = None
+        self.history: list[int] = []  # most recent first: to find the document you were working on
 
     def start(self) -> None:
         if IS_WINDOWS:
@@ -351,15 +354,39 @@ class ForegroundTracker:
             user32.GetClassNameW(hwnd, name, 256)
             if pid.value != me and name.value not in self.SHELL:
                 self.last = hwnd
+                if not self.history or self.history[0] != hwnd:
+                    self.history = [hwnd] + [h for h in self.history if h != hwnd][:11]
 
     def focus_last(self) -> bool:
-        if not (IS_WINDOWS and self.last):
-            return False
-        user32 = _dll("user32")
-        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
-        ok = bool(user32.SetForegroundWindow(self.last))
-        time.sleep(0.25)  # let the window take the keyboard before typing
-        return ok
+        return focus(self.last) if IS_WINDOWS and self.last else False
+
+
+def focus(hwnd: int) -> bool:
+    """Gives a window the keyboard back (Mingo was in front)."""
+    user32 = _dll("user32")
+    user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+    user32.IsIconic.argtypes = [wintypes.HWND]
+    user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+    ok = bool(user32.SetForegroundWindow(hwnd))
+    time.sleep(0.25)  # let the window take the keyboard before typing
+    return ok
+
+
+def window_info(hwnd: int) -> tuple[str, str] | None:
+    """(class name, title) of a window that still exists and can be seen, else None."""
+    user32 = _dll("user32")
+    for fn in (user32.IsWindow, user32.IsWindowVisible):
+        fn.argtypes = [wintypes.HWND]
+    user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    if not (user32.IsWindow(hwnd) and user32.IsWindowVisible(hwnd)):
+        return None
+    cls, title = ctypes.create_unicode_buffer(256), ctypes.create_unicode_buffer(512)
+    user32.GetClassNameW(hwnd, cls, 256)
+    user32.GetWindowTextW(hwnd, title, 512)
+    return cls.value, title.value
 
 
 def exe_command() -> str | None:

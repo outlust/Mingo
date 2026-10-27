@@ -1,5 +1,6 @@
 """Checks Mingo's Windows integrations on a real Windows (run in CI): typing into another window,
-backspace, copying the selection, global hotkeys.
+backspace, copying the selection, correcting the whole text of another program (Notepad), the Word
+connection (pywin32), global hotkeys.
 
 Usage: python packaging/windows_check.py
 """
@@ -41,6 +42,63 @@ def on_ui(fn):
     return out.get("value")
 
 
+def check_notepad():
+    """"Correggi il file aperto" in a program that is not Word: all the text out with Ctrl+A/C, back with Ctrl+V."""
+    import ctypes
+    import subprocess
+
+    from mingo import office
+
+    subprocess.Popen(["notepad.exe"])
+    user32 = ctypes.WinDLL("user32")
+    user32.FindWindowW.restype = ctypes.c_void_p
+    hwnd = None
+    for _ in range(50):
+        hwnd = user32.FindWindowW("Notepad", None)
+        if hwnd:
+            break
+        time.sleep(0.2)
+    if not hwnd:
+        print("Notepad did not open on this machine: skipped")
+        return
+    time.sleep(1.5)
+    try:
+        info = winsys.window_info(hwnd)
+        print("notepad window:", info)
+        target = office.targets([hwnd])[0]
+        winsys.focus(hwnd)
+        winsys.type_text("la terra è quadrata\nseconda riga")
+        time.sleep(0.8)
+        program = office.OtherProgram(target)
+        original = program.read()
+        print("read from Notepad:", repr(original))
+        results["read the text of another program"] = original == "la terra è quadrata\nseconda riga"
+        ok = program.write(original, "La Terra è rotonda.\nSeconda riga.")
+        time.sleep(0.5)
+        after = program.read()
+        print("after writing:", repr(after))
+        results["write it back in place"] = ok and after == "La Terra è rotonda.\nSeconda riga."
+        results["refuse when the text changed meanwhile"] = not program.write("un altro testo", "niente")
+    finally:
+        subprocess.run(["taskkill", "/IM", "notepad.exe", "/F"], capture_output=True)
+        on_ui(lambda: (root.focus_force(), text.focus_set()))
+
+
+def check_word_connection():
+    """pywin32 is there; without Word installed Mingo says so instead of failing."""
+    from mingo import office
+
+    try:
+        office.in_word(office.Target(0, "Prova.docx - Word", True), lambda doc: doc.name)
+        results["Word connection (Word installed)"] = True
+    except office.DocumentGone as exc:
+        print("Word:", exc)
+        results["pywin32 works, no Word -> 'no_word'"] = str(exc) == "no_word"
+    except ImportError as exc:
+        print("pywin32 missing:", exc)
+        results["pywin32 installed"] = False
+
+
 def scenario():
     time.sleep(1.0)
     winsys.type_text(EXPECTED + "XY")
@@ -62,6 +120,9 @@ def scenario():
     copied = clickfix.read_clipboard(user32, kernel32)
     print("copied:", repr(copied))
     results["press_ctrl(c) copies the selection"] = copied == "Ciao"
+
+    check_notepad()
+    check_word_connection()
 
     try:  # PC audio for live transcription (WASAPI loopback): a CI runner may have no sound card at all
         import importlib.metadata

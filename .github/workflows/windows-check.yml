@@ -1,9 +1,9 @@
 name: Windows check
 
-# Mingo's Windows integrations (typing into programs, copy, hotkeys) on a real Windows. No installer is built.
+# Mingo's Windows integrations (typing into programs, copy, correcting another program's text, Word, hotkeys) on a real Windows. No installer is built.
 on:
   push:
-    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml"]
+    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml", "mingo/office.py"]
   workflow_dispatch:
 
 permissions:
@@ -17,5 +17,5 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install psutil sounddevice PyAudioWPatch
+      - run: pip install psutil sounddevice PyAudioWPatch pywin32==311
       - run: python packaging/windows_check.py

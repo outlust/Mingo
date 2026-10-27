@@ -74,6 +74,7 @@ function showStatus(s) {
   $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
   let text = "Tutto sul tuo PC";
   if (s.live) text = `Trascrivo «${s.live.title}» · ${s.live.elapsed}`;
+  else if (s.live_fix) text = `Correggo «${s.live_fix.name}» mentre scrivi`;
   else if (s.llm.state === "download") text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
   else if (s.voice.state === "download" || s.voice.upgrading) {
     text = `Scarico la voce${s.voice.upgrading ? " nuova" : ""}… ${pct(s.voice.download)}%`;
@@ -117,7 +118,12 @@ async function render() {
     home.live
       ? item("dictate", "Ferma la trascrizione", () => { closeMenu(); api("/api/action", { action: "live_stop", args: {} }).catch(() => {}); }, { danger: true })
       : item("dictate", "Trascrivi dal vivo", () => openBar({ command: "trascrivi dal vivo" })),
-    item("pen", "Correggi il testo selezionato", () => inProgram("correct_selection"), { key: "Ctrl+Alt+C" }),
+    // the document you were working on: Mingo asks in the chat «Vuoi modificare …?» before touching it
+    item("pen", "Correggi il file aperto", () => openBar({ run: { action: "doc_pick", args: { mode: "correct" } } })),
+    item("outline", "Correggi e schematizza", () => openBar({ run: { action: "doc_pick", args: { mode: "outline" } } })),
+    home.live_fix
+      ? item("live", "Ferma la correzione live", () => { closeMenu(); api("/api/action", { action: "doc_live_stop", args: {} }).catch(() => {}); }, { danger: true })
+      : item("live", "Correzione live", () => openBar({ run: { action: "doc_pick", args: { mode: "live" } } })),
     // news stay folded in one line (with how many there are), so the menu always fits on the screen
     news.length ? el("button", { class: "menu-item news-toggle", type: "button", "aria-expanded": String(newsOpen),
       onclick: () => { newsOpen = !newsOpen; render(); } },
