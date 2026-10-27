@@ -24,7 +24,7 @@ LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
     "close_program", "write", "recall", "remember_fact", "check_downloads", "help",
     "time", "date", "countdown", "weather", "reminder", "calc", "convert",
-    "live_start", "live_stop", "live_summary", "quiz_start", "explain", "chat",
+    "live_start", "live_stop", "live_summary", "quiz_start", "explain", "doc_correct", "doc_outline", "chat",
 ]
 # Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
 EVERYDAY_INTENTS = {"time", "date", "countdown", "weather", "reminder", "calc", "convert"}
@@ -85,6 +85,30 @@ def route_study(raw: str, n: str) -> Intent | None:
                     r"il significato di\s+|la parola\s+)(.+?)[?.!]*$", raw, re.I)
     if m:
         return Intent("explain", {"term": m.group(1).strip(" «»\"'")})
+    return None
+
+
+OPEN_DOC = r"(?:il |la |questo |quel |questa |quella |sul |nel |l )?(?:file|documento|doc|testo|word|pagina|relazione|tesina)"
+HERE = r"(?: (?:aperto|aperta|che ho aperto|che sto scrivendo|su cui (?:sto lavorando|lavoro)|attuale|di word|in word|qui|davanti))"
+
+
+def route_documents(raw: str, n: str) -> Intent | None:
+    """The document you are working on: correct it, turn the notes into study notes, correct while you write."""
+    n = re.sub(r"[,.!?;]", " ", n)
+    n = re.sub(r"\s+", " ", n).strip()
+    if re.search(r"\b(ferma|fermati|basta|stop|smetti|termina|spegni|disattiva|togli)\b.*\bcorre(zione|ggere|ggermi)\b", n):
+        return Intent("doc_live_stop")
+    if re.search(r"\bcorrezion[ei] (live|dal vivo|in diretta|automatica|mentre scrivo)\b|"
+                 r"\bcorreggi(mi)?\b.*\b(mentre scrivo|mentre sto scrivendo|dal vivo|in diretta|live)\b|"
+                 r"\b(attiva|avvia|accendi) (la )?correzione\b", n):
+        return Intent("doc_work", {"mode": "live"})
+    if re.search(r"\bschematizz|\b(sistema|sistemami|ordina|riordina|metti in ordine|trasforma|riscrivi|sistemare)\b.*\bappunti\b|"
+                 r"\bappunti (in ordine|da studiare|per studiare)\b", n):
+        return Intent("doc_work", {"mode": "outline"})
+    if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}?(?: per favore)?", n) \
+            or re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
+                            rf"il mio testo|tutto)(?: per favore)?", n):
+        return Intent("doc_work", {"mode": "correct"})
     return None
 
 
@@ -163,6 +187,9 @@ def route(text: str) -> Intent | None:
         return Intent("undo_last")
     if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!. ]*", n):
         return Intent("greeting")
+    doc_intent = route_documents(raw, n)
+    if doc_intent:
+        return doc_intent
     study_intent = route_study(raw, n)
     if study_intent:
         return study_intent
@@ -267,7 +294,8 @@ LLM_SYSTEM = (
     "date (che giorno è, in che giorno cade una data), countdown (quanto manca a una data o festa), "
     "weather (meteo, pioggia, temperatura, serve l'ombrello), reminder (promemoria, timer, sveglia a un'ora), "
     "calc (calcoli e percentuali), convert (conversioni di unità), live_start (trascrivere dal vivo una lezione o "
-    "riunione), live_stop (fermare la trascrizione), live_summary (riassunto della lezione), quiz_start (interrogazione "
+    "riunione), live_stop (fermare la trascrizione), live_summary (riassunto della lezione), doc_correct (correggere il documento "
+    "o il testo che ho aperto), doc_outline (schematizzare, sistemare gli appunti per studiarli), quiz_start (interrogazione "
     "o domande per ripassare), explain (cosa vuol dire una parola), chat (nessuna delle precedenti). "
     "In «arg» metti la parte importante della richiesta (nome del file, ricerca, programma, cartella, testo), altrimenti stringa vuota. /no_think"
 )
@@ -282,6 +310,8 @@ def intent_from_llm(data: dict) -> Intent | None:
     name, arg = data.get("intent"), (data.get("arg") or "").strip()
     if name not in LLM_INTENTS:
         return None
+    if name in ("doc_correct", "doc_outline"):
+        return Intent("doc_work", {"mode": "correct" if name == "doc_correct" else "outline"}, confidence=0.6)
     args = {
         "find_file": {"query": arg}, "where_is": {"query": arg}, "web_search": {"query": arg},
         "duplicates": {"folder": find_folder_word(arg)}, "organize": organize_args(arg),

@@ -1,0 +1,335 @@
+import json
+import threading
+import time
+
+import pytest
+
+from mingo import office
+from mingo.router import route
+from mingo.tools import review
+
+
+# ---- a tiny Word: the text of the document and what Mingo did to it ------------------------------
+
+# positions are counted like Word does (UTF-16: an emoji is 2)
+class FakeRange:
+    def __init__(self, doc, start, end):
+        self.doc, self.Start, self.End = doc, start, end
+
+    @property
+    def Text(self):
+        return self.doc.text[self.doc.py(self.Start):self.doc.py(self.End)]
+
+    @Text.setter
+    def Text(self, value):
+        self.doc.edit(self.Start, self.End, value)
+
+    def __setattr__(self, key, value):
+        if key == "HighlightColorIndex":
+            self.doc.highlights.append((self.Text, value))
+        elif key == "Style":
+            self.doc.styles.append((self.Text, value))
+        else:
+            super().__setattr__(key, value)
+
+    @property
+    def Paragraphs(self):
+        doc, pos = self.doc, self.Start
+
+        class Items:
+            def Item(self, i):
+                return FakeParagraph(doc, pos)
+        return Items()
+
+
+class FakeParagraph:
+    def __init__(self, doc, pos):
+        pos = doc.py(pos)
+        start = doc.text.rfind("\r", 0, pos) + 1
+        end = doc.text.find("\r", pos)
+        end = len(doc.text) if end < 0 else end + 1
+        self.doc, self.Range = doc, FakeRange(doc, office.wlen(doc.text[:start]), office.wlen(doc.text[:end]))
+
+    def Previous(self):
+        return FakeParagraph(self.doc, self.Range.Start - 1) if self.Range.Start else None
+
+
+class FakeDoc:
+    Name = FullName = "Appunti.docx"
+
+    def __init__(self, text):
+        self.text = text + "\r"
+        self.highlights, self.styles, self.comments, self.changes = [], [], [], 0
+        doc = self
+
+        class Comments:
+            def Add(self, r, note):
+                doc.comments.append((r.Text, note))
+        self.Comments = Comments()
+
+    def py(self, units):
+        return office.from_wlen(self.text, units)
+
+    def edit(self, start, end, value):
+        self.text = self.text[:self.py(start)] + value + self.text[self.py(end):]
+        self.changes += 1
+
+    def Range(self, start, end):
+        return FakeRange(self, start, end)
+
+    @property
+    def Content(self):
+        return FakeRange(self, 0, office.wlen(self.text))
+
+    @property
+    def Paragraphs(self):
+        starts = [0] + [i + 1 for i, c in enumerate(self.text[:-1]) if c == "\r"]
+        return [FakeParagraph(self, office.wlen(self.text[:s])) for s in starts]
+
+
+class FakeApp:
+    def __init__(self, doc):
+        self.ActiveDocument, self.undo_steps, self.open_steps = doc, 0, 0
+        self.Selection = FakeRange(doc, 0, 0)
+        app = self
+
+        class Undo:
+            def StartCustomRecord(self, label):
+                app.open_steps += 1
+
+            def EndCustomRecord(self):
+                app.open_steps -= 1
+                app.undo_steps += 1
+        self.UndoRecord = Undo()
+
+
+def word(text):
+    doc = FakeDoc(text)
+    return office.WordDoc(FakeApp(doc), doc), doc
+
+
+FIXES = {
+    "La terra è quadrata e gira intorno al sole.": ("La terra è rotonda e gira intorno al sole.",
+                                                    [{"sbagliato": "quadrata", "giusto": "rotonda",
+                                                      "perche": "la Terra è (quasi) una sfera"}]),
+    "Oggi abbiamo parlato dei pianeti del sistema solare": ("Oggi abbiamo parlato dei pianeti del sistema solare.", []),
+    "Il sole e una stella molto grande.": ("Il Sole è una stella molto grande.", []),
+}
+
+
+def fake_fix(text, before=""):
+    return FIXES.get(text.strip())
+
+
+class FakeLLM:
+    def __init__(self, answer):
+        self.answer = answer
+
+    def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+        return json.dumps(self.answer(user) if callable(self.answer) else self.answer)
+
+
+# ---- the pieces ----------------------------------------------------------------------------------
+
+def test_only_the_changed_words_are_replaced():
+    before, after = "Il sole e una stella  molto grande.", "Il Sole è una stella  molto grande!"
+    out = before
+    for a, b, new in review.edits(before, after):
+        out = out[:a] + new + out[b:]
+    assert out == after
+    assert len(review.edits(before, after)) == 3  # "sole", "e", "." — the rest stays as it was (bold, colours...)
+
+
+def test_finished_sentences_are_those_before_the_cursor():
+    text = "Oggi parliamo di fisica, es. la forza. Il prof. ha detto che 1. la massa conta. Poi abbiamo vist"
+    done = [text[a:b] for a, b in review.finished_sentences(text, len(text))]
+    assert done == ["Oggi parliamo di fisica, es. la forza.", "Il prof. ha detto che 1. la massa conta."]
+    other = "Primo punto. Secondo senza punto"
+    assert [other[a:b] for a, b in review.finished_sentences(other, None)] == \
+        ["Primo punto.", "Secondo senza punto"]
+    assert review.finished_sentences("Sto ancora scrivendo questa frase.", 10) == []
+
+
+def test_fix_keeps_corrections_and_drops_rewrites():
+    llm = FakeLLM({"testo": "La Terra è rotonda.", "concetti": [{"sbagliato": "quadrata", "giusto": "rotonda", "perche": "è una sfera"}]})
+    after, concepts = review.fix(llm, "La terra è quadrata.")
+    assert after == "La Terra è rotonda." and concepts[0]["giusto"] == "rotonda"
+    chatty = FakeLLM({"testo": "Ecco a te il testo che mi hai chiesto di correggere con tutte le spiegazioni del caso e molto altro ancora.", "concetti": []})
+    assert review.fix(chatty, "La terra è rotonda.") is None
+    assert review.fix(FakeLLM({"testo": "ok", "concetti": []}), "ciao") is None  # too short to check
+
+
+def test_wrong_concepts_are_found_in_the_corrected_text():
+    spans = review.concept_spans("La terra è quadrata.", "La terra è rotonda.",
+                                 [{"sbagliato": "quadrata", "giusto": "rotonda", "perche": "è una sfera"}])
+    (a, b, note), = spans
+    assert "La terra è rotonda."[a:b] == "rotonda"
+    assert note == "Mingo: avevi scritto «quadrata», ma è «rotonda». È una sfera."
+
+
+# ---- correcting a Word document ----------------------------------------------------------------------
+
+def test_a_word_document_is_corrected_in_one_undo_step():
+    doc, raw = word("Oggi abbiamo parlato dei pianeti del sistema solare\r"
+                    "La terra è quadrata e gira intorno al sole.\rIl sole e una stella molto grande.")
+    result = office.correct_word(doc, fake_fix)
+    assert raw.text == ("Oggi abbiamo parlato dei pianeti del sistema solare.\r"
+                        "La terra è rotonda e gira intorno al sole.\rIl Sole è una stella molto grande.\r")
+    assert ("rotonda", office.WD_YELLOW) in raw.highlights
+    assert raw.comments == [("rotonda", "Mingo: avevi scritto «quadrata», ma è «rotonda». La Terra è (quasi) una sfera.")]
+    assert doc.app.undo_steps == 1 and doc.app.open_steps == 0
+    assert result["paragraphs"] == 3 and len(result["concepts"]) == 1 and result["skipped"] == 0
+
+
+def test_a_paragraph_changed_while_the_ai_works_is_left_alone():
+    doc, raw = word("La terra è quadrata e gira intorno al sole.\rIl sole e una stella molto grande.")
+
+    def fix_and_type(text, before=""):
+        if "stella" in text:  # meanwhile the user changes the first paragraph
+            raw.text = raw.text.replace("gira intorno", "ruota intorno")
+        return fake_fix(text)
+    result = office.correct_word(doc, fix_and_type)
+    assert raw.text == "La terra è quadrata e ruota intorno al sole.\rIl Sole è una stella molto grande.\r"
+    assert result["skipped"] == 1
+
+
+def test_emoji_count_as_two_for_word():
+    doc, raw = word("Ciao 😀 il sole e una stella molto grande.")
+    office.correct_word(doc, lambda t, b="": ("Ciao 😀 il Sole è una stella molto grande.", []))
+    assert raw.text == "Ciao 😀 il Sole è una stella molto grande.\r"
+
+
+def test_other_programs_get_the_whole_text_back():
+    text = "Oggi abbiamo parlato dei pianeti del sistema solare\n\nLa terra è quadrata e gira intorno al sole."
+    new, words, concepts = office.correct_text(text, fake_fix)
+    assert new == "Oggi abbiamo parlato dei pianeti del sistema solare.\n\nLa terra è rotonda e gira intorno al sole."
+    assert words == 2 and concepts[0]["sbagliato"] == "quadrata"
+
+
+# ---- notes taken in a hurry -> study notes -----------------------------------------------------------
+
+OUTLINE = {
+    "sezioni": [
+        {"titolo": "Il sistema solare", "punti": [
+            {"testo": "Il Sole è una stella al centro del sistema solare.", "dettagli": ["È fatto di idrogeno ed elio."]},
+            {"testo": "La Terra è rotonda e gira intorno al Sole.", "dettagli": []}]},
+    ],
+    "correzioni": [{"sbagliato": "la terra è piatta", "giusto": "La Terra è rotonda", "perche": "lo si vede dalle eclissi"}],
+}
+
+
+def test_notes_become_study_notes_with_the_corrections_marked():
+    data = review.outline(FakeLLM(OUTLINE), "sole stella centro sist sol\nidrogeno elio\nla terra è piatta gira intorno sole")
+    lines = review.outline_lines(data)
+    assert lines[0] == ("h", "Il sistema solare", None)
+    assert lines[2] == ("d", "È fatto di idrogeno ed elio.", None)
+    assert lines[3][2].startswith("Mingo: avevi scritto «la terra è piatta»")
+    assert lines[4] == ("h", review.CHECK_TITLE, None)
+    text = review.outline_text(lines)
+    assert "IL SISTEMA SOLARE\n• Il Sole è una stella" in text
+    assert "    – È fatto di idrogeno ed elio." in text
+    assert "• La Terra è rotonda e gira intorno al Sole.  ⚠ (avevi scritto «la terra è piatta»" in text
+
+
+def test_long_notes_are_read_in_pieces_and_sections_joined():
+    calls = []
+
+    def answer(user):
+        calls.append(user)
+        return {"sezioni": [{"titolo": "Storia", "punti": [{"testo": f"Punto {len(calls)}", "dettagli": []}]}], "correzioni": []}
+    notes = "\n".join(f"riga {i} " + "parola " * 40 for i in range(40))
+    data = review.outline(FakeLLM(answer), notes)
+    assert len(calls) > 1 and len(data["sezioni"]) == 1 and len(data["sezioni"][0]["punti"]) == len(calls)
+
+
+def test_word_document_becomes_the_study_notes():
+    doc, raw = word("appunti scritti male")
+    with doc.one_undo():
+        doc.replace_all(review.outline_lines(OUTLINE))
+    assert raw.text.startswith("Il sistema solare\rIl Sole è una stella")
+    assert ("Il sistema solare", office.STYLES["h"]) in raw.styles
+    assert ("È fatto di idrogeno ed elio.", office.STYLES["d"]) in raw.styles
+    assert ("La Terra è rotonda e gira intorno al Sole.", office.WD_YELLOW) in raw.highlights
+    assert doc.app.undo_steps == 1
+
+
+# ---- live correction -----------------------------------------------------------------------------
+
+def test_live_correction_fixes_the_finished_sentence_not_the_one_you_write(monkeypatch):
+    monkeypatch.setattr(office.LiveCorrector, "TICK", 0.01)
+    monkeypatch.setattr(office.LiveCorrector, "IDLE", 0.03)
+    doc, raw = word("Il sole e una stella molto grande.\rLa terra è quadrata e gira intorno al sole. Poi la lun")
+    end = lambda: office.wlen(raw.text) - 1
+    doc.app.Selection = FakeRange(raw, end(), end())  # writing at the end
+    fixed, ended = [], threading.Event()
+    corrector = office.LiveCorrector(office.Target(1, "Appunti.docx - Word", True), fake_fix,
+                                     lambda b, a, c: fixed.append(a), lambda c, reason: ended.set(),
+                                     open_doc=lambda job: job(doc))
+    corrector.start()
+    deadline = time.time() + 3
+    while len(fixed) < 2 and time.time() < deadline:
+        time.sleep(0.01)
+        doc.app.Selection = FakeRange(raw, end(), end())  # the cursor follows the text
+    corrector.stop()
+    assert ended.wait(2)
+    assert raw.text == "Il Sole è una stella molto grande.\rLa terra è rotonda e gira intorno al sole. Poi la lun\r"
+    assert corrector.fixed == 2 and ("rotonda", office.WD_YELLOW) in raw.highlights
+    assert doc.app.undo_steps == 2  # each correction is its own Ctrl+Z
+
+
+def test_live_correction_waits_in_another_document():
+    doc, raw = word("La terra è quadrata e gira intorno al sole. Poi")
+    doc.app.ActiveDocument = type("Other", (), {"FullName": "Altro.docx"})()
+    assert doc.where_you_write() is None
+
+
+# ---- which document, and how you ask -----------------------------------------------------------------
+
+def test_the_document_is_the_last_window_you_used():
+    windows = {1: ("CabinetWClass", "Download"), 2: ("OpusApp", "Tesina.docx - Word"), 3: ("OpusApp", "Altro.docx - Word"),
+               4: ("Notepad", "*lista.txt - Blocco note")}
+    found = office.targets([1, 2, 5, 3, 4], info=windows.get)
+    assert [t.hwnd for t in found] == [2, 3, 4]
+    assert found[0].word and found[0].name == "Tesina.docx" and found[2].name == "lista.txt"
+    assert office.Target(9, "Relazione.doc [Modalità compatibilità] - Word", True).name == "Relazione.doc"
+
+
+@pytest.mark.parametrize("text,mode", [
+    ("correggi il file aperto", "correct"), ("Correggi il documento che ho aperto, per favore", "correct"),
+    ("correggi questo", "correct"), ("correggi quello che ho scritto", "correct"),
+    ("schematizza", "outline"), ("sistemami gli appunti", "outline"), ("metti in ordine gli appunti", "outline"),
+    ("attiva la correzione live", "live"), ("correggimi mentre scrivo", "live"),
+])
+def test_asking_for_the_open_document(text, mode):
+    assert route(text).name == "doc_work" and route(text).args == {"mode": mode}
+
+
+def test_other_correction_requests_still_work():
+    assert route("ferma la correzione").name == "doc_live_stop"
+    assert route("correggi il file relazione").name == "correct_file"
+    assert route("correggi: ciao come stai").name == "write"
+    assert route("correggi un testo").name == "write"
+    assert route("metti in ordine download").name == "organize"
+
+
+# ---- in the chat: Mingo asks before touching the document ------------------------------------------
+
+def test_mingo_asks_which_document_before_changing_it(monkeypatch):
+    from mingo import assistant as assistant_module
+    from mingo.assistant import Assistant
+
+    a = Assistant()
+    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
+    windows = {7: ("OpusApp", "Tesina.docx - Word"), 8: ("Notepad", "lista.txt - Blocco note")}
+    monkeypatch.setattr(office.winsys, "window_info", windows.get)
+    a.foreground.history = [7, 8]
+    asked = a.handle("correggi il file aperto")
+    assert asked["text"].startswith("Vuoi modificare «Tesina.docx»?")
+    yes, other = asked["blocks"][0]["buttons"]
+    assert yes["label"] == "Sì, vai" and yes["args"] == {"mode": "correct", "hwnd": 7, "title": "Tesina.docx - Word", "word": True}
+    assert other["label"] == "No, «lista.txt»"
+    live = a.act("doc_pick", {"mode": "live"})
+    assert [b["args"]["hwnd"] for b in live["blocks"][0]["buttons"]] == [7]  # live only in Word
+    a.foreground.history = [8]
+    assert "funziona in Word" in a.act("doc_pick", {"mode": "live"})["text"]

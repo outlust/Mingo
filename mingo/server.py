@@ -115,7 +115,8 @@ class MingoServer:
                 if parts.path == "/api/status":
                     return self._json({"version": __version__, "llm": a.llm.status(), "voice": a.whisper.status(),
                                        "indexing": a.index.building, "listening": a.recorder.active,
-                                       "dictation": a.dictation.active, "live": a.live_status()})
+                                       "dictation": a.dictation.active, "live": a.live_status(),
+                                       "live_fix": a.live_fix_status()})
                 if parts.path == "/api/home":
                     return self._json(a.home())
                 if parts.path == "/api/settings":
