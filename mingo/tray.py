@@ -1,4 +1,4 @@
-"""The flamingo next to the clock: any click opens Mingo's own dark menu, the control centre.
+"""Mingo next to the clock: any click opens Mingo's own dark menu, the control centre.
 The chat opens from the menu or with the hotkey.
 
 Windows' grey native menu is kept only as a fallback, if the custom menu window is not available.
