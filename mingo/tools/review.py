@@ -79,6 +79,17 @@ def _plain(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFKD", text.lower()).encode("ascii", "ignore").decode()).strip()
 
 
+def safe_spelling(word: str, new: str, at_start: bool = False) -> bool:
+    """Take a dictionary's suggestion only for an ordinary word close to it: not a name (capital letter in the
+    middle of a sentence), not a code or number, not a different word ("tesina" -> "resina")."""
+    if not new or new == word or any(ch.isdigit() for ch in word) or (word[:1].isupper() and not at_start):
+        return False
+    a, b = _plain(word), _plain(new)
+    if a == b:
+        return True  # only accents or apostrophes: perchè -> perché, cè -> c'è
+    return difflib.SequenceMatcher(None, a, b).ratio() >= 0.8 and abs(len(a) - len(b)) <= 2
+
+
 def only_spelling(wrong: str, right: str) -> bool:
     """"e formato" -> "è formato", "costituz" -> "costituzionale", "debt" -> "debito", "giuramento pallacorda" ->
     "giuramento di pallacorda": writing, not a concept. A changed number, a different word or a different order is."""
