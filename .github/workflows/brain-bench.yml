@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install psutil
+      - run: pip install psutil pyspellchecker
       - name: Download llama.cpp and the models
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,4 +35,4 @@ jobs:
       - name: Benchmark
         run: |
           server=$(find llama -name llama-server -type f | head -1)
-          BENCH_OUTLINE=1 python packaging/brain_bench.py "$server" models/Qwen3-1.7B-Q4_K_M.gguf
+          BENCH_SPELL=1 python packaging/brain_bench.py "$server" models/Qwen3-1.7B-Q4_K_M.gguf
