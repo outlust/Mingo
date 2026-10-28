@@ -16,7 +16,7 @@ Requisiti: Windows 10/11 64 bit, 8 GB di RAM consigliati. Nessuna scheda video r
 
 Mingo **non ha una finestra**. Vive vicino all'orologio, accanto all'icona del Wi-Fi, e lavora in silenzio.
 
-- **Clic sul fenicottero** (sinistro o destro): si apre il menu di Mingo, da cui si gestisce tutto: chat, **Novità** (cosa ha fatto da solo, con *Annulla*), azioni rapide, **Impostazioni** (lavori automatici, Google Drive, memoria) ed Esci.
+- **Clic su Mingo** (sinistro o destro): si apre il menu di Mingo, da cui si gestisce tutto: chat, **Novità** (cosa ha fatto da solo, con *Annulla*), azioni rapide, **Impostazioni** (lavori automatici, Google Drive, memoria) ed Esci.
 - **Ctrl+Alt+M** da qualsiasi programma (o «Apri la chat» nel menu): si apre la chat, una piccola barra in alto. Scrivi o premi il microfono e parli; **Cancella** la svuota.
 - **Esc** o un clic fuori: menu e chat spariscono.
 
