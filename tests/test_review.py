@@ -33,6 +33,26 @@ class FakeRange:
             super().__setattr__(key, value)
 
     @property
+    def LanguageID(self):
+        return self.doc.language
+
+    @property
+    def SpellingErrors(self):
+        """Word's red underlines: the words of doc.typos found in this range, with Word's first suggestion."""
+        import re as _re
+
+        errors, text = [], self.Text
+        for m in _re.finditer(r"\w+", text):
+            if m.group(0) in self.doc.typos:
+                start = self.Start + office.wlen(text[:m.start()])
+                suggestion = self.doc.typos[m.group(0)]
+                suggestions = type("S", (), {"Count": 1 if suggestion else 0,
+                                             "Item": lambda self, i, n=suggestion: type("N", (), {"Name": n})()})()
+                errors.append(type("E", (), {"Text": m.group(0), "Start": start,
+                                             "GetSpellingSuggestions": lambda self, s=suggestions: s})())
+        return errors
+
+    @property
     def Paragraphs(self):
         doc, pos = self.doc, self.Start
 
@@ -57,8 +77,9 @@ class FakeParagraph:
 class FakeDoc:
     Name = FullName = "Appunti.docx"
 
-    def __init__(self, text):
+    def __init__(self, text, typos=None, language=1040):
         self.text = text + "\r"
+        self.typos, self.language = typos or {}, language
         self.highlights, self.styles, self.comments, self.changes = [], [], [], 0
         doc = self
 
@@ -103,8 +124,8 @@ class FakeApp:
         self.UndoRecord = Undo()
 
 
-def word(text):
-    doc = FakeDoc(text)
+def word(text, **kw):
+    doc = FakeDoc(text, **kw)
     return office.WordDoc(FakeApp(doc), doc), doc
 
 
@@ -400,3 +421,38 @@ def test_a_title_that_speaks_of_something_else_is_replaced():
     assert review._title("Dichiarazione dei diritti dell'homo sapiens", ["dichiaraz diritti uomo e cittadino 1789 - libertà"]) \
         == "Dichiaraz diritti uomo e cittadino 1789"
     assert review._title("Rivoluzione francese 1789", ["rivoluz francese 1789: cause"]) == "Rivoluzione francese 1789"
+
+
+def test_words_words_own_dictionary_fixes_typos_before_the_ai():
+    seen = []
+    doc, raw = word("Il propio compito è studiare la Rivoluzone di Robespiere ogni giorno.\rSecondo paragrafo giusto.",
+                    typos={"propio": "proprio", "Rivoluzone": "Rivoluzione", "Robespiere": "Robespierre"})
+    result = office.correct_word(doc, lambda t: seen.append(t) or None)
+    # names in the middle of a sentence are left to you; the AI reads the cleaner text
+    assert raw.text.startswith("Il proprio compito è studiare la Rivoluzone di Robespiere ogni giorno.\r")
+    assert seen[0] == "Il proprio compito è studiare la Rivoluzone di Robespiere ogni giorno."
+    assert result["words"] == 1 and doc.app.undo_steps == 1
+
+
+def test_a_document_in_another_language_does_not_get_italian_suggestions():
+    doc, raw = word("The propio compito is here.", typos={"propio": "proprio"}, language=1033)
+    assert doc.spelled(0, "The propio compito is here.") == "The propio compito is here."
+
+
+def test_live_correction_also_uses_words_dictionary(monkeypatch):
+    monkeypatch.setattr(office.LiveCorrector, "TICK", 0.01)
+    monkeypatch.setattr(office.LiveCorrector, "IDLE", 0.03)
+    doc, raw = word("Bevo un pò d'aqua prima di uscire. Poi", typos={"aqua": "acqua", "pò": "po'"})
+    end = lambda: office.wlen(raw.text) - 1
+    doc.app.Selection = FakeRange(raw, end(), end())
+    ended = threading.Event()
+    corrector = office.LiveCorrector(office.Target(1, "Appunti.docx - Word", True), lambda t: None,
+                                     lambda b, a, c: None, lambda c, reason: ended.set(), open_doc=lambda job: job(doc))
+    corrector.start()
+    deadline = time.time() + 3
+    while corrector.fixed < 1 and time.time() < deadline:
+        time.sleep(0.01)
+        doc.app.Selection = FakeRange(raw, end(), end())
+    corrector.stop()
+    assert ended.wait(2)
+    assert raw.text == "Bevo un po' d'acqua prima di uscire. Poi\r"

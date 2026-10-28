@@ -25,6 +25,7 @@ NOT_DOCUMENTS = {"CabinetWClass", "ExploreWClass", "#32770", "TaskManagerWindow"
 WD_YELLOW, WD_NO_HIGHLIGHT = 7, 0
 STYLES = {"h": -2, "p": -49, "d": -50}  # Heading 1, List Bullet, List Bullet 2 (the same in every language)
 WD_NORMAL = -1
+ITALIAN = (1040, 2064)  # wdItalian, wdSwissItalian
 
 
 class DocumentGone(Exception):
@@ -111,6 +112,30 @@ class WordDoc:
             body = raw[:-1] if raw.endswith("\r") else raw
             if body.strip() and "\x07" not in raw and wlen(raw) == r.End - r.Start:
                 out.append((int(r.Start), body))
+        return out
+
+    def spelled(self, start: int, text: str) -> str:
+        """`text` with the typos Word's own Italian dictionary is sure about already fixed (the red underlines):
+        instant, offline and much better at spelling than a small AI. Names and words with digits are left alone."""
+        try:
+            rng = self.doc.Range(start, start + wlen(text))
+            if int(rng.LanguageID) not in ITALIAN and int(self.doc.Range(start, start + 1).LanguageID) not in ITALIAN:
+                return text  # a document in another language: Word's suggestions would not be Italian
+            fixes = []
+            for err in rng.SpellingErrors:
+                word = str(err.Text)
+                a = from_wlen(text, int(err.Start) - start)
+                suggestions = err.GetSpellingSuggestions()
+                if suggestions.Count:
+                    fixes.append((a, a + len(word), word, str(suggestions.Item(1).Name)))
+        except Exception:
+            log.info("Word's spelling check is not available here")
+            return text
+        out = text
+        for a, b, word, new in sorted(fixes, reverse=True):
+            if out[a:b] == word and review.safe_spelling(word, new, at_start=not text[:a].strip(" \"«(")
+                                                       or text[:a].rstrip()[-1:] in ".?!"):
+                out = out[:a] + new + out[b:]
         return out
 
     def full_text(self) -> str:
@@ -321,7 +346,9 @@ def correct_word(doc: WordDoc, fix, progress=None) -> dict:
     """Corrects the whole document. The AI works first, then everything is changed at once (one Ctrl+Z);
     a paragraph you changed in the meantime is left alone."""
     paras = doc.paragraphs()
-    results = correct_paragraphs([t for _, t in paras], fix, progress)
+    spelled = [doc.spelled(s, t) for s, t in paras]  # Word's dictionary first, then the AI on the cleaner text
+    found = {i: (after, concepts) for i, after, concepts in correct_paragraphs(spelled, fix, progress)}
+    results = [(i, *found.get(i, (spelled[i], []))) for i in range(len(paras)) if i in found or spelled[i] != paras[i][1]]
     fresh = doc.paragraphs()  # you may have written something while the AI was working
     used, plan = set(), []
     for i, after, concepts in results:
@@ -419,11 +446,13 @@ class LiveCorrector:
                 if norm(sentence) in checked or not review.worth_checking(sentence):
                     continue
                 checked.add(norm(sentence))
-                result = self.fix(sentence)
+                where = p_start + wlen(p_text[:a])
+                spelled = doc.spelled(where, sentence)
+                result = self.fix(spelled) or ((spelled, []) if spelled != sentence else None)
                 if not result:
+                    log.info("live correction: nothing to change in %r", sentence[:60])
                     continue
                 after, concepts = result
-                where = p_start + wlen(p_text[:a])
                 with doc.one_undo():
                     if not doc.unchanged(where, sentence):
                         checked.discard(norm(sentence))  # you changed it while the AI was thinking: later
