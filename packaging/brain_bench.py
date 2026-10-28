@@ -15,7 +15,7 @@ from pathlib import Path
 import psutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo.tools import review  # noqa: E402
+from mingo.tools import review, writing  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -45,6 +45,66 @@ NOTES = ("rivoluz francese 1789 - cause: crisi economica, debito stato, terzo st
          "napoleone prende potere nel 1815 con colpo di stato")  # 1815 is wrong: 1799 (18 brumaio)
 
 
+# Everyday writing mistakes: (text, [(wrong, right), ...]). A mistake is fixed when "right" is in the answer and
+# "wrong" is not; the last sentence is already right and must not change.
+SPELLING = [
+    ("Domani vado al mare perchè fa caldo.", [("perchè", "perché")]),
+    ("Qual'è il tuo libro preferito?", [("qual'è", "qual è")]),
+    ("Ho comprato un'altro quaderno per la scuola.", [("un'altro", "un altro")]),
+    ("Io o fatto i compiti ieri sera.", [("o fatto", "ho fatto")]),
+    ("Loro anno detto che arriveranno tardi.", [("anno detto", "hanno detto")]),
+    ("Il professore a spiegato la lezione di storia.", [("a spiegato", "ha spiegato")]),
+    ("Non cè nessuno a casa stasera.", [("cè", "c'è")]),
+    ("Sopratutto mi piace studiare la storia.", [("sopratutto", "soprattutto")]),
+    ("Il propio compito è studiare ogni giorno.", [("propio", "proprio")]),
+    ("Bevo un pò d'aqua prima di uscire.", [("pò", "po'"), ("aqua", "acqua")]),
+    ("I ragazzi è andati al cinema ieri.", [("ragazzi è", "ragazzi sono")]),
+    ("Sono daccordo con te su questo punto.", [("daccordo", "d'accordo")]),
+    ("La seconda guera mondiale e finita nel 1945.", [("guera", "guerra"), (" e finita", " è finita")]),
+    ("Gli studenti doveva consegnare la tesina entro venerdi.", [("doveva", "dovevano"), ("venerdi", "venerdì")]),
+    ("Lui a detto che la cosa piu importante e la salute.", [("a detto", "ha detto"), ("piu ", "più "), (" e la", " è la")]),
+    ("Ieri siamo andati al museo e abbiamo visto molti quadri antichi.", []),
+]
+
+
+def spelling_score(text, pairs, out):
+    out = (out or text).lower()
+    if not pairs:
+        changed = out.strip(" .") != text.lower().strip(" .")
+        return (0 if changed else 1), 1, "invariata" if not changed else f"CAMBIATA → {out!r}"
+    fixed = sum(r in out and w not in out for w, r in pairs)
+    return fixed, len(pairs), out
+
+
+def dictionary_pass(text):
+    """Typos fixed with a word list (pyspellchecker, Italian) before the AI."""
+    import re as _re
+    from spellchecker import SpellChecker
+
+    global _SPELL
+    if "_SPELL" not in globals():
+        _SPELL = SpellChecker(language="it")
+
+    def fix_word(m):
+        w = m.group(0)
+        low = w.lower()
+        if len(low) < 3 or low in _SPELL or (w[0].isupper() and m.start() > 0):
+            return w
+        c = _SPELL.correction(low)
+        if not c or c == low:
+            return w
+        return c[:1].upper() + c[1:] if w[0].isupper() else c
+    return _re.sub(r"[A-Za-zÀ-ÿ']+", fix_word, text)
+
+
+SPELL_VARIANTS = {
+    "Mingo (concetti + testo)": lambda c, t: (review.fix(c, t) or (t, []))[0],
+    "solo testo corretto": lambda c, t: writing.rewrite(c, t, "correggi"),
+    "dizionario": lambda c, t: dictionary_pass(t),
+    "dizionario + solo testo": lambda c, t: writing.rewrite(c, dictionary_pass(t), "correggi"),
+}
+
+
 class Client:
     def __init__(self, port):
         self.port = port
@@ -68,7 +128,7 @@ class Client:
         return self.last
 
 
-VARIANTS = {"Mingo": lambda c, t: (review.fix(c, t), "")}  # add other prompts here to compare them
+VARIANTS = {} if os.environ.get("BENCH_SPELL") else {"Mingo": lambda c, t: (review.fix(c, t), "")}
 
 
 def sha256(path):
@@ -125,6 +185,19 @@ def bench(server, model, threads):
                 raw = raw or getattr(client, "last", "")
                 print(f"[{name}] {'OK ' if ok else 'NO '} {times[-1]:5.1f}s  {case[0]}  {what}" + (f"  RAW {raw[:300]!r}" if not ok and raw else ""))
             print(f"VARIANT {Path(model).name} [{name}]: concepts {good}/{len(CASES)}, per sentence {sum(times) / len(times):.1f}s")
+        if os.environ.get("BENCH_SPELL"):
+            for name, run in SPELL_VARIANTS.items():
+                fixed = total = 0
+                t0 = time.time()
+                for text, pairs in SPELLING:
+                    try:
+                        out = run(client, text)
+                    except Exception as exc:
+                        out = f"errore {exc!r}"
+                    f, n, what = spelling_score(text, pairs, out)
+                    fixed, total = fixed + f, total + n
+                    print(f"[{name}] {f}/{n}  {text}  → {what}")
+                print(f"SPELL {Path(model).name} [{name}]: {fixed}/{total} fixed, {(time.time() - t0) / len(SPELLING):.1f}s each")
         if os.environ.get("BENCH_OUTLINE"):
             t0 = time.time()
             try:
