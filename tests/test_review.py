@@ -147,6 +147,9 @@ class FakeLLM:
         self.answer, self.fixes = answer, fixes  # fixes: what the fact check says, line by line
 
     def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+        if system == review.GRAMMAR_SYSTEM:  # spelling and grammar: what the answer says, or nothing to change
+            answer = self.answer if isinstance(self.answer, dict) else {}
+            return answer.get("grammatica", user)
         if schema is review.VERIFY_SCHEMA:  # asked again: always picks the corrected sentence
             self.asked = getattr(self, "asked", 0) + 1
             return json.dumps({"vera": "B" if self.asked % 2 else "A"})
@@ -404,7 +407,8 @@ def test_mingo_asks_which_document_before_changing_it(monkeypatch):
 
 def test_a_spelling_fix_is_not_a_wrong_concept():
     llm = FakeLLM({"concetti": [{"sbagliato": "l'ozono e formato da tre atomi", "giusto": "L'ozono è formato da tre atomi",
-                                 "perche": "accento"}], "testo": "L'ozono è formato da tre atomi di ossigeno."})
+                                 "perche": "accento"}], "testo": "L'ozono è formato da tre atomi di ossigeno.",
+                   "grammatica": "L'ozono è formato da tre atomi di ossigeno."})
     after, concepts = review.fix(llm, "l'ozono e formato da tre atomi di ossigeno")
     assert after == "L'ozono è formato da tre atomi di ossigeno." and concepts == []
     assert list(review.FIX_SCHEMA["properties"]) == ["concetti", "testo"]  # facts checked before writing
@@ -456,3 +460,16 @@ def test_live_correction_also_uses_words_dictionary(monkeypatch):
     corrector.stop()
     assert ended.wait(2)
     assert raw.text == "Bevo un po' d'acqua prima di uscire. Poi\r"
+
+
+def test_classic_mistakes_are_fixed_without_the_ai():
+    llm = FakeLLM({"concetti": [], "testo": "x"})  # the AI changes nothing
+    after, concepts = review.fix(llm, "Lui a detto che qual'è il problema, perchè non cè un pò di tempo.")
+    assert after == "Lui ha detto che qual è il problema, perché non c'è un po' di tempo." and concepts == []
+
+
+def test_a_grammar_answer_that_rewrites_is_refused():
+    llm = FakeLLM({"concetti": [], "testo": "x", "grammatica": "Ecco il testo corretto: oggi è una bella giornata di sole."})
+    assert review.grammar(llm, "I ragazzi è andati al cinema ieri sera.") == "I ragazzi è andati al cinema ieri sera."
+    llm = FakeLLM({"concetti": [], "testo": "x", "grammatica": "I ragazzi sono andati al cinema ieri sera."})
+    assert review.fix(llm, "I ragazzi è andati al cinema ieri sera.")[0] == "I ragazzi sono andati al cinema ieri sera."

@@ -9,11 +9,16 @@ binaries = [
     for p in bin_dir.rglob("*") if p.is_file()
 ] if bin_dir.exists() else []
 
+# The Italian word list for typos (mingo/tools/italian.py): only Italian, not the other ten languages.
+import spellchecker  # noqa: E402
+
+words_it = Path(spellchecker.__file__).parent / "resources" / "it.json.gz"
+
 a = Analysis(
     [str(ROOT / "mingo" / "__main__.py")],
     pathex=[str(ROOT)],
     binaries=binaries,
-    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui")]
+    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui"), (str(words_it), "spellchecker/resources")]
     + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32",
                    "win32com.client", "pythoncom", "pywintypes"],

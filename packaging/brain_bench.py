@@ -15,7 +15,7 @@ from pathlib import Path
 import psutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo.tools import review, writing  # noqa: E402
+from mingo.tools import italian, review  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -72,36 +72,17 @@ def spelling_score(text, pairs, out):
     if not pairs:
         changed = out.strip(" .") != text.lower().strip(" .")
         return (0 if changed else 1), 1, "invariata" if not changed else f"CAMBIATA → {out!r}"
-    fixed = sum(r in out and w not in out for w, r in pairs)
+    import re as _re
+
+    def has(part):  # "o fatto" is not inside "ho fatto"
+        return _re.search(r"(?<![\w'])" + _re.escape(part.strip()) + r"(?!\w)", out) is not None
+    fixed = sum(has(r) and not has(w) for w, r in pairs)
     return fixed, len(pairs), out
 
 
-def dictionary_pass(text):
-    """Typos fixed with a word list (pyspellchecker, Italian) before the AI."""
-    import re as _re
-    from spellchecker import SpellChecker
-
-    global _SPELL
-    if "_SPELL" not in globals():
-        _SPELL = SpellChecker(language="it")
-
-    def fix_word(m):
-        w = m.group(0)
-        low = w.lower()
-        if len(low) < 3 or low in _SPELL or (w[0].isupper() and m.start() > 0):
-            return w
-        c = _SPELL.correction(low)
-        if not c or c == low:
-            return w
-        return c[:1].upper() + c[1:] if w[0].isupper() else c
-    return _re.sub(r"[A-Za-zÀ-ÿ']+", fix_word, text)
-
-
 SPELL_VARIANTS = {
-    "Mingo (concetti + testo)": lambda c, t: (review.fix(c, t) or (t, []))[0],
-    "solo testo corretto": lambda c, t: writing.rewrite(c, t, "correggi"),
-    "dizionario": lambda c, t: dictionary_pass(t),
-    "dizionario + solo testo": lambda c, t: writing.rewrite(c, dictionary_pass(t), "correggi"),
+    "Mingo": lambda c, t: (review.fix(c, t) or (t, []))[0],
+    "solo regole e dizionario (senza IA)": lambda c, t: italian.tidy(t),
 }
 
 
@@ -128,7 +109,7 @@ class Client:
         return self.last
 
 
-VARIANTS = {} if os.environ.get("BENCH_SPELL") else {"Mingo": lambda c, t: (review.fix(c, t), "")}
+VARIANTS = {"Mingo": lambda c, t: (review.fix(c, t), "")}
 
 
 def sha256(path):

@@ -10,6 +10,8 @@ import json
 import re
 import unicodedata
 
+from mingo.tools import italian
+
 # Measured with packaging/brain_bench.py: when the model writes the corrected text first it copies the wrong
 # sentence and only then notices the error (3 of 10 right); listing the wrong concepts first, with two examples,
 # makes the same models fix them (8-9 of 10).
@@ -27,6 +29,14 @@ FIX_SYSTEM = (
     "affermazioni false sostituite con quelle giuste, ortografia, accenti, grammatica e punteggiatura sistemati, "
     "frasi poco chiare rese chiare, stesso stile di chi ha scritto. Non aggiungere informazioni che non c'erano. "
     "/no_think" + FIX_EXAMPLES
+)
+# Measured (16 sentences with everyday mistakes): asked for plain corrected text the small AI is 7 times faster
+# than with the JSON above and as good at grammar; the rules and word list of mingo/tools/italian.py fix the
+# classic mistakes it misses. So: rules, then this, then the concepts.
+GRAMMAR_SYSTEM = (
+    "Sei un correttore di bozze italiano. Correggi errori di ortografia, grammatica (accordo tra soggetto e verbo, "
+    "e/è, a/ha), accenti e punteggiatura. Non cambiare il significato, lo stile o le parole giuste, non togliere e "
+    "non aggiungere niente. Rispondi solo con il testo corretto, senza commenti né virgolette. /no_think"
 )
 VERIFY_SYSTEM = ("Sei un professore italiano. Ti do due frasi che dicono cose diverse: quale è vera, secondo quello che "
                  "si studia a scuola e all'università? Rispondi A o B. /no_think")
@@ -125,19 +135,33 @@ def fix(llm, text: str) -> tuple[str, list[dict]] | None:
     body = text.strip()
     if not worth_checking(body):
         return None
-    raw = llm.chat(FIX_SYSTEM, body, max_tokens=max(300, len(body) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
+    tidy = italian.tidy(body)  # instant: classic mistakes and typos
+    clean = grammar(llm, tidy)
+    after, concepts = clean, []
+    raw = llm.chat(FIX_SYSTEM, clean, max_tokens=max(300, len(clean) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
     try:
         data = json.loads(raw)
     except ValueError:
-        return None  # the answer came back cut: better no correction than half a sentence
-    after = str(data.get("testo", "")).strip().strip("«»\"")
-    concepts = _concepts(data, "concetti")
-    if not acceptable(body, after, concepts):
+        data = {}  # the answer came back cut: no concept correction
+    found = _concepts(data, "concetti")
+    candidate = str(data.get("testo", "")).strip().strip("«»\"")
+    # its text is used only to correct a wrong concept, and only if it survives a second look
+    if found and acceptable(clean, candidate, found) and verified(llm, clean, candidate):
+        after, concepts = candidate, found
+    if after == body:
         return None
-    if concepts and not verified(llm, body, after):
-        return None  # the "correction" did not survive a second look: leave what you wrote
     lead, tail = text[:len(text) - len(text.lstrip())], text[len(text.rstrip()):]
     return lead + after + tail, concepts
+
+
+def grammar(llm, text: str) -> str:
+    """Spelling and grammar by the AI, as plain text; a rewrite instead of a correction is refused."""
+    out = llm.chat(GRAMMAR_SYSTEM, text, max_tokens=len(text) // 2 + 120, temperature=0.1).strip().strip("«»\"")
+    if not out or difflib.SequenceMatcher(None, text.lower(), out.lower(), autojunk=False).ratio() < 0.75:
+        return text
+    if not 0.8 <= len(out) / max(1, len(text)) <= 1.25:
+        return text
+    return out
 
 
 def verified(llm, before: str, after: str) -> bool:
