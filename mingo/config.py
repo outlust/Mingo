@@ -7,9 +7,10 @@ from pathlib import Path
 
 IS_WINDOWS = sys.platform == "win32"
 
-# The AI ("brain"). Measured with packaging/brain_bench.py (4 cores): the big one is 2 times slower, takes 2 times
-# the memory (4.8 GB) and corrected the same wrong concepts (8 of 10) as the small one, so it is used only when
-# chosen in the settings ("Potente"), never automatically.
+# The AI ("brain"). Measured with packaging/brain_bench.py on 14 wrong/right facts, 21 everyday mistakes and
+# Italian writing: Qwen3-4B-Instruct-2507 got 14/14 and 20/21 and writes the best Italian of the six tried
+# (Qwen3-1.7B 12/14, Gemma 3n E2B 10/14, Llama 3.2 3B 11/14 and wrong facts), but needs about 4.6 GB of memory:
+# it is used where there is room for it, the small one everywhere else and when memory is short.
 LLM_MODELS = {
     "small": {
         "name": "Qwen3-1.7B (Q4_K_M)", "file": "Qwen3-1.7B-Q4_K_M.gguf", "size": "1,1 GB", "ram_gb": 2.4,
@@ -17,11 +18,13 @@ LLM_MODELS = {
         "sha256": "b139949c5bd74937ad8ed8c8cf3d9ffb1e99c866c823204dc42c0d91fa181897",
     },
     "large": {
-        "name": "Qwen3-4B (Q4_K_M)", "file": "Qwen3-4B-Q4_K_M.gguf", "size": "2,5 GB", "ram_gb": 4.8,
-        "url": "https://huggingface.co/unsloth/Qwen3-4B-GGUF/resolve/main/Qwen3-4B-Q4_K_M.gguf",
-        "sha256": "f6f851777709861056efcdad3af01da38b31223a3ba26e61a4f8bf3a2195813a",
+        "name": "Qwen3-4B Instruct 2507 (Q4_K_M)", "file": "Qwen3-4B-Instruct-2507-Q4_K_M.gguf", "size": "2,4 GB",
+        "ram_gb": 4.6,
+        "url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
+        "sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597",
     },
 }
+LEGACY_LLM_FILES = ("Qwen3-4B-Q4_K_M.gguf",)  # the big AI of earlier versions: replaced, deleted once the new one runs
 DEFAULT_MODEL = LLM_MODELS["small"]
 
 # Measured on Italian sentences (packaging/voice_accuracy.py): medium makes fewer mistakes than small but is

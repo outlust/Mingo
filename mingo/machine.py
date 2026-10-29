@@ -1,14 +1,15 @@
 """Mingo adapts to the PC it runs on: which AI and voice models, how many cores, how long engines stay loaded.
 
 The goal is the best answers the PC can give without ever slowing down what you are doing: engines run at
-low priority (your programs come first), leave one core free, use half the cores on battery, and the big AI
-is used only if you choose it (measured: twice as slow, twice the memory, not more often right). Then the real
-speed is measured while you use Mingo: if a model turns out too slow on this PC, it moves to the lighter one.
+low priority (your programs come first), leave one core free, use half the cores on battery, and the smarter AI
+is used where there is memory for it (and the light one whenever memory is short). Then the real speed is
+measured while you use Mingo: if a model turns out too slow on this PC, it moves to the lighter one.
 """
 from dataclasses import dataclass
 
 import psutil
 
+BIG_AI_MIN_RAM_GB = 11.5  # "12 GB" PCs: the smarter AI needs about 4.6 GB, Windows and your programs the rest
 PROFILES = {
     "auto": "Automatico",
     "leggero": "Leggero",
@@ -16,10 +17,10 @@ PROFILES = {
     "forte": "Potente",
 }
 PROFILE_HINTS = {
-    "leggero": "AI e voce leggere, memoria liberata subito: per PC con poca RAM o vecchi.",
-    "medio": "AI leggera e voce precisa: veloce sui PC da lavoro normali.",
-    "forte": "Voce precisa e memoria tenuta più a lungo. Se lo scegli tu, anche l'IA grande (2,5 GB): più lenta e "
-             "pesante, nelle prove corregge come quella leggera, a volte meglio.",
+    "leggero": "IA e voce leggere, memoria liberata subito: per PC con poca RAM o vecchi.",
+    "medio": "IA leggera e voce precisa: veloce sui PC da lavoro con 8 GB.",
+    "forte": "IA intelligente (capisce e scrive meglio l'italiano, corregge anche i concetti difficili) e voce "
+             "precisa: per PC con almeno 12 GB.",
 }
 
 
@@ -64,7 +65,8 @@ def plan(machine: Machine, profile: str = "auto") -> Plan:
     tier = machine.tier() if profile not in ("leggero", "medio", "forte") else profile
     return Plan(
         tier=tier,
-        brain="large" if profile == "forte" else "small",  # measured: not better enough to choose it for you
+        brain=("large" if profile == "forte" else "small") if profile in ("leggero", "medio", "forte")
+        else ("large" if machine.ram_gb >= BIG_AI_MIN_RAM_GB and machine.cores >= 4 else "small"),
         voice="small" if tier == "leggero" else "medium",
         context=8192 if tier == "forte" else 4096,
         idle_seconds={"leggero": 120, "medio": 300, "forte": 600}[tier],

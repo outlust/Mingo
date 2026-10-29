@@ -138,6 +138,12 @@ def fix(llm, text: str) -> tuple[str, list[dict]] | None:
     tidy = italian.tidy(body)  # instant: classic mistakes and typos
     clean = grammar(llm, tidy)
     after, concepts = clean, []
+    changed = content_changes(tidy, clean)
+    if changed:  # the grammar pass also fixed a fact (measured: the bigger AI does it): shown, after a second look
+        if verified(llm, tidy, clean):
+            concepts = [{"sbagliato": old, "giusto": new, "perche": ""} for old, new in changed]
+        else:
+            after = clean = tidy
     raw = llm.chat(FIX_SYSTEM, clean, max_tokens=max(300, len(clean) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
     try:
         data = json.loads(raw)
@@ -147,11 +153,28 @@ def fix(llm, text: str) -> tuple[str, list[dict]] | None:
     candidate = str(data.get("testo", "")).strip().strip("«»\"")
     # its text is used only to correct a wrong concept, and only if it survives a second look
     if found and acceptable(clean, candidate, found) and verified(llm, clean, candidate):
-        after, concepts = candidate, found
+        after, concepts = candidate, concepts + found
     if after == body:
         return None
     lead, tail = text[:len(text) - len(text.lstrip())], text[len(text.rstrip()):]
     return lead + after + tail, concepts
+
+
+def content_changes(before: str, after: str) -> list[tuple[str, str]]:
+    """The groups of words that changed in meaning, not only in writing: "mitocondri" -> "cloroplasti" yes,
+    "e" -> "è" or "propio" -> "proprio" no."""
+    a, b = before.split(), after.split()
+    plain = lambda words: [_plain(w) for w in words]  # noqa: E731
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, plain(a), plain(b), autojunk=False).get_opcodes():
+        if op == "equal":
+            continue
+        old, new = " ".join(a[i1:i2]).strip(".,;:!?"), " ".join(b[j1:j2]).strip(".,;:!?")
+        words = (old + " " + new).split()
+        grammar_only = all(len(w) <= 5 for w in words) and not any(ch.isdigit() for w in words for ch in w)
+        if (old or new) and not grammar_only and not only_spelling(old, new):  # "è" -> "sono" is grammar
+            out.append((old, new))
+    return out
 
 
 def grammar(llm, text: str) -> str:
