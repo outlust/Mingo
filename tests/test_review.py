@@ -558,3 +558,11 @@ def test_the_ai_fixes_the_writing_not_the_words(before, ai, expected):
 
 def test_a_checked_wrong_fact_passes_the_guard():
     assert review.guard("La terra è quadrata.", "La Terra è rotonda.", {"rotonda"}) == "La terra è rotonda."
+
+
+def test_an_elided_article_stays_and_a_judgement_is_not_a_concept():
+    assert review.guard("Parla bene l'inglese.", "Parla bene inglese.") == "Parla bene l'inglese."
+    assert review.guard("L'atttacco è la miglior difesa.", "L'attacco è la miglior difesa.") == \
+        "L'attacco è la miglior difesa."
+    assert review._concepts({"c": [{"sbagliato": "Tu picchiavi i tuoi figli", "perche": "",
+                                    "giusto": "Non è vero che si picchiava i figli"}]}, "c") == []
