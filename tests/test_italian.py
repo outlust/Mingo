@@ -28,7 +28,8 @@ def test_right_sentences_stay_as_they_are(right):
 
 
 def test_typos_only_when_a_letter_was_forgotten():
-    assert typos("Sopratutto la guera, il propio dovere.") == "Soprattutto la guerra, il proprio dovere."
+    assert typos("Sopratutto la guera, il propio dovere.") == "Soprattutto la guerra, il propio dovere."  # by the rules
+    assert tidy("il propio dovere.") == "Il proprio dovere."
     assert typos("La tesina di Robespierre e di Giulio Cesare.") == "La tesina di Robespierre e di Giulio Cesare."
 
 
@@ -47,3 +48,27 @@ def test_more_mistakes_without_the_ai(wrong, right):
                                    "La tesina di Robespierre."])
 def test_still_left_alone(right):
     assert tidy(right) == right
+
+
+
+@pytest.mark.parametrize("right", [
+    # right sentences the first version spoiled (found in the 10 000-sentence test)
+    "Sono andate direttamente a letto.", "Il dottore mi ha ordinato di restare a letto.", "Lei è la donna che sposerò.",
+    "Io non li impressiono.", "Tom issò la bandiera.", "David ha così tanti amici.", "Le x barrate rappresentano dei suoni.",
+    "Al campo estivo lei era l'istruttrice della mia squadra.", "Stava piovendo così tanto che dovemmo rinviare.",
+    "Non avete il passaporto ungherese.", "Portami la pistola grande.", "Si dice che loro si sposeranno.",
+    "È veramente un antidoto per la mia malinconia.", "Meglio vivere senza debiti, ma a credito.",
+    "Ho mangiato e bevuto troppo.", "Ce la faccio da solo.", "Ce ne sono tanti.",
+])
+def test_right_sentences_found_in_the_big_test_stay(right):
+    assert tidy(right) == right
+
+
+@pytest.mark.parametrize("wrong,right", [
+    ("Tom e andato allo zoo.", "Tom è andato allo zoo."), ("In vita lui si e rivelato una cara persona.", "In vita lui si è rivelato una cara persona."),
+    ("ce qualcosa di insolito?", "C'è qualcosa di insolito?"), ("Non ce alcun modo di fermarlo.", "Non c'è alcun modo di fermarlo."),
+    ("Non c'e molto vino.", "Non c'è molto vino."), ("è la loro casa?", "È la loro casa?"), ("Le giiraffe sono alte.", "Le giraffe sono alte."),
+    ("Meglio vivere modstamente.", "Meglio vivere modestamente."),
+])
+def test_mistakes_found_in_the_big_test(wrong, right):
+    assert tidy(wrong) == right

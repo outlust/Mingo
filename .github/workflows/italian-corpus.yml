@@ -6,6 +6,11 @@ on:
   push:
     paths: ["packaging/italian_corpus.py", ".github/workflows/italian-corpus.yml", "mingo/tools/italian.py"]
   workflow_dispatch:
+    inputs:
+      ai:
+        description: "Also the AI on a sample (about an hour)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -28,6 +33,7 @@ jobs:
         run: python packaging/italian_corpus.py rules pairs.jsonl
 
   ai:
+    if: github.event_name != 'workflow_dispatch' || inputs.ai
     runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
