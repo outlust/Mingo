@@ -40,9 +40,13 @@ GRAMMAR_SYSTEM = (
     "e/è, a/ha), accenti e punteggiatura. Non cambiare il significato, lo stile o le parole giuste, non togliere e "
     "non aggiungere niente. Rispondi solo con il testo corretto, senza commenti né virgolette. /no_think"
 )
-VERIFY_SYSTEM = ("Sei un professore italiano. Ti do due frasi che dicono cose diverse: quale è vera, secondo quello che "
-                 "si studia a scuola e all'università? Rispondi A o B. /no_think")
-VERIFY_SCHEMA = {"type": "object", "properties": {"vera": {"type": "string", "enum": ["A", "B"]}}, "required": ["vera"]}
+# Measured on 300 real sentences (packaging/italian_corpus.py): asked only "A or B", the AI also picked its own
+# rewording of a true sentence ("uccidersi" -> "suicidarsi"); now it can say both are true.
+VERIFY_SYSTEM = ("Sei un professore italiano. Ti do due frasi: quale è vera, secondo quello che si studia a scuola e "
+                 "all'università? Rispondi A o B; se sono vere tutte e due o dicono la stessa cosa con parole diverse, "
+                 "rispondi «entrambe». /no_think")
+VERIFY_SCHEMA = {"type": "object", "properties": {"vera": {"type": "string", "enum": ["A", "B", "entrambe"]}},
+                 "required": ["vera"]}
 CONCEPTS = {"type": "array", "items": {"type": "object", "properties": {
     "sbagliato": {"type": "string"}, "giusto": {"type": "string"}, "perche": {"type": "string"}},
     "required": ["sbagliato", "giusto", "perche"]}}
@@ -143,14 +147,13 @@ def fix(llm, text: str) -> tuple[str, list[dict]] | None:
     if not worth_checking(body):
         return None
     tidy = quick(body)
-    clean = grammar(llm, tidy)
-    after, concepts = clean, []
-    changed = content_changes(tidy, clean)
-    if changed:  # the grammar pass also fixed a fact (measured: the bigger AI does it): shown, after a second look
-        if verified(llm, tidy, clean):
-            concepts = [{"sbagliato": old, "giusto": new, "perche": ""} for old, new in changed]
-        else:
-            after = clean = tidy
+    raw = grammar(llm, tidy)
+    concepts, trusted = [], set()
+    changed = content_changes(tidy, raw)
+    if changed and verified(llm, tidy, raw):  # the grammar pass also fixed a fact (the bigger AI does it)
+        concepts = [{"sbagliato": old, "giusto": new, "perche": ""} for old, new in changed]
+        trusted = {w for _, new in changed for w in _plain(new).split()}
+    after = clean = guard(tidy, raw, trusted)
     raw = llm.chat(FIX_SYSTEM, clean, max_tokens=400, temperature=0.1, schema=FIX_SCHEMA)
     try:
         found = _concepts(json.loads(raw), "concetti")
@@ -211,6 +214,87 @@ def grammar(llm, text: str) -> str:
     if not 0.8 <= len(out) / max(1, len(text)) <= 1.25:
         return text
     return out
+
+
+# a right word the AI may still change: the same sound written another way, the verb that agrees
+SAME_SOUND = {("a", "ha"), ("o", "ho"), ("anno", "hanno"), ("ai", "hai"), ("li", "gli"), ("ce", "c'è"), ("e", "è")}
+AGREEING = {"è", "sono", "ha", "hanno", "era", "erano", "sia", "siano", "fu", "furono", "ho", "abbiamo", "avete"}
+COMMON = 100  # a word seen more often than this in the word list is a real word, not a typo (it has "aqua" 72 times)
+_WORD = re.compile(r"[\wÀ-ÿ]+(?:['’][\wÀ-ÿ]+)?['’]?|[^\w\s]")
+
+
+def _distance(a: str, b: str) -> int:
+    """Letters added, dropped, changed or swapped to go from one word to the other."""
+    d = [[i + j if not i * j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[-1][-1]
+
+
+def _word_ok(old: str, new: str, at_start: bool, trusted: set) -> bool:
+    if old == new:
+        return True
+    if not old[0].isalnum():
+        return False  # the punctuation stays ("?" -> "." changes the sentence)
+    lo, ln = old.lower().replace("’", "'"), new.lower().replace("’", "'")
+    if lo == ln:
+        return at_start  # a capital letter only where a sentence starts ("terra" stays "terra")
+    if _plain(new) in trusted:
+        return True
+    if _plain(old) == _plain(new) or (lo, ln) in SAME_SOUND or (lo in AGREEING and ln in AGREEING):
+        return True  # accents, apostrophes, e/è, a/ha, è/sono
+    if old[:1].isupper() and not at_start:
+        return False  # a name
+    words = italian._words()
+    if not words:
+        return difflib.SequenceMatcher(None, lo, ln).ratio() >= 0.8
+    if words[lo] > COMMON:
+        return False  # a right word is not swapped for another ("fotografia" -> "foto", "sbronza" -> "sbronzo")
+    return _distance(_plain(old), _plain(new)) <= 2 and (ln in words or not ln.isalpha())
+
+
+def guard(before: str, after: str, trusted: set = frozenset()) -> str:
+    """The AI's correction word by word: kept where it fixes the writing (a typo, an accent, e/è, a capital letter
+    at the start, a comma), the original where it changes a right word, adds or drops words or changes the
+    punctuation (measured on 300 real sentences: one right sentence in five came back reworded). Changes of
+    meaning already checked as wrong facts are `trusted`."""
+    a, b = list(_WORD.finditer(before)), list(_WORD.finditer(after))
+    if not b:
+        return before
+    starts = {0} | {i + 1 for i, m in enumerate(a) if m.group(0) in ".!?"}
+    out, last = [], 0
+
+    def put(i1: int, i2: int, j1: int, j2: int) -> None:
+        nonlocal last
+        if i1 < i2:
+            lo, hi = a[i1].start(), a[i2 - 1].end()
+            new = after[b[j1].start():b[j2 - 1].end()] if j1 < j2 else ""
+        else:  # added: with the space before it, after the word before
+            lo = hi = a[i1 - 1].end() if i1 else 0
+            new = after[b[j1 - 1].end() if j1 else 0:b[j2 - 1].end()]
+        out.append(before[last:lo] + new)
+        last = hi
+
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, [m.group(0).lower() for m in a],
+                                                      [m.group(0).lower() for m in b], autojunk=False).get_opcodes():
+        old, new = [m.group(0) for m in a[i1:i2]], [m.group(0) for m in b[j1:j2]]
+        if op == "equal" or (op == "replace" and len(old) == len(new)):
+            for k, (o, n) in enumerate(zip(old, new)):
+                same_kind = o[0].isalnum() == n[0].isalnum()
+                if o != n and same_kind and _word_ok(o, n, i1 + k in starts, trusted):
+                    put(i1 + k, i1 + k + 1, j1 + k, j1 + k + 1)
+        elif re.sub(r"[\s'’]", "", "".join(old)).lower() == re.sub(r"[\s'’]", "", "".join(new)).lower():
+            put(i1, i2, j1, j2)  # "un'altro" -> "un altro"
+        elif new and not old and all(_plain(t) in trusted or t == "," for t in new):
+            put(i1, i2, j1, j2)
+        elif new and not old and i1 == len(a) and "".join(new) in ".?!":
+            put(i1, i2, j1, j2)  # the full stop at the end
+        elif new and old and all(_plain(t) in trusted or not t.isalnum() for t in new + old if _plain(t)):
+            put(i1, i2, j1, j2)
+    return "".join(out) + before[last:]
 
 
 def verified(llm, before: str, after: str) -> bool:

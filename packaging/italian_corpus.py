@@ -4,10 +4,14 @@ sentences get spoiled; prints the misses and the spoiled sentences to improve mi
 
 Usage:
   python packaging/italian_corpus.py make <ita_sentences.tsv> <out.jsonl> [n]   10 000 test pairs by default
+  python packaging/italian_corpus.py train <ita_sentences.tsv> <pairs.jsonl>  learns e/è, a/ha, li/gli... from the
+                                                                                sentences not in the test
   python packaging/italian_corpus.py rules <pairs.jsonl>                        rules + word list (no AI), all
   python packaging/italian_corpus.py ai <llama-server> <model.gguf> <pairs.jsonl> <shard> <shards> <n>
 """
+import base64
 import collections
+import gzip
 import json
 import random
 import re
@@ -171,10 +175,124 @@ def load(path: str) -> list[dict]:
         return [json.loads(line) for line in f]
 
 
+# ---- learning the words that sound the same ----------------------------------------------------------------
+
+def count_contexts(sentences) -> tuple[dict, dict]:
+    """For each word that sounds like another (è/e, ha/a...): which one is written between these two words, and
+    next to each of them alone."""
+    from mingo.tools.italian import WRITTEN_AS, tokens
+
+    pairs, sides = collections.defaultdict(collections.Counter), collections.defaultdict(collections.Counter)
+    for s in sentences:
+        words = [m.group(0) for m in tokens(s)]
+        for i, w in enumerate(words):
+            written = WRITTEN_AS.get(w)
+            if not written:
+                continue
+            before = words[i - 1] if i else "<s>"
+            after = words[i + 1] if i + 1 < len(words) else "</s>"
+            pairs[f"{written}\t{before}\t{after}"][w] += 1
+            sides[f"{written}\t{before}\t*"][w] += 1
+            sides[f"{written}\t*\t{after}"][w] += 1
+    return pairs, sides
+
+
+def build_table(pairs: dict, sides: dict, pair_min: int, pair_share: float, side_min: int, side_share: float) -> dict:
+    """Only the decisions: a pair seen enough times decides; else one strong side decides, unless the other side
+    says that word is rare there."""
+    from mingo.tools.italian import SoundAlike
+
+    def best(key: str, counts: collections.Counter) -> tuple[str | None, float, int]:
+        written, total = key.split("\t")[0], sum(counts.values())
+        others = [(n, w) for w, n in counts.items() if w != written]
+        if not others:
+            return None, 0.0, total
+        n, w = max(others)
+        return w, n / total, total
+
+    table = {"sides": {}, "against": [], "pairs": {}}
+    strong = collections.defaultdict(set)
+    for key, counts in sides.items():
+        w, share, total = best(key, counts)
+        if w and total >= side_min and share >= side_share:
+            table["sides"][key] = w
+            strong[key.split("\t")[0]].add(w)
+    for key, counts in sides.items():
+        written, total = key.split("\t")[0], sum(counts.values())
+        if total >= 10:
+            table["against"] += [f"{key}\t{w}" for w in strong[written] if counts[w] / total < 0.5]
+    model = SoundAlike({**table, "pairs": {}})  # the sides alone
+    for key, counts in pairs.items():
+        written, before, after = key.split("\t")
+        w, share, total = best(key, counts)
+        if w and total >= pair_min and share >= pair_share:
+            table["pairs"][key] = w
+        elif model.choice(written, before, after) and (total >= pair_min or counts[written] == total):
+            table["pairs"][key] = ""  # seen here as it is written: the sides alone would change it
+    table["pairs"] = {k: v for k, v in table["pairs"].items() if v != (model.choice(*k.split("\t")) or "")}
+    return table
+
+
+def score(table: dict, sentences) -> tuple[int, int, int, int]:
+    """On right sentences: each e/è, a/ha... written the plain way, is it put back right? (fixed, to fix, spoiled,
+    already right)."""
+    from mingo.tools.italian import SOUND_ALIKE, WRITTEN_AS, SoundAlike, tokens
+
+    model = SoundAlike(table)
+    fixed = need = spoiled = plain = 0
+    for s in sentences:
+        words = [m.group(0) for m in tokens(s)]
+        for i, w in enumerate(words):
+            written = WRITTEN_AS.get(w)
+            if not written:
+                continue
+            got = model.choice(written, words[i - 1] if i else "<s>", words[i + 1] if i + 1 < len(words) else "</s>")
+            got = got or written
+            if w == written:
+                plain += 1
+                spoiled += got != w
+            else:
+                need += 1
+                fixed += got == w
+    assert set(WRITTEN_AS) >= set(SOUND_ALIKE)
+    return fixed, need, spoiled, plain
+
+
+def train(src: str, pairs_path: str) -> None:
+    from mingo.tools.italian import TABLE_FILE
+
+    test = {p["right"] for p in load(pairs_path)}
+    sentences = [s for s in load_sentences(src) if s not in test]
+    random.Random(11).shuffle(sentences)
+    dev, sentences = sentences[:10000], sentences[10000:]  # to choose the thresholds: the test stays unseen
+    print(f"learning from {len(sentences)} sentences (the {len(test)} of the test and {len(dev)} to tune left out)")
+    pairs, sides = count_contexts(sentences)
+    best = None
+    for pair_min in (2, 3, 5):
+        for pair_share in (0.9, 0.95, 0.98):
+            for side_min, side_share in ((20, 0.98), (50, 0.99), (100, 0.995), (10**9, 1.0)):
+                table = build_table(pairs, sides, pair_min, pair_share, side_min, side_share)
+                fixed, need, spoiled, plain = score(table, dev)
+                size = len(table["pairs"]) + len(table["sides"]) + len(table["against"])
+                print(f"  pair>={pair_min} {pair_share:.0%}  side>={side_min} {side_share:.1%}: fixed {fixed}/{need} "
+                      f"= {fixed / need:.1%}, spoiled {spoiled}/{plain} = {spoiled / plain:.2%}, {size} entries")
+                if spoiled <= plain * 0.001 and (best is None or fixed > best[0]):
+                    best = (fixed, (pair_min, pair_share, side_min, side_share), table)
+    print(f"chosen: {best[1]}")
+    data = gzip.compress(json.dumps(best[2], ensure_ascii=False, sort_keys=True).encode("utf-8"), mtime=0)
+    TABLE_FILE.write_bytes(data)
+    text = base64.b64encode(data).decode()
+    print(f"table: {len(data)} bytes; base64 below")
+    for i in range(0, len(text), 4000):
+        print("OMOFONI " + text[i:i + 4000])
+
+
 def main() -> None:
     cmd = sys.argv[1]
     if cmd == "make":
         make(sys.argv[2], sys.argv[3], int(sys.argv[4]) if len(sys.argv) > 4 else 10000)
+    elif cmd == "train":
+        train(sys.argv[2], sys.argv[3])
     elif cmd == "rules":
         from mingo.tools import italian
 

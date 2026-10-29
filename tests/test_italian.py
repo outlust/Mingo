@@ -1,5 +1,6 @@
 import pytest
 
+from mingo.tools import italian
 from mingo.tools.italian import common_mistakes, tidy, typos
 
 
@@ -72,3 +73,22 @@ def test_right_sentences_found_in_the_big_test_stay(right):
 ])
 def test_mistakes_found_in_the_big_test(wrong, right):
     assert tidy(wrong) == right
+
+
+def test_words_that_sound_the_same_learnt_from_sentences():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).parents[1] / "packaging"))
+    import italian_corpus
+
+    seen = (["Lui è stato qui.", "Il pane e il burro.", "Lei ha mangiato.", "Io e te.", "Gli ostaggi sono liberi."] * 30
+            + ["Io ho un amico che è vegetariano."] * 3)
+    table = italian_corpus.build_table(*italian_corpus.count_contexts(seen), 2, 0.9, 20, 0.98)
+    model = italian.SoundAlike(table)
+    assert model.fix("Lui e stato qui.") == "Lui è stato qui."
+    assert model.fix("Lei a mangiato.") == "Lei ha mangiato."
+    assert model.fix("Ho un amico che e vegetariano.") == "Ho un amico che è vegetariano."
+    assert model.fix("Li ostaggi sono liberi.") == "Gli ostaggi sono liberi."
+    assert model.fix("Il pane e il burro. Io e te.") == "Il pane e il burro. Io e te."
+    assert italian_corpus.score(table, ["Lui è stato qui.", "Il pane e il burro."]) == (1, 1, 0, 1)
