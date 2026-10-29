@@ -1500,7 +1500,8 @@ class Assistant:
     def do_correct_file(self, query: str) -> dict:
         results = [r for r in self.index.search(query) if Path(r["path"]).suffix.lower() in docfix.SUPPORTED]
         if not results:
-            return reply(f"Non trovo documenti Word o di testo per «{query}». Prova con un'altra parola del nome.", kind="warn")
+            return reply(f"Non trovo documenti per «{query}» (Word, LibreOffice, PowerPoint, Markdown o testo). "
+                         "Prova con un'altra parola del nome.", kind="warn")
         if len(results) == 1:
             return self.act_correct_file(results[0]["path"])
         items = [{"icon": "file", "title": r["name"], "subtitle": f"{r['folder']} · {r['modified']}",
@@ -1515,7 +1516,8 @@ class Assistant:
         if p.stat().st_size > 10 * 1024 * 1024:
             raise PermissionError("Il documento è troppo grande per correggerlo qui (più di 10 MB).")
         self.llm.ensure_running()
-        new_bytes, changes = docfix.correct_file(p, lambda text: writing.rewrite(self.llm, text, "correggi"))
+        concepts: list[dict] = []
+        new_bytes, changes = docfix.correct_file(p, self._fix, concepts=concepts)
         if not changes:
             return reply(f"Ho riletto «{p.name}»: non ho trovato errori da correggere.", kind="ok")
         pid = self._plan("docfix", path=str(p), data=new_bytes, mtime=p.stat().st_mtime)
@@ -1524,9 +1526,10 @@ class Assistant:
                  "items": [writing.diff_html(before, after) for before, after in shown]}
         more = f" (te ne mostro {len(shown)})" if len(changes) > len(shown) else ""
         return reply(
-            f"Ecco le correzioni per «{p.name}»{more}. Se il file è aperto in Word, chiudilo prima di applicarle: "
-            "tengo una copia dell'originale, quindi puoi sempre annullare.",
-            block,
+            f"Ecco le correzioni per «{p.name}»{more}. Se il file è aperto in un programma che non lo ricarica da solo "
+            "(Word, LibreOffice, PowerPoint), chiudilo prima di applicarle: tengo una copia dell'originale, quindi "
+            "puoi sempre annullare.",
+            block, self._concept_items(concepts) if concepts else None,
             {"type": "buttons", "buttons": [btn("Applica le correzioni al file", "apply_file_fix", {"plan": pid}, style="primary"),
                                             btn("Apri il file", "open_file", {"path": str(p)})]},
         )
@@ -1540,7 +1543,7 @@ class Assistant:
         try:
             batch.replace_file(p, data["data"])
         except PermissionError:
-            return reply(f"Non riesco a scrivere «{p.name}»: probabilmente è aperto in Word. Chiudilo e riprova.",
+            return reply(f"Non riesco a scrivere «{p.name}»: probabilmente è aperto in un programma. Chiudilo e riprova.",
                          {"type": "buttons", "buttons": [btn("Riprova", "correct_file", {"path": str(p)})]}, kind="warn")
         action_id = batch.commit()
         return reply(f"Fatto: ho corretto «{p.name}» direttamente nel file.",
