@@ -86,12 +86,26 @@ SPELL_VARIANTS = {
 }
 
 
+# Mingo talking and writing: the answers are printed to be read (and judged) by a person.
+WRITING = [
+    "Spiegami in tre frasi semplici cos'è la fotosintesi.",
+    "Scrivi una mail breve e cortese al mio capo per chiedere un giorno di ferie venerdì prossimo.",
+    "Che differenza c'è tra il Senato e la Camera dei deputati?",
+    "Il mio PC è lento quando apro Chrome, cosa posso fare?",
+    "Riassumi in due frasi: la Rivoluzione francese iniziò nel 1789 per la crisi economica e le disuguaglianze; "
+    "portò alla fine della monarchia assoluta e alla Dichiarazione dei diritti dell'uomo e del cittadino.",
+]
+
+
 class Client:
-    def __init__(self, port):
+    def __init__(self, port, qwen=True):
         self.port = port
+        self.qwen = qwen  # "/no_think" means something only to Qwen3: the others would read it as text
         self.speeds, self.prompt_speeds = [], []
 
     def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
+        if not self.qwen:
+            system = system.replace(" /no_think", "").replace("/no_think", "")
         body = {"messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 "max_tokens": max_tokens, "temperature": temperature, "chat_template_kwargs": {"enable_thinking": False}}
         if schema:
@@ -151,7 +165,7 @@ def bench(server, model, threads):
             if time.time() - started > 300:
                 raise SystemExit("server did not start")
         print(f"start: {time.time() - started:.1f}s")
-        client = Client(port)
+        client = Client(port, qwen="qwen3" in Path(model).name.lower())
         for name, run in VARIANTS.items():
             good, times = 0, []
             for case in CASES:
@@ -179,6 +193,13 @@ def bench(server, model, threads):
                     fixed, total = fixed + f, total + n
                     print(f"[{name}] {f}/{n}  {text}  → {what}")
                 print(f"SPELL {Path(model).name} [{name}]: {fixed}/{total} fixed, {(time.time() - t0) / len(SPELLING):.1f}s each")
+        if os.environ.get("BENCH_WRITE"):
+            from mingo.assistant import CHAT_SYSTEM
+
+            for question in WRITING:
+                t0 = time.time()
+                answer = client.chat(CHAT_SYSTEM, question, max_tokens=400, temperature=0.4)
+                print(f"WRITE {time.time() - t0:.1f}s  {question}\n    → {answer!r}")
         if os.environ.get("BENCH_OUTLINE"):
             t0 = time.time()
             try:
