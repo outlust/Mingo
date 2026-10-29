@@ -1,7 +1,8 @@
 name: Brain benchmark
 
-# Compares the AI models (wrong concepts corrected, speed, memory) with Mingo's real prompts. The answers do not
-# depend on the operating system, so it runs on Linux (faster runners). It does not build the installer.
+# Compares AI models for Italian (everyday mistakes, wrong concepts, writing, speed, memory) with Mingo's real
+# prompts, one runner per model. The answers do not depend on the operating system, so it runs on Linux.
+# It does not build the installer.
 on:
   push:
     paths: ["packaging/brain_bench.py", ".github/workflows/brain-bench.yml"]
@@ -13,16 +14,27 @@ permissions:
 jobs:
   bench:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        model:
+          - unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_K_M.gguf
+          - unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_K_M.gguf
+          - unsloth/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q4_K_M.gguf
+          - unsloth/gemma-3n-E2B-it-GGUF/gemma-3n-E2B-it-Q4_K_M.gguf
+          - unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
+          - unsloth/Llama-3.2-3B-Instruct-GGUF/Llama-3.2-3B-Instruct-Q4_K_M.gguf
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install psutil pyspellchecker
-      - name: Download llama.cpp and the models
+      - name: Download llama.cpp and the model
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MODEL: ${{ matrix.model }}
         run: |
           url=$(curl -sH "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" \
             | python -c "import json,sys,re; print(next(a['browser_download_url'] for r in json.load(sys.stdin) for a in r['assets'] if re.search(r'-bin-ubuntu-x64\.(zip|tar\.gz)$', a['name'])))")
@@ -30,9 +42,12 @@ jobs:
           curl -sL "$url" -o llama.pkg
           mkdir llama && (unzip -q llama.pkg -d llama || tar -xzf llama.pkg -C llama)
           mkdir models
-          for m in Qwen3-1.7B Qwen3-4B; do curl -sL "https://huggingface.co/unsloth/$m-GGUF/resolve/main/$m-Q4_K_M.gguf" -o "models/$m-Q4_K_M.gguf"; done
+          repo=$(dirname "$MODEL"); file=$(basename "$MODEL")
+          curl -sSfL "https://huggingface.co/$repo/resolve/main/$file" -o "models/$file"
           ls -la models
       - name: Benchmark
+        env:
+          MODEL: ${{ matrix.model }}
         run: |
           server=$(find llama -name llama-server -type f | head -1)
-          BENCH_SPELL=1 python packaging/brain_bench.py "$server" models/Qwen3-1.7B-Q4_K_M.gguf
+          BENCH_SPELL=1 BENCH_WRITE=1 python packaging/brain_bench.py "$server" "models/$(basename "$MODEL")"
