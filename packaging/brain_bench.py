@@ -145,25 +145,32 @@ def judge(case, result):
     return ok, f"→ {result[0]!r} concetti={[c['giusto'] for c in result[1]]}"
 
 
-def bench(server, model, threads):
-    print(f"\n=== {Path(model).name}: {os.path.getsize(model) / 1024**2:,.0f} MiB  sha256 {sha256(model)}")
-    port = 18080
+def start_server(server, model, threads=None, port=18080):
+    """llama-server with Mingo's settings; returns (process, port) once it answers."""
+    threads = threads or max(1, min(psutil.cpu_count(logical=False) or 2, 8))
     cmd = [server, "-m", model, "--host", "127.0.0.1", "--port", str(port), "-c", "4096", "-t", str(threads), "--jinja",
            "-ctk", "q8_0", "-ctv", "q8_0", "-np", "1"]
     proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
                             env={**os.environ, "LD_LIBRARY_PATH": str(Path(server).parent)})
     started = time.time()
+    while True:
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
+                if r.status == 200:
+                    return proc, port
+        except Exception:
+            time.sleep(0.3)
+        if time.time() - started > 300:
+            proc.terminate()
+            raise SystemExit("server did not start")
+
+
+def bench(server, model, threads):
+    print(f"\n=== {Path(model).name}: {os.path.getsize(model) / 1024**2:,.0f} MiB  sha256 {sha256(model)}")
+    started = time.time()
+    proc, port = start_server(server, model, threads)
     try:
-        while True:
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2) as r:
-                    if r.status == 200:
-                        break
-            except Exception:
-                time.sleep(0.3)
-            if time.time() - started > 300:
-                raise SystemExit("server did not start")
         print(f"start: {time.time() - started:.1f}s")
         client = Client(port, qwen="qwen3" in Path(model).name.lower())
         for name, run in VARIANTS.items():
