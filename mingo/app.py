@@ -47,6 +47,7 @@ def _write_instance(server: MingoServer) -> None:
 def _maybe_download_models(assistant: Assistant) -> None:
     assistant.start_voice_upgrade()  # who used the old voice model gets the better one, in the background
     assistant.start_brain_upgrade()  # the same for the AI, on PCs strong enough for the big one
+    assistant.start_natural_voice()  # replies read aloud with a natural Italian voice
     if (data_dir() / "models").exists():
         return
     if shutil.disk_usage(data_dir()).free > 5 * 1024**3:

@@ -59,6 +59,7 @@ jobs:
           if ($homeData.tasks.Count -lt 5) { throw "home endpoint broken" }
           if (-not (Test-Path "dist\Mingo\_internal\bin\whisper\whisper-server.exe")) { throw "whisper-server.exe not bundled" }
           if (-not (Test-Path "dist\Mingo\_internal\bin\llama-server.exe")) { throw "llama-server.exe not bundled" }
+          if (-not (Test-Path "dist\Mingo\_internal\bin\piper\piper.exe")) { throw "piper.exe not bundled" }
           Stop-Process -Id $p.Id
       - name: Desktop smoke test (tray + quick bar start without errors)
         shell: pwsh

@@ -58,6 +58,20 @@ if (-not (Test-Path (Join-Path $whisperBin "whisper-server.exe"))) {
     Set-Content (Join-Path $whisperBin "WHISPER_CPP_VERSION.txt") $wrelease.tag_name
 }
 
+# Piper: a natural Italian voice to read replies aloud, offline (the voice itself is downloaded by Mingo).
+$piperBin = Join-Path $bin "piper"
+if (-not (Test-Path (Join-Path $piperBin "piper.exe"))) {
+    $pzip = Join-Path $env:TEMP "piper_windows_amd64.zip"
+    Invoke-WebRequest "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip" -OutFile $pzip
+    $ptmp = Join-Path $env:TEMP "piper-extract"
+    Remove-Item -Recurse -Force $ptmp -ErrorAction SilentlyContinue
+    Expand-Archive $pzip $ptmp
+    $pexe = Get-ChildItem $ptmp -Recurse -Filter "piper.exe" | Select-Object -First 1
+    if (-not $pexe) { throw "piper.exe missing from the Piper release" }
+    New-Item -ItemType Directory -Force $piperBin | Out-Null
+    Copy-Item (Join-Path $pexe.DirectoryName "*") $piperBin -Recurse -Force
+}
+
 # Google OAuth client (Desktop app) from the GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET repository secrets.
 $clientFile = Join-Path $root "mingo\google_client.json"
 if ($env:GOOGLE_CLIENT_ID) {
