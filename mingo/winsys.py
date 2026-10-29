@@ -374,6 +374,20 @@ def focus(hwnd: int) -> bool:
     return ok
 
 
+def window_program(hwnd: int) -> str:
+    """The program of a window, e.g. "obsidian.exe" ("" if unknown)."""
+    import psutil
+
+    user32 = _dll("user32")
+    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    try:
+        return psutil.Process(pid.value).name().lower()
+    except (psutil.Error, ValueError):
+        return ""
+
+
 def window_info(hwnd: int) -> tuple[str, str] | None:
     """(class name, title) of a window that still exists and can be seen, else None."""
     user32 = _dll("user32")
