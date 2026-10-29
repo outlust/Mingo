@@ -1,0 +1,57 @@
+name: Italian correction test
+
+# 10 000 real Italian sentences (Tatoeba) with everyday mistakes put in on purpose, plus right sentences that must
+# stay right: the rules and word list on all of them, the AI on a sample. It does not build the installer.
+on:
+  push:
+    paths: ["packaging/italian_corpus.py", ".github/workflows/italian-corpus.yml", "mingo/tools/italian.py"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install psutil pyspellchecker
+      - name: 10 000 test sentences
+        run: |
+          curl -sSfL "https://downloads.tatoeba.org/exports/per_language/ita/ita_sentences.tsv.bz2" | bunzip2 > ita.tsv
+          wc -l ita.tsv
+          python packaging/italian_corpus.py make ita.tsv pairs.jsonl 10000
+      - name: Rules and word list on all of them
+        run: python packaging/italian_corpus.py rules pairs.jsonl
+
+  ai:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install psutil pyspellchecker
+      - name: Test sentences, llama.cpp and the AI used on 16 GB PCs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -sSfL "https://downloads.tatoeba.org/exports/per_language/ita/ita_sentences.tsv.bz2" | bunzip2 > ita.tsv
+          python packaging/italian_corpus.py make ita.tsv pairs.jsonl 10000
+          url=$(curl -sH "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" \
+            | python -c "import json,sys,re; print(next(a['browser_download_url'] for r in json.load(sys.stdin) for a in r['assets'] if re.search(r'-bin-ubuntu-x64\.(zip|tar\.gz)$', a['name'])))")
+          curl -sL "$url" -o llama.pkg
+          mkdir llama && (unzip -q llama.pkg -d llama || tar -xzf llama.pkg -C llama)
+          curl -sSfL "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" -o model.gguf
+      - name: The AI on 60 sentences of this part
+        run: |
+          server=$(find llama -name llama-server -type f | head -1)
+          cd packaging && python italian_corpus.py ai "../$server" ../model.gguf ../pairs.jsonl ${{ matrix.shard }} 5 60
