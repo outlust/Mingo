@@ -1,9 +1,11 @@
-"""Corrects spelling and grammar *inside* a document, keeping Word formatting.
+"""Corrects a document *inside the file*, keeping its formatting: Word (.docx), LibreOffice (.odt), PowerPoint
+(.pptx), Markdown (.md, Obsidian notes) and plain text (.txt).
 
-Word stores a paragraph as runs (<w:t> pieces) with their own formatting. Mingo joins the runs,
-corrects the paragraph, then spreads the corrected letters back over the original runs with a
-character diff, so bold/italic/colours stay where they were. Corrections that change a paragraph
-too much (the model rewrote it instead of fixing it) are thrown away.
+Office files store a paragraph as pieces (runs) with their own formatting. Mingo joins the pieces, corrects
+the paragraph, then spreads the corrected letters back over the original pieces with a character diff, so
+bold/italic/colours stay where they were. In Markdown only the words are corrected: code, links, tags, maths
+and the markup (#, -, >, tables) are never touched. Corrections that change a paragraph too much (the model
+rewrote it instead of fixing it) are thrown away.
 """
 import difflib
 import html
@@ -13,12 +15,21 @@ import time
 import zipfile
 from pathlib import Path
 
-SUPPORTED = {".docx", ".txt", ".md"}
-MAX_PARAGRAPHS = 150
+SUPPORTED = {".docx", ".odt", ".pptx", ".txt", ".md", ".markdown"}
+MAX_PARAGRAPHS = 400
 MIN_SIMILARITY = 0.8
 
 _PARA_RE = re.compile(r"<w:p[ >].*?</w:p>", re.S)
 _TEXT_RE = re.compile(r"<w:t(?P<attrs>(?:\s[^>]*)?)>(?P<text>.*?)</w:t>", re.S)
+# (which files of the package, a paragraph, a piece of its text, how a nested paragraph starts)
+FORMATS = {
+    ".docx": (lambda n: n == "word/document.xml", _PARA_RE, _TEXT_RE, ("<w:p ", "<w:p>")),
+    ".pptx": (lambda n: re.fullmatch(r"ppt/slides/slide\d+\.xml", n) is not None,
+              re.compile(r"<a:p>.*?</a:p>", re.S), re.compile(r"<a:t(?P<attrs>(?:\s[^>]*)?)>(?P<text>.*?)</a:t>", re.S),
+              ("<a:p>",)),
+    ".odt": (lambda n: n == "content.xml", re.compile(r"<text:(?P<tag>p|h)[ >].*?</text:(?P=tag)>", re.S),
+             re.compile(r"(?<=>)(?P<text>[^<]+)(?=<)"), ("<text:p ", "<text:p>", "<text:h ")),
+}
 
 
 def distribute(segments: list[str], corrected: str) -> list[str]:
@@ -54,7 +65,8 @@ def _worth_checking(text: str) -> bool:
     return len(re.findall(r"[A-Za-zÀ-ÿ]{2,}", text)) >= 3
 
 
-def _fix_paragraphs(paragraphs: list[str], correct, deadline: float) -> dict[int, str]:
+def _fix_paragraphs(paragraphs: list[str], correct, deadline: float, concepts: list | None = None) -> dict[int, str]:
+    """`correct` gives the corrected text (checked here), or (text, wrong concepts) already checked, or None."""
     fixed = {}
     for i, text in enumerate(paragraphs[:MAX_PARAGRAPHS]):
         if time.time() > deadline:
@@ -63,56 +75,147 @@ def _fix_paragraphs(paragraphs: list[str], correct, deadline: float) -> dict[int
             continue
         lead = text[: len(text) - len(text.lstrip())]
         tail = text[len(text.rstrip()):]
-        after = lead + correct(text.strip()).strip() + tail
+        result = correct(text.strip())
+        if not result:
+            continue
+        if isinstance(result, tuple):
+            after = lead + result[0].strip() + tail
+            if after != text:
+                fixed[i] = after
+                if concepts is not None:
+                    concepts += result[1]
+            continue
+        after = lead + result.strip() + tail
         if acceptable(text, after):
             fixed[i] = after
     return fixed
 
 
-def _docx(data: bytes, correct, deadline: float) -> tuple[bytes, list[tuple[str, str]]]:
+def _package(data: bytes, ext: str, correct, deadline: float, concepts=None) -> tuple[bytes, list[tuple[str, str]]]:
+    """Word, LibreOffice and PowerPoint files: zip packages of XML."""
+    members, para_re, text_re, nested = FORMATS[ext]
     zin = zipfile.ZipFile(io.BytesIO(data))
-    xml = zin.read("word/document.xml").decode("utf-8")
+    names = sorted((n for n in zin.namelist() if members(n)), key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", n)])
+    xmls = {n: zin.read(n).decode("utf-8") for n in names}
     paragraphs = []
-    for m in _PARA_RE.finditer(xml):
-        block = m.group(0)
-        if "<w:p " in block[1:] or "<w:p>" in block[1:]:
-            continue  # text boxes nest paragraphs: leave them alone
-        pieces = list(_TEXT_RE.finditer(block))
-        if pieces:
-            paragraphs.append((m, pieces, [html.unescape(p.group("text")) for p in pieces]))
-    fixed = _fix_paragraphs(["".join(segs) for _, _, segs in paragraphs], correct, deadline)
+    for name in names:
+        for m in para_re.finditer(xmls[name]):
+            block = m.group(0)
+            if any(tag in block[1:] for tag in nested):
+                continue  # text boxes and notes nest paragraphs: leave them alone
+            pieces = list(text_re.finditer(block))
+            if pieces:
+                paragraphs.append((name, m, pieces, [html.unescape(p.group("text")) for p in pieces]))
+    fixed = _fix_paragraphs(["".join(segs) for *_, segs in paragraphs], correct, deadline, concepts)
     if not fixed:
         return data, []
-    changes, out, last = [], [], 0
-    for i, (m, pieces, segs) in enumerate(paragraphs):
-        if i not in fixed:
-            continue
-        new_segs = distribute(segs, fixed[i])
-        block, rebuilt, pos = m.group(0), [], 0
-        for piece, text in zip(pieces, new_segs):
-            attrs = piece.group("attrs") or ""
-            if "xml:space" not in attrs:
-                attrs += ' xml:space="preserve"'
-            rebuilt.append(block[pos:piece.start()])
-            rebuilt.append(f"<w:t{attrs}>{html.escape(text, quote=False)}</w:t>")
-            pos = piece.end()
-        rebuilt.append(block[pos:])
-        out.append(xml[last:m.start()])
-        out.append("".join(rebuilt))
-        last = m.end()
-        changes.append(("".join(segs), fixed[i]))
-    out.append(xml[last:])
-    new_xml = "".join(out).encode("utf-8")
-
+    changes, new_xml = [], {}
+    for name in names:
+        xml, out, last = xmls[name], [], 0
+        for i, (pname, m, pieces, segs) in enumerate(paragraphs):
+            if pname != name or i not in fixed:
+                continue
+            new_segs = distribute(segs, fixed[i])
+            block, rebuilt, pos = m.group(0), [], 0
+            for piece, text in zip(pieces, new_segs):
+                rebuilt.append(block[pos:piece.start("text")])
+                if ext == ".docx" and "xml:space" not in (piece.group("attrs") or ""):
+                    rebuilt[-1] = rebuilt[-1][:-1] + ' xml:space="preserve">'  # keep the spaces at the ends
+                rebuilt.append(html.escape(text, quote=False))
+                pos = piece.end("text")
+            rebuilt.append(block[pos:])
+            out.append(xml[last:m.start()])
+            out.append("".join(rebuilt))
+            last = m.end()
+            changes.append(("".join(segs), fixed[i]))
+        out.append(xml[last:])
+        new_xml[name] = "".join(out).encode("utf-8")
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zout:
         for info in zin.infolist():
-            payload = new_xml if info.filename == "word/document.xml" else zin.read(info.filename)
+            payload = new_xml.get(info.filename) or zin.read(info.filename)
             zout.writestr(info, payload, compress_type=info.compress_type)
     return buf.getvalue(), changes
 
 
-def _text(data: bytes, correct, deadline: float) -> tuple[bytes, list[tuple[str, str]]]:
+def _docx(data: bytes, correct, deadline: float, concepts=None) -> tuple[bytes, list[tuple[str, str]]]:
+    return _package(data, ".docx", correct, deadline, concepts)
+
+
+# ---- Markdown: only the words are corrected ------------------------------------------------------
+
+_MD_PREFIX = re.compile(r"^(\s*(?:#{1,6}\s+|[-*+]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|>\s*)*)")
+_MD_PROTECT = re.compile(
+    r"`[^`]*`|\$[^$]+\$|\[\[[^\]]*\]\]|!?\[(?=[^\]]*\]\()|\]\([^)]*\)|<[^>]+>|https?://\S+|(?<!\w)#[\w/-]+|"
+    r"\*\*|__|\*|(?<!\w)_|_(?!\w)|~~|==|\^\[|\[\^[^\]]*\]")
+
+
+def _mask(text: str) -> tuple[str, list[str]]:
+    kept = []
+
+    def hide(m):
+        kept.append(m.group(0))
+        return f"⟦{len(kept) - 1}⟧"
+    return _MD_PROTECT.sub(hide, text), kept
+
+
+def _unmask(text: str, kept: list[str]) -> str | None:
+    if re.findall(r"⟦(\d+)⟧", text) != [str(i) for i in range(len(kept))]:
+        return None  # the AI lost or moved a piece of markup: this line stays as it was
+    return re.sub(r"⟦(\d+)⟧", lambda m: kept[int(m.group(1))], text)
+
+
+def markdown_lines(text: str) -> list[tuple[int, str, str]]:
+    """(line number, markup prefix, words) of each line that holds words: not code, front matter, tables, html."""
+    out, fence, lines = [], None, text.split("\n")
+    front = bool(lines) and lines[0].strip() == "---"
+    for i, line in enumerate(lines):
+        stripped = line.strip()
+        if front:
+            if i > 0 and stripped in ("---", "..."):
+                front = False
+            continue
+        if fence:
+            if stripped.startswith(fence):
+                fence = None
+            continue
+        if stripped.startswith(("```", "~~~")):
+            fence = stripped[:3]
+            continue
+        if not stripped or stripped.startswith(("|", "<", "$$", "[^")) or re.fullmatch(r"[-*_=\s]{3,}", stripped) \
+                or line.startswith(("    ", "\t")):
+            continue
+        prefix = _MD_PREFIX.match(line).group(1)
+        out.append((i, prefix, line[len(prefix):]))
+    return out
+
+
+def _markdown(data: bytes, correct, deadline: float, concepts=None) -> tuple[bytes, list[tuple[str, str]]]:
+    bom = data.startswith(b"\xef\xbb\xbf")
+    text = data.decode("utf-8-sig", errors="replace")
+    newline = "\r\n" if "\r\n" in text else "\n"
+    lines = text.replace("\r\n", "\n").split("\n")
+    targets = markdown_lines("\n".join(lines))
+    masked = [_mask(words) for _, _, words in targets]
+    found: list = []
+    fixed = _fix_paragraphs([m for m, _ in masked], correct, deadline, found)
+    changes = []
+    for k, after in fixed.items():
+        i, prefix, words = targets[k]
+        new_words = _unmask(after, masked[k][1])
+        if new_words is None or new_words == words:
+            continue
+        lines[i] = prefix + new_words
+        changes.append((words, new_words))
+    if concepts is not None:
+        concepts += found
+    if not changes:
+        return data, []
+    new = newline.join(lines).encode("utf-8")
+    return (b"\xef\xbb\xbf" + new if bom else new), changes
+
+
+def _text(data: bytes, correct, deadline: float, concepts=None) -> tuple[bytes, list[tuple[str, str]]]:
     bom = data.startswith(b"\xef\xbb\xbf")
     try:
         text, encoding = data.decode("utf-8-sig"), "utf-8"
@@ -120,7 +223,7 @@ def _text(data: bytes, correct, deadline: float) -> tuple[bytes, list[tuple[str,
         text, encoding = data.decode("cp1252"), "cp1252"
     parts = re.split(r"(\n\s*\n)", text)
     paragraphs = parts[::2]
-    fixed = _fix_paragraphs(paragraphs, correct, deadline)
+    fixed = _fix_paragraphs(paragraphs, correct, deadline, concepts)
     if not fixed:
         return data, []
     changes = [(paragraphs[i], fixed[i]) for i in sorted(fixed)]
@@ -130,11 +233,17 @@ def _text(data: bytes, correct, deadline: float) -> tuple[bytes, list[tuple[str,
     return (b"\xef\xbb\xbf" + new if bom else new), changes
 
 
-def correct_file(path: Path, correct, time_budget: float = 240.0) -> tuple[bytes, list[tuple[str, str]]]:
-    """Returns (new file bytes, [(paragraph before, after)]). Nothing is written here."""
+def correct_file(path: Path, correct, time_budget: float = 240.0, concepts: list | None = None) -> tuple[bytes, list[tuple[str, str]]]:
+    """Returns (new file bytes, [(paragraph before, after)]); wrong concepts found are added to `concepts`.
+    Nothing is written here."""
     ext = path.suffix.lower()
     if ext not in SUPPORTED:
-        raise ValueError("Per ora correggo dentro i file Word (.docx) e di testo (.txt, .md).")
+        raise ValueError("Correggo dentro i file Word (.docx), LibreOffice (.odt), PowerPoint (.pptx), "
+                         "Markdown (.md) e di testo (.txt).")
     data = path.read_bytes()
     deadline = time.time() + time_budget
-    return _docx(data, correct, deadline) if ext == ".docx" else _text(data, correct, deadline)
+    if ext in FORMATS:
+        return _package(data, ext, correct, deadline, concepts)
+    if ext in (".md", ".markdown"):
+        return _markdown(data, correct, deadline, concepts)
+    return _text(data, correct, deadline, concepts)

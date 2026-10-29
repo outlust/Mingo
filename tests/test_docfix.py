@@ -91,7 +91,7 @@ def test_correct_file_flow_preview_apply_undo(monkeypatch):
     os.utime(doc, (past, past))
     a = Assistant()
     monkeypatch.setattr(a.llm, "ensure_running", lambda: None)
-    monkeypatch.setattr("mingo.tools.writing.rewrite", lambda llm, text, mode: fake_correct(text))
+    monkeypatch.setattr(a, "_fix", lambda text: (fake_correct(text), []) if fake_correct(text) != text else None)
     a.index.build()
 
     preview = a.handle("correggi il file relazione")
@@ -123,3 +123,61 @@ def test_desktop_is_grouped_in_place():
     dest = {i["name"]: Path(i["dest"]) for i in plan["items"]}
     assert dest == {"bolletta_enel.pdf": desk / "Bollette", "IMG_20240101.jpg": desk / "Foto",
                     "Screenshot 1.png": desk / "Screenshot"}
+
+
+def _zip(files: dict) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, text in files.items():
+            z.writestr(name, text)
+    return buf.getvalue()
+
+
+def test_markdown_only_the_words_are_corrected(tmp_path):
+    seen = []
+
+    def correct(text):
+        seen.append(text)
+        return {"Perchè il file non si apre mai?": "Perché il file non si apre mai?",
+                "Qual'è il ⟦0⟧termine⟦1⟧ per la ⟦2⟧consegna⟦3⟧?": "Qual è il ⟦0⟧termine⟦1⟧ per la ⟦2⟧consegna⟦3⟧?",
+                "Vedi anche ⟦0⟧ e ⟦1⟧ che non si apre mai.": "Vedi anche ⟦1⟧ e ⟦0⟧ che non si apre mai."}.get(text, text)
+    note = tmp_path / "Lezione.md"
+    note.write_text("---\ntitle: Perchè il file non si apre mai?\n---\n# Perchè il file non si apre mai?\n\n"
+                    "- Qual'è il **termine** per la [consegna](https://x.it/perchè)?\n"
+                    "```python\nprint('Perchè il file non si apre mai?')\n```\n"
+                    "| Perchè il file non si apre mai? |\n"
+                    "Vedi anche [[Perchè]] e `perchè` che non si apre mai.\n", encoding="utf-8")
+    new, changes = docfix.correct_file(note, correct)
+    text = new.decode("utf-8")
+    assert "# Perché il file non si apre mai?" in text
+    assert "- Qual è il **termine** per la [consegna](https://x.it/perchè)?" in text
+    assert "title: Perchè" in text and "print('Perchè" in text and "| Perchè" in text  # front matter, code, tables
+    assert "Vedi anche [[Perchè]] e `perchè`" in text  # the AI moved a link: the line stays as it was
+    assert len(changes) == 2
+
+
+def test_libreoffice_and_powerpoint_files(tmp_path):
+    odt = tmp_path / "tema.odt"
+    odt.write_bytes(_zip({"mimetype": "application/vnd.oasis.opendocument.text",
+                          "content.xml": '<office:text><text:h text:outline-level="1">Perchè il file non si apre mai?</text:h>'
+                                         '<text:p text:style-name="P1">Qual&apos;è il <text:span text:style-name="B">termine</text:span>'
+                                         ' per la consegna?</text:p></office:text>'}))
+    new, changes = docfix.correct_file(odt, fake_correct)
+    xml = zipfile.ZipFile(io.BytesIO(new)).read("content.xml").decode()
+    assert "Perché il file" in xml and 'Qual è il <text:span text:style-name="B">termine</text:span> per la consegna?' in xml
+    assert len(changes) == 2
+    pptx = tmp_path / "slide.pptx"
+    pptx.write_bytes(_zip({"ppt/slides/slide2.xml": "<p:sld><a:p><a:r><a:t>Perchè il file non si apre mai?</a:t></a:r></a:p></p:sld>",
+                           "ppt/slides/slide10.xml": "<p:sld><a:p><a:r><a:t>Ciao a tutti voi</a:t></a:r></a:p></p:sld>"}))
+    new, changes = docfix.correct_file(pptx, fake_correct)
+    assert "<a:t>Perché il file non si apre mai?</a:t>" in zipfile.ZipFile(io.BytesIO(new)).read("ppt/slides/slide2.xml").decode()
+
+
+def test_wrong_concepts_found_in_files_are_reported(tmp_path):
+    f = tmp_path / "appunti.txt"
+    f.write_text("La fotosintesi avviene nei mitocondri.", encoding="utf-8")
+    concepts = []
+    new, changes = docfix.correct_file(f, lambda t: ("La fotosintesi avviene nei cloroplasti.",
+                                                     [{"sbagliato": "mitocondri", "giusto": "cloroplasti", "perche": ""}]),
+                                       concepts=concepts)
+    assert new.decode() == "La fotosintesi avviene nei cloroplasti." and concepts[0]["giusto"] == "cloroplasti"

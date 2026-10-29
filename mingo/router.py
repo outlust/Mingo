@@ -263,7 +263,7 @@ def route(text: str) -> Intent | None:
         return Intent("performance")
 
     m = re.search(r"\b(?:correggi|controlla gli errori (?:del|nel)|sistema gli errori (?:del|nel))\s+(?:il\s+|nel\s+|dentro\s+(?:il\s+)?)?(?:file|documento|doc)\s+(.+)", raw, re.I) \
-        or re.search(r"\bcorreggi\s+(?:il\s+|la\s+)?(.+?\.(?:docx|txt|md))\b", raw, re.I)
+        or re.search(r"\bcorreggi\s+(?:il\s+|la\s+)?(.+?\.(?:docx|odt|pptx|txt|md|markdown))\b", raw, re.I)
     if m:
         return Intent("correct_file", {"query": m.group(1).strip(" .?!\"'«»")})
 
