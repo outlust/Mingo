@@ -26,9 +26,10 @@ def test_microphone_and_pc_audio_are_mixed():
     assert first[0] == 32100 or first[0] == 32767 or first[0] in (100, 32000)
 
 
-def _speech(n):
+def _speech(n, voice=4000):
+    """n phrases of 3 s with a short pause after each (a lesson)."""
     return [array.array("h", [20] * BLOCK).tobytes()] * 4 + \
-        ([array.array("h", [4000] * BLOCK).tobytes()] * 12 + [array.array("h", [20] * BLOCK).tobytes()] * 8) * n
+        ([array.array("h", [voice] * BLOCK).tobytes()] * 30 + [array.array("h", [20] * BLOCK).tobytes()] * 8) * n
 
 
 class FakeWhisper:
@@ -51,6 +52,23 @@ def test_a_lesson_is_written_with_times(tmp_path):
     assert text.startswith("# Lezione di scienze") and "**[00:" in text and said[1] in text
     assert lines == said and session.text() == " ".join(said)
     assert stamp(3725) == "1:02:05"
+
+
+def test_a_quiet_voice_far_from_the_microphone_is_not_lost():
+    from mingo.live import Chunker
+
+    chunker = Chunker()
+    pieces = [p for block in _speech(3, voice=120) for p in chunker.feed(block)] + chunker.flush()
+    assert len(pieces) == 3  # every phrase, even well below the old fixed level (300)
+    silent = Chunker()
+    assert [p for b in [array.array("h", [20] * BLOCK).tobytes()] * 200 for p in silent.feed(b)] + silent.flush() == []
+    long = Chunker()
+    talk = [array.array("h", [3000 + (i % 7) * 100] * BLOCK).tobytes() for i in range(300)]  # 30 s without pauses
+    cuts = [p for b in talk for p in long.feed(b)] + long.flush()
+    from mingo.voice import wav_seconds
+
+    lengths = [wav_seconds(wav) for _, wav in cuts]
+    assert sum(lengths) == pytest.approx(30.0) and all(4 <= x <= 12 for x in lengths[:-1])  # nothing lost
 
 
 @pytest.mark.parametrize("text,name", [

@@ -359,29 +359,40 @@ def correct_paragraphs(paragraphs: list[str], fix, progress=None) -> list[tuple[
 
 
 def correct_word(doc: WordDoc, fix, progress=None) -> dict:
-    """Corrects the whole document. The AI works first, then everything is changed at once (one Ctrl+Z);
-    a paragraph you changed in the meantime is left alone."""
-    paras = doc.paragraphs()
-    spelled = [doc.spelled(s, t) for s, t in paras]  # Word's dictionary first, then the AI on the cleaner text
-    found = {i: (after, concepts) for i, after, concepts in correct_paragraphs(spelled, fix, progress)}
-    results = [(i, *found.get(i, (spelled[i], []))) for i in range(len(paras)) if i in found or spelled[i] != paras[i][1]]
-    fresh = doc.paragraphs()  # you may have written something while the AI was working
-    used, plan = set(), []
-    for i, after, concepts in results:
-        before = paras[i][1]
-        match = next((k for k, (s, t) in enumerate(fresh) if t == before and k not in used), None)
-        if match is None:
+    """Corrects the whole document, so you see it working: first at once everything that needs no AI (Word's
+    dictionary, classic mistakes: one Ctrl+Z), then paragraph by paragraph what the AI finds (one Ctrl+Z each).
+    A paragraph you change in the meantime is left alone."""
+    words, notes, changed, skipped = 0, [], 0, 0
+    plan = []
+    for start, text in doc.paragraphs():
+        quick = review.quick(doc.spelled(start, text))
+        if quick != text:
+            plan.append((start, text, quick))
+    if plan:
+        with doc.one_undo():
+            for start, before, after in sorted(plan, reverse=True):  # from the bottom: earlier places do not move
+                if doc.unchanged(start, before):
+                    doc.apply(start, before, after, [])
+                    words += writing.changed_words(before, after)
+        changed = len(plan)
+    todo = [t for _, t in doc.paragraphs() if review.worth_checking(t)]
+    for n, before in enumerate(todo, 1):
+        if progress:
+            progress(n, len(todo), words)
+        result = fix(before)
+        if not result or result[0] == before:
             continue
-        used.add(match)
-        plan.append((fresh[match][0], before, after, concepts))
-    words, notes = 0, []
-    with doc.one_undo():
-        for start, before, after, concepts in sorted(plan, reverse=True):  # from the bottom: earlier places do not move
+        after, concepts = result
+        start = next((s for s, t in doc.paragraphs() if t == before), None)  # it may have moved: you are writing
+        if start is None:
+            skipped += 1
+            continue
+        with doc.one_undo():
             doc.apply(start, before, after, review.concept_spans(before, after, concepts))
-            words += writing.changed_words(before, after)
-            notes += concepts
-    return {"name": doc.name, "paragraphs": len(plan), "words": words, "concepts": notes,
-            "skipped": len(results) - len(plan)}
+        words += writing.changed_words(before, after)
+        notes += concepts
+        changed += 1
+    return {"name": doc.name, "paragraphs": changed, "words": words, "concepts": notes, "skipped": skipped}
 
 
 def correct_text(text: str, fix, progress=None) -> tuple[str, int, list[dict]]:
@@ -466,7 +477,8 @@ class LiveCorrector:
                 last = None
 
     def _correct_one(self, doc: WordDoc, jobs, checked: set[str]) -> bool:
-        """Corrects the first finished sentence not checked yet; True if the document was changed."""
+        """Corrects the first finished sentence not checked yet; True if the document was changed.
+        In two steps: at once what needs no AI (Word's dictionary, classic mistakes), then what the AI finds."""
         for p_start, p_text, cursor in jobs:
             for a, b in review.finished_sentences(p_text, cursor):
                 if self.stop_event.is_set():
@@ -476,20 +488,31 @@ class LiveCorrector:
                     continue
                 checked.add(norm(sentence))
                 where = p_start + wlen(p_text[:a])
-                spelled = doc.spelled(where, sentence)
-                result = self.fix(spelled) or ((spelled, []) if spelled != sentence else None)
-                if not result:
+                quick = review.quick(doc.spelled(where, sentence))
+                current = sentence
+                if quick != sentence:
+                    if not self._apply(doc, where, sentence, quick, []):
+                        checked.discard(norm(sentence))  # you changed it meanwhile: later
+                        return False
+                    current = quick
+                    checked.add(norm(quick))
+                result = self.fix(current)
+                if result and result[0].strip() != current:
+                    after, concepts = result[0].strip(), result[1]
+                    if self._apply(doc, where, current, after, concepts):
+                        checked.add(norm(after))
+                elif current == sentence:
                     log.info("live correction: nothing to change in %r", sentence[:60])
                     continue
-                after, concepts = result
-                with doc.one_undo():
-                    if not doc.unchanged(where, sentence):
-                        checked.discard(norm(sentence))  # you changed it while the AI was thinking: later
-                        return False
-                    doc.apply(where, sentence, after, review.concept_spans(sentence, after, concepts))
-                log.info("live correction: %r -> %r", sentence[:80], after[:80])
-                checked.add(norm(after))
-                self.fixed += 1
-                self.on_fix(sentence, after, concepts)
                 return True
         return False
+
+    def _apply(self, doc: WordDoc, where: int, before: str, after: str, concepts: list[dict]) -> bool:
+        with doc.one_undo():
+            if not doc.unchanged(where, before):
+                return False  # you changed it while the AI was thinking
+            doc.apply(where, before, after, review.concept_spans(before, after, concepts))
+        log.info("live correction: %r -> %r", before[:80], after[:80])
+        self.fixed += 1
+        self.on_fix(before, after, concepts)
+        return True

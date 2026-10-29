@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mingo.engine import EngineUnavailable
-from mingo.voice import BLOCK, RATE, PhraseDetector
+from mingo.voice import BLOCK, RATE, level, normalize, to_wav
 
 log = logging.getLogger(__name__)
 
@@ -142,6 +142,60 @@ def mixed_blocks(stop: threading.Event, *sources):
         raise errors[0]
 
 
+# ---- cutting the lesson into pieces for the recogniser ------------------------------------------------
+
+class Chunker:
+    """Cuts the audio into pieces of a few seconds without throwing anything away: a teacher far from the
+    microphone, or the end of a phrase said quietly, is in the pieces too (only pure silence is skipped).
+    A piece ends at a pause, or at the quietest moment after 8-12 s, so words are not cut in half."""
+
+    PAUSE = 6  # blocks of 100 ms: 0.6 s below the voice level ends a piece...
+    MIN_PIECE = 40  # ...if it has at least 4 s
+    MAX_PIECE = 120  # 12 s at most (longer pieces make the recogniser skip parts)
+    SEARCH = 40  # the cut of a long piece goes in its quietest block of the last 4 s
+
+    def __init__(self):
+        self.frames: list[bytes] = []
+        self.levels: list[float] = []
+        self.floor: float | None = None  # the room noise
+        self.consumed = 0  # blocks already given out: for the time of each piece
+        self.quiet = 0
+
+    def _threshold(self) -> float:
+        """Voice is clearly above the room noise."""
+        return max(40.0, (self.floor or 24.0) * 2.5)
+
+    def feed(self, block: bytes) -> list[tuple[float, bytes]]:
+        lvl = level(block)
+        self.frames.append(block)
+        self.levels.append(lvl)
+        # the noise follows the quietest moments at once, and rises only slowly: a long talk without pauses is
+        # still a talk, not the new "silence"
+        self.floor = min(lvl, 150.0) if self.floor is None else min(lvl, self.floor * 1.005 + 0.1)
+        self.quiet = self.quiet + 1 if lvl < self._threshold() else 0
+        n = len(self.frames)
+        if n >= self.MIN_PIECE and self.quiet >= self.PAUSE:
+            return self._cut(n)
+        if n >= self.MAX_PIECE:
+            window = self.levels[n - self.SEARCH:]
+            return self._cut(n - self.SEARCH + window.index(min(window)) + 1)
+        return []
+
+    def flush(self) -> list[tuple[float, bytes]]:
+        return self._cut(len(self.frames)) if self.frames else []
+
+    def _cut(self, at: int) -> list[tuple[float, bytes]]:
+        piece, levels = self.frames[:at], self.levels[:at]
+        start = self.consumed * BLOCK / RATE
+        self.frames, self.levels = self.frames[at:], self.levels[at:]
+        self.consumed += at
+        self.quiet = 0
+        threshold = self._threshold()
+        if sum(lvl >= threshold for lvl in levels) < 3:
+            return []  # nobody spoke: silence makes the recogniser invent sentences
+        return [(start, to_wav(normalize(b"".join(piece))))]
+
+
 # ---- the session ----------------------------------------------------------------------------------
 
 def stamp(seconds: float) -> str:
@@ -196,20 +250,17 @@ class LiveSession:
         return " ".join(t for _, t in self.lines)
 
     def _capture(self) -> None:
-        # lessons are spoken almost without pauses: short silences end a phrase, long ones are cut at 20 s
-        detector = PhraseDetector(silence_after_speech=0.7, max_seconds=20)
+        chunker = Chunker()
         reason = ""
         try:
             for block in self.blocks(self.stop_event):
-                if detector.feed(block):
-                    offset = self.elapsed - len(detector.frames) * BLOCK / RATE
-                    self._phrases.put((max(0.0, offset), detector.wav()))
+                for when, wav in chunker.feed(block):
+                    self._phrases.put((when, wav))
                     self.behind = self._phrases.qsize()
-                    detector.reset()
                 if self.stop_event.is_set():
                     break
-            if detector.spoke:
-                self._phrases.put((max(0.0, self.elapsed - len(detector.frames) * BLOCK / RATE), detector.wav()))
+            for when, wav in chunker.flush():
+                self._phrases.put((when, wav))
         except EngineUnavailable as exc:
             reason = str(exc)
         except Exception:

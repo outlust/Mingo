@@ -183,7 +183,7 @@ def test_finished_sentences_are_those_before_the_cursor():
 def test_fix_keeps_corrections_and_drops_rewrites():
     llm = FakeLLM({"testo": "La Terra è rotonda.", "concetti": [{"sbagliato": "quadrata", "giusto": "rotonda", "perche": "è una sfera"}]})
     after, concepts = review.fix(llm, "La terra è quadrata.")
-    assert after == "La Terra è rotonda." and concepts[0]["giusto"] == "rotonda"
+    assert after == "La terra è rotonda." and concepts[0]["giusto"] == "rotonda"
     chatty = FakeLLM({"testo": "Ecco a te il testo che mi hai chiesto di correggere con tutte le spiegazioni del caso e molto altro ancora.", "concetti": []})
     assert review.fix(chatty, "La terra è rotonda.") is None
     assert review.fix(FakeLLM({"testo": "ok", "concetti": []}), "ciao") is None  # too short to check
@@ -210,7 +210,7 @@ def test_wrong_concepts_are_found_in_the_corrected_text():
 
 # ---- correcting a Word document ----------------------------------------------------------------------
 
-def test_a_word_document_is_corrected_in_one_undo_step():
+def test_a_word_document_is_corrected_paragraph_by_paragraph():
     doc, raw = word("Oggi abbiamo parlato dei pianeti del sistema solare\r"
                     "La terra è quadrata e gira intorno al sole.\rIl sole e una stella molto grande.")
     result = office.correct_word(doc, fake_fix)
@@ -218,7 +218,7 @@ def test_a_word_document_is_corrected_in_one_undo_step():
                         "La terra è rotonda e gira intorno al sole.\rIl Sole è una stella molto grande.\r")
     assert ("rotonda", office.WD_YELLOW) in raw.highlights
     assert raw.comments == [("rotonda", "Mingo: avevi scritto «quadrata», ma è «rotonda». La Terra è (quasi) una sfera.")]
-    assert doc.app.undo_steps == 1 and doc.app.open_steps == 0
+    assert doc.app.undo_steps == 3 and doc.app.open_steps == 0  # you see it working: one Ctrl+Z per paragraph
     assert result["paragraphs"] == 3 and len(result["concepts"]) == 1 and result["skipped"] == 0
 
 
@@ -226,12 +226,21 @@ def test_a_paragraph_changed_while_the_ai_works_is_left_alone():
     doc, raw = word("La terra è quadrata e gira intorno al sole.\rIl sole e una stella molto grande.")
 
     def fix_and_type(text, before=""):
-        if "stella" in text:  # meanwhile the user changes the first paragraph
-            raw.text = raw.text.replace("gira intorno", "ruota intorno")
+        if "quadrata" in text:  # meanwhile the user changes the second paragraph
+            raw.text = raw.text.replace("molto grande", "grandissima")
         return fake_fix(text)
     result = office.correct_word(doc, fix_and_type)
-    assert raw.text == "La terra è quadrata e ruota intorno al sole.\rIl Sole è una stella molto grande.\r"
+    assert raw.text == "La terra è rotonda e gira intorno al sole.\rIl sole e una stella grandissima.\r"
     assert result["skipped"] == 1
+
+
+def test_classic_mistakes_appear_at_once_before_the_ai():
+    doc, raw = word("Il professore a spiegato la lezione.\rPerchè non cè tempo per tutto?", typos={})
+    seen = []
+    office.correct_word(doc, lambda t: seen.append((t, raw.text)) or None)
+    assert raw.text == "Il professore ha spiegato la lezione.\rPerché non c'è tempo per tutto?\r"
+    assert seen[0][1] == raw.text  # already fixed when the AI starts reading
+    assert doc.app.undo_steps == 1
 
 
 def test_emoji_count_as_two_for_word():
@@ -269,15 +278,15 @@ def test_notes_become_study_notes_from_your_own_lines():
                   fixes={"la terra è piatta gira intorno sole": PIATTA})
     data = review.outline(llm, NOTES)
     assert seen == ["1. sole: stella al centro del sistema solare\n2. fatto di idrogeno, elio\n"
-                    "3. La Terra è rotonda e gira intorno al Sole."]  # grouped after the facts were checked
+                    "3. La Terra è rotonda gira intorno sole"]  # grouped after the facts were checked
     lines = review.outline_lines(data)
     assert lines[:3] == [("h", "Il sistema solare", None), ("p", "Sole", None), ("d", "Stella al centro del sistema solare", None)]
-    assert lines[3][1] == "La Terra è rotonda e gira intorno al Sole." and lines[3][2].startswith("Mingo: avevi scritto «la terra è piatta»")
+    assert lines[3][1] == "La Terra è rotonda gira intorno sole" and lines[3][2].startswith("Mingo: avevi scritto «la terra è piatta»")
     assert lines[4:6] == [("p", "Fatto di idrogeno", None), ("d", "Elio", None)] or lines[4][1].startswith("Fatto di")
     assert lines[-2] == ("h", review.CHECK_TITLE, None)
     text = review.outline_text(lines)
     assert text.startswith("IL SISTEMA SOLARE\n• Sole\n    – Stella al centro del sistema solare\n")
-    assert "• La Terra è rotonda e gira intorno al Sole.  ⚠ (avevi scritto «la terra è piatta»" in text
+    assert "• La Terra è rotonda gira intorno sole  ⚠ (avevi scritto «la terra è piatta»" in text
 
 
 def test_no_line_is_ever_lost():
@@ -441,7 +450,7 @@ def test_a_spelling_fix_is_not_a_wrong_concept():
                    "grammatica": "L'ozono è formato da tre atomi di ossigeno."})
     after, concepts = review.fix(llm, "l'ozono e formato da tre atomi di ossigeno")
     assert after == "L'ozono è formato da tre atomi di ossigeno." and concepts == []
-    assert list(review.FIX_SCHEMA["properties"]) == ["concetti", "testo"]  # facts checked before writing
+    assert list(review.FIX_SCHEMA["properties"]) == ["concetti"]  # only the list: the text is not written again
 
 
 def test_a_cut_correction_changes_nothing():
