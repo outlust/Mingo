@@ -18,6 +18,7 @@ RULES = [
     (r"\bun pò\b|\bun po\b(?![''\w])", "un po'"),
     (r"\bpò\b", "po'"),
     (r"\bdaccordo\b", "d'accordo"),
+    (r"\bpapa['’]", "papà"),
     (r"\bce n'è\b", "ce n'è"),
     (r"\bc(?:è|e')\b", "c'è"),
     (r"\bsopratutto\b", "soprattutto"),
@@ -31,6 +32,7 @@ RULES = [
     (rf"\b(io) o ({_PARTICIPLE})\b", r"\1 ho \2"),
     (rf"(^|[.!?]\s+|\bnon |\bgià |\bmi |\bti |\bci |\blo |\bla |\bli |\ble |\bne )o ({_PARTICIPLE})\b", r"\1ho \2"),
     (rf"\banno ({_PARTICIPLE})\b", r"hanno \1"),
+    (r"\be (stat[oaie])\b", r"è \1"),  # "e stato" is always "è stato"
     (rf"\b(lui|lei|egli|ella|non|che|chi|si|mi|ti|ci|gli|lo|la|ne|già|mai|anche|sempre|professore|professoressa|"
      rf"prof|maestro|maestra|mamma|papà|[A-Z]\w+) a ({_PARTICIPLE})\b", r"\1 ha \2"),
 ]
@@ -70,13 +72,67 @@ def _plain(word: str) -> str:
 
 
 def _only_added_letters(word: str, new: str) -> bool:
-    """"aqua" -> "acqua", "guera" -> "guerra": letters forgotten, nothing else changed. "tesina" -> "resina" or
-    "daccordo" -> "accordo" change the word: never."""
+    """A slip of the fingers, not another word: a forgotten letter or accent ("aqua" -> "acqua"), a letter typed
+    twice ("leeggere"), two letters swapped ("dvoere"). "tesina" -> "resina" (a different letter) or
+    "daccordo" -> "accordo" (a letter dropped that was not doubled) change the word: never."""
     a, b = _plain(word), _plain(new)
     if a == b:
         return True  # only accents
+    if len(a) == len(b) + 1 and any(a[i] == a[i + 1] and a[:i] + a[i + 1:] == b for i in range(len(a) - 1)):
+        return True  # a letter typed twice
+    if len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 2:
+        i = next(i for i in range(len(a)) if a[i] != b[i])
+        if i + 1 < len(a) and a[i] == b[i + 1] and a[i + 1] == b[i]:
+            return True  # two letters swapped
     ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
     return all(op in ("equal", "insert") for op, *_ in ops) and len(b) - len(a) <= 2
+
+
+_APOSTROPHE_ACCENT = re.compile(r"\b([A-Za-z]+?)([aeiouAEIOU])['’](?=[\s.,;:!?)]|$)")
+_ELISIONS = {"po", "mo", "di", "da", "fa", "sta", "va", "be", "to", "ve", "ne", "so", "de", "co", "pe", "ca"}
+_GRAVE = {"a": "à", "e": "è", "i": "ì", "o": "ò", "u": "ù"}
+_ACUTE_E = ("ch", "n", "s")  # perché, poiché, né, sé: the closed e
+
+
+def accents(text: str) -> str:
+    """Accents written as an apostrophe ("citta'", "perche'", "e'") or forgotten at the end ("citta", "puo"):
+    only when the accented word exists and the plain one does not."""
+    words = _words()
+
+    def with_accent(stem: str, vowel: str) -> str:
+        low = vowel.lower()
+        accented = "é" if low == "e" and stem.lower().endswith(_ACUTE_E) and stem.lower() not in ("") else _GRAVE[low]
+        return stem + (accented.upper() if vowel.isupper() else accented)
+
+    def apostrophe(m: re.Match) -> str:
+        stem, vowel = m.group(1), m.group(2)
+        if (stem + vowel).lower() in _ELISIONS:
+            return m.group(0)
+        if not stem and vowel.lower() == "e":
+            return "È" if vowel.isupper() else "è"  # e' -> è
+        new = with_accent(stem, vowel)
+        return new if not words or new.lower() in words or (stem + vowel).lower() not in words else m.group(0)
+
+    text = re.sub(r"(?<![\w'])([Ee])['’](?=\s)", lambda m: "È" if m.group(1).isupper() else "è", text)
+    text = _APOSTROPHE_ACCENT.sub(apostrophe, text)
+    if not words:
+        return text
+
+    def forgotten(m: re.Match) -> str:
+        w = m.group(0)
+        if len(w) < 3 or w.lower() in words or (w[0].isupper() and m.start() > 0):
+            return w
+        new = with_accent(w[:-1], w[-1])
+        return new if new.lower() in words else w
+    return re.sub(r"\b[A-Za-z]+[aeiou]\b(?!['’])", forgotten, text)
+
+
+def capital(text: str) -> str:
+    """A whole sentence starts with a capital letter ("il professore ha spiegato." -> "Il professore...")."""
+    m = re.match(r"^(\W*)([a-zà-ù])([a-zà-ù'’])", text)
+    if m and text.rstrip()[-1:] in ".?!":
+        return text[:m.start(2)] + m.group(2).upper() + text[m.end(2):]
+    return text
 
 
 def typos(text: str) -> str:
@@ -94,11 +150,13 @@ def typos(text: str) -> str:
         new = words.correction(low)
         if not new or new == low or not _only_added_letters(low, new):
             return w
+        if _plain(new) == _plain(low) and not any(ch in "àèéìòù" for ch in new):
+            return w  # never take an accent away: the word list misses some accented words (papà)
         return _keep_case(w, new)
 
     return re.sub(r"\b[A-Za-zÀ-ÿ]+\b(?!['’])", fix, text)  # "un'", "po'" are cut words, not typos
 
 
 def tidy(text: str) -> str:
-    """Rules first, then typos: what can be fixed without the AI."""
-    return typos(common_mistakes(text))
+    """Rules first, then accents and typos, then the capital letter: what can be fixed without the AI."""
+    return capital(typos(common_mistakes(accents(text))))

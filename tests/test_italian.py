@@ -30,3 +30,20 @@ def test_right_sentences_stay_as_they_are(right):
 def test_typos_only_when_a_letter_was_forgotten():
     assert typos("Sopratutto la guera, il propio dovere.") == "Soprattutto la guerra, il proprio dovere."
     assert typos("La tesina di Robespierre e di Giulio Cesare.") == "La tesina di Robespierre e di Giulio Cesare."
+
+
+@pytest.mark.parametrize("wrong,right", [
+    ("mi piace molto leeggere libri.", "Mi piace molto leggere libri."),  # a letter typed twice, small first letter
+    ("Il proprio dvoere è importante.", "Il proprio dovere è importante."),  # two letters swapped
+    ("La citta' e' bella e il papa' dorme.", "La città è bella e il papà dorme."),  # accents as apostrophes
+    ("Lui puo venire giu domani perche' piove.", "Lui può venire giù domani perché piove."),
+    ("La guerra e stata lunga.", "La guerra è stata lunga."),
+])
+def test_more_mistakes_without_the_ai(wrong, right):
+    assert tidy(wrong) == right
+
+
+@pytest.mark.parametrize("right", ["Vado da' Mario.", "Il pane e burro.", "iPhone è un telefono.", "Ho visto un po' di gente.",
+                                   "La tesina di Robespierre."])
+def test_still_left_alone(right):
+    assert tidy(right) == right
