@@ -129,7 +129,8 @@ def _concepts(data: dict, key: str) -> list[dict]:
     out = []
     for c in data.get(key) or []:
         wrong, right, why = (str(c.get(k, "")).strip() for k in ("sbagliato", "giusto", "perche"))
-        if right and wrong and not only_spelling(wrong, right):
+        # "Tu picchiavi i tuoi figli" -> "Non è vero che...": a judgement, not a wrong fact put right (measured)
+        if right and wrong and not only_spelling(wrong, right) and "non è vero" not in right.lower():
             out.append({"sbagliato": wrong, "giusto": right, "perche": why})
     return out
 
@@ -248,6 +249,9 @@ def _word_ok(old: str, new: str, at_start: bool, trusted: set) -> bool:
         return True  # accents, apostrophes, e/è, a/ha, è/sono
     if old[:1].isupper() and not at_start:
         return False  # a name
+    if ("'" in lo or "'" in ln) and lo.split("'")[0] != ln.split("'")[0]:
+        return False  # "l'inglese" stays "l'inglese", not "inglese"
+    lo, ln = lo.split("'")[-1], ln.split("'")[-1]
     words = italian._words()
     if not words:
         return difflib.SequenceMatcher(None, lo, ln).ratio() >= 0.8

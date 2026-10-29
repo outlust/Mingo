@@ -276,7 +276,7 @@ def train(src: str, pairs_path: str) -> None:
                 size = len(table["pairs"]) + len(table["sides"]) + len(table["against"])
                 print(f"  pair>={pair_min} {pair_share:.0%}  side>={side_min} {side_share:.1%}: fixed {fixed}/{need} "
                       f"= {fixed / need:.1%}, spoiled {spoiled}/{plain} = {spoiled / plain:.2%}, {size} entries")
-                if spoiled <= plain * 0.001 and (best is None or fixed > best[0]):
+                if not spoiled and (best is None or fixed > best[0]):  # never a right word made wrong
                     best = (fixed, (pair_min, pair_share, side_min, side_share), table)
     print(f"chosen: {best[1]}")
     data = gzip.compress(json.dumps(best[2], ensure_ascii=False, sort_keys=True).encode("utf-8"), mtime=0)

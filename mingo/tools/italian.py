@@ -26,6 +26,9 @@ RULES = [
     (r"\bc(?:è|e')\b", "c'è"),
     (r"\bsopratutto\b", "soprattutto"),
     (r"\bpropio\b", "proprio"),
+    # the textbook mistakes the word list does not see as mistakes ("aqua" is in it) or cannot guess
+    (r"\baqua\b", "acqua"), (r"\bsquol(a|e)\b", r"scuol\1"), (r"\bquor(e|i)\b", r"cuor\1"),
+    (r"\bscenz(a|e)\b", r"scienz\1"), (r"\bareo\b", "aereo"), (r"\bareoport(o|i)\b", r"aeroport\1"),
     (r"\bperchè\b", "perché"), (r"\bpoichè\b", "poiché"), (r"\baffinchè\b", "affinché"), (r"\bbenchè\b", "benché"),
     (r"\bfinchè\b", "finché"), (r"\bnè\b", "né"), (r"\bsè stess", "sé stess"), (r"\bquì\b", "qui"), (r"\bquà\b", "qua"),
     (r"\bfà\b", "fa"), (r"\bstà\b", "sta"), (r"\bvà\b", "va"), (r"\bsù\b", "su"),
