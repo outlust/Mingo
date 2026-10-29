@@ -254,12 +254,44 @@ def _find_document(app, target: Target):
     return None
 
 
+class _BusyWord:
+    """When you are typing, Word answers "busy, call me later" to other programs: without this, any change Mingo
+    makes at that moment fails. With it, Windows retries for up to 10 seconds."""
+
+    _public_methods_ = ["HandleInComingCall", "RetryRejectedCall", "MessagePending"]
+
+    def __init__(self):
+        import pythoncom
+
+        self._com_interfaces_ = [pythoncom.IID_IMessageFilter]
+
+    def HandleInComingCall(self, call_type, caller, tick_count, info):  # noqa: N802 (COM names)
+        return 0  # SERVERCALL_ISHANDLED
+
+    def RetryRejectedCall(self, callee, tick_count, reject_type):  # noqa: N802
+        return 150 if reject_type == 2 and tick_count < 10000 else -1  # SERVERCALL_RETRYLATER: try again in 150 ms
+
+    def MessagePending(self, callee, tick_count, pending_type):  # noqa: N802
+        return 2  # PENDINGMSG_WAITDEFPROCESS
+
+
+def _patient_with_word() -> None:
+    try:
+        import pythoncom
+        from win32com.server.util import wrap
+
+        pythoncom.CoRegisterMessageFilter(wrap(_BusyWord(), pythoncom.IID_IMessageFilter))
+    except Exception:
+        log.warning("cannot ask Windows to retry when Word is busy", exc_info=True)
+
+
 def in_word(target: Target, job):
     """Runs job(WordDoc) on the document of the window `target`, in this thread."""
     import pythoncom
     import win32com.client
 
     pythoncom.CoInitialize()
+    _patient_with_word()
     app = doc = None
     try:
         try:
@@ -388,8 +420,9 @@ class LiveCorrector:
     TICK = 0.7
     IDLE = 1.5  # seconds without typing before correcting
 
-    def __init__(self, target: Target, fix, on_fix, on_end, open_doc=None):
+    def __init__(self, target: Target, fix, on_fix, on_end, open_doc=None, on_ready=None):
         self.target = target
+        self.on_ready = on_ready or (lambda corrector: None)  # Word answered: the document is followed
         self.fix = fix  # sentence -> (corrected, concepts) | None
         self.on_fix = on_fix  # (before, after, concepts)
         self.on_end = on_end  # (corrector, reason)
@@ -420,12 +453,18 @@ class LiveCorrector:
 
     def _loop(self, doc: WordDoc) -> None:
         self.name = doc.name
+        self.on_ready(self)
+        log.info("live correction: following %s", self.name)
         checked: set[str] = set()
-        last, changed_at = None, time.time()
+        last, changed_at, waiting = None, time.time(), 0
         while not self.stop_event.wait(self.TICK):
             state = doc.where_you_write()
             if state is None:
+                waiting += 1
+                if waiting % 40 == 0:  # about every 30 s: why nothing happens, for mingo.log
+                    log.info("live correction: not writing in %s (another document, a selection, or Word busy)", self.name)
                 continue
+            waiting = 0
             pos, start, body, previous = state
             if (start, body) != last:
                 last, changed_at = (start, body), time.time()
@@ -433,8 +472,14 @@ class LiveCorrector:
             if time.time() - changed_at < self.IDLE:
                 continue
             jobs = ([(previous[0], previous[1], None)] if previous else []) + [(start, body, from_wlen(body, pos - start))]
-            if self._correct_one(doc, jobs, checked):
-                last = None  # the paragraph changed: read it again before the next sentence
+            try:
+                if self._correct_one(doc, jobs, checked):
+                    last = None  # the paragraph changed: read it again before the next sentence
+            except (DocumentGone, EngineUnavailable):
+                raise
+            except Exception:  # one sentence went wrong (Word busy too long...): the next one is tried anyway
+                log.exception("live correction: a sentence could not be corrected")
+                last = None
 
     def _correct_one(self, doc: WordDoc, jobs, checked: set[str]) -> bool:
         """Corrects the first finished sentence not checked yet; True if the document was changed."""
@@ -458,6 +503,7 @@ class LiveCorrector:
                         checked.discard(norm(sentence))  # you changed it while the AI was thinking: later
                         return False
                     doc.apply(where, sentence, after, review.concept_spans(sentence, after, concepts))
+                log.info("live correction: %r -> %r", sentence[:80], after[:80])
                 checked.add(norm(after))
                 self.fixed += 1
                 self.on_fix(sentence, after, concepts)
