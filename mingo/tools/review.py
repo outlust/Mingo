@@ -15,20 +15,22 @@ from mingo.tools import italian
 # Measured with packaging/brain_bench.py: when the model writes the corrected text first it copies the wrong
 # sentence and only then notices the error (3 of 10 right); listing the wrong concepts first, with two examples,
 # makes the same models fix them (8-9 of 10).
+# Only the list of wrong facts is asked (the corrected text came back much slower, with the whole sentence
+# written again, for the same answer): the replacement is done here, then checked with a second look.
 FIX_EXAMPLES = (
     "\n\nEsempi.\nTesto: «Il sole gira intorno alla terra ogni 24 ore.» → concetti: [{sbagliato: «Il sole gira intorno "
     "alla terra», giusto: «La Terra gira su sé stessa», perche: «il giorno dipende dalla rotazione della Terra, che gira "
-    "intorno al Sole in un anno»}], testo: «La Terra gira su sé stessa ogni 24 ore.»\n"
-    "Testo: «l'acqua e fatta di idrogeno e ossigeno» → concetti: [], testo: «L'acqua è fatta di idrogeno e ossigeno.»"
+    "intorno al Sole in un anno»}]\n"
+    "Testo: «La fotosintesi avviene nei mitocondri.» → concetti: [{sbagliato: «mitocondri», giusto: «cloroplasti», "
+    "perche: «la fotosintesi avviene nei cloroplasti»}]\n"
+    "Testo: «l'acqua e fatta di idrogeno e ossigeno» → concetti: []"
 )
 FIX_SYSTEM = (
-    "Sei un professore italiano che corregge quello che ha scritto uno studente o chi lavora (appunti, una relazione, "
-    "una mail). Per prima cosa controlla se ogni affermazione è vera (scienze, storia, diritto, economia, date, "
-    "numeri, nomi): ogni affermazione falsa va in «concetti» con cosa c'era scritto, la versione giusta e il perché. "
-    "Gli errori di ortografia, accenti e grammatica non sono concetti. Poi scrivi in «testo» il testo corretto: "
-    "affermazioni false sostituite con quelle giuste, ortografia, accenti, grammatica e punteggiatura sistemati, "
-    "frasi poco chiare rese chiare, stesso stile di chi ha scritto. Non aggiungere informazioni che non c'erano. "
-    "/no_think" + FIX_EXAMPLES
+    "Sei un professore italiano che controlla quello che ha scritto uno studente o chi lavora (appunti, una relazione, "
+    "una mail). Controlla se ogni affermazione è vera (scienze, storia, diritto, economia, date, numeri, nomi): per "
+    "ogni affermazione falsa scrivi in «concetti» le parole esatte sbagliate del testo, quelle giuste che vanno al "
+    "loro posto e il perché. Gli errori di ortografia, accenti e grammatica non sono concetti. Se è tutto vero, "
+    "rispondi con una lista vuota. /no_think" + FIX_EXAMPLES
 )
 # Measured (16 sentences with everyday mistakes): asked for plain corrected text the small AI is 7 times faster
 # than with the JSON above and as good at grammar; the rules and word list of mingo/tools/italian.py fix the
@@ -44,8 +46,7 @@ VERIFY_SCHEMA = {"type": "object", "properties": {"vera": {"type": "string", "en
 CONCEPTS = {"type": "array", "items": {"type": "object", "properties": {
     "sbagliato": {"type": "string"}, "giusto": {"type": "string"}, "perche": {"type": "string"}},
     "required": ["sbagliato", "giusto", "perche"]}}
-FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS, "testo": {"type": "string"}},
-              "required": ["concetti", "testo"]}
+FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS}, "required": ["concetti"]}
 
 # Measured with packaging/brain_bench.py: asked to rewrite the notes, the small model invents (a "British
 # occupation" at the Bastille, Napoleon "first president"). So it never writes the content: each line is checked
@@ -129,13 +130,19 @@ def _concepts(data: dict, key: str) -> list[dict]:
     return out
 
 
+def quick(text: str) -> str:
+    """What can be fixed at once, without the AI: the classic mistakes and the typos (italian.py)."""
+    return italian.tidy(text)
+
+
 def fix(llm, text: str) -> tuple[str, list[dict]] | None:
     """The corrected text and its wrong concepts, or None when there is nothing (sure) to change.
-    The text is corrected on its own: given the text before as context, the model merged the two (measured)."""
+    The text is corrected on its own: given the text before as context, the model merged the two (measured).
+    Three requests at most for a sentence without wrong facts (grammar, a short list of wrong facts)."""
     body = text.strip()
     if not worth_checking(body):
         return None
-    tidy = italian.tidy(body)  # instant: classic mistakes and typos
+    tidy = quick(body)
     clean = grammar(llm, tidy)
     after, concepts = clean, []
     changed = content_changes(tidy, clean)
@@ -144,20 +151,39 @@ def fix(llm, text: str) -> tuple[str, list[dict]] | None:
             concepts = [{"sbagliato": old, "giusto": new, "perche": ""} for old, new in changed]
         else:
             after = clean = tidy
-    raw = llm.chat(FIX_SYSTEM, clean, max_tokens=max(300, len(clean) // 2 + 200), temperature=0.1, schema=FIX_SCHEMA)
+    raw = llm.chat(FIX_SYSTEM, clean, max_tokens=400, temperature=0.1, schema=FIX_SCHEMA)
     try:
-        data = json.loads(raw)
+        found = _concepts(json.loads(raw), "concetti")
     except ValueError:
-        data = {}  # the answer came back cut: no concept correction
-    found = _concepts(data, "concetti")
-    candidate = str(data.get("testo", "")).strip().strip("«»\"")
-    # its text is used only to correct a wrong concept, and only if it survives a second look
-    if found and acceptable(clean, candidate, found) and verified(llm, clean, candidate):
-        after, concepts = candidate, concepts + found
+        found = []  # the answer came back cut: no concept correction
+    if found:
+        candidate, applied = apply_concepts(clean, found)
+        # only if it survives a second look
+        if applied and acceptable(clean, candidate, applied) and verified(llm, clean, candidate):
+            after, concepts = candidate, concepts + applied
     if after == body:
         return None
     lead, tail = text[:len(text) - len(text.lstrip())], text[len(text.rstrip()):]
     return lead + after + tail, concepts
+
+
+def apply_concepts(text: str, concepts: list[dict]) -> tuple[str, list[dict]]:
+    """Puts each right version in place of the wrong words; a wrong part that is (almost) the whole sentence is
+    replaced by the right sentence. Concepts whose words are not in the text are dropped."""
+    out, applied = text, []
+    for c in concepts:
+        wrong, right = c["sbagliato"].strip(" .«»\""), c["giusto"].strip(" .«»\"")
+        i = out.lower().find(wrong.lower())
+        if i >= 0 and wrong:
+            if i == 0 or not out[:i].strip():
+                right = right[:1].upper() + right[1:]
+            out = out[:i] + right + out[i + len(wrong):]
+            applied.append(c)
+        elif difflib.SequenceMatcher(None, _plain(wrong), _plain(out)).ratio() >= 0.75:
+            end = out.rstrip()[-1:] if out.rstrip()[-1:] in ".!?" else ""
+            out = right[:1].upper() + right[1:] + end
+            applied.append(c)
+    return out, applied
 
 
 def content_changes(before: str, after: str) -> list[tuple[str, str]]:

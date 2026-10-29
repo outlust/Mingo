@@ -158,8 +158,9 @@ class FileLiveCorrector:
             out.append(masked[last:a])
             sentence = masked[a:b]
             if sentence not in self._checked:
-                result = self.fix(sentence)
-                self._checked[sentence] = result[0].strip() if result else sentence
+                quick = review.quick(sentence)  # what needs no AI, then the AI on the cleaner sentence
+                result = self.fix(quick)
+                self._checked[sentence] = result[0].strip() if result else quick
                 self._checked[self._checked[sentence]] = self._checked[sentence]
             out.append(self._checked[sentence])
             last = b

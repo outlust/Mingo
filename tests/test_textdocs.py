@@ -50,4 +50,6 @@ def test_live_correction_of_a_note_on_disk(tmp_path, monkeypatch):
     assert ended.wait(2)
     text = note.read_text(encoding="utf-8")
     assert text == "# Già scritto prima, perchè no.\n- Il professore ha spiegato la **fotosintesi**. Poi abbiam"
-    assert seen == ["Il professore a spiegato la ⟦0⟧fotosintesi⟦1⟧."]  # markup hidden, unfinished sentence and old text left alone
+    # the classic mistake is fixed without the AI, which then reads the cleaner sentence with the markup hidden;
+    # the unfinished sentence and the old text are left alone
+    assert seen == ["Il professore ha spiegato la ⟦0⟧fotosintesi⟦1⟧."]

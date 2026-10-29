@@ -1201,6 +1201,17 @@ class Assistant:
         return reply(f"{what} «{shown}»… Con un testo lungo ci vuole qualche minuto: ti avviso quando ho finito. "
                      "Puoi continuare a usare il PC, ma non modificare il documento nel frattempo.", kind="ok")
 
+    def _doc_progress(self, name: str):
+        """Every few paragraphs, a line in the chat: a long document must not look stuck."""
+        last = [0.0]
+
+        def progress(done: int, total: int, words: int) -> None:
+            if time.time() - last[0] > 20 or done == total:
+                last[0] = time.time()
+                self.events.push({"type": "doc_info", "text": f"Correggo «{name}»: paragrafo {done} di {total}, "
+                                                              f"{words} parole sistemate finora…"})
+        return progress
+
     def _fix(self, text: str):
         return review.fix(self.llm, text)
 
@@ -1224,7 +1235,8 @@ class Assistant:
     def _doc_word(self, mode: str, target: office.Target) -> dict | None:
         try:
             if mode == "correct":
-                return self._correct_reply(office.in_word(target, lambda doc: office.correct_word(doc, self._fix)))
+                return self._correct_reply(office.in_word(
+                    target, lambda doc: office.correct_word(doc, self._fix, self._doc_progress(target.name))))
             return office.in_word(target, lambda doc: self._outline_word(doc))
         except office.DocumentGone as exc:
             if str(exc) in ("no_word", "not_found"):
@@ -1328,7 +1340,7 @@ class Assistant:
                      + (": li ho evidenziati in giallo con un commento." if word else ": eccoli qui sotto."))
         if result["skipped"]:
             text += f" {result['skipped']} paragrafi li hai cambiati mentre lavoravo, quindi li ho lasciati stare."
-        text += " Se qualcosa non ti piace, premi Ctrl+Z nel documento" + (" (annulla tutto in un colpo)." if word else ".")
+        text += " Se qualcosa non ti piace, premi Ctrl+Z nel documento" + (" (un paragrafo alla volta)." if word else ".")
         return reply(text, *([self._concept_items(concepts)] if concepts else []), kind="ok")
 
     def _outline_reply(self, name: str, data: dict, backup: Path, in_word: bool) -> dict:
