@@ -393,16 +393,46 @@ def test_mingo_asks_which_document_before_changing_it(monkeypatch):
     monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
     windows = {7: ("OpusApp", "Tesina.docx - Word"), 8: ("Notepad", "lista.txt - Blocco note")}
     monkeypatch.setattr(office.winsys, "window_info", windows.get)
+    monkeypatch.setattr(office.winsys, "window_program", {7: "winword.exe", 8: "notepad.exe"}.get)
     a.foreground.history = [7, 8]
     asked = a.handle("correggi il file aperto")
     assert asked["text"].startswith("Vuoi modificare «Tesina.docx»?")
     yes, other = asked["blocks"][0]["buttons"]
-    assert yes["label"] == "Sì, vai" and yes["args"] == {"mode": "correct", "hwnd": 7, "title": "Tesina.docx - Word", "word": True}
+    assert yes["label"] == "Sì, vai" and yes["args"] == {"mode": "correct", "hwnd": 7, "title": "Tesina.docx - Word",
+                                                         "word": True, "path": "", "program": "winword.exe"}
     assert other["label"] == "No, «lista.txt»"
     live = a.act("doc_pick", {"mode": "live"})
     assert [b["args"]["hwnd"] for b in live["blocks"][0]["buttons"]] == [7]  # live only in Word
     a.foreground.history = [8]
-    assert "funziona in Word" in a.act("doc_pick", {"mode": "live"})["text"]
+    assert "funziona in Word e nei programmi" in a.act("doc_pick", {"mode": "live"})["text"]
+
+
+def test_a_note_open_in_obsidian_is_corrected_in_the_file(monkeypatch):
+    from mingo import assistant as assistant_module
+    from mingo.assistant import Assistant
+    from mingo.config import user_folders
+
+    vault = user_folders()["Documenti"] / "Appunti"
+    (vault / ".obsidian").mkdir(parents=True)
+    note = vault / "Lezione 3.md"
+    note.write_text("# Storia\n- Il professore a spiegato la rivoluzione.\n", encoding="utf-8")
+    a = Assistant()
+    a.index.build()
+    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
+    monkeypatch.setattr(office.winsys, "window_info", {5: ("Chrome_WidgetWin_1", "Lezione 3 - Appunti - Obsidian v1.6.7")}.get)
+    monkeypatch.setattr(office.winsys, "window_program", lambda h: "obsidian.exe")
+    a.foreground.history = [5]
+    asked = a.act("doc_pick", {"mode": "live"})
+    assert asked["text"].startswith("Vuoi modificare «Lezione 3.md»?") and "Obsidian lo ricarica da solo" in asked["text"]
+    yes = asked["blocks"][0]["buttons"][0]["args"]
+    assert yes["path"] == str(note)
+    monkeypatch.setattr(a, "_fix", lambda t: ("Il professore ha spiegato la rivoluzione.", []) if " a spiegato" in t else None)
+    done = a._doc_file("correct", note)
+    assert note.read_text(encoding="utf-8") == "# Storia\n- Il professore ha spiegato la rivoluzione.\n"
+    undo = next(b for blk in done["blocks"] for b in blk.get("buttons", []) if b["action"] == "undo")
+    a.act("undo", undo["args"])
+    assert "a spiegato" in note.read_text(encoding="utf-8")
 
 
 def test_a_spelling_fix_is_not_a_wrong_concept():

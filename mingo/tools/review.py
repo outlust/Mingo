@@ -360,6 +360,18 @@ def outline_lines(data: dict) -> list[tuple[str, str, str | None]]:
     return lines
 
 
+def outline_markdown(lines: list[tuple[str, str, str | None]]) -> str:
+    """For Markdown notes (Obsidian): titles, lists, corrections highlighted with ==...==."""
+    out = []
+    for kind, text, mark in lines:
+        if kind == "h":
+            out += ["", f"## {text}", ""] if out else [f"## {text}", ""]
+            continue
+        line = ("- " if kind == "p" else "    - ") + text
+        out.append(line + (f" ==⚠ {mark.removeprefix('Mingo: ')}==" if mark else ""))
+    return "\n".join(out) + "\n"
+
+
 def outline_text(lines: list[tuple[str, str, str | None]]) -> str:
     """For programs that only take plain text (Notepad, a browser...): corrections marked with ⚠ in the line."""
     out = []

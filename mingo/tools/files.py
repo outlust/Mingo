@@ -239,6 +239,14 @@ class FileIndex:
             for r in ranked[:limit]
         ]
 
+    def by_name(self, name: str) -> list[Path]:
+        """Files with exactly this name, the most recently changed first (the one you are working on)."""
+        p = Path(name)
+        with self._lock:
+            rows = self.db.execute("SELECT path FROM files WHERE name = ? AND ext = ? ORDER BY mtime DESC LIMIT 20",
+                                   (normalize(p.stem), p.suffix.lower())).fetchall()
+        return [Path(r[0]) for r in rows if Path(r[0]).name.lower() == p.name.lower() and Path(r[0]).exists()]
+
     def _candidates(self, q: "finder.Query") -> list[tuple]:
         """Files whose name or folders contain any of the words (or their variants): ranking comes after."""
         name_terms = sorted(set().union(*(c.name_terms() for c in q.words))) if q.words else []
