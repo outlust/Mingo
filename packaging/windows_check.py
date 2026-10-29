@@ -84,6 +84,30 @@ def check_notepad():
         on_ui(lambda: (root.focus_force(), text.focus_set()))
 
 
+def check_natural_voice():
+    """Piper speaks Italian: a sentence becomes a WAV file (the runner has no speakers to play it)."""
+    import tempfile
+    import wave
+    from pathlib import Path
+
+    from mingo.speech import NaturalVoice
+
+    voice = NaturalVoice()
+    if not voice.ready():
+        print("natural voice not prepared on this machine:", voice.binary(), voice.model.exists())
+        results["natural Italian voice ready"] = False
+        return
+    wav = Path(tempfile.gettempdir()) / "mingo-check.wav"
+    t0 = time.time()
+    ok = voice.synthesize(voice.binary(), "Ciao, sono Mingo. Ho corretto il tuo documento: tre parole cambiate.", wav)
+    seconds = 0.0
+    if ok:
+        with wave.open(str(wav)) as w:
+            seconds = w.getnframes() / w.getframerate()
+    print(f"natural voice: {seconds:.1f} s of speech made in {time.time() - t0:.1f} s")
+    results["natural Italian voice speaks"] = ok and seconds > 2
+
+
 def check_word_connection():
     """pywin32 is there; Windows accepts Mingo's "retry when Word is busy" rule; without Word installed Mingo says
     so instead of failing."""
@@ -140,6 +164,7 @@ def scenario():
 
     check_notepad()
     check_word_connection()
+    check_natural_voice()
 
     try:  # PC audio for live transcription (WASAPI loopback): a CI runner may have no sound card at all
         import importlib.metadata

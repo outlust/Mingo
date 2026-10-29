@@ -3,7 +3,7 @@ name: Windows check
 # Mingo's Windows integrations (typing into programs, copy, correcting another program's text, Word, hotkeys) on a real Windows. No installer is built.
 on:
   push:
-    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml", "mingo/office.py"]
+    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml", "mingo/office.py", "mingo/speech.py"]
   workflow_dispatch:
 
 permissions:
@@ -18,4 +18,17 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install psutil sounddevice PyAudioWPatch pywin32==311
+      - name: Piper and the Italian voice
+        shell: pwsh
+        run: |
+          Invoke-WebRequest "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip" -OutFile piper.zip
+          Expand-Archive piper.zip piper-x
+          $exe = Get-ChildItem piper-x -Recurse -Filter "piper.exe" | Select-Object -First 1
+          New-Item -ItemType Directory -Force bin\piper | Out-Null
+          Copy-Item (Join-Path $exe.DirectoryName "*") bin\piper -Recurse -Force
+          $voices = Join-Path $env:LOCALAPPDATA "Mingo\models\piper"
+          New-Item -ItemType Directory -Force $voices | Out-Null
+          $v = "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/it_IT-paola-medium.onnx"
+          Invoke-WebRequest $v -OutFile (Join-Path $voices "it_IT-paola-medium.onnx")
+          Invoke-WebRequest "$v.json" -OutFile (Join-Path $voices "it_IT-paola-medium.onnx.json")
       - run: python packaging/windows_check.py
