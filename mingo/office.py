@@ -147,7 +147,7 @@ class WordDoc:
         record = None
         try:
             record = self.app.UndoRecord
-            record.StartCustomRecord(label)
+            patient(lambda: record.StartCustomRecord(label))
         except Exception:
             record = None  # Word older than 2010
         try:
@@ -155,23 +155,24 @@ class WordDoc:
         finally:
             if record is not None:
                 try:
-                    record.EndCustomRecord()
+                    patient(record.EndCustomRecord)
                 except Exception:
                     pass
 
     def unchanged(self, start: int, text: str) -> bool:
-        return str(self.doc.Range(start, start + wlen(text)).Text) == text
+        return patient(lambda: str(self.doc.Range(start, start + wlen(text)).Text)) == text
 
     def apply(self, start: int, before: str, after: str, spans: list[tuple[int, int, str]]) -> None:
         """Turns the text `before` at `start` into `after`, word by word (the formatting stays), and highlights
         each span of `after` with its comment."""
         for a, b, new in review.edits(before, after):
-            self.doc.Range(start + wlen(before[:a]), start + wlen(before[:b])).Text = new
+            x, y = start + wlen(before[:a]), start + wlen(before[:b])
+            patient(lambda: setattr(self.doc.Range(x, y), "Text", new))
         for a, b, comment in spans:
-            r = self.doc.Range(start + wlen(after[:a]), start + wlen(after[:b]))
-            r.HighlightColorIndex = WD_YELLOW
+            x, y = start + wlen(after[:a]), start + wlen(after[:b])
+            patient(lambda: setattr(self.doc.Range(x, y), "HighlightColorIndex", WD_YELLOW))
             try:
-                self.doc.Comments.Add(r, comment)
+                patient(lambda: self.doc.Comments.Add(self.doc.Range(x, y), comment))
             except Exception:
                 log.info("could not add a comment")  # protected documents: the highlight is enough
 
@@ -254,35 +255,19 @@ def _find_document(app, target: Target):
     return None
 
 
-class _BusyWord:
-    """When you are typing, Word answers "busy, call me later" to other programs: without this, any change Mingo
-    makes at that moment fails. With it, Windows retries for up to 10 seconds."""
-
-    _public_methods_ = ["HandleInComingCall", "RetryRejectedCall", "MessagePending"]
-
-    def __init__(self):
-        import pythoncom
-
-        self._com_interfaces_ = [pythoncom.IID_IMessageFilter]
-
-    def HandleInComingCall(self, call_type, caller, tick_count, info):  # noqa: N802 (COM names)
-        return 0  # SERVERCALL_ISHANDLED
-
-    def RetryRejectedCall(self, callee, tick_count, reject_type):  # noqa: N802
-        return 150 if reject_type == 2 and tick_count < 10000 else -1  # SERVERCALL_RETRYLATER: try again in 150 ms
-
-    def MessagePending(self, callee, tick_count, pending_type):  # noqa: N802
-        return 2  # PENDINGMSG_WAITDEFPROCESS
+BUSY = (-2147418111, -2147417846)  # RPC_E_CALL_REJECTED, RPC_E_SERVERCALL_RETRYLATER
 
 
-def _patient_with_word() -> None:
-    try:
-        import pythoncom
-        from win32com.server.util import wrap
-
-        pythoncom.CoRegisterMessageFilter(wrap(_BusyWord(), pythoncom.IID_IMessageFilter))
-    except Exception:
-        log.warning("cannot ask Windows to retry when Word is busy", exc_info=True)
+def patient(call, tries: int = 30, wait: float = 0.3):
+    """While you type, Word answers "busy, call me later" to other programs. Each call is retried for up to about
+    10 seconds; a refused call changed nothing, so trying again is safe."""
+    for attempt in range(tries):
+        try:
+            return call()
+        except Exception as exc:
+            if not (exc.args and exc.args[0] in BUSY) or attempt == tries - 1:
+                raise
+            time.sleep(wait)
 
 
 def in_word(target: Target, job):
@@ -291,7 +276,6 @@ def in_word(target: Target, job):
     import win32com.client
 
     pythoncom.CoInitialize()
-    _patient_with_word()
     app = doc = None
     try:
         try:

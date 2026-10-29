@@ -473,3 +473,17 @@ def test_a_grammar_answer_that_rewrites_is_refused():
     assert review.grammar(llm, "I ragazzi è andati al cinema ieri sera.") == "I ragazzi è andati al cinema ieri sera."
     llm = FakeLLM({"concetti": [], "testo": "x", "grammatica": "I ragazzi sono andati al cinema ieri sera."})
     assert review.fix(llm, "I ragazzi è andati al cinema ieri sera.")[0] == "I ragazzi sono andati al cinema ieri sera."
+
+
+def test_word_busy_is_waited_for(monkeypatch):
+    monkeypatch.setattr(office.time, "sleep", lambda s: None)
+    calls = []
+
+    def typing():
+        calls.append(1)
+        if len(calls) < 3:
+            raise Exception(-2147418111, "Call was rejected by callee.", None, None)  # what pywin32 raises
+        return "ok"
+    assert office.patient(typing) == "ok" and len(calls) == 3
+    with pytest.raises(Exception):
+        office.patient(lambda: (_ for _ in ()).throw(Exception(-1, "other error", None, None)))
