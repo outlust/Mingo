@@ -64,7 +64,9 @@ def check_notepad():
     time.sleep(1.5)
     try:
         info = winsys.window_info(hwnd)
-        print("notepad window:", info)
+        program = winsys.window_program(hwnd)
+        print("notepad window:", info, program)
+        results["which program a window belongs to"] = program == "notepad.exe"
         target = office.targets([hwnd])[0]
         winsys.focus(hwnd)
         winsys.type_text("la terra è quadrata\nseconda riga")
