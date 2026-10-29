@@ -22,6 +22,7 @@ from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
 from mingo.tools import browser, clickfix, docfix, everyday, files, organize, review, security, study, system, writing
+from mingo import speech
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
 
@@ -271,6 +272,11 @@ class Assistant:
         self.start_brain_upgrade()
         self.start_voice_upgrade()
 
+    def start_natural_voice(self) -> None:
+        """Who has «leggi le risposte» on gets the natural voice, downloaded once in the background."""
+        if self.settings.speak_replies and not self.speaker.natural.ready():
+            self.speaker.natural.start_download()
+
     def start_brain_upgrade(self) -> None:
         """On a capable PC the bigger AI downloads in the background; the small one answers meanwhile."""
         if not self.llm.upgrade_pending() or self.llm.download.state["active"]:
@@ -324,6 +330,9 @@ class Assistant:
             s.speak_replies = bool(value)
             if not value:
                 self.speaker.stop()
+            elif not self.speaker.natural.ready() and self.speaker.natural.start_download():
+                self.news.add("mic", f"Scarico una voce italiana più naturale (circa {speech.PIPER_VOICE['size']}): "
+                                     "intanto leggo con la voce di Windows.", key="natural_voice")
         else:
             raise ValueError("Impostazione sconosciuta.")
         s.save()
