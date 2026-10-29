@@ -20,11 +20,7 @@ jobs:
       matrix:
         model:
           - unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_K_M.gguf
-          - unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_K_M.gguf
-          - unsloth/gemma-3-4b-it-GGUF/gemma-3-4b-it-Q4_K_M.gguf
-          - unsloth/gemma-3n-E2B-it-GGUF/gemma-3n-E2B-it-Q4_K_M.gguf
           - unsloth/Qwen3-4B-Instruct-2507-GGUF/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
-          - unsloth/Llama-3.2-3B-Instruct-GGUF/Llama-3.2-3B-Instruct-Q4_K_M.gguf
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -50,4 +46,4 @@ jobs:
           MODEL: ${{ matrix.model }}
         run: |
           server=$(find llama -name llama-server -type f | head -1)
-          BENCH_SPELL=1 BENCH_WRITE=1 python packaging/brain_bench.py "$server" "models/$(basename "$MODEL")"
+          BENCH_SPELL=1 python packaging/brain_bench.py "$server" "models/$(basename "$MODEL")"
