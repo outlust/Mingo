@@ -122,6 +122,7 @@ In locale su Windows: `powershell -ExecutionPolicy Bypass -File packaging\build.
 ## Da fare / da verificare
 
 - **Modello IA**: di default `Qwen3-1.7B` quantizzato Q4_K_M (~1,1 GB, licenza Apache 2.0) scaricato da Hugging Face. L'indirizzo è in `mingo/config.py` e va verificato al primo test reale (dall'ambiente di sviluppo non era raggiungibile), aggiungendo anche il codice `sha256` del file.
+- **Tabella e/è, a/ha, li/gli** (`mingo/tools/omofoni.json.gz`): imparata da `packaging/italian_corpus.py` su circa 800 000 frasi italiane di [Tatoeba](https://tatoeba.org) (licenza CC BY 2.0 FR); contiene solo le decisioni, non le frasi.
 - **Firma del codice**: senza certificato, Windows SmartScreen mostra «App sconosciuta». Per il pubblico finale va messo a budget.
 - Icona nell'area di notifica e avvio automatico con Windows (per la sorveglianza dei download anche a finestra chiusa).
 - Benchmark su un PC reale da 8 GB: tempi di risposta e RAM di picco.
