@@ -74,7 +74,7 @@ function showStatus(s) {
   $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
   let text = "Tutto sul tuo PC";
   if (s.live) text = `Trascrivo «${s.live.title}» · ${s.live.elapsed}`;
-  else if (s.live_fix) text = `Correggo «${s.live_fix.name}» mentre scrivi`;
+  else if (s.live_fix) text = `Correggo «${s.live_fix.name}» mentre scrivi` + (s.live_fix.fixed ? ` · ${s.live_fix.fixed} corrette` : "");
   else if (s.llm.state === "download") text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
   else if (s.voice.state === "download" || s.voice.upgrading) {
     text = `Scarico la voce${s.voice.upgrading ? " nuova" : ""}… ${pct(s.voice.download)}%`;

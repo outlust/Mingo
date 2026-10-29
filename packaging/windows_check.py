@@ -85,8 +85,25 @@ def check_notepad():
 
 
 def check_word_connection():
-    """pywin32 is there; without Word installed Mingo says so instead of failing."""
+    """pywin32 is there; Windows accepts Mingo's "retry when Word is busy" rule; without Word installed Mingo says
+    so instead of failing."""
+    import logging
+
+    import pythoncom
+
     from mingo import office
+
+    warnings = []
+
+    class Catch(logging.Handler):
+        def emit(self, record):
+            warnings.append(record.getMessage())
+    office.log.addHandler(Catch())
+    pythoncom.CoInitialize()
+    office._patient_with_word()
+    pythoncom.CoUninitialize()
+    print("busy-Word rule:", warnings or "registered")
+    results["retry when Word is busy (message filter)"] = not warnings
 
     try:
         office.in_word(office.Target(0, "Prova.docx - Word", True), lambda doc: doc.name)

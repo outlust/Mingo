@@ -1281,15 +1281,22 @@ class Assistant:
             return reply(f"Sto già correggendo «{self.live_fix.name}» mentre scrivi.")
         if not target.word:
             return reply("La correzione mentre scrivi funziona solo in Word.", kind="warn")
-        self.live_fix = office.LiveCorrector(target, self._fix, self._on_live_fix, self._on_live_fix_end)
+        self.live_fix = office.LiveCorrector(target, self._fix, self._on_live_fix, self._on_live_fix_end,
+                                             on_ready=self._on_live_fix_ready)
         self.live_fix.start()
         self.events.push({"type": "doc_live", "active": True, "name": target.name})
-        return reply(f"Correzione live accesa su «{target.name}». Scrivi pure: quando finisci una frase e ti fermi un "
-                     "attimo, la sistemo. Ctrl+Z annulla l'ultima correzione.",
+        return reply(f"Mi collego a «{target.name}»… Scrivi pure: quando finisci una frase (con il punto) e ti fermi "
+                     "un attimo, la sistemo; la frase che stai scrivendo non la tocco. Ctrl+Z annulla l'ultima correzione.",
                      {"type": "buttons", "buttons": [btn("Ferma la correzione live", "doc_live_stop", style="primary")]},
                      kind="ok")
 
+    def _on_live_fix_ready(self, corrector: office.LiveCorrector) -> None:
+        text = f"Collegato a «{corrector.name}» in Word: ti seguo mentre scrivi."
+        self.events.push({"type": "doc_info", "text": text})
+        self.notify("Correzione live accesa", text)
+
     def _on_live_fix(self, before: str, after: str, concepts: list[dict]) -> None:
+        self.events.push({"type": "doc_info", "text": f"Corretto: «{before.strip()}» → «{after.strip()}»"})
         for c in concepts:
             note = f"«{c['sbagliato']}» → «{c['giusto']}». {c['perche']}".strip()
             self.notify("Concetto corretto", note[:250])
