@@ -9,7 +9,7 @@ import re
 import unicodedata
 
 # a past participle: "a detto", "o fatto", "anno visto" are the verb avere without the h
-_PARTICIPLE = (r"(?:\w+(?:ato|uto|ito)|fatto|detto|letto|scritto|visto|preso|messo|chiesto|risposto|perso|vinto|"
+_PARTICIPLE = (r"(?:\w+(?:ato|uto|ito)|fatto|detto|scritto|visto|preso|messo|chiesto|risposto|perso|vinto|"
                r"aperto|chiuso|deciso|corso|rotto|morto|nato|spento|acceso|offerto|sofferto|scelto|tolto|"
                r"raccolto|vissuto|stato|avuto)")
 RULES = [
@@ -34,9 +34,28 @@ RULES = [
     (rf"\banno ({_PARTICIPLE})\b", r"hanno \1"),
     (r"\be (stat[oaie])\b", r"è \1"),  # "e stato" is always "è stato"
     (rf"\b(lui|lei|egli|ella|non|che|chi|si|mi|ti|ci|gli|lo|la|ne|già|mai|anche|sempre|professore|professoressa|"
-     rf"prof|maestro|maestra|mamma|papà|[A-Z]\w+) a ({_PARTICIPLE})\b", r"\1 ha \2"),
+     rf"prof|maestro|maestra|mamma|papà) a ({_PARTICIPLE})\b", r"\1 ha \2"),
+    (r"\bc'e\b", "c'è"), (r"\b([sS])'e\b", r"\1'è"),
+    # "ce qualcosa", "non ce nessuno": c'è (but "ce la faccio", "ce ne sono", "ce l'ho" are right)
+    (r"\bce (?=(?:un|una|uno|un'|qualcosa|qualcuno|qualche|molto|molta|poco|poca|tanto|tanta|troppo|troppa|sempre|"
+     r"ancora|nessuno|nessuna|niente|nulla|alcun|alcuna|del|della|dello|dell'|il|lo|un altro|bisogno|tempo|posto|"
+     r"modo|spazio|differenza|problema|motivo|qualcos)\b)", "c'è "),
+    # "e" before a past participle, after someone or something: "Tom e andato", "si e rivelato" (not "ho mangiato
+    # e bevuto": after a participle "e" means "and")
+    (rf"(?<!ato )(?<!uto )(?<!ito )(?<!ata )(?<!uta )(?<!ita )(?<!ati )(?<!ate )\b(si|mi|ti|ci|vi|ne|non|che|chi|lui|lei|"
+     rf"egli|ella|esso|essa|tutto|nessuno|cosa|questo|quello|questa|quella|ciò) e ((?:\w+(?:at|ut|it)[oaie])|"
+     rf"successo|morto|morta|nato|nata|rimasto|rimasta|venuto|venuta|stato|stata)\b", r"\1 è \2"),
 ]
 _COMPILED = [(re.compile(p, re.I), r) for p, r in RULES]
+# names are recognised by the capital letter: these rules must not ignore case
+_NAMED = [
+    (re.compile(rf"(?<=[a-zà-ù,;] )([A-Z][a-zà-ù]+) a ({_PARTICIPLE})\b"), r"\1 ha \2"),  # "Tom a liberato"
+    (re.compile(r"(?<=[a-zà-ù,;] )([A-Z][a-zà-ù]+) e ((?:\w+(?:at|ut|it)[oaie])|successo|morto|morta|nato|nata|"
+                r"rimasto|rimasta|venuto|venuta)\b"), r"\1 è \2"),  # "Tom e andato"
+    (re.compile(rf"^([A-Z][a-zà-ù]+) a ({_PARTICIPLE})\b"), r"\1 ha \2"),  # "Napoleone a vinto"
+    (re.compile(r"^([A-Z][a-zà-ù]+) e ((?:\w+(?:at|ut|it)[oaie])|successo|morto|morta|nato|nata|rimasto|rimasta|"
+                r"venuto|venuta)\b"), r"\1 è \2"),
+]
 
 
 def _keep_case(old: str, new: str) -> str:
@@ -47,6 +66,8 @@ def common_mistakes(text: str) -> str:
     """The classic mistakes that follow a rule (a/ha, qual è, un po', perché...)."""
     for pattern, repl in _COMPILED:
         text = pattern.sub(lambda m: _keep_case(m.group(0), m.expand(repl) if isinstance(repl, str) else repl(m)), text)
+    for pattern, repl in _NAMED:
+        text = pattern.sub(repl, text)
     return text
 
 
@@ -71,26 +92,42 @@ def _plain(word: str) -> str:
     return unicodedata.normalize("NFKD", word.lower()).encode("ascii", "ignore").decode()
 
 
+_VERB_ENDINGS = ("anno", "emmo", "ammo", "immo", "este", "aste", "iste", "erai", "erà", "erò", "irò", "irà", "arono",
+                 "erono", "irono", "assi", "essi", "issi", "ate", "ete", "ite", "ando", "endo", "arsi", "ersi", "irsi")
+
+
 def _only_added_letters(word: str, new: str) -> bool:
-    """A slip of the fingers, not another word: a forgotten letter or accent ("aqua" -> "acqua"), a letter typed
-    twice ("leeggere"), two letters swapped ("dvoere"). "tesina" -> "resina" (a different letter) or
-    "daccordo" -> "accordo" (a letter dropped that was not doubled) change the word: never."""
+    """A slip of the fingers, not another word (measured on 10 000 sentences: the word list misses many verb forms
+    and names, so a "correction" there makes a wrong word out of a right one): a letter typed twice ("leeggere"),
+    two letters swapped ("dvoere"), a doubled letter typed once ("guera"), a letter forgotten in the middle of a
+    long word that is not a verb form ("modstamente"). Never a different letter ("tesina" -> "resina"), never at
+    the start or the end ("anale" -> "canale", "David" -> "Davide"), never an apostrophe ("l'ungherese")."""
     a, b = _plain(word), _plain(new)
+    if "'" in new or "’" in new or " " in new:
+        return False
     if a == b:
-        return True  # only accents
+        return False  # accents: see accents(), the word list misses accented verb forms (impressionò)
     if len(a) == len(b) + 1 and any(a[i] == a[i + 1] and a[:i] + a[i + 1:] == b for i in range(len(a) - 1)):
         return True  # a letter typed twice
     if len(a) == len(b) and sum(x != y for x, y in zip(a, b)) == 2:
         i = next(i for i in range(len(a)) if a[i] != b[i])
-        if i + 1 < len(a) and a[i] == b[i + 1] and a[i + 1] == b[i]:
-            return True  # two letters swapped
-    ops = difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes()
-    return all(op in ("equal", "insert") for op, *_ in ops) and len(b) - len(a) <= 2
+        return i + 1 < len(a) and a[i] == b[i + 1] and a[i + 1] == b[i] and i > 0  # two letters swapped
+    if len(b) == len(a) + 1:
+        i = next((i for i in range(len(a)) if a[i] != b[i]), len(a))
+        if b[:i] + b[i + 1:] != a or i == 0 or i >= len(a):
+            return False
+        if b[i] in (b[i - 1], b[i + 1]) or (b[i] == "c" and b[i + 1] == "q"):
+            return True  # a doubled letter typed once: guera, aqua
+        return len(a) >= 8 and not a.endswith(_VERB_ENDINGS)
+    return False
 
 
 _APOSTROPHE_ACCENT = re.compile(r"\b([A-Za-z]+?)([aeiouAEIOU])['’](?=[\s.,;:!?)]|$)")
 _ELISIONS = {"po", "mo", "di", "da", "fa", "sta", "va", "be", "to", "ve", "ne", "so", "de", "co", "pe", "ca"}
 _GRAVE = {"a": "à", "e": "è", "i": "ì", "o": "ò", "u": "ù"}
+FORGOTTEN_ACCENTS = {"puo", "cio", "pero", "percio", "giu", "piu", "gia", "cosi", "cioe", "caffe", "te", "falo", "oblo",
+                     "comò", "papa", "virtu", "gioventu", "tribu", "lassu", "quaggiu", "laggiu", "sara", "avra", "fara",
+                     "dara", "stara", "andra", "potra", "dovra", "vorra", "verra", "terra"}
 _ACUTE_E = ("ch", "n", "s")  # perché, poiché, né, sé: the closed e
 
 
@@ -120,7 +157,11 @@ def accents(text: str) -> str:
 
     def forgotten(m: re.Match) -> str:
         w = m.group(0)
-        if len(w) < 3 or w.lower() in words or (w[0].isupper() and m.start() > 0):
+        low = w.lower()
+        if len(w) < 3 or low in words or (w[0].isupper() and m.start() > 0):
+            return w
+        # only the endings that are almost always accented: città, virtù, lunedì, perché (not "-o": verbs, impressionò)
+        if not (low.endswith(("ta", "tu", "di", "che")) or low in FORGOTTEN_ACCENTS):
             return w
         new = with_accent(w[:-1], w[-1])
         return new if new.lower() in words else w
@@ -129,7 +170,7 @@ def accents(text: str) -> str:
 
 def capital(text: str) -> str:
     """A whole sentence starts with a capital letter ("il professore ha spiegato." -> "Il professore...")."""
-    m = re.match(r"^(\W*)([a-zà-ù])([a-zà-ù'’])", text)
+    m = re.match(r"^(\W*)([a-zà-ù])(?=[a-zà-ù'’ ])", text)
     if m and text.rstrip()[-1:] in ".?!":
         return text[:m.start(2)] + m.group(2).upper() + text[m.end(2):]
     return text
