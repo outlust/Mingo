@@ -5,8 +5,11 @@ half; the classic mistakes it misses (a/ha, o/ho, anno/hanno, qual è, un po') f
 (aqua, sopratutto, propio) are found with an Italian word list. The AI then only has the grammar left.
 """
 import difflib
+import gzip
+import json
 import re
 import unicodedata
+from pathlib import Path
 
 # a past participle: "a detto", "o fatto", "anno visto" are the verb avere without the h
 _PARTICIPLE = (r"(?:\w+(?:ato|uto|ito)|fatto|detto|scritto|visto|preso|messo|chiesto|risposto|perso|vinto|"
@@ -198,6 +201,75 @@ def typos(text: str) -> str:
     return re.sub(r"\b[A-Za-zÀ-ÿ]+\b(?!['’])", fix, text)  # "un'", "po'" are cut words, not typos
 
 
+# ---- words that sound the same (e/è, a/ha, li/gli...), learnt from real sentences --------------------------
+
+# what is written -> what it may have to be
+SOUND_ALIKE = {"e": ("è",), "a": ("ha",), "o": ("ho",), "anno": ("hanno",), "ai": ("hai",), "li": ("gli", "lì"),
+               "ce": ("c'è",), "la": ("là",), "da": ("dà",), "se": ("sé",), "ne": ("né",), "si": ("sì",)}
+WRITTEN_AS = {right: written for written, rights in SOUND_ALIKE.items() for right in rights} | {
+    w: w for w in SOUND_ALIKE}
+TOKEN = re.compile(r"c'è|[a-zà-ù0-9]+'?|[.,;:!?]")
+TABLE_FILE = Path(__file__).with_name("omofoni.json.gz")
+
+
+def tokens(text: str) -> list[re.Match]:
+    """Lowercase words (an elided "l'" stays apart, "c'è" is one word) and punctuation, with their place."""
+    return list(TOKEN.finditer(text.lower().replace("’", "'")))
+
+
+class SoundAlike:
+    """Which of two words that sound the same goes in a place, from the words around it. The table is learnt by
+    packaging/italian_corpus.py on about 800 000 Italian sentences (Tatoeba, CC BY 2.0 FR) and keeps only the
+    decisions: for the word before and after together ("che e vegetariano"), else for one of them when it is
+    almost always so ("e stato": è) and the other does not say otherwise."""
+
+    def __init__(self, table: dict):
+        self.pairs = table.get("pairs", {})  # "e\tche\tvegetariano" -> "è", "" = stays as written
+        self.sides = table.get("sides", {})  # "e\tche\t*" / "e\t*\tstato" -> "è"
+        self.against = set(table.get("against", []))  # "e\tpane\t*\tè": with this word, rarely è
+
+    def choice(self, written: str, before: str, after: str) -> str | None:
+        got = self.pairs.get(f"{written}\t{before}\t{after}")
+        if got is not None:
+            return got or None
+        for side, other in ((f"{written}\t{before}\t*", f"{written}\t*\t{after}"),
+                            (f"{written}\t*\t{after}", f"{written}\t{before}\t*")):
+            right = self.sides.get(side)
+            if right and f"{other}\t{right}" not in self.against:
+                return right
+        return None
+
+    def fix(self, text: str) -> str:
+        found = tokens(text)
+        out, last = [], 0
+        for i, m in enumerate(found):
+            if m.group(0) not in SOUND_ALIKE:
+                continue
+            before = found[i - 1].group(0) if i else "<s>"
+            after = found[i + 1].group(0) if i + 1 < len(found) else "</s>"
+            right = self.choice(m.group(0), before, after)
+            if right:
+                old = text[m.start():m.end()]
+                out += [text[last:m.start()], _keep_case(old, right)]
+                last = m.end()
+        return "".join(out) + text[last:] if out else text
+
+
+_SOUND_ALIKE = None
+
+
+def sound_alike(text: str) -> str:
+    global _SOUND_ALIKE
+    if _SOUND_ALIKE is None:
+        try:
+            with gzip.open(TABLE_FILE, "rt", encoding="utf-8") as f:
+                _SOUND_ALIKE = SoundAlike(json.load(f))
+        except OSError:  # no table: the rules above still work
+            _SOUND_ALIKE = SoundAlike({})
+    return _SOUND_ALIKE.fix(text)
+
+
 def tidy(text: str) -> str:
-    """Rules first, then accents and typos, then the capital letter: what can be fixed without the AI."""
-    return capital(typos(common_mistakes(accents(text))))
+    """Rules first, then the words that sound the same, accents and typos, then the capital letter: what can be
+    fixed without the AI."""
+    return capital(typos(sound_alike(common_mistakes(accents(text)))))

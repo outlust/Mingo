@@ -535,3 +535,26 @@ def test_a_fact_fixed_by_the_grammar_pass_is_shown_as_a_concept():
     assert after == "La fotosintesi avviene nei cloroplasti delle cellule vegetali."
     assert concepts == [{"sbagliato": "mitocondri", "giusto": "cloroplasti", "perche": ""}]
     assert review.note(concepts[0]) == "Mingo: avevi scritto «mitocondri», ma è «cloroplasti»."
+
+
+@pytest.mark.parametrize("before,ai,expected", [  # measured on real sentences: the AI reworded right ones
+    ("Ha provato a uccidersi tre volte.", "Ha provato a suicidarsi tre volte.", "Ha provato a uccidersi tre volte."),
+    ("Mi sono allenato con le forze speciali.", "Mi sono allenato con le Forze Speciali.",
+     "Mi sono allenato con le forze speciali."),
+    ("Sono un po' sbronza.", "Sono un po' sbronzo.", "Sono un po' sbronza."),
+    ("Non lesse mai il Corano.", "Non lo lesse mai il Corano.", "Non lesse mai il Corano."),
+    ("Tom e Mary studiano il farncese?", "Tom e Mary studiano il francese.", "Tom e Mary studiano il francese?"),
+    ("Mi a dato il coontentino.", "Mi ha dato il contenitore.", "Mi ha dato il coontentino."),
+    ("Comunque sia, e solo una mia opininoe.", "Comunque sia, è solo a mia opinione.",
+     "Comunque sia, è solo una mia opinione."),
+    ("I ragazzi è andati a casa.", "I ragazzi sono andati a casa.", "I ragazzi sono andati a casa."),
+    ("l'ozono e formato da tre atomi", "L'ozono è formato da tre atomi.", "L'ozono è formato da tre atomi."),
+    ("Hanno pagtao per il vino, e se ne sono andati.", "Hanno pagato per il vino e se ne sono andati.",
+     "Hanno pagato per il vino, e se ne sono andati."),
+])
+def test_the_ai_fixes_the_writing_not_the_words(before, ai, expected):
+    assert review.guard(before, ai) == expected
+
+
+def test_a_checked_wrong_fact_passes_the_guard():
+    assert review.guard("La terra è quadrata.", "La Terra è rotonda.", {"rotonda"}) == "La terra è rotonda."
