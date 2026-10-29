@@ -487,3 +487,12 @@ def test_word_busy_is_waited_for(monkeypatch):
     assert office.patient(typing) == "ok" and len(calls) == 3
     with pytest.raises(Exception):
         office.patient(lambda: (_ for _ in ()).throw(Exception(-1, "other error", None, None)))
+
+
+def test_a_fact_fixed_by_the_grammar_pass_is_shown_as_a_concept():
+    llm = FakeLLM({"concetti": [], "testo": "x",
+                   "grammatica": "La fotosintesi avviene nei cloroplasti delle cellule vegetali."})
+    after, concepts = review.fix(llm, "La fotosintesi avviene nei mitocondri delle cellule vegetali.")
+    assert after == "La fotosintesi avviene nei cloroplasti delle cellule vegetali."
+    assert concepts == [{"sbagliato": "mitocondri", "giusto": "cloroplasti", "perche": ""}]
+    assert review.note(concepts[0]) == "Mingo: avevi scritto «mitocondri», ma è «cloroplasti»."

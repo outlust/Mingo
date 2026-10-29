@@ -69,7 +69,8 @@ CHAT_LIVE = (
 )
 CHAT_SYSTEM = (
     "Sei Mingo, un amico esperto di computer che aiuta persone non tecniche su Windows. "
-    "Rispondi in italiano semplice, in massimo 5 frasi, senza termini tecnici. "
+    "Rispondi in un italiano corretto, semplice e naturale, con frasi complete, in massimo 5 frasi, senza termini "
+    "tecnici. "
     "Non inventare informazioni: se non sai una cosa dillo. Non dire mai di aver fatto azioni sul PC. /no_think"
 )
 
@@ -287,8 +288,8 @@ class Assistant:
         self.llm.download.start()
         size = self.llm.model.get("size", "")
         if large:
-            text = (f"Scarico l'IA grande che hai scelto (circa {size}). Intanto uso quella di prima: quando ha finito "
-                    "passo da sola alla nuova.")
+            text = (f"Il tuo PC ha memoria per un'IA più intelligente: la scarico (circa {size}). Capisce e scrive meglio "
+                    "l'italiano e corregge anche i concetti difficili. Intanto uso quella di prima, poi passo da sola alla nuova.")
         else:
             text = f"Passo all'IA leggera (circa {size}): risponde più in fretta su questo PC. Intanto uso quella di prima."
         self.news.add("memory", text, key="brain_upgrade")

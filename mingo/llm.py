@@ -5,7 +5,7 @@ import urllib.request
 from collections import deque
 from pathlib import Path
 
-from mingo.config import LLM_MODELS, Settings
+from mingo.config import LEGACY_LLM_FILES, LLM_MODELS, Settings
 from mingo.engine import ManagedServer
 from mingo.machine import engine_threads, free_ram_gb
 
@@ -20,7 +20,8 @@ class LocalLLM(ManagedServer):
     def __init__(self, settings: Settings):
         self.settings = settings
         super().__init__(settings.model)
-        self.legacy_files = tuple(m["file"] for m in LLM_MODELS.values() if m["file"] != settings.model["file"])
+        self.legacy_files = tuple(m["file"] for m in LLM_MODELS.values() if m["file"] != settings.model["file"]) \
+            + LEGACY_LLM_FILES
         self.idle_shutdown = settings.plan().idle_seconds
         self.speeds: deque[float] = deque(maxlen=3)  # words per second of the last answers (tokens, really)
         self.on_slow = lambda: None  # the assistant moves to the small AI
@@ -37,7 +38,9 @@ class LocalLLM(ManagedServer):
 
     def _drop_legacy(self) -> None:
         if self.model_path.name == LLM_MODELS["large"]["file"]:
-            return  # the small AI stays: it is used when memory is short
+            for name in LEGACY_LLM_FILES:  # the small AI stays: it is used when memory is short
+                self.model_path.with_name(name).unlink(missing_ok=True)
+            return
         super()._drop_legacy()
 
     def too_slow(self) -> bool:
@@ -58,6 +61,8 @@ class LocalLLM(ManagedServer):
     def chat(self, system: str, user: str, max_tokens: int = 800, temperature: float = 0.2,
              schema: dict | None = None) -> str:
         self.ensure_running()
+        if self.loaded_model and "qwen3" not in self.loaded_model.name.lower():
+            system = system.replace(" /no_think", "").replace("/no_think", "")  # only Qwen3 knows this switch
         self.last_used = time.time()
         body = {
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
