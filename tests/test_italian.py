@@ -67,7 +67,7 @@ def test_right_sentences_found_in_the_big_test_stay(right):
 @pytest.mark.parametrize("wrong,right", [
     ("Tom e andato allo zoo.", "Tom è andato allo zoo."), ("In vita lui si e rivelato una cara persona.", "In vita lui si è rivelato una cara persona."),
     ("ce qualcosa di insolito?", "C'è qualcosa di insolito?"), ("Non ce alcun modo di fermarlo.", "Non c'è alcun modo di fermarlo."),
-    ("Non c'e molto vino.", "Non c'è molto vino."), ("è la loro casa?", "È la loro casa?"), ("Le giiraffe sono alte.", "Le giraffe sono alte."),
+    ("Non c'e molto vino.", "Non c'è molto vino."), ("è la loro casa?", "È la loro casa?"), ("Le ragazze sono anddate.", "Le ragazze sono andate."),
     ("Meglio vivere modstamente.", "Meglio vivere modestamente."),
 ])
 def test_mistakes_found_in_the_big_test(wrong, right):
