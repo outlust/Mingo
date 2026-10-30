@@ -14,16 +14,21 @@ import spellchecker  # noqa: E402
 
 words_it = Path(spellchecker.__file__).parent / "resources" / "it.json.gz"
 
+# Silero VAD (mingo/voice.py Speech): its DLL and 2 MB model sit in the package's data folder, found by path.
+from PyInstaller.utils.hooks import collect_data_files  # noqa: E402
+
+silero = collect_data_files("silero_vad_lite", includes=["data/*"])
+
 a = Analysis(
     [str(ROOT / "mingo" / "__main__.py")],
     pathex=[str(ROOT)],
     binaries=binaries,
-    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui"), (str(words_it), "spellchecker/resources")]
+    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui"), (str(words_it), "spellchecker/resources")] + silero
     + ([(str(ROOT / "mingo" / "tools" / "omofoni.json.gz"), "mingo/tools")]
        if (ROOT / "mingo" / "tools" / "omofoni.json.gz").exists() else [])
     + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32",
-                   "win32com.client", "pythoncom", "pywintypes"],
+                   "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite"],
     excludes=["tkinter", "unittest", "pydoc", "test"],
     noarchive=False,
 )

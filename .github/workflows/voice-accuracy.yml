@@ -4,7 +4,7 @@ name: Voice accuracy
 # Runs when the test changes; it does not build the installer.
 on:
   push:
-    paths: ["packaging/voice_accuracy.py", ".github/workflows/voice-accuracy.yml"]
+    paths: ["packaging/voice_accuracy.py", "packaging/vad_check.py", ".github/workflows/voice-accuracy.yml"]
   workflow_dispatch:
 
 permissions:
@@ -42,3 +42,7 @@ jobs:
           sha256sum models/*.bin
       - name: Accuracy
         run: python packaging/voice_accuracy.py wcpp/build/bin/whisper-cli samples models/ggml-small-q5_1.bin models/ggml-medium-q5_0.bin
+      - name: Live transcription of a noisy lesson, loudness against Silero VAD
+        run: |
+          pip install silero-vad-lite==0.4.0
+          python packaging/vad_check.py wcpp/build/bin/whisper-cli models/ggml-small-q5_1.bin samples

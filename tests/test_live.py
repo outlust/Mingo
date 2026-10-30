@@ -164,3 +164,15 @@ def test_without_pc_audio_a_meeting_uses_the_microphone(monkeypatch):
     assert "Usa il microfono" in str(a.act("live_start", {"source": "pc", "title": "Video"}))
     r = a.act("live_start", {"source": "both", "title": "Riunione"})
     assert started == ["mic"] and "uso solo il microfono" in r["text"]
+
+
+@pytest.mark.silero
+def test_the_voice_detector_hears_no_voice_in_a_hum():
+    from mingo.voice import Speech
+
+    speech = Speech()
+    if not speech.available:
+        pytest.skip("silero-vad-lite not installed")
+    hum = array.array("h", (int(3000 * ((i // 20) % 2 * 2 - 1)) for i in range(BLOCK))).tobytes()
+    assert max(speech.score(hum) for _ in range(30)) < Speech.THRESHOLD  # loud, but not a voice
+    assert speech.rest is not None and len(speech.rest) < speech.vad.window_size_samples

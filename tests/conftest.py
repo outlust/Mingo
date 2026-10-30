@@ -17,3 +17,17 @@ def office_pc(monkeypatch):
     from mingo import machine
 
     monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=4, ram_gb=7.8)))
+
+
+@pytest.fixture(autouse=True)
+def loudness_only(monkeypatch, request):
+    """The test sounds are tones and noise, not voices: Silero rightly hears nobody. Tests that check the voice
+    detector itself ask for it with @pytest.mark.silero."""
+    if "silero" not in request.keywords:
+        from mingo import voice
+
+        monkeypatch.setattr(voice.Speech, "available", property(lambda self: False))
+
+
+def pytest_configure(config):
+    config.addinivalue_line("markers", "silero: uses the real voice detector (Silero VAD)")
