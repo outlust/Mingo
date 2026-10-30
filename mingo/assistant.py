@@ -587,8 +587,29 @@ class Assistant:
         self.memory.remember_link(name, browser.normalize_url(url))
         return reply(f"Salvato il link «{name}».", kind="ok")
 
+    RECALL_SYSTEM = ("Ti do una domanda e le cose che l'utente ti ha chiesto di ricordare, numerate. Quali righe "
+                     "rispondono alla domanda, anche con parole diverse (ragioniere = commercialista)? Rispondi solo con "
+                     "i numeri; nessuno se non c'entra niente. /no_think")
+    RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "items": {"type": "integer"}}},
+                     "required": ["righe"]}
+
+    def _recall_by_meaning(self, query: str) -> list[tuple[str, str]]:
+        """The AI picks the remembered lines that answer, by meaning; the lines are shown as you wrote them."""
+        facts = self.memory.facts()
+        if not facts or self.llm.status()["state"] not in ("ready", "running"):
+            return []
+        numbered = "\n".join(f"{i}. {line}" for i, (_, line) in enumerate(facts, 1))
+        try:
+            raw = self.llm.chat(self.RECALL_SYSTEM, f"Domanda: {query}\n\nCose da ricordare:\n{numbered}",
+                                max_tokens=60, temperature=0, schema=self.RECALL_SCHEMA)
+            picked = [n for n in json.loads(raw).get("righe", []) if isinstance(n, int) and 1 <= n <= len(facts)]
+        except Exception:
+            log.exception("recall by meaning failed")
+            return []
+        return [facts[n - 1] for n in dict.fromkeys(picked)][:5]
+
     def do_recall(self, query: str) -> dict:
-        hits = self.memory.recall(query)
+        hits = self.memory.recall(query) or self.memory.recall_loose(query) or self._recall_by_meaning(query)
         place = self.memory.find_place(query)
         if place:
             hits.insert(0, ("Luoghi", f"{place[0]}: {place[1]}"))

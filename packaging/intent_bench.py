@@ -139,6 +139,36 @@ HELD_OUT = [
     ("cosa puoi fare per me?", "help", None),
 ]
 
+# memory by meaning: what was remembered, and questions asked with other words (the right line, or none)
+FACTS = ["il commercialista si chiama Rossi e riceve il martedì", "la password del wifi è scritta sul frigo",
+         "il dentista è il dottor Bianchi in via Roma", "le chiavi di riserva sono dalla vicina Anna",
+         "la caldaia va revisionata a ottobre", "il codice del cancello è 4512", "Luca è allergico alle noci",
+         "il meccanico è Gino, in fondo a via Verdi", "la scadenza del bollo auto è a maggio",
+         "il pediatra riceve senza appuntamento il giovedì"]
+MEMORY_CASES = [("chi è il mio ragioniere?", 1), ("come entro in internet a casa?", 2), ("chi mi cura i denti?", 3),
+                ("se perdo le chiavi?", 4), ("quando faccio il controllo del riscaldamento?", 5),
+                ("come apro il portone?", 6), ("cosa non può mangiare Luca?", 7), ("chi mi ripara la macchina?", 8),
+                ("quando pago la tassa dell'auto?", 9), ("che giorno c'è il dottore dei bambini?", 10),
+                ("qual è il mio colore preferito?", None), ("dove ho parcheggiato?", None)]
+
+
+def measure_memory(client) -> None:
+    import json
+
+    from mingo.assistant import Assistant
+
+    numbered = "\n".join(f"{i}. {f}" for i, f in enumerate(FACTS, 1))
+    right = wrong = 0
+    for question, want in MEMORY_CASES:
+        raw = client.chat(Assistant.RECALL_SYSTEM, f"Domanda: {question}\n\nCose da ricordare:\n{numbered}",
+                          max_tokens=60, temperature=0, schema=Assistant.RECALL_SCHEMA)
+        got = [n for n in json.loads(raw).get("righe", []) if isinstance(n, int)]
+        ok = (got[:1] == [want]) if want else not got
+        right += ok
+        wrong += bool(got) and (want not in got)
+        print(f"   {'✓' if ok else '✗'} {question!r}: {got} (should be {want})")
+    print(f"===== MEMORIA PER SIGNIFICATO: {right}/{len(MEMORY_CASES)} right, {wrong} wrong memories shown")
+
 
 def main() -> None:
     from mingo import router
@@ -152,6 +182,8 @@ def main() -> None:
     try:
         for label, cases in (("frasi usate per tarare le regole", CASES), ("FRASI MAI VISTE", HELD_OUT)):
             measure(router, client, label, cases)
+        if client is not None:
+            measure_memory(client)
     finally:
         if proc:
             proc.terminate()
