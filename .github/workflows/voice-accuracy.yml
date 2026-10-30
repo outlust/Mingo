@@ -46,3 +46,16 @@ jobs:
         run: |
           pip install silero-vad-lite==0.4.0
           python packaging/vad_check.py wcpp/build/bin/whisper-cli models/ggml-small-q5_1.bin samples
+      - name: Real noises (ESC-50) for the lesson
+        run: |
+          curl -sSfL -o esc.zip https://github.com/karolpiczak/ESC-50/archive/refs/heads/master.zip
+          unzip -q esc.zip "ESC-50-master/audio/*" "ESC-50-master/meta/*"
+          mkdir noises
+          # a classroom: vacuum cleaner, typing, mouse clicks, rain, wind, an engine, footsteps, a door, a clock,
+          # laughing and coughing (people, not words), a washing machine
+          python -c "import csv,shutil; [shutil.copy('ESC-50-master/audio/'+r['filename'], 'noises/') for r in csv.DictReader(open('ESC-50-master/meta/esc50.csv')) if r['category'] in {'vacuum_cleaner','keyboard_typing','mouse_click','rain','wind','engine','footsteps','door_wood_knock','clock_tick','laughing','coughing','washing_machine'}]"
+          ls noises | wc -l
+      - name: Live transcription with real noises, loudness against Silero VAD
+        run: |
+          python packaging/vad_check.py wcpp/build/bin/whisper-cli models/ggml-small-q5_1.bin samples noises 500
+          python packaging/vad_check.py wcpp/build/bin/whisper-cli models/ggml-small-q5_1.bin samples noises 1500
