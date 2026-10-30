@@ -81,3 +81,19 @@ def test_memory_finds_by_meaning():
     a.llm = Brain()
     out = json.dumps(a.handle("cosa ti avevo detto sul ragioniere?"), ensure_ascii=False)
     assert "Rossi" in out and "frigo" not in out
+
+
+def test_what_follows_a_list_of_files(tmp_path, monkeypatch):
+    a = Assistant()
+    files = [tmp_path / "bolletta marzo.pdf", tmp_path / "bolletta aprile.pdf"]
+    for f in files:
+        f.write_text("x")
+    a.reply_files = a._file_list([a._file_row(f) for f in files])
+    opened = []
+    monkeypatch.setattr(a, "act_open_file", lambda path: opened.append(("file", path)) or {"text": "ok"})
+    monkeypatch.setattr(a, "act_open_location", lambda path: opened.append(("folder", path)) or {"text": "ok"})
+    a.handle("apri la seconda")
+    a.handle("aprilo")
+    a.handle("fammi vedere dov'è")
+    assert opened == [("file", str(files[1])), ("file", str(files[0])), ("folder", str(files[0]))]
+    assert "quale apro" in json.dumps(a.handle("apri il quinto"), ensure_ascii=False)

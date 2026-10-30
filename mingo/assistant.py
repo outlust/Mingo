@@ -135,6 +135,7 @@ class Assistant:
                                    self._on_dictation_change)
         self.foreground = winsys.ForegroundTracker()  # started by the desktop app
         self.live: LiveSession | None = None
+        self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
         self.last_lesson: dict | None = None  # {"title", "path", "text", "summary"} after a transcription
         self.quiz: dict | None = None
         self.live_fix: office.LiveCorrector | textdocs.FileLiveCorrector | None = None  # correcting while you write
@@ -447,7 +448,8 @@ class Assistant:
     def handle(self, text: str) -> dict:
         if self.quiz and not router.route_study(text, router.normalize(text)):
             return self._quiz_answer(text)
-        intent = router.route(text)
+        intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
+        intent = intent or router.route(text)
         if intent is None:
             intent = self._llm_route(text)
         if intent is None:
@@ -505,6 +507,13 @@ class Assistant:
         return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
                      {"type": "chips", "items": HELP_EXAMPLES[:6]})
 
+    def do_open_shown(self, n: int = 1, where: bool = False) -> dict:
+        """«Aprilo», «apri il secondo», «fammi vedere dov'è»: a file of the last answer."""
+        if not 1 <= n <= len(self.last_files):
+            return reply(f"Ti ho mostrato {len(self.last_files)} file: quale apro?", kind="warn")
+        path = self.last_files[n - 1]
+        return self.act_open_location(path) if where else self.act_open_file(path)
+
     def do_thanks(self) -> dict:
         return reply("Di niente! Se ti serve altro, sono qui.")
 
@@ -549,6 +558,7 @@ class Assistant:
                 "modified": time.strftime("%d/%m/%Y", time.localtime(st.st_mtime))}
 
     def _file_list(self, results: list[dict]) -> dict:
+        self.last_files = [r["path"] for r in results]  # "aprilo", "apri il secondo": what was just shown
         items = []
         for r in results:
             buttons = [btn("Mostra", "open_location", {"path": r["path"]})]

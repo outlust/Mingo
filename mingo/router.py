@@ -179,6 +179,29 @@ def everyday_close(a: str, b: str) -> bool:
     return close(a, b)
 
 
+ORDINALS = {"primo": 1, "prima": 1, "1": 1, "secondo": 2, "seconda": 2, "2": 2, "terzo": 3, "terza": 3, "3": 3,
+            "quarto": 4, "quarta": 4, "4": 4, "quinto": 5, "quinta": 5, "5": 5, "ultimo": -1, "ultima": -1}
+
+
+def route_followup(text: str, shown: int) -> Intent | None:
+    """What follows a list of files, as people say it: «aprilo», «apri il secondo», «fammi vedere dov'è»."""
+    n = normalize(text)
+    where = bool(re.search(r"\b(dov['e ]|cartella|mostra(?:melo|mela)?\b|fammi vedere dove|in che cartella)", n))
+    m = re.search(r"\b(primo|prima|secondo|seconda|terzo|terza|quarto|quarta|quinto|quinta|ultimo|ultima|[1-5])\b", n)
+    short = len(n.split()) <= 6
+    if not short:
+        return None
+    if re.fullmatch(r"(aprilo|aprila|apri(?:lo|la)? pure|si apri(?:lo|la)?|apri quello|apri quella|aprimelo|aprimela|"
+                    r"ok aprilo|ok aprila)[!. ]*", n) and shown >= 1:
+        return Intent("open_shown", {"n": 1})
+    if m and re.search(r"\b(apri|aprimi|quello|quella|il|la)\b", n) and not re.search(r"\b(cerc|trov|ricord)\w*", n):
+        k = ORDINALS[m.group(1)]
+        return Intent("open_shown", {"n": shown if k == -1 else k, "where": where})
+    if where and re.search(r"\b(lo|la|dov['e ]?e|dove sta|sta|si trova)\b", n) and shown >= 1 and not re.search(r"\b(cerc|trov|ricord)\w*", n):
+        return Intent("open_shown", {"n": 1, "where": True})
+    return None
+
+
 def route(text: str) -> Intent | None:
     text = fix_command_words(text)
     raw = text.strip()
