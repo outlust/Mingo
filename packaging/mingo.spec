@@ -30,7 +30,9 @@ a = Analysis(
     + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32",
                    "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite",
-                   "spylls.hunspell"],
+                   "spylls.hunspell", "winrt.windows.media.ocr", "winrt.windows.globalization",
+                   "winrt.windows.graphics.imaging", "winrt.windows.storage", "winrt.windows.storage.streams",
+                   "winrt.windows.foundation", "winrt.windows.foundation.collections"],
     excludes=["tkinter", "unittest", "pydoc", "test"],
     noarchive=False,
 )
