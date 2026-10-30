@@ -4,7 +4,7 @@ name: Understanding test
 # requests never used to tune the rules. It does not build the installer.
 on:
   push:
-    paths: ["packaging/intent_bench.py", ".github/workflows/intent-bench.yml"]
+    paths: ["packaging/intent_bench.py", "packaging/intent_corpus.py", ".github/workflows/intent-bench.yml"]
   workflow_dispatch:
 
 permissions:
@@ -21,7 +21,9 @@ jobs:
           python-version: "3.12"
       - run: pip install psutil pyspellchecker spylls==0.1.7
       - name: Rules only
-        run: python packaging/intent_bench.py
+        run: |
+          python packaging/intent_bench.py
+          python packaging/intent_corpus.py 10000
       - name: llama.cpp and the AI used on 16 GB PCs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -35,3 +37,7 @@ jobs:
         run: |
           server=$(find llama -name llama-server -type f | head -1)
           cd packaging && python intent_bench.py "../$server" ../model.gguf
+      - name: 10 000 requests, the AI on what the rules miss
+        run: |
+          server=$(find llama -name llama-server -type f | head -1)
+          cd packaging && python intent_corpus.py 10000 "../$server" ../model.gguf 0 1 300
