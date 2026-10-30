@@ -107,7 +107,9 @@ def route_documents(raw: str, n: str) -> Intent | None:
                  r"\bcorreggi(mi)?\b.*\b(mentre scrivo|mentre sto scrivendo|dal vivo|in diretta|live)\b|"
                  r"\b(attiva|avvia|accendi) (la )?correzione\b", n):
         return Intent("doc_work", {"mode": "live"})
-    if re.search(r"\bschematizz|\b(sistema|sistemami|ordina|riordina|metti in ordine|trasforma|riscrivi|sistemare)\b.*\bappunti\b|"
+    if re.search(r"\bschematizz|\b(fai|fammi|crea|prepara) (lo |uno )?schema (del|dei|degli|della|di) (?:questo |quel |mio |miei )?"
+                 r"(documento|file|appunti|testo|tesina|relazione)|"
+                 r"\b(sistema|sistemami|ordina|riordina|metti in ordine|trasforma|riscrivi|sistemare)\b.*\bappunti\b|"
                  r"\bappunti (in ordine|da studiare|per studiare)\b", n):
         return Intent("doc_work", {"mode": "outline"})
     if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}?(?: per favore)?", n) \
@@ -156,7 +158,56 @@ COMMAND_WORDS = {
     "cerca", "cercami", "trova", "trovami", "metti", "ordine", "ordina", "riordina", "sistema", "cartella",
     "ricordami", "ricordati", "avvisami", "svegliami", "controlla", "correggi", "libera", "chiudi", "tempo",
     "meteo", "quanto", "quanti", "giorni", "mancano", "internet", "promemoria", "documenti", "download",
+    # the words that tell what is asked, measured on 10 000 requests with typos (packaging/intent_corpus.py)
+    "scaricati", "scansiona", "duplicati", "doppioni", "trascrizione", "trascrivi", "registra", "lezione",
+    "riunione", "documento", "aperto", "schema", "giorno", "settimana", "natale", "pasqua", "capodanno",
+    "chilometri", "pollici", "centimetri", "diviso", "significa", "spiegami", "antivirus", "protetto",
+    "computer", "lentissimo", "spazio", "pulizia", "segnati", "memorizza", "interrogami", "domande",
+    "buongiorno", "buonasera", "grazie", "ritrovami", "recuperami", "mostrami", "chiudimi", "termina",
+    "organizza", "desktop", "scrivania", "verifica", "firewall", "sicurezza", "riassumi", "riassunto",
+    "converti", "calcola", "svegliami", "aspetta", "qualche", "ricorda", "ringrazio", "google", "online", "minuti",
 }
+# polite words around a request: they change nothing of what is asked
+POLITE_START = re.compile(r"^\s*(?:(?:ehi|ciao|ok|okay|allora|senti|scusa|scusami|dai|per favore|perfavore|mingo)[,!]?\s+)+",
+                          re.I)
+POLITE_END = re.compile(r"(?:[,]?\s+(?:per favore|perfavore|per piacere|grazie(?: mille| tante)?|please|subito|"
+                        r"mingo|dai|ok))+\s*[.!?]*\s*$|\s*[!.]+\s*$", re.I)
+
+
+POLITE_WORDS = ("favore", "piacere", "please", "grazie", "subito")
+
+
+def _polite_tail(text: str) -> str:
+    """Also polite words typed in a hurry at the end: «per faovre», «pelase», «subtio»."""
+    from mingo.tools.finder import close
+
+    words = text.rstrip(" !.?").split()
+    while words and any(close(re.sub(r"\W", "", words[-1].lower()), p) for p in POLITE_WORDS) and len(words) > 2:
+        words.pop()
+        if words and words[-1].lower() == "per":
+            words.pop()
+    tail = text.rstrip()[len(text.rstrip(" !.?")):]
+    return " ".join(words) + (tail if "?" in tail else "")
+
+
+def polite(text: str) -> str:
+    """«Mingo, per favore chiudi spotify grazie!» -> «chiudi spotify». Never empties a request that is only
+    politeness («grazie», «ciao mingo»)."""
+    core = _polite_tail(POLITE_END.sub("", POLITE_START.sub("", text)).strip())
+    return core if len(core.split()) >= 2 or (core and core.lower() not in ("mingo",) and core != text.strip()
+                                              and len(core) > 3) else text
+
+
+def _edits(a: str, b: str) -> int:
+    from mingo.tools.review import _distance
+
+    return _distance(a, b)
+
+
+def _italian_word(word: str) -> bool:
+    from mingo.tools import italian
+
+    return italian.known(word) if italian._hunspell() else False
 
 
 def fix_command_words(text: str) -> str:
@@ -166,9 +217,13 @@ def fix_command_words(text: str) -> str:
     words = text.split(" ")
     for i, w in enumerate(words[:5]):
         core = re.sub(r"\W", "", w).lower()
-        if len(core) < 5 or core in COMMAND_WORDS or not core.isalpha():
+        if len(core) < 5 or core in COMMAND_WORDS or not core.isalpha() or (i and w[:1].isupper()):  # a name
             continue
-        match = next((c for c in COMMAND_WORDS if abs(len(c) - len(core)) <= 1 and everyday_close(core, c)), None)
+        if _italian_word(core):
+            continue  # a right word is not a typo of a command: "mettimi alla prova" is not "trova"
+        near = [c for c in COMMAND_WORDS if abs(len(c) - len(core)) <= 1 and everyday_close(core, c)]
+        # the closest one: "ricoradmi" is "ricordami", not "ricordati" (measured: the first close word was taken)
+        match = min(near, key=lambda c: (_edits(core, c), c)) if near else None
         if match and not (len(match) == len(core) and match[:-1] == core[:-1]):  # giorno/giorni: both real words
             words[i] = w.lower().replace(core, match)
     return " ".join(words)
@@ -203,7 +258,7 @@ def route_followup(text: str, shown: int) -> Intent | None:
 
 
 def route(text: str) -> Intent | None:
-    text = fix_command_words(text)
+    text = fix_command_words(polite(text))
     raw = text.strip()
     n = normalize(raw)
     url_m = URL_RE.search(raw)
@@ -213,10 +268,10 @@ def route(text: str) -> Intent | None:
         return None
     if re.fullmatch(r"(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)", n):
         return Intent("undo_last")
-    if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!. ]*", n):
+    if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!.? ]*", n):
         return Intent("greeting")
     if re.fullmatch(r"(grazie( mille| tante| infinite)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|ok grazie)"
-                    r"( mingo)?[!. ]*", n):
+                    r"( mingo)?[!.? ]*", n):
         return Intent("thanks")
     if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
         return Intent("how_are_you")
@@ -226,7 +281,7 @@ def route(text: str) -> Intent | None:
     study_intent = route_study(raw, n)
     if study_intent:
         return study_intent
-    if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion|help)\b", n):
+    if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion\w*|help)\b", n):
         return Intent("help")
 
     everyday_intent = route_everyday(raw, n)
@@ -252,8 +307,8 @@ def route(text: str) -> Intent | None:
         name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
         name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
         return Intent("remember_link", {"name": name, "url": url})
-    if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?)\b", n):
-        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?)\s*(che|di)?", raw)
+    if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\b", n):
+        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(che|di)?", raw)
         if fact:
             return Intent("remember_fact", {"fact": fact})
     m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I) \
@@ -298,7 +353,7 @@ def route(text: str) -> Intent | None:
         return Intent("check_downloads")
     if re.search(r"\b(spazio|disco (?:e |è )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):
         return Intent("space")
-    m = re.match(r"(?:mingo,?\s+)?(?:chiudi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
+    m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
         return Intent("close_program", {"name": m.group(1).strip(" .")})
     if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
@@ -319,12 +374,14 @@ def route(text: str) -> Intent | None:
             body = raw.split(":", 1)[1].strip() if ":" in raw else ""
             return Intent("write", {"mode": mode, "text": body})
 
-    m = re.match(r"(?:mingo,?\s+)?(?:cerca|cercami|trova|trovami|dov'?e|dove e|apri|aprimi|recuperami|ritrovami|"
+    m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
+                 r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
                  r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
         or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’]è da qualche parte |"
                     r"mi serve |mi servono |ho bisogno del(?:la|lo|l')? ?|ho scaricato .{0,40}?(?=\b(?:un|una|il|la)\b))(.+)",
                     raw, re.I)
-    if m and (re.match(r"(?:mingo,?\s+)?(?:cerca|cercami|trova|trovami|apri|aprimi|recuperami|ritrovami)", raw, re.I)
+    if m and (re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|"
+                       r"trova|trovami|trovare|ritrovare|apri|aprimi|aprire|recuperami|ritrovami)", raw, re.I)
               or FILE_WORDS.search(normalize(m.group(1)))):
         query = re.sub(r",?\s*(dov['’]?(?:è|e)|dove (?:si trova|sta))\??\s*$", "", m.group(1), flags=re.I)
         return Intent("find_file", {"query": query.strip(" ?.,")})
