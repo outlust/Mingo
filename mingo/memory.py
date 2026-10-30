@@ -115,6 +115,33 @@ class Memory:
                     hits.append((md.stem, line.lstrip("- ").strip()))
         return hits[:limit]
 
+    def facts(self, limit: int = 200) -> list[tuple[str, str]]:
+        """What you asked Mingo to remember (facts, places, links), the newest last: small enough for the AI."""
+        out = []
+        for name in (FACTS_FILE, PLACES_FILE, LINKS_FILE):
+            try:
+                lines = (self.root / name).read_text(encoding="utf-8").splitlines()
+            except OSError:
+                continue
+            out += [(Path(name).stem, line.lstrip("- ").strip()) for line in lines
+                    if line.strip().startswith("-") and len(line.strip()) > 2]
+        return out[-limit:]
+
+    def recall_loose(self, query: str, limit: int = 8) -> list[tuple[str, str]]:
+        """When no line has all the words: the remembered lines with the most of them, also in another form
+        ("dentisti" finds "dentista")."""
+        stems = {w[:5] for w in normalize(query).split() if len(w) > 3}
+        if not stems:
+            return []
+        scored = []
+        for src, line in self.facts():
+            have = {w[:5] for w in normalize(line).split()}
+            score = len(stems & have)
+            if score:
+                scored.append((score, src, line))
+        scored.sort(key=lambda t: -t[0])
+        return [(src, line) for _, src, line in scored[:limit]]
+
     def save_note(self, title: str, body: str) -> Path:
         safe = re.sub(r'[<>:"/\\|?*\n\r\t]', " ", title).strip()[:60] or "Nota"
         stamp = datetime.now().strftime("%Y-%m-%d %H%M")

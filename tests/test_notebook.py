@@ -63,3 +63,21 @@ def test_pc_security_in_plain_words(monkeypatch):
     monkeypatch.setattr(security, "pc_status", lambda: off)
     out = a.handle("il mio pc è protetto?")
     assert "non è del tutto protetto" in json.dumps(out, ensure_ascii=False)
+
+
+def test_memory_finds_by_meaning():
+    a = Assistant()
+    a.memory.remember_fact("il commercialista si chiama Rossi e riceve il martedì")
+    a.memory.remember_fact("la password del wifi è sul frigo")
+    assert "Rossi" in json.dumps(a.handle("cosa sai dei commercialisti?"), ensure_ascii=False)  # another form
+
+    class Brain:
+        def status(self):
+            return {"state": "ready"}
+
+        def chat(self, system, user, **kw):
+            assert "ragioniere" in user and "1. il commercialista" in user
+            return json.dumps({"righe": [1, 1, 7]})  # a repeat and a number that does not exist are dropped
+    a.llm = Brain()
+    out = json.dumps(a.handle("cosa ti avevo detto sul ragioniere?"), ensure_ascii=False)
+    assert "Rossi" in out and "frigo" not in out
