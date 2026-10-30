@@ -115,6 +115,7 @@ async function render() {
   $("menu-items").replaceChildren(...[
     item("chat", "Apri la chat", () => openBar({}), { key: "Ctrl+Alt+M" }),
     item("mic", "Parla con Mingo", () => openBar({ listen: true })),
+    item("file", "Quaderno (scrivi e Mingo corregge)", () => { closeMenu(); api("/api/note", { op: "open" }).catch(() => {}); }),
     home.live
       ? item("dictate", "Ferma la trascrizione", () => { closeMenu(); api("/api/action", { action: "live_stop", args: {} }).catch(() => {}); }, { danger: true })
       : item("dictate", "Trascrivi dal vivo", () => openBar({ command: "trascrivi dal vivo" })),

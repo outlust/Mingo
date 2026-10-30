@@ -277,3 +277,35 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .grow .frame { animation: bar-grow .22s cubic-bezier(.2, .9, .3, 1.1); transform-origin: top center; }
 @keyframes bar-grow { from { opacity: 0; transform: scale(.5, .15); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .grow .frame { animation: none; } }
+
+/* ---- the notebook ---- */
+.nb-body { display: flex; height: 100vh; background: var(--frame); }
+.nb-side { width: 230px; flex: none; display: flex; flex-direction: column; gap: 10px; padding: 14px 10px;
+  border-right: 1px solid var(--line); background: #131418; }
+.nb-brand { display: flex; align-items: center; gap: 8px; font-size: 16px; padding: 0 4px; }
+.nb-brand img { width: 30px; height: 30px; object-fit: contain; }
+.nb-new { width: 100%; }
+.nb-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.nb-note { all: unset; box-sizing: border-box; padding: 7px 10px; border-radius: 8px; cursor: pointer; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.nb-note:hover { background: var(--pill); color: var(--ink); }
+.nb-note.active { background: var(--accent-soft); color: var(--ink); }
+.nb-where { font-size: 11px; color: var(--ink-3); margin: 0; word-break: break-all; }
+.nb-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nb-bar { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--line); }
+.nb-title { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--ink); font-size: 20px; font-weight: 600;
+  line-height: 1.2; font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; outline: none; }
+.nb-tools { display: flex; align-items: center; gap: 4px; }
+.nb-tool { all: unset; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; cursor: pointer;
+  color: var(--ink-2); }
+.nb-tool:hover { background: var(--pill); color: var(--ink); }
+.nb-paper { flex: 1; overflow-y: auto; }
+#nb-editor { max-width: 760px; margin: 0 auto; padding: 28px 32px 120px; }
+#nb-editor .ProseMirror { position: relative; white-space: pre-wrap; word-wrap: break-word; font-variant-ligatures: none;
+  outline: none; font-size: 16px; line-height: 1.65; min-height: 60vh; }
+#nb-editor .ProseMirror h1, #nb-editor .ProseMirror h2 { line-height: 1.25; margin: 1.2em 0 .4em; }
+#nb-editor .ProseMirror p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: var(--ink-3);
+  float: left; height: 0; pointer-events: none; }
+.nb-status { display: flex; justify-content: space-between; gap: 16px; padding: 6px 18px; font-size: 12px;
+  color: var(--ink-3); border-top: 1px solid var(--line); }
+#nb-fixes { color: var(--ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

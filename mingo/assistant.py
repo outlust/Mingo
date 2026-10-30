@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import machine, office, router, textdocs, winsys
+from mingo import machine, notebook, office, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
@@ -121,6 +121,8 @@ class Assistant:
     def __init__(self, settings: Settings | None = None, memory: Memory | None = None, log: ActionLog | None = None):
         self.settings = settings or Settings.load()
         self.memory = memory or Memory()
+        self.notebook = notebook.Notebook(self.memory.root)
+        self.open_notebook = lambda: None  # set by the desktop app: shows the notebook window
         self.log = log or ActionLog()
         self.llm = self._new_llm()
         self.whisper = self._new_whisper()
@@ -1132,6 +1134,24 @@ class Assistant:
         "live": "Mentre scrivi, ogni frase che finisci viene corretta appena ti fermi un attimo. Non tocco mai la frase "
                 "che stai scrivendo; i concetti corretti li evidenzio in giallo con un commento.",
     }
+
+    # ---- the notebook: Mingo's own editor (mingo/notebook.py, mingo/ui/notebook.html) ------------------
+
+    def notebook_fix(self, text: str, cursor: int | None) -> list[dict]:
+        """The corrections of the finished sentences of the paragraph being written."""
+        return notebook.live_edits(text, cursor, self._fix)
+
+    def notebook_outline(self, name: str, markdown: str) -> dict:
+        """The note as study notes, in a new note next to it (the original is never touched)."""
+        lines = [prefix + words for _, prefix, words in docfix.markdown_lines(markdown)]
+        text = "\n".join(re.sub(r"^\s*(?:#+|[-*+]|\d+[.)])\s+", "", line) for line in lines if line.strip())
+        if not text.strip():
+            raise ValueError("La nota è vuota.")
+        data = review.outline(self.llm, text, correct=self._fix)
+        out = review.outline_markdown(review.outline_lines(data))
+        new = self.notebook.new_name(f"Schema - {name}"[:70])
+        self.notebook.save(new, out)
+        return {"name": new, "markdown": out}
 
     def island_view(self) -> dict:
         """What the island at the top of the screen says: what Mingo is doing now, the most important first."""

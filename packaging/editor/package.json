@@ -1,0 +1,16 @@
+{
+  "name": "mingo-notebook-editor",
+  "private": true,
+  "description": "The editor of Mingo's notebook (TipTap/ProseMirror, MIT), bundled into mingo/ui/vendor/editor.js. Build: npm ci && npm run build",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --minify --format=iife --target=es2020 --legal-comments=eof --outfile=../../mingo/ui/vendor/editor.js"
+  },
+  "devDependencies": {
+    "@tiptap/core": "3.32.2",
+    "@tiptap/pm": "3.32.2",
+    "@tiptap/starter-kit": "3.32.2",
+    "@tiptap/extension-placeholder": "3.32.2",
+    "tiptap-markdown": "0.9.0",
+    "esbuild": "0.28.2"
+  }
+}
