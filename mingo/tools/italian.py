@@ -274,8 +274,8 @@ def typos(text: str) -> str:
         if len(low) < 4 or (w[0].isupper() and mid_sentence):
             return w
         if _hunspell():
-            if known(w) or known(low):
-                return w
+            if known(w) or known(low) or known(low.capitalize()):
+                return w  # a name written small ("socrate", "giovanni") is not a typo (measured on notes)
             new = best_fix(w)
             return _keep_case(w, new) if new else w
         if low in words:

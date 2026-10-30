@@ -113,3 +113,8 @@ def test_the_dictionary_knows_the_words(wrong, right):
                                    "La centrale di Fukushima Dai-ichi."])
 def test_foreign_words_and_names_are_not_typos(right):  # found in the 10 000 sentences
     assert tidy(right) == right
+
+
+@pytest.mark.parametrize("right", ["Ne parla socrate qui.", "Lo disse giovanni ieri.", "Studia platone."])
+def test_names_written_small_are_not_typos(right):  # found in the outline test: "socrate" became "scorate"
+    assert tidy(right) == right[:1].upper() + right[1:]
