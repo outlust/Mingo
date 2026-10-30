@@ -36,14 +36,14 @@ def noise_track(noise_dir: str, n: int, level: float, rng: random.Random) -> arr
 
     clips = sorted(f for f in os.listdir(noise_dir) if f.endswith(".wav"))
     rng.shuffle(clips)
-    out = array.array("h")
-    while len(out) < n and clips:
-        with wave.open(os.path.join(noise_dir, clips[len(out) % len(clips)])) as w:
+    out, k = array.array("h"), 0
+    while len(out) < n and k < len(clips):
+        with wave.open(os.path.join(noise_dir, clips[k])) as w:
             pcm = to_16k_mono(w.readframes(w.getnframes()), w.getnchannels(), w.getframerate())
+        k += 1
         clip = array.array("h", pcm)
         loud = sum(abs(x) for x in clip) / max(1, len(clip))
-        if loud < 20:
-            clips.remove(clips[len(out) % len(clips)])
+        if loud < 20:  # an almost silent clip
             continue
         gain = level / loud
         out += array.array("h", (max(-32768, min(32767, int(x * gain))) for x in clip))
