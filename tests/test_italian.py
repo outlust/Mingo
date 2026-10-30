@@ -29,7 +29,9 @@ def test_right_sentences_stay_as_they_are(right):
 
 
 def test_typos_only_when_a_letter_was_forgotten():
-    assert typos("Sopratutto la guera, il propio dovere.") == "Soprattutto la guerra, il propio dovere."  # by the rules
+    # "sopratutto" is in LibreOffice's dictionary: the rules fix it, the dictionary the rest
+    assert typos("Sopratutto la guera, il propio dovere.") == "Sopratutto la guerra, il proprio dovere."
+    assert tidy("Sopratutto la guera.") == "Soprattutto la guerra."
     assert tidy("il propio dovere.") == "Il proprio dovere."
     assert typos("La tesina di Robespierre e di Giulio Cesare.") == "La tesina di Robespierre e di Giulio Cesare."
 
@@ -92,3 +94,16 @@ def test_words_that_sound_the_same_learnt_from_sentences():
     assert model.fix("Li ostaggi sono liberi.") == "Gli ostaggi sono liberi."
     assert model.fix("Il pane e il burro. Io e te.") == "Il pane e il burro. Io e te."
     assert italian_corpus.score(table, ["Lui è stato qui.", "Il pane e il burro."]) == (1, 1, 0, 1)
+
+
+@pytest.mark.parametrize("wrong,right", [  # LibreOffice's dictionary: every verb form, and only sure fixes
+    ("Dovemmo partire presto.", "Dovemmo partire presto."),
+    ("Lo sposerò a maggio.", "Lo sposerò a maggio."),
+    ("Il mio gatto è gande.", "Il mio gatto è grande."),
+    ("Le giiraffe sono alte.", "Le giraffe sono alte."),
+    ("Non laciare che ti spaventi.", "Non lasciare che ti spaventi."),
+    ("Non ti ho mai vista piagere.", "Non ti ho mai vista piagere."),  # piacere or piangere: the AI decides
+    ("David ha parlato.", "David ha parlato."),
+])
+def test_the_dictionary_knows_the_words(wrong, right):
+    assert tidy(wrong) == right

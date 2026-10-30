@@ -94,6 +94,77 @@ def _words():
     return _WORDS
 
 
+_HUNSPELL = None
+HUNSPELL_DIR = Path(__file__).with_name("hunspell")  # LibreOffice's Italian dictionary (GPL 3, see its README)
+
+
+def _hunspell():
+    global _HUNSPELL
+    if _HUNSPELL is None:
+        try:
+            from spylls.hunspell import Dictionary
+
+            _HUNSPELL = Dictionary.from_files(str(HUNSPELL_DIR / "it_IT"))
+        except Exception:  # missing: the word list alone decides
+            _HUNSPELL = False
+    return _HUNSPELL
+
+
+def known(word: str) -> bool:
+    """An Italian word: LibreOffice's dictionary knows every form of a verb (dovemmo, sposerò, impressionò) and
+    no misspelling ("aqua"); the word list (only frequent words) is used if it is missing."""
+    hun = _hunspell()
+    if hun:
+        try:
+            return bool(hun.lookup(word))
+        except Exception:
+            return False
+    words = _words()
+    return bool(words) and word.lower() in words
+
+
+def _edit(word: str, new: str) -> str:
+    """How a typo became the word: "added" (a letter forgotten), "dropped" (typed twice or too many), "swapped",
+    "changed" (another key), "accent"."""
+    if _plain(word) == _plain(new):
+        return "accent"
+    if len(new) == len(word) + 1:
+        return "added"
+    if len(new) + 1 == len(word):
+        return "dropped"
+    diff = [i for i in range(min(len(word), len(new))) if word[i] != new[i]]
+    if len(diff) == 2 and diff[1] == diff[0] + 1 and word[diff[0]] == new[diff[1]]:
+        return "swapped"
+    return "changed"
+
+
+SURE = 10  # the fix must be this many times more common than any other word one letter away (measured)
+
+
+def best_fix(word: str) -> str | None:
+    """The word a typo was meant to be, only when there is no doubt: the Italian words one letter away, the most
+    common by far, and not reached by changing a letter (piagere: piacere or piangere? smsso: sesso or smesso?
+    gande: grande. No AI needed for that one)."""
+    words, low = _words(), word.lower()
+    if not words or not _hunspell():
+        return None
+    near = {c for c in words.edit_distance_1(low) if c != low and known(c)}
+    if not near:
+        return None
+    ranked = sorted(near, key=lambda c: words[c], reverse=True)
+    best = ranked[0]
+    second = words[ranked[1]] if len(ranked) > 1 else 0
+    kind = _edit(low, best)
+    if kind in ("changed", "accent"):
+        return None
+    alone = len(ranked) == 1 and kind in ("dropped", "swapped")  # "giiraffe": nothing else is near
+    if not alone and (not words[best] or words[best] < SURE * max(second, 1)):
+        return None
+    if word[:1].isupper() and (best[:1] != low[:1] or best[:-1] == low or best[-1:] != low[-1:]):
+        return None  # a name: "David" is not "Davide"
+    return best
+
+
 def _plain(word: str) -> str:
     return unicodedata.normalize("NFKD", word.lower()).encode("ascii", "ignore").decode()
 
@@ -154,7 +225,7 @@ def accents(text: str) -> str:
         if not stem and vowel.lower() == "e":
             return "È" if vowel.isupper() else "è"  # e' -> è
         new = with_accent(stem, vowel)
-        return new if not words or new.lower() in words or (stem + vowel).lower() not in words else m.group(0)
+        return new if not words or known(new.lower()) or not known((stem + vowel).lower()) else m.group(0)
 
     text = re.sub(r"(?<![\w'])([Ee])['’](?=\s)", lambda m: "È" if m.group(1).isupper() else "è", text)
     text = _APOSTROPHE_ACCENT.sub(apostrophe, text)
@@ -164,13 +235,13 @@ def accents(text: str) -> str:
     def forgotten(m: re.Match) -> str:
         w = m.group(0)
         low = w.lower()
-        if len(w) < 3 or low in words or (w[0].isupper() and m.start() > 0):
+        if len(w) < 3 or known(low) or (w[0].isupper() and m.start() > 0):
             return w
         # only the endings that are almost always accented: città, virtù, lunedì, perché (not "-o": verbs, impressionò)
         if not (low.endswith(("ta", "tu", "di", "che")) or low in FORGOTTEN_ACCENTS):
             return w
         new = with_accent(w[:-1], w[-1])
-        return new if new.lower() in words else w
+        return new if known(new.lower()) else w
     return re.sub(r"\b[A-Za-z]+[aeiou]\b(?!['’])", forgotten, text)
 
 
@@ -192,7 +263,14 @@ def typos(text: str) -> str:
         w = m.group(0)
         low = w.lower()
         mid_sentence = m.start() > 0 and not re.search(r"[.!?]\s*$", text[:m.start()])
-        if len(low) < 4 or (w[0].isupper() and mid_sentence) or low in words:
+        if len(low) < 4 or (w[0].isupper() and mid_sentence):
+            return w
+        if _hunspell():
+            if known(w) or known(low):
+                return w
+            new = best_fix(w)
+            return _keep_case(w, new) if new else w
+        if low in words:
             return w
         new = words.correction(low)
         if not new or new == low or not _only_added_letters(low, new):

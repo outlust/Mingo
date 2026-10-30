@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install psutil pyspellchecker
+      - run: pip install psutil pyspellchecker spylls==0.1.7
       - name: 10 000 test sentences
         run: |
           curl -sSfL "https://downloads.tatoeba.org/exports/per_language/ita/ita_sentences.tsv.bz2" | bunzip2 > ita.tsv
@@ -45,7 +45,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - run: pip install psutil pyspellchecker language_tool_python
+      - run: pip install psutil pyspellchecker spylls==0.1.7 language_tool_python
       - name: 10 000 test sentences
         run: |
           curl -sSfL "https://downloads.tatoeba.org/exports/per_language/ita/ita_sentences.tsv.bz2" | bunzip2 > ita.tsv
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install psutil pyspellchecker
+      - run: pip install psutil pyspellchecker spylls==0.1.7
       - name: Test sentences, llama.cpp and the AI used on 16 GB PCs
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -108,6 +108,36 @@ def check_natural_voice():
             seconds = w.getnframes() / w.getframerate()
     print(f"natural voice: {seconds:.1f} s of speech made in {time.time() - t0:.1f} s")
     results["natural Italian voice speaks"] = ok and seconds > 2
+    if ok:
+        check_voice_detector(wav)
+
+
+def check_voice_detector(wav_path):
+    """Silero VAD loads on Windows and hears Piper's voice, not the silence after it."""
+    import wave
+
+    from mingo.live import to_16k_mono
+    from mingo.voice import BLOCK, Speech
+
+    speech = Speech()
+    results["Silero voice detector loads"] = speech.available
+    if not speech.available:
+        return
+    with wave.open(str(wav_path)) as w:
+        pcm = to_16k_mono(w.readframes(w.getnframes()), w.getnchannels(), w.getframerate())
+    pcm += bytes(BLOCK * 2 * 10)  # one second of silence
+    scores = [speech.score(pcm[i:i + BLOCK * 2]) for i in range(0, len(pcm) - BLOCK * 2 + 1, BLOCK * 2)]
+    voiced = sum(sc >= Speech.THRESHOLD for sc in scores[:-10])
+    print(f"Silero: voice in {voiced}/{len(scores) - 10} blocks of speech, last silence {max(scores[-6:]):.2f}")
+    results["Silero hears the voice and not the silence"] = voiced >= (len(scores) - 10) // 2 and max(scores[-6:]) < 0.3
+
+
+def check_dictionary():
+    from mingo.tools import italian
+
+    got = italian.tidy("Il mio gatto è gande e dovemmo partire.")
+    print("dictionary:", repr(got))
+    results["LibreOffice Italian dictionary"] = got == "Il mio gatto è grande e dovemmo partire."
 
 
 def check_word_connection():
@@ -150,6 +180,7 @@ def scenario():
     check_notepad()
     check_word_connection()
     check_natural_voice()
+    check_dictionary()
 
     try:  # PC audio for live transcription (WASAPI loopback): a CI runner may have no sound card at all
         import importlib.metadata

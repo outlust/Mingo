@@ -23,12 +23,14 @@ a = Analysis(
     [str(ROOT / "mingo" / "__main__.py")],
     pathex=[str(ROOT)],
     binaries=binaries,
-    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui"), (str(words_it), "spellchecker/resources")] + silero
+    datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui"), (str(words_it), "spellchecker/resources"),
+           (str(ROOT / "mingo" / "tools" / "hunspell"), "mingo/tools/hunspell")] + silero
     + ([(str(ROOT / "mingo" / "tools" / "omofoni.json.gz"), "mingo/tools")]
        if (ROOT / "mingo" / "tools" / "omofoni.json.gz").exists() else [])
     + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32",
-                   "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite"],
+                   "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite",
+                   "spylls.hunspell"],
     excludes=["tkinter", "unittest", "pydoc", "test"],
     noarchive=False,
 )
