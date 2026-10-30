@@ -543,6 +543,9 @@ async function runFromMenu(run) {
 
 window.mingo = {
   onShow(opts = {}) {
+    document.body.classList.remove("grow");
+    void document.body.offsetWidth;
+    document.body.classList.add("grow");  // the bar grows out of the island
     input.focus();
     refreshStatus();
     refreshSpeak();

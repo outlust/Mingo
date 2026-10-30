@@ -176,3 +176,14 @@ def test_the_voice_detector_hears_no_voice_in_a_hum():
     hum = array.array("h", (int(3000 * ((i // 20) % 2 * 2 - 1)) for i in range(BLOCK))).tobytes()
     assert max(speech.score(hum) for _ in range(30)) < Speech.THRESHOLD  # loud, but not a voice
     assert speech.rest is not None and len(speech.rest) < speech.vad.window_size_samples
+
+
+def test_the_island_says_what_mingo_is_doing():
+    a = Assistant()
+    assert a.island_view() == {"text": "Mingo", "kind": "idle", "busy": False}
+    a.llm.download.state = {"active": True, "done": 512 * 1024**2, "total": 2048 * 1024**2, "error": None}
+    view = a.island_view()
+    assert view["busy"] and view["kind"] == "download" and "25%" in view["text"]
+    a.doc_busy = True
+    a.events.push({"type": "doc_info", "text": "Correggo «Tesi.docx»: paragrafo 3 di 12"})
+    assert a.island_view()["text"] == "Correggo «Tesi.docx»: paragrafo 3 di 12"

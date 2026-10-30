@@ -131,7 +131,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     if not _ensure_webview2():
         return
 
-    from mingo.shell import Bar, Menu
+    from mingo.shell import Bar, Island, Menu
     from mingo.tray import Tray
 
     bar = Bar(server.url)
@@ -142,6 +142,12 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     except Exception:
         log.exception("custom tray menu unavailable, using the Windows menu")
         menu = None
+    try:
+        island = Island(server.island_url, bar)
+        server.island = island
+    except Exception:
+        log.exception("island unavailable: Mingo stays in the tray")
+        island = None
     background = Background(assistant, notify=lambda t, m: None)
 
     def quit_app():
@@ -149,6 +155,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         tray.stop()
         if menu:
             menu.destroy()
+        if island:
+            island.destroy()
         bar.destroy()
 
     tray = Tray(assistant, bar, on_quit=quit_app, menu=menu)
@@ -168,6 +176,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     log.info("desktop ready: tray started, hotkeys %s, show at start %s", keys, show_at_start)
 
     def on_ready():
+        if island:
+            island.start()
         if show_at_start:
             bar.show()
         settings = assistant.settings

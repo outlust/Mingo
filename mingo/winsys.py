@@ -131,6 +131,31 @@ def prepare_bar_window(hwnd: int) -> None:
     set_attr(34, 0x002E2A27)   # DWMWA_BORDER_COLOR (COLORREF 0x00BBGGRR)
 
 
+def pill_shape(hwnd: int) -> None:
+    """The island's shape: a pill (fully round ends), on Windows 10 too."""
+    if not IS_WINDOWS:
+        return
+    user32, gdi32 = _user32(), _dll("gdi32")
+    rect = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    w, h = rect.right - rect.left, rect.bottom - rect.top
+    region = gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h)
+    user32.SetWindowRgn(wintypes.HWND(hwnd), region, True)  # Windows owns the region from now on
+
+
+def fullscreen_in_front() -> bool:
+    """A game, a full-screen video or a presentation is in front: the island steps aside."""
+    if not IS_WINDOWS:
+        return False
+    state = ctypes.c_int(0)
+    try:
+        if _dll("shell32").SHQueryUserNotificationState(ctypes.byref(state)) != 0:
+            return False
+    except (AttributeError, OSError):
+        return False
+    return state.value in (2, 3, 4)  # QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
+
+
 def cursor_position() -> tuple[int, int]:
     if not IS_WINDOWS:
         return 0, 0
