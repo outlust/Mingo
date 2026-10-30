@@ -34,6 +34,25 @@ jobs:
       - name: Rules and word list on all of them
         run: python packaging/italian_corpus.py rules pairs.jsonl
 
+  languagetool:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: pip install psutil pyspellchecker language_tool_python
+      - name: 10 000 test sentences
+        run: |
+          curl -sSfL "https://downloads.tatoeba.org/exports/per_language/ita/ita_sentences.tsv.bz2" | bunzip2 > ita.tsv
+          python packaging/italian_corpus.py make ita.tsv pairs.jsonl 10000
+      - name: LanguageTool (ready-made checker, offline server) on the same sentences
+        run: python packaging/italian_corpus.py languagetool pairs.jsonl
+
   ai:
     if: github.event_name != 'workflow_dispatch' || inputs.ai
     runs-on: ubuntu-latest

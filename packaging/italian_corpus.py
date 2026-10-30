@@ -7,6 +7,7 @@ Usage:
   python packaging/italian_corpus.py train <ita_sentences.tsv> <pairs.jsonl>  learns e/è, a/ha, li/gli... from the
                                                                                 sentences not in the test
   python packaging/italian_corpus.py rules <pairs.jsonl>                        rules + word list (no AI), all
+  python packaging/italian_corpus.py languagetool <pairs.jsonl> [n]             LanguageTool alone and after Mingo
   python packaging/italian_corpus.py ai <llama-server> <model.gguf> <pairs.jsonl> <shard> <shards> <n>
 """
 import base64
@@ -297,6 +298,15 @@ def main() -> None:
         from mingo.tools import italian
 
         evaluate(load(sys.argv[2]), italian.tidy, "regole + dizionario (senza IA)", show=60)
+    elif cmd == "languagetool":  # a ready-made checker, to compare: is it worth putting in Mingo?
+        import language_tool_python
+        from mingo.tools import italian
+
+        pairs = load(sys.argv[2])[:int(sys.argv[3]) if len(sys.argv) > 3 else None]
+        tool = language_tool_python.LanguageTool("it")
+        evaluate(pairs, tool.correct, "LanguageTool da solo", show=30)
+        evaluate(pairs, lambda s: tool.correct(italian.tidy(s)), "regole Mingo + LanguageTool", show=30)
+        tool.close()
     elif cmd == "ai":
         server, model, path, shard, shards, n = sys.argv[2], sys.argv[3], sys.argv[4], *map(int, sys.argv[5:8])
         from brain_bench import Client, start_server
