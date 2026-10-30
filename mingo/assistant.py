@@ -471,7 +471,8 @@ class Assistant:
         if self.llm.status()["state"] not in ("ready", "running"):
             return None
         try:
-            raw = self.llm.chat(router.LLM_SYSTEM, text, max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
+            raw = self.llm.chat(router.LLM_SYSTEM, router.clean(text), max_tokens=120, temperature=0,
+                                schema=router.LLM_SCHEMA)  # typos in the command words put right first (measured)
             intent = router.intent_from_llm(json.loads(raw))
             if intent and intent.name in router.EVERYDAY_INTENTS:
                 intent.args = {} if intent.name == "time" else {"text": text}  # dates, places and numbers: the whole sentence
