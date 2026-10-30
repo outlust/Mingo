@@ -163,6 +163,7 @@ class Settings:
     welcomed: bool = False
     city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
+    ai_correction: bool = False  # off: only the sure corrections (rules, dictionary, learnt table), instant
     voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
     brain_choice: str = ""  # "" = chosen for this PC; "small" = the big AI turned out too slow here
 

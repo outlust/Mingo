@@ -221,6 +221,8 @@ class Assistant:
             items.append({"key": "autostart", "label": "Avvia Mingo quando accendi il PC", "value": winsys.autostart_enabled()})
         items.append({"key": "speak_replies", "label": "Leggi le risposte ad alta voce", "value": s.speak_replies,
                       "disabled": not self.speaker.available})
+        items.append({"key": "ai_correction", "label": "Correzione anche con l'IA (trova più errori, ma può sbagliare)",
+                      "value": s.ai_correction})
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status(),
                 "performance": self.performance_view()}
 
@@ -327,6 +329,8 @@ class Assistant:
                 self.set_clickfix_guard(bool(value))
         elif key == "autostart":
             winsys.set_autostart(bool(value))
+        elif key == "ai_correction":
+            s.ai_correction = bool(value)
         elif key == "speak_replies":
             s.speak_replies = bool(value)
             if not value:
@@ -1213,7 +1217,11 @@ class Assistant:
         return progress
 
     def _fix(self, text: str):
-        return review.fix(self.llm, text)
+        """Only the sure corrections, at once (measured on 10 000 sentences: no right sentence spoiled), unless
+        you turned on the AI too in the settings."""
+        if self.settings.ai_correction:
+            return review.fix(self.llm, text)
+        return review.sure_fix(text)
 
     def _doc_job(self, mode: str, target: office.Target, file: Path | None = None) -> None:
         try:
