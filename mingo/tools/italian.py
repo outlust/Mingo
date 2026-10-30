@@ -290,9 +290,14 @@ def typos(text: str) -> str:
 
 # what is written -> what it may have to be
 SOUND_ALIKE = {"e": ("è",), "a": ("ha",), "o": ("ho",), "anno": ("hanno",), "ai": ("hai",), "li": ("gli", "lì"),
-               "ce": ("c'è",), "la": ("là",), "da": ("dà",), "se": ("sé",), "ne": ("né",), "si": ("sì",)}
-WRITTEN_AS = {right: written for written, rights in SOUND_ALIKE.items() for right in rights} | {
-    w: w for w in SOUND_ALIKE}
+               "ce": ("c'è",), "la": ("là",), "da": ("dà",), "se": ("sé",), "ne": ("né",), "si": ("sì",),
+               # the verb that agrees ("i ragazzi è" -> sono) and the subjunctive ("penso che è" -> sia)
+               "è": ("sono", "sia"), "ha": ("hanno", "abbia"), "era": ("erano", "fosse")}
+# a word as it appears in a right sentence -> the ways it may have been written
+WRITTEN_AS: dict[str, list[str]] = {}
+for _written, _rights in SOUND_ALIKE.items():
+    for _w in (_written, *_rights):
+        WRITTEN_AS.setdefault(_w, []).append(_written)
 TOKEN = re.compile(r"c'è|[a-zà-ù0-9]+'?|[.,;:!?]")
 TABLE_FILE = Path(__file__).with_name("omofoni.json.gz")
 
