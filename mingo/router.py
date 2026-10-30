@@ -167,6 +167,9 @@ COMMAND_WORDS = {
     "buongiorno", "buonasera", "grazie", "ritrovami", "recuperami", "mostrami", "chiudimi", "termina",
     "organizza", "desktop", "scrivania", "verifica", "firewall", "sicurezza", "riassumi", "riassunto",
     "converti", "calcola", "svegliami", "aspetta", "qualche", "ricorda", "ringrazio", "google", "online", "minuti",
+    "pulisci", "sistemami", "nevica", "piove", "perfetto", "simula", "interrogazione", "sintesi", "chiave", "pesanti",
+    "rallenta", "velocizza", "googla", "ricordi", "salvato", "registrare", "trascrivere", "smetti", "vedere",
+    "cercare", "mettimi", "attivo", "acceso",
 }
 # polite words around a request: they change nothing of what is asked
 POLITE_START = re.compile(r"^\s*(?:(?:ehi|ciao|ok|okay|allora|senti|scusa|scusami|dai|per favore|perfavore|mingo)[,!]?\s+)+",
@@ -258,8 +261,13 @@ def route_followup(text: str, shown: int) -> Intent | None:
     return None
 
 
+def clean(text: str) -> str:
+    """What is asked, without polite words and with the command words put right: what the rules and the AI read."""
+    return fix_command_words(polite(text))
+
+
 def route(text: str) -> Intent | None:
-    text = fix_command_words(polite(text))
+    text = clean(text)
     raw = text.strip()
     n = normalize(raw)
     url_m = URL_RE.search(raw)
