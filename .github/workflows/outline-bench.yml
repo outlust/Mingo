@@ -1,0 +1,36 @@
+name: Outline test
+
+# "Schematizza" on messy notes made of Italian Wikipedia sentences (three subjects mixed): lines lost or invented,
+# how well the subjects are grouped, time. It does not build the installer.
+on:
+  push:
+    paths: ["packaging/outline_bench.py", ".github/workflows/outline-bench.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  outline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install psutil pyspellchecker spylls==0.1.7
+      - name: Notes, llama.cpp and the AI used on 16 GB PCs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python packaging/outline_bench.py make docs.json 20
+          url=$(curl -sH "Authorization: Bearer $GH_TOKEN" "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=30" \
+            | python -c "import json,sys,re; print(next(a['browser_download_url'] for r in json.load(sys.stdin) for a in r['assets'] if re.search(r'-bin-ubuntu-x64\.(zip|tar\.gz)$', a['name'])))")
+          curl -sL "$url" -o llama.pkg
+          mkdir llama && (unzip -q llama.pkg -d llama || tar -xzf llama.pkg -C llama)
+          curl -sSfL "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf" -o model.gguf
+      - name: Schematizza on 20 documents
+        run: |
+          server=$(find llama -name llama-server -type f | head -1)
+          cd packaging && python outline_bench.py run "../$server" ../model.gguf ../docs.json

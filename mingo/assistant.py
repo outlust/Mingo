@@ -1265,7 +1265,7 @@ class Assistant:
             text = path.read_bytes().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
             if not review.worth_checking(text):
                 return reply(f"In «{path.name}» non c'è abbastanza testo da sistemare.")
-            data = review.outline(self.llm, text)
+            data = review.outline(self.llm, text, correct=self._fix)
             if not data["sezioni"]:
                 return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
             lines = review.outline_lines(data)
@@ -1290,7 +1290,7 @@ class Assistant:
         text = doc.full_text()
         if not review.worth_checking(text):
             return reply(f"In «{doc.name}» non c'è abbastanza testo da sistemare.")
-        data = review.outline(self.llm, text)
+        data = review.outline(self.llm, text, correct=self._fix)
         if not data["sezioni"]:
             return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
         if doc.full_text() != text:
@@ -1314,7 +1314,7 @@ class Assistant:
                 return reply(f"«{target.name}» mi sembra già corretto.", kind="ok")
             result = {"name": target.name, "paragraphs": 0, "words": words, "concepts": concepts, "skipped": 0}
         else:
-            data = review.outline(self.llm, text)
+            data = review.outline(self.llm, text, correct=self._fix)
             if not data["sezioni"]:
                 return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
             new, backup = review.outline_text(review.outline_lines(data)), self._save_original(target.name, text)
