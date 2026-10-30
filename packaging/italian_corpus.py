@@ -48,6 +48,9 @@ SWAPS = [  # (kind, pattern in the right sentence, how it is written wrong)
     ("sono→è (accordo)", r"\b(loro|ragazzi|bambini|studenti|amici|genitori|tutti) sono\b", r"\1 è"),
     ("hanno→ha (accordo)", r"\b(loro|ragazzi|bambini|studenti|amici|genitori) hanno\b", r"\1 ha"),
     ("gli→li", r"\bgli (\w)", r"li \1"),
+    ("sia→è (congiuntivo)", r"(\bche\b[^.?!]*?)\bsia\b", r"\1è"),
+    ("abbia→ha (congiuntivo)", r"(\bche\b[^.?!]*?)\babbia\b", r"\1ha"),
+    ("fosse→era (congiuntivo)", r"\bse fosse\b", "se era"),
 ]
 KINDS = ["accento", "doppie", "battitura", "minuscola"] + [k for k, _, _ in SWAPS]
 
@@ -187,14 +190,12 @@ def count_contexts(sentences) -> tuple[dict, dict]:
     for s in sentences:
         words = [m.group(0) for m in tokens(s)]
         for i, w in enumerate(words):
-            written = WRITTEN_AS.get(w)
-            if not written:
-                continue
             before = words[i - 1] if i else "<s>"
             after = words[i + 1] if i + 1 < len(words) else "</s>"
-            pairs[f"{written}\t{before}\t{after}"][w] += 1
-            sides[f"{written}\t{before}\t*"][w] += 1
-            sides[f"{written}\t*\t{after}"][w] += 1
+            for written in WRITTEN_AS.get(w, ()):
+                pairs[f"{written}\t{before}\t{after}"][w] += 1
+                sides[f"{written}\t{before}\t*"][w] += 1
+                sides[f"{written}\t*\t{after}"][w] += 1
     return pairs, sides
 
 
@@ -244,17 +245,15 @@ def score(table: dict, sentences) -> tuple[int, int, int, int]:
     for s in sentences:
         words = [m.group(0) for m in tokens(s)]
         for i, w in enumerate(words):
-            written = WRITTEN_AS.get(w)
-            if not written:
-                continue
-            got = model.choice(written, words[i - 1] if i else "<s>", words[i + 1] if i + 1 < len(words) else "</s>")
-            got = got or written
-            if w == written:
-                plain += 1
-                spoiled += got != w
-            else:
-                need += 1
-                fixed += got == w
+            for written in WRITTEN_AS.get(w, ()):
+                got = model.choice(written, words[i - 1] if i else "<s>", words[i + 1] if i + 1 < len(words) else "</s>")
+                got = got or written
+                if w == written:
+                    plain += 1
+                    spoiled += got != w
+                else:
+                    need += 1
+                    fixed += got == w
     assert set(WRITTEN_AS) >= set(SOUND_ALIKE)
     return fixed, need, spoiled, plain
 
