@@ -579,3 +579,15 @@ def test_an_elided_article_stays_and_a_judgement_is_not_a_concept():
 def test_no_concept_in_a_question_or_a_longer_sentence(text, concept):
     llm = FakeLLM({"concetti": [concept]})
     assert review.fix(llm, text) is None
+
+
+def test_only_sure_corrections_by_default():
+    from mingo.assistant import Assistant
+
+    a = Assistant()
+    assert a.settings.ai_correction is False
+    a.llm = None  # never asked: the sure corrections need no AI
+    assert a._fix("Lui a mangiato la piza.") == ("Lui ha mangiato la pizza.", [])
+    assert a._fix("Tutto giusto qui.") is None
+    a.set_setting("ai_correction", True)
+    assert a.settings.ai_correction and any(i["key"] == "ai_correction" and i["value"] for i in a.settings_view()["items"])
