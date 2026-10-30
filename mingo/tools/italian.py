@@ -138,6 +138,7 @@ def _edit(word: str, new: str) -> str:
     return "changed"
 
 
+SURE_DOUBLE = 3  # ...or this many times, when the fix only doubles a letter
 SURE = 10  # the fix must be this many times more common than any other word one letter away (measured)
 
 
@@ -158,7 +159,10 @@ def best_fix(word: str) -> str | None:
     if kind in ("changed", "accent"):
         return None
     alone = len(ranked) == 1 and kind in ("dropped", "swapped")  # "giiraffe": nothing else is near
-    if not alone and (not words[best] or words[best] < SURE * max(second, 1)):
+    i = next((i for i in range(len(low)) if low[i] != best[i]), len(low)) if kind == "added" else 0
+    doubled = kind == "added" and 0 < i < len(low) and (best[i] in (best[i - 1], best[i + 1]) or best[i:i + 2] == "cq")
+    sure = SURE_DOUBLE if doubled else SURE  # a double letter typed once (piza, apena) is the classic slip
+    if not alone and (not words[best] or words[best] < sure * max(second, 1)):
         return None
     if word[:1].isupper() and (best[:1] != low[:1] or best[:-1] == low or best[-1:] != low[-1:]):
         return None  # a name: "David" is not "Davide"

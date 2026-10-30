@@ -566,3 +566,16 @@ def test_an_elided_article_stays_and_a_judgement_is_not_a_concept():
         "L'attacco è la miglior difesa."
     assert review._concepts({"c": [{"sbagliato": "Tu picchiavi i tuoi figli", "perche": "",
                                     "giusto": "Non è vero che si picchiava i figli"}]}, "c") == []
+
+
+@pytest.mark.parametrize("text,concept", [  # measured on real sentences: the AI "fixed" a question and a story
+    ("Come fai a stare calmo sapendo che un asteroide sta per cadere sulla terra?",
+     {"sbagliato": "un asteroide sta per cadere sulla terra", "perche": "",
+      "giusto": "non c'è un asteroide che sta per cadere sulla Terra in questo momento"}),
+    ("Le scarpe cambieranno la tua vita. Chiedi a Cenerentola.",
+     {"sbagliato": "Le scarpe cambieranno la tua vita. Chiedi a Cenerentola", "perche": "",
+      "giusto": "Il destino cambia con le scelte. Chiedi a un esperto o a un consulente"}),
+])
+def test_no_concept_in_a_question_or_a_longer_sentence(text, concept):
+    llm = FakeLLM({"concetti": [concept]})
+    assert review.fix(llm, text) is None
