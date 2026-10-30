@@ -11,6 +11,10 @@ on:
         description: "Also the AI on a sample (about an hour)"
         type: boolean
         default: true
+      languagetool:
+        description: "Also LanguageTool, to compare (about 40 minutes)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -35,6 +39,7 @@ jobs:
         run: python packaging/italian_corpus.py rules pairs.jsonl
 
   languagetool:
+    if: github.event_name == 'workflow_dispatch' && inputs.languagetool
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
