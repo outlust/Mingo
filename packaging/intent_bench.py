@@ -198,7 +198,7 @@ def measure(router, client, label: str, cases: list) -> None:
             if intent is None and client is not None:
                 import json
 
-                raw = client.chat(router.LLM_SYSTEM, text, max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
+                raw = client.chat(router.LLM_SYSTEM, router.clean(text), max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
                 intent, how = router.intent_from_llm(json.loads(raw)), "IA"
             got = intent.name if intent else None
             args = " ".join(str(v) for v in (intent.args.values() if intent else []))

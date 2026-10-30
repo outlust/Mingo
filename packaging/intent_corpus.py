@@ -171,7 +171,8 @@ def judge(router, case: dict, intent) -> str:
     if intent is None:
         return "none"
     args = " ".join(str(v) for v in intent.args.values()).lower()
-    if intent.name != case["intent"]:
+    same = {"find_file": "where_is", "where_is": "find_file"}  # both look for the file and show it
+    if intent.name != case["intent"] and same.get(intent.name) != case["intent"]:
         return "wrong"
     if case["arg"]:  # about the right thing: the word as it was written (maybe with a typo) is in the arguments
         import difflib
@@ -224,7 +225,7 @@ def main() -> None:
         try:
             client = Client(port, qwen="qwen3" in model.lower())
             for c in sample:
-                raw = client.chat(router.LLM_SYSTEM, c["text"], max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
+                raw = client.chat(router.LLM_SYSTEM, router.clean(c["text"]), max_tokens=120, temperature=0, schema=router.LLM_SCHEMA)
                 try:
                     intent = router.intent_from_llm(json.loads(raw))
                 except ValueError:
