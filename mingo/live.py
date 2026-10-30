@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 
 from mingo.engine import EngineUnavailable
-from mingo.voice import BLOCK, RATE, level, normalize, to_wav
+from mingo.voice import BLOCK, RATE, Speech, level, normalize, to_wav
 
 log = logging.getLogger(__name__)
 
@@ -154,24 +154,30 @@ class Chunker:
     MAX_PIECE = 120  # 12 s at most (longer pieces make the recogniser skip parts)
     SEARCH = 40  # the cut of a long piece goes in its quietest block of the last 4 s
 
-    def __init__(self):
+    def __init__(self, speech: Speech | None = None):
+        self.speech = speech if speech is not None else Speech()  # Silero VAD: a voice, not just a sound
         self.frames: list[bytes] = []
-        self.levels: list[float] = []
-        self.floor: float | None = None  # the room noise
+        self.levels: list[float] = []  # how much voice in each block: Silero's score, or the loudness
+        self.floor: float | None = None  # the room noise (loudness only)
         self.consumed = 0  # blocks already given out: for the time of each piece
         self.quiet = 0
 
     def _threshold(self) -> float:
-        """Voice is clearly above the room noise."""
+        """Voice: Silero sure enough, or (without it) clearly above the room noise."""
+        if self.speech.available:
+            return Speech.THRESHOLD
         return max(40.0, (self.floor or 24.0) * 2.5)
 
     def feed(self, block: bytes) -> list[tuple[float, bytes]]:
-        lvl = level(block)
+        if self.speech.available:
+            lvl = self.speech.score(block)
+        else:
+            lvl = level(block)
+            # the noise follows the quietest moments at once, and rises only slowly: a long talk without pauses
+            # is still a talk, not the new "silence"
+            self.floor = min(lvl, 150.0) if self.floor is None else min(lvl, self.floor * 1.005 + 0.1)
         self.frames.append(block)
         self.levels.append(lvl)
-        # the noise follows the quietest moments at once, and rises only slowly: a long talk without pauses is
-        # still a talk, not the new "silence"
-        self.floor = min(lvl, 150.0) if self.floor is None else min(lvl, self.floor * 1.005 + 0.1)
         self.quiet = self.quiet + 1 if lvl < self._threshold() else 0
         n = len(self.frames)
         if n >= self.MIN_PIECE and self.quiet >= self.PAUSE:

@@ -1,4 +1,5 @@
 import array
+import logging
 import io
 import json
 import re
@@ -25,6 +26,8 @@ PROMPT = "Ciao Mingo, prendi un appunto e trova la bolletta della luce in PDF. M
 NOISE = re.compile(
     r"\[[^\]]*\]|\((?:musica|applausi|risate|silenzio)\)|sottotitoli (?:creati|a cura|e revisione)[^.]*(?:amara\.org|qtss)\.?"
     r"|grazie (?:a tutti )?per la visione\.?", re.I)
+
+log = logging.getLogger(__name__)
 
 
 class Whisper(ManagedServer):
@@ -130,6 +133,39 @@ def to_wav(pcm: bytes) -> bytes:
     return buf.getvalue()
 
 
+class Speech:
+    """Is someone talking in this 100 ms block? Silero VAD (a small neural network made for this, 2 MB, through
+    silero-vad-lite: no PyTorch) tells a voice from noise, music or a fan; without it, the loudness is used.
+    Gives a score from 0 to 1 for each block."""
+
+    THRESHOLD = 0.5
+
+    def __init__(self):
+        self.vad = None
+        self.rest = array.array("f")
+        try:
+            from silero_vad_lite import SileroVAD
+
+            self.vad = SileroVAD(RATE)
+        except Exception as exc:  # missing or not loadable: the loudness rules still work
+            log.info("voice detector not available (%s): using loudness", exc)
+
+    @property
+    def available(self) -> bool:
+        return self.vad is not None
+
+    def score(self, block: bytes) -> float:
+        """The highest voice probability in the block (Silero listens 32 ms at a time)."""
+        samples = self.rest + array.array("f", (s / 32768.0 for s in array.array("h", block)))
+        size = self.vad.window_size_samples
+        best = 0.0
+        while len(samples) >= size:
+            window, samples = samples[:size], samples[size:]
+            best = max(best, self.vad.process(window))
+        self.rest = samples
+        return best
+
+
 class PhraseDetector:
     """Decides, 100 ms block by block, when a phrase starts and ends: speech is louder than the room noise,
     measured on the quietest of the first blocks (even if the user starts talking at once)."""
@@ -137,9 +173,10 @@ class PhraseDetector:
     CALIBRATION = 4  # blocks
     PRE_ROLL = 5  # blocks of air kept before the first word
 
-    def __init__(self, silence_after_speech: float, max_seconds: float):
+    def __init__(self, silence_after_speech: float, max_seconds: float, speech: "Speech | None" = None):
         self.silence_blocks = round(silence_after_speech * RATE / BLOCK)
         self.max_blocks = round(max_seconds * RATE / BLOCK)
+        self.speech = speech if speech is not None else Speech()
         self.noise: float | None = None
         self.seen = 0
         self.reset()
@@ -156,12 +193,17 @@ class PhraseDetector:
     def feed(self, chunk: bytes) -> bool:
         """Adds a block; True when the phrase is finished (enough silence after speech, or too long)."""
         lvl = level(chunk)
+        voice = self.speech.score(chunk) if self.speech.available else 0.0  # every block: the network follows the sound
         self.seen += 1
         self.frames.append(chunk)
         if self.seen <= self.CALIBRATION:
             self.noise = lvl if self.noise is None else min(self.noise, lvl)
             return False
-        if lvl > max(300.0, (self.noise or 0) * 3):
+        if self.speech.available:
+            talking = voice >= Speech.THRESHOLD and lvl > (self.noise or 0) * 1.5
+        else:
+            talking = lvl > max(300.0, (self.noise or 0) * 3)
+        if talking:
             if self.first is None:
                 self.first = len(self.frames) - 1
             self.last, self.quiet = len(self.frames) - 1, 0
