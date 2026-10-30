@@ -19,6 +19,11 @@ FOLDER_WORDS = {
     "musica": "Musica", "video": "Video",
 }
 EVERYDAY_FOLDERS = ["Download", "Desktop", "Documenti"]
+# a thing that is a file: "mi serve il pdf della banca" is a file, "mi serve una mano" is not
+FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
+                        r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
+                        r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
+                        r"modulo|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee)")
 
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
@@ -72,7 +77,7 @@ def route_study(raw: str, n: str) -> Intent | None:
                  r"ascolto|ascoltare|lezione|riunione)\b", n):
         return Intent("live_stop")
     if re.search(r"\b(riassunto|riassumi|riassumimi|punti chiave|sintesi)\b.*\b(lezione|riunione|conferenza|trascrizione|"
-                 r"call|incontro|seminario)\b", n):
+                 r"call|incontro|seminario)\b", n) and not re.match(r"[^:]{0,40}:\s*\S", raw):  # "riassumi: <text>"
         return Intent("live_summary")
     if re.search(rf"\b(trascrivi|trascrivimi|trascrivere|ascolta|registra|prendi appunti|prendimi appunti)\b.*\b{events}\b", n) \
             or re.search(r"\b(avvia|inizia|attiva|fai partire|parti con) (la )?trascrizione\b|^trascrivi( dal vivo)?[.!]?$", n):
@@ -187,6 +192,11 @@ def route(text: str) -> Intent | None:
         return Intent("undo_last")
     if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!. ]*", n):
         return Intent("greeting")
+    if re.fullmatch(r"(grazie( mille| tante| infinite)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|ok grazie)"
+                    r"( mingo)?[!. ]*", n):
+        return Intent("thanks")
+    if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
+        return Intent("how_are_you")
     doc_intent = route_documents(raw, n)
     if doc_intent:
         return doc_intent
@@ -223,11 +233,15 @@ def route(text: str) -> Intent | None:
         fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?)\s*(che|di)?", raw)
         if fact:
             return Intent("remember_fact", {"fact": fact})
-    m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I)
+    m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I) \
+        or re.search(r"(?:cosa|che cosa) ti (?:avevo|ho) (?:detto|scritto|chiesto di ricordare)\s+(su|sul|sulla|di|del|della|"
+                     r"dei|delle|a proposito di|riguardo a|riguardo al)\s+(.+)", raw, re.I)
     if m:
-        return Intent("recall", {"query": m.group(3).strip(" ?.")})
-    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I)
-    if m:
+        return Intent("recall", {"query": m.group(m.lastindex).strip(" ?.")})
+    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I) \
+        or re.search(r"\bdov['’ ]?(è|e'|e|sono)\s+(?:finit[oaie]\s+|andat[oaie]\s+)?(?:le |i |gli |la |il |lo |l'|quel |quella )?(.+)",
+                     raw, re.I)
+    if m and not re.search(r"\bdov['’ ]?(?:è|e)\??\s*$", raw, re.I):
         return Intent("where_is", {"query": m.group(2).strip(" ?.")})
 
     if url:
@@ -250,11 +264,13 @@ def route(text: str) -> Intent | None:
     # "riordina tutto", "metti in ordine tutte le cartelle" (but "tutto il desktop" is just the desktop)
     everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
                            r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
-    if everything or re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
+    if everything or re.search(r"\b(ordina|metti in ordine|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
+                               r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
         return Intent("organize", organize_args(raw, everything=bool(everything)))
-    if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n):
+    if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
+            or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
         return Intent("check_downloads")
-    if re.search(r"\b(spazio|disco pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):
+    if re.search(r"\b(spazio|disco (?:e |è )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):
         return Intent("space")
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
@@ -277,9 +293,15 @@ def route(text: str) -> Intent | None:
             body = raw.split(":", 1)[1].strip() if ":" in raw else ""
             return Intent("write", {"mode": mode, "text": body})
 
-    m = re.match(r"(?:mingo,?\s+)?(?:cerca|cercami|trova|trovami|dov'?e|dove e|apri|aprimi)\s+(.+)", raw, re.I)
-    if m:
-        return Intent("find_file", {"query": m.group(1).strip(" ?.")})
+    m = re.match(r"(?:mingo,?\s+)?(?:cerca|cercami|trova|trovami|dov'?e|dove e|apri|aprimi|recuperami|ritrovami|"
+                 r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
+        or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’]è da qualche parte |"
+                    r"mi serve |mi servono |ho bisogno del(?:la|lo|l')? ?|ho scaricato .{0,40}?(?=\b(?:un|una|il|la)\b))(.+)",
+                    raw, re.I)
+    if m and (re.match(r"(?:mingo,?\s+)?(?:cerca|cercami|trova|trovami|apri|aprimi|recuperami|ritrovami)", raw, re.I)
+              or FILE_WORDS.search(normalize(m.group(1)))):
+        query = re.sub(r",?\s*(dov['’]?(?:è|e)|dove (?:si trova|sta))\??\s*$", "", m.group(1), flags=re.I)
+        return Intent("find_file", {"query": query.strip(" ?.,")})
     return None
 
 

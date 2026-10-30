@@ -505,6 +505,13 @@ class Assistant:
         return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
                      {"type": "chips", "items": HELP_EXAMPLES[:6]})
 
+    def do_thanks(self) -> dict:
+        return reply("Di niente! Se ti serve altro, sono qui.")
+
+    def do_how_are_you(self) -> dict:
+        return reply("Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?",
+                     {"type": "chips", "items": HELP_EXAMPLES[:4]})
+
     def do_help(self) -> dict:
         return reply(
             "Ecco cosa so fare. Tutto resta sul tuo PC: niente abbonamenti, niente dati mandati in giro.",
