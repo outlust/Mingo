@@ -199,6 +199,12 @@ def count_contexts(sentences) -> tuple[dict, dict]:
     return pairs, sides
 
 
+# verbs that are right in both forms in many places ("so che è", "penso che sia"): only a pair of words seen many
+# times, always the same way, decides (measured: with the sides they spoiled right sentences)
+STRICT = {"è", "ha", "era"}
+STRICT_MIN, STRICT_SHARE = 10, 0.995
+
+
 def build_table(pairs: dict, sides: dict, pair_min: int, pair_share: float, side_min: int, side_share: float) -> dict:
     """Only the decisions: a pair seen enough times decides; else one strong side decides, unless the other side
     says that word is rare there."""
@@ -216,7 +222,7 @@ def build_table(pairs: dict, sides: dict, pair_min: int, pair_share: float, side
     strong = collections.defaultdict(set)
     for key, counts in sides.items():
         w, share, total = best(key, counts)
-        if w and total >= side_min and share >= side_share:
+        if w and total >= side_min and share >= side_share and key.split("\t")[0] not in STRICT:
             table["sides"][key] = w
             strong[key.split("\t")[0]].add(w)
     for key, counts in sides.items():
@@ -227,7 +233,8 @@ def build_table(pairs: dict, sides: dict, pair_min: int, pair_share: float, side
     for key, counts in pairs.items():
         written, before, after = key.split("\t")
         w, share, total = best(key, counts)
-        if w and total >= pair_min and share >= pair_share:
+        need_n, need_share = (STRICT_MIN, STRICT_SHARE) if written in STRICT else (pair_min, pair_share)
+        if w and total >= need_n and share >= need_share:
             table["pairs"][key] = w
         elif model.choice(written, before, after) and (total >= pair_min or counts[written] == total):
             table["pairs"][key] = ""  # seen here as it is written: the sides alone would change it
@@ -276,9 +283,10 @@ def train(src: str, pairs_path: str) -> None:
                 size = len(table["pairs"]) + len(table["sides"]) + len(table["against"])
                 print(f"  pair>={pair_min} {pair_share:.0%}  side>={side_min} {side_share:.1%}: fixed {fixed}/{need} "
                       f"= {fixed / need:.1%}, spoiled {spoiled}/{plain} = {spoiled / plain:.2%}, {size} entries")
-                if not spoiled and (best is None or fixed > best[0]):  # never a right word made wrong
-                    best = (fixed, (pair_min, pair_share, side_min, side_share), table)
-    print(f"chosen: {best[1]}")
+                # never a right word made wrong; if no setting manages it, the one that spoils least
+                if best is None or (spoiled, -fixed) < (best[3], -best[0]):
+                    best = (fixed, (pair_min, pair_share, side_min, side_share), table, spoiled)
+    print(f"chosen: {best[1]}, spoiled {best[3]}")
     data = gzip.compress(json.dumps(best[2], ensure_ascii=False, sort_keys=True).encode("utf-8"), mtime=0)
     TABLE_FILE.write_bytes(data)
     text = base64.b64encode(data).decode()
