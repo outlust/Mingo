@@ -15,6 +15,7 @@ import random
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -36,11 +37,29 @@ TOPICS = [
 ]
 
 
-def summary(title: str) -> str:
-    url = "https://it.wikipedia.org/api/rest_v1/page/summary/" + urllib.parse.quote(title.replace(" ", "_"))
-    req = urllib.request.Request(url, headers={"User-Agent": "Mingo-outline-bench/1.0 (test, no reuse)"})
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read()).get("extract", "")
+def summaries(titles: list[str]) -> dict[str, str]:
+    """The first paragraph of each page, 20 pages per request (Wikipedia refuses many quick requests)."""
+    out = {}
+    for i in range(0, len(titles), 20):
+        query = urllib.parse.urlencode({"action": "query", "prop": "extracts", "exintro": 1, "explaintext": 1,
+                                        "exlimit": 20, "redirects": 1, "format": "json",
+                                        "titles": "|".join(titles[i:i + 20])})
+        req = urllib.request.Request("https://it.wikipedia.org/w/api.php?" + query,
+                                     headers={"User-Agent": "Mingo-outline-bench/1.0 (a test of study notes)"})
+        for wait in (0, 5, 20, 60):
+            time.sleep(wait)
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    pages = json.loads(resp.read())["query"]["pages"]
+                break
+            except urllib.error.HTTPError as exc:
+                print(f"wikipedia: {exc}, again in a while")
+        else:
+            continue
+        for page in pages.values():
+            out[page.get("title", "")] = page.get("extract", "")
+        time.sleep(2)
+    return out
 
 
 def sentences(text: str) -> list[str]:
@@ -57,15 +76,10 @@ def hurried(sentence: str) -> str:
 def make(out: str, n: int = 20) -> None:
     rng = random.Random(5)
     by_topic = {}
-    for t in TOPICS:
-        try:
-            got = sentences(summary(t))
-        except Exception as exc:  # a page renamed: the others are enough
-            print(f"skip {t}: {exc}")
-            continue
+    for t, text in summaries(TOPICS).items():
+        got = sentences(text)
         if len(got) >= 3:
             by_topic[t] = got[:6]
-        time.sleep(0.2)
     print(f"{len(by_topic)} subjects with at least 3 sentences")
     docs = []
     names = sorted(by_topic)
