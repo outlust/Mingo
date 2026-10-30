@@ -155,15 +155,19 @@ def fix(llm, text: str) -> tuple[str, list[dict]] | None:
         concepts = [{"sbagliato": old, "giusto": new, "perche": ""} for old, new in changed]
         trusted = {w for _, new in changed for w in _plain(new).split()}
     after = clean = guard(tidy, raw, trusted)
-    raw = llm.chat(FIX_SYSTEM, clean, max_tokens=400, temperature=0.1, schema=FIX_SCHEMA)
-    try:
-        found = _concepts(json.loads(raw), "concetti")
-    except ValueError:
-        found = []  # the answer came back cut: no concept correction
+    found = []
+    if not clean.rstrip().endswith("?"):  # a question states nothing: no wrong fact to put right (measured)
+        raw = llm.chat(FIX_SYSTEM, clean, max_tokens=400, temperature=0.1, schema=FIX_SCHEMA)
+        try:
+            found = _concepts(json.loads(raw), "concetti")
+        except ValueError:
+            found = []  # the answer came back cut: no concept correction
     if found:
         candidate, applied = apply_concepts(clean, found)
-        # only if it survives a second look
-        if applied and acceptable(clean, candidate, applied) and verified(llm, clean, candidate):
+        # only a fix, not a longer sentence of the AI's ("non c'è un asteroide...", measured), and only if it
+        # survives a second look
+        if (applied and len(candidate) <= len(clean) * 1.2 and acceptable(clean, candidate, applied)
+                and verified(llm, clean, candidate)):
             after, concepts = candidate, concepts + applied
     if after == body:
         return None
