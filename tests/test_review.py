@@ -276,7 +276,7 @@ def test_notes_become_study_notes_from_your_own_lines():
     seen = []
     llm = FakeLLM(lambda user: seen.append(user) or {"sezioni": [{"titolo": "Il sistema solare", "righe": [1, 3, 2]}]},
                   fixes={"la terra è piatta gira intorno sole": PIATTA})
-    data = review.outline(llm, NOTES)
+    data = review.outline(llm, NOTES, correct=lambda line: review.fix(llm, line))  # with the AI correction on
     assert seen == ["1. sole: stella al centro del sistema solare\n2. fatto di idrogeno, elio\n"
                     "3. La Terra è rotonda gira intorno sole"]  # grouped after the facts were checked
     lines = review.outline_lines(data)

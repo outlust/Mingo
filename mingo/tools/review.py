@@ -442,14 +442,17 @@ def _title(title: str, rows: list[str]) -> str:
     return point if len(point) <= 50 else point[:50].rsplit(" ", 1)[0] + "…"
 
 
-def outline(llm, text: str, on_progress=None) -> dict:
-    """{"sezioni": [{"titolo", "punti": [{"testo", "dettagli"}]}], "correzioni": [...]} for the whole text."""
+def outline(llm, text: str, on_progress=None, correct=None) -> dict:
+    """{"sezioni": [{"titolo", "punti": [{"testo", "dettagli"}]}], "correzioni": [...]} for the whole text.
+    The lines are never rewritten (only `correct`ed: by default the sure corrections): the AI only groups them
+    and gives each group a title made of their words."""
+    correct = correct or sure_fix
     lines = [line for line in text.split("\n") if line.strip()]
     fixes, checked = [], []
     for i, line in enumerate(lines, 1):  # first the facts, line by line
         if on_progress:
             on_progress(i, len(lines) + 1)
-        result = fix(llm, line)
+        result = correct(line)
         if result:
             line, concepts = result
             fixes += concepts
