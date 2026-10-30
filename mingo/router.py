@@ -23,7 +23,8 @@ EVERYDAY_FOLDERS = ["Download", "Desktop", "Documenti"]
 FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
                         r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
                         r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
-                        r"modulo|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee)")
+                        r"modulo|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
+                        r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
 
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
