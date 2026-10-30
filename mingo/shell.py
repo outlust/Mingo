@@ -1,4 +1,5 @@
-"""Mingo's two small windows: the chat bar (top centre) and the tray menu (next to the clock).
+"""Mingo's small windows: the island (a pill always at the top centre, saying what Mingo is doing), the chat bar
+(it opens from the island) and the tray menu (next to the clock).
 
 Both are frameless tool windows (no taskbar button), hidden until needed. Every window call runs on
 one worker thread per window, so the tray icon, the hotkey and the local server never wait on the GUI.
@@ -31,6 +32,7 @@ class Panel:
         self.shown_at = 0.0
         self._prepared = False
         self._jobs: queue.Queue = queue.Queue()
+        self.on_visible = lambda visible: None  # the island hides while the bar is open
         self.window = webview.create_window(
             title, url, width=width, height=height, frameless=True, easy_drag=False,
             on_top=True, hidden=True, resizable=False, text_select=True, background_color="#16171B",
@@ -89,11 +91,13 @@ class Panel:
             self.window.show()
             self.visible = True
             self.shown_at = time.time()
+            self.on_visible(True)
 
     def _hide(self) -> None:
         if self.visible:
             self.window.hide()
             self.visible = False
+            self.on_visible(False)
 
     def _js(self, payload: dict) -> None:
         self.window.run_js(f"window.mingo && window.mingo.onShow({json.dumps(payload)});")
@@ -167,3 +171,49 @@ class Menu(Panel):
         self.window.resize(self.width, height)
         if self.visible and self._anchor:
             winsys.place_near_point(self._hwnd(), *self._anchor)
+
+
+ISLAND_WIDTH = 300
+ISLAND_HEIGHT = 36
+ISLAND_TOP = 6
+
+
+class Island(Panel):
+    """Mingo lives at the top of the screen, like the iPhone's Dynamic Island: a small pill that says what it is
+    doing in the background (correcting, transcribing, downloading). A click opens the chat bar in its place; it
+    steps aside while the bar is open and while a game, a video or a presentation fills the screen."""
+
+    CHECK = 2.0  # seconds between looks at a full-screen app
+
+    def __init__(self, url: str, bar: "Bar"):
+        super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT)
+        self.bar = bar
+        self.wanted = True  # shown unless the bar is open or a full-screen app is in front
+        bar.on_visible = lambda open_: self._do("follow bar", self._follow)
+        threading.Thread(target=self._watch, name="island-watch", daemon=True).start()
+
+    def _place(self) -> None:
+        winsys.place_top_center(self._hwnd(), ISLAND_TOP)
+        winsys.pill_shape(self._hwnd())
+
+    def _follow(self) -> None:
+        should = self.wanted and not self.bar.visible and not winsys.fullscreen_in_front()
+        if should and not self.visible:
+            self._open()
+        elif not should and self.visible:
+            self._hide()
+
+    def _watch(self) -> None:
+        while not self.quitting:
+            time.sleep(self.CHECK)
+            self._do("follow", self._follow)
+
+    def start(self) -> None:
+        self._do("follow", self._follow)
+
+    def expand(self) -> None:
+        """The click: the bar opens where the island was."""
+        self.bar.show()
+
+    def _resize(self, height: int) -> None:
+        pass  # always the same pill

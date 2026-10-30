@@ -132,6 +132,29 @@ def check_voice_detector(wav_path):
     results["Silero hears the voice and not the silence"] = voiced >= (len(scores) - 10) // 2 and max(scores[-6:]) < 0.3
 
 
+def check_island_window():
+    """The island's pill shape and the full-screen check work on a real window."""
+    import ctypes
+
+    box = {}
+
+    def make():
+        top = tk.Toplevel(root)
+        top.geometry("300x36+400+6")
+        top.update()
+        box["top"], box["hwnd"] = top, ctypes.windll.user32.GetParent(top.winfo_id()) or top.winfo_id()
+    on_ui(make)
+    time.sleep(0.5)
+    hwnd = box.get("hwnd")
+    winsys.pill_shape(hwnd)
+    region = ctypes.windll.gdi32.CreateRectRgn(0, 0, 0, 0)
+    kind = ctypes.windll.user32.GetWindowRgn(hwnd, region)
+    print("island region type:", kind, "full screen in front:", winsys.fullscreen_in_front())
+    results["island pill shape"] = kind in (2, 3)  # SIMPLEREGION / COMPLEXREGION
+    results["full-screen check answers"] = winsys.fullscreen_in_front() in (True, False)
+    on_ui(lambda: box["top"].destroy())
+
+
 def check_dictionary():
     from mingo.tools import italian
 
@@ -181,6 +204,7 @@ def scenario():
     check_word_connection()
     check_natural_voice()
     check_dictionary()
+    check_island_window()
 
     try:  # PC audio for live transcription (WASAPI loopback): a CI runner may have no sound card at all
         import importlib.metadata

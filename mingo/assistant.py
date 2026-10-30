@@ -1133,6 +1133,34 @@ class Assistant:
                 "che stai scrivendo; i concetti corretti li evidenzio in giallo con un commento.",
     }
 
+    def island_view(self) -> dict:
+        """What the island at the top of the screen says: what Mingo is doing now, the most important first."""
+        def mb(n: int) -> str:
+            return f"{n / 1024**2:,.0f} MB".replace(",", ".")
+
+        if self.dictation.active:
+            return {"text": "Dettatura: parla pure", "kind": "mic", "busy": True}
+        if self.recorder.active:
+            return {"text": "Ti ascolto…", "kind": "mic", "busy": True}
+        if self.live:
+            st = self.live_status()
+            return {"text": f"Trascrivo «{st['title']}» · {st['elapsed']}", "kind": "mic", "busy": True}
+        if self.doc_busy:
+            last = next((e["text"] for e in reversed(self.events.since(0)) if e.get("type") == "doc_info"), "")
+            return {"text": last or "Lavoro sul documento…", "kind": "doc", "busy": True}
+        if self.live_fix:
+            c = self.live_fix
+            return {"text": f"Correggo mentre scrivi «{c.name}» · {c.fixed} sistemate", "kind": "fix", "busy": True}
+        for name, engine in (("l'IA", self.llm), ("la voce", self.whisper)):
+            d = engine.download.state
+            if d["active"]:
+                pct = f" {d['done'] * 100 // d['total']}%" if d["total"] else ""
+                return {"text": f"Scarico {name}{pct}" + (f" di {mb(d['total'])}" if d["total"] else ""),
+                        "kind": "download", "busy": True}
+        if self.index.building:
+            return {"text": "Imparo dove sono i tuoi file…", "kind": "index", "busy": True}
+        return {"text": "Mingo", "kind": "idle", "busy": False}
+
     def live_fix_status(self) -> dict | None:
         c = self.live_fix
         return {"name": c.name, "fixed": c.fixed} if c else None

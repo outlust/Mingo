@@ -256,3 +256,24 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 .live-lines b { color: var(--ink-3); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
 .live-wait { color: var(--ink-3); }
 @media (prefers-reduced-motion: reduce) { .live.on .live-dot { animation: none; } }
+
+/* ---- the island at the top of the screen ---- */
+.island-body { background: #0B0B0E; }
+.island { all: unset; box-sizing: border-box; width: 100vw; height: 100vh; display: flex; align-items: center; gap: 8px;
+  padding: 0 14px 0 6px; cursor: pointer; background: #0B0B0E; color: var(--ink); border-radius: 999px;
+  font: 600 13px/1 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; transition: background .2s; }
+.island:hover { background: #17171C; }
+.island-mascot { width: 26px; height: 26px; object-fit: contain; flex: none; }
+.island-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.island-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-3); flex: none; }
+.island.busy .island-dot { background: var(--accent); animation: island-pulse 1.2s ease-in-out infinite; }
+.island[data-kind="mic"].busy .island-dot { background: var(--bad); }
+.island[data-kind="download"].busy .island-dot { background: var(--warn); }
+.island.changed .island-text { animation: island-in .35s ease-out; }
+.island.opening { transform: scale(1.06); transition: transform .15s; }
+@keyframes island-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.7); } }
+@keyframes island-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .island * { animation: none !important; } }
+.grow .frame { animation: bar-grow .22s cubic-bezier(.2, .9, .3, 1.1); transform-origin: top center; }
+@keyframes bar-grow { from { opacity: 0; transform: scale(.5, .15); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .grow .frame { animation: none; } }

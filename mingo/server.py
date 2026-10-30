@@ -24,6 +24,7 @@ class MingoServer:
         self.assistant = assistant
         self.shell = None
         self.menu = None
+        self.island = None
         self.on_quit = None
         self.token = secrets.token_urlsafe(24)
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), self._handler_class())
@@ -37,6 +38,10 @@ class MingoServer:
     @property
     def menu_url(self) -> str:
         return f"http://127.0.0.1:{self.port}/menu?t={self.token}"
+
+    @property
+    def island_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/island?t={self.token}"
 
     def start(self) -> None:
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
@@ -101,10 +106,10 @@ class MingoServer:
                 if not self._host_ok():
                     return self._send(403, b"forbidden", "text/plain")
                 parts = urlsplit(self.path)
-                if parts.path in ("/", "/menu"):
+                if parts.path in ("/", "/menu", "/island"):
                     if parse_qs(parts.query).get("t", [""])[0] != server.token:
                         return self._send(403, "Apri Mingo dalla sua icona.".encode(), "text/plain; charset=utf-8")
-                    return self._static("index.html" if parts.path == "/" else "menu.html")
+                    return self._static({"/": "index.html", "/menu": "menu.html", "/island": "island.html"}[parts.path])
                 if parts.path.startswith("/ui/"):
                     return self._static(parts.path[4:])
                 if not parts.path.startswith("/api/"):
@@ -117,6 +122,8 @@ class MingoServer:
                                        "indexing": a.index.building, "listening": a.recorder.active,
                                        "dictation": a.dictation.active, "live": a.live_status(),
                                        "live_fix": a.live_fix_status()})
+                if parts.path == "/api/island":
+                    return self._json(a.island_view())
                 if parts.path == "/api/home":
                     return self._json(a.home())
                 if parts.path == "/api/settings":
@@ -182,6 +189,10 @@ class MingoServer:
                                 run = None
                             shell.show(command=data.get("command"), listen=bool(data.get("listen")), run=run)
                     return self._json({"ok": True, "shell": bool(shell)})
+                if path == "/api/island":
+                    if server.island and data.get("op") == "expand":
+                        server.island.expand()
+                    return self._json({"ok": bool(server.island)})
                 if path == "/api/menu":
                     menu, op = server.menu, data.get("op")
                     if menu:
