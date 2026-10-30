@@ -1,3 +1,4 @@
+import json
 from mingo import notebook
 from mingo.assistant import Assistant
 from mingo.tools import review
@@ -46,3 +47,19 @@ def test_windows_search_query_is_safe_and_only_on_windows(monkeypatch, tmp_path)
     assert "SCOPE='file:C:/Users/Ada/Documents'" in sql
     monkeypatch.setattr(winsearch, "IS_WINDOWS", False)
     assert winsearch.search("preventivo", [tmp_path]) == []
+
+
+def test_pc_security_in_plain_words(monkeypatch):
+    from mingo.tools import security
+
+    ok = {"defender": {"on": True, "realtime": True, "days": 1}, "antivirus": [], "uac": 1,
+          "firewall": [{"name": "Domain", "on": True}, {"name": "Private", "on": True}]}
+    assert [c["level"] for c in security.judge_status(ok)] == ["ok", "ok"]
+    off = dict(ok, defender={"on": True, "realtime": False, "days": 1}, uac=0)
+    assert [c["level"] for c in security.judge_status(off)] == ["pericolo", "ok", "attenzione"]
+    other = dict(ok, defender=None, antivirus=[{"name": "Avast", "state": 266240}])  # another antivirus, on
+    assert security.judge_status(other)[0]["text"] == "Antivirus attivo: Avast."
+    a = Assistant()
+    monkeypatch.setattr(security, "pc_status", lambda: off)
+    out = a.handle("il mio pc è protetto?")
+    assert "non è del tutto protetto" in json.dumps(out, ensure_ascii=False)

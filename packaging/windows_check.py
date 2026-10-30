@@ -179,6 +179,19 @@ def check_ocr_and_search():
     results["Windows Search answers in time"] = time.time() - t0 < 10
 
 
+def check_pc_security():
+    """Windows' Security Center answers: antivirus, firewall, UAC in plain words."""
+    from mingo.tools import security
+
+    t0 = time.time()
+    data = security.pc_status()
+    print(f"security status in {time.time() - t0:.1f}s: {data}")
+    checks = security.judge_status(data or {})
+    for c in checks:
+        print("   ", c["level"], c["text"])
+    results["PC security status read"] = bool(checks)
+
+
 def check_dictionary():
     from mingo.tools import italian
 
@@ -228,6 +241,7 @@ def scenario():
     check_word_connection()
     check_natural_voice()
     check_dictionary()
+    check_pc_security()
     check_ocr_and_search()
     check_island_window()
 
