@@ -277,6 +277,72 @@ def defender_scan(path: Path) -> dict:
     return {"ok": False, "text": "Windows Defender non è riuscito a controllare il file (forse è disattivato o c'è un altro antivirus)."}
 
 
+# ---- is this PC protected? Windows' own Security Center, asked in one go ----------------------------------
+
+_STATUS_PS = r"""
+$o = [ordered]@{}
+try { $m = Get-MpComputerStatus -ErrorAction Stop
+      $o.defender = @{ on = $m.AntivirusEnabled; realtime = $m.RealTimeProtectionEnabled;
+                       days = $m.AntivirusSignatureAge; scan_days = $m.QuickScanAge } } catch { $o.defender = $null }
+try { $o.antivirus = @(Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct -ErrorAction Stop |
+                       ForEach-Object { @{ name = $_.displayName; state = [int]$_.productState } }) } catch { $o.antivirus = @() }
+try { $o.firewall = @(Get-NetFirewallProfile -ErrorAction Stop | ForEach-Object { @{ name = "$($_.Name)"; on = [bool]$_.Enabled } }) }
+catch { $o.firewall = @() }
+try { $o.uac = [int](Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -ErrorAction Stop).EnableLUA }
+catch { $o.uac = $null }
+$o | ConvertTo-Json -Depth 4 -Compress
+"""
+
+
+def _product_on(state: int) -> bool:
+    """Security Center's productState: the second byte says whether the antivirus is turned on."""
+    return ((state >> 8) & 0xFF) in (0x10, 0x11)
+
+
+def judge_status(data: dict) -> list[dict]:
+    """[{"level": "ok"|"attenzione"|"pericolo", "text"}] in plain words, from what Windows says."""
+    out = []
+    others = [a for a in data.get("antivirus") or [] if "defender" not in str(a.get("name", "")).lower()]
+    active_other = [a for a in others if _product_on(int(a.get("state") or 0))]
+    d = data.get("defender")
+    if active_other:
+        out.append({"level": "ok", "text": f"Antivirus attivo: {active_other[0]['name']}."})
+    elif d and d.get("on") and d.get("realtime"):
+        days = d.get("days")
+        if isinstance(days, int) and days > 7:
+            out.append({"level": "attenzione", "text": f"Windows Defender è acceso ma non si aggiorna da {days} giorni: "
+                                                       "apri Windows Update."})
+        else:
+            out.append({"level": "ok", "text": "Windows Defender è acceso e aggiornato."})
+    elif d is not None:
+        out.append({"level": "pericolo", "text": "La protezione antivirus in tempo reale è SPENTA: riaccendila da "
+                                                 "Sicurezza di Windows > Protezione da virus e minacce."})
+    firewall = data.get("firewall") or []
+    off = [f["name"] for f in firewall if not f.get("on")]
+    if firewall:
+        out.append({"level": "pericolo" if off else "ok",
+                    "text": f"Firewall spento per le reti: {', '.join(off)}." if off else "Il firewall è acceso."})
+    if data.get("uac") == 0:
+        out.append({"level": "attenzione", "text": "Il controllo dell'account utente (UAC) è disattivato: i programmi "
+                                                   "possono cambiare il PC senza chiederti niente."})
+    return out
+
+
+def pc_status() -> dict | None:
+    """What Windows' Security Center says (antivirus, real-time protection, updates, firewall, UAC); None elsewhere."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        proc = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _STATUS_PS],
+                              capture_output=True, text=True, timeout=40,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        import json
+
+        return json.loads(proc.stdout.strip() or "{}")
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return None
+
+
 class DownloadGuard:
     """Watches the Downloads folder and warns about risky files as soon as they finish downloading."""
 

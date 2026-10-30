@@ -794,6 +794,23 @@ class Assistant:
         return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
                      *[self._file_verdict(r) for r in flagged[:10]], kind="warn")
 
+    def do_pc_security(self) -> dict:
+        """Is this PC protected? What Windows' own Security Center says, in plain words."""
+        data = security.pc_status()
+        if data is None:
+            return reply("Questo controllo funziona su Windows: qui non posso chiedere a Sicurezza di Windows.", kind="warn")
+        checks = security.judge_status(data)
+        if not checks:
+            return reply("Windows non mi ha risposto sulla sicurezza (forse un altro programma la gestisce).", kind="warn")
+        worst = "pericolo" if any(c["level"] == "pericolo" for c in checks) else \
+            "attenzione" if any(c["level"] == "attenzione" for c in checks) else "ok"
+        title = {"ok": "Il tuo PC è protetto.", "attenzione": "Il PC è protetto, ma c'è una cosa da sistemare.",
+                 "pericolo": "Attenzione: il PC non è del tutto protetto."}[worst]
+        items = [{"title": ("✅ " if c["level"] == "ok" else "⚠️ ") + c["text"]} for c in checks]
+        return reply(title, {"type": "list", "items": items},
+                     {"type": "buttons", "buttons": [btn("Controlla anche i file scaricati", "chat", {"text": "controlla i file scaricati"})]},
+                     kind="ok" if worst == "ok" else "warn")
+
     def _file_verdict(self, result: dict, from_guard: bool = False) -> dict:
         titles = {"sicuro": "File scaricato", "attenzione": "Attenzione a questo file", "pericolo": "File pericoloso"}
         buttons = [btn("Mettilo da parte", "quarantine_file", {"path": result["path"]}, style="danger" if result["level"] == "pericolo" else "ghost")]

@@ -27,7 +27,7 @@ FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin
 
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
-    "close_program", "write", "recall", "remember_fact", "check_downloads", "help",
+    "close_program", "write", "recall", "remember_fact", "check_downloads", "pc_security", "help",
     "time", "date", "countdown", "weather", "reminder", "calc", "convert",
     "live_start", "live_stop", "live_summary", "quiz_start", "explain", "doc_correct", "doc_outline", "chat",
 ]
@@ -267,6 +267,9 @@ def route(text: str) -> Intent | None:
     if everything or re.search(r"\b(ordina|metti in ordine|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
                                r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
         return Intent("organize", organize_args(raw, everything=bool(everything)))
+    if re.search(r"\b(pc|computer|portatile)\b.*\b(protett|sicur|al sicuro)|\bantivirus\b.*\b(attiv|acces|funzion|aggiornat)|"
+                 r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b", n):
+        return Intent("pc_security")
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
             or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
         return Intent("check_downloads")
@@ -312,7 +315,7 @@ LLM_SYSTEM = (
     "duplicates (file doppi), organize (mettere in ordine una cartella), space (liberare spazio su disco), "
     "performance (PC lento, programmi pesanti), close_program (chiudere un programma), "
     "write (correggere o riscrivere un testo), recall (cosa ricordi di...), remember_fact (ricordare un'informazione), "
-    "check_downloads (controllare file scaricati), help (cosa sai fare), time (che ore sono), "
+    "check_downloads (controllare file scaricati), pc_security (il PC è protetto? antivirus, firewall), help (cosa sai fare), time (che ore sono), "
     "date (che giorno è, in che giorno cade una data), countdown (quanto manca a una data o festa), "
     "weather (meteo, pioggia, temperatura, serve l'ombrello), reminder (promemoria, timer, sveglia a un'ora), "
     "calc (calcoli e percentuali), convert (conversioni di unità), live_start (trascrivere dal vivo una lezione o "

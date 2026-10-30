@@ -51,6 +51,9 @@ CASES = [
     ("questo sito è sicuro? www.poste-it-verifica.com", "check_url", None),
     ("controlla i file scaricati", "check_downloads", None),
     ("ho scaricato un programma, ha virus?", "check_downloads", None),
+    ("il mio pc è protetto?", "pc_security", None),
+    ("ho l'antivirus attivo?", "pc_security", None),
+    ("controlla la sicurezza del computer", "pc_security", None),
     ("mi è arrivata una mail strana che chiede la password della banca", "chat", None),
     # memory
     ("ricordati che le bollette sono nella cartella documenti", "remember_place", "bollette"),
