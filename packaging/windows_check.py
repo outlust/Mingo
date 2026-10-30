@@ -155,6 +155,30 @@ def check_island_window():
     on_ui(lambda: box["top"].destroy())
 
 
+def check_ocr_and_search():
+    """Windows' own OCR reads a picture with words; Windows Search answers (or says nothing) without hanging."""
+    import tempfile
+    from pathlib import Path
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    from mingo.tools import ocr, winsearch
+
+    img = Image.new("RGB", (900, 220), "white")
+    font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 48)
+    ImageDraw.Draw(img).text((30, 60), "Bolletta luce marzo 2024", fill="black", font=font)
+    pic = Path(tempfile.gettempdir()) / "mingo-ocr.png"
+    img.save(pic)
+    t0 = time.time()
+    got = ocr.read_image(pic)
+    print(f"OCR in {time.time() - t0:.1f}s: {got!r}")
+    results["Windows OCR reads a picture"] = "bolletta" in got.lower() and "2024" in got
+    t0 = time.time()
+    found = winsearch.search("bolletta", [Path.home()])
+    print(f"Windows Search: {len(found)} files in {time.time() - t0:.1f}s")
+    results["Windows Search answers in time"] = time.time() - t0 < 10
+
+
 def check_dictionary():
     from mingo.tools import italian
 
@@ -204,6 +228,7 @@ def scenario():
     check_word_connection()
     check_natural_voice()
     check_dictionary()
+    check_ocr_and_search()
     check_island_window()
 
     try:  # PC audio for live transcription (WASAPI loopback): a CI runner may have no sound card at all

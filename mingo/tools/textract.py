@@ -4,6 +4,8 @@ import re
 import zipfile
 from pathlib import Path
 
+from mingo.tools import ocr
+
 log = logging.getLogger(__name__)
 logging.getLogger("pypdf").setLevel(logging.ERROR)  # damaged PDFs are common, not worth a log line
 
@@ -62,6 +64,8 @@ def extract_text(path: Path) -> str:
         if ext in PLAIN:
             with open(path, "r", encoding="utf-8", errors="ignore") as f:
                 return _clean(f.read(MAX_CHARS * 2))
+        if ext in ocr.IMAGES:  # a photo of a receipt, a scanned bill: the OCR built into Windows
+            return _clean(ocr.read_image(path))
     except Exception:
         log.debug("cannot read text from %s", path, exc_info=True)
     return ""

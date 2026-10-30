@@ -32,3 +32,17 @@ def test_the_notebook_corrects_with_the_chosen_correction():
     a.llm = None  # sure corrections: no AI
     edits = a.notebook_fix("ho visto la machina di papa'. E", 30)
     assert [e["text"] for e in edits] == ["papà", "macchina", "Ho"]
+
+
+def test_windows_search_query_is_safe_and_only_on_windows(monkeypatch, tmp_path):
+    from pathlib import Path
+
+    from mingo.tools import winsearch
+
+    words = winsearch.terms("trova il documento che parla del preventivo 2024'; DROP")
+    assert words == ["preventivo", "2024", "drop"]  # no quotes, no little words
+    sql = winsearch.build_sql(words, [Path("C:/Users/Ada/Documents")])
+    assert "CONTAINS(*, '\"preventivo*\" AND \"2024*\" AND \"drop*\"', 1040)" in sql
+    assert "SCOPE='file:C:/Users/Ada/Documents'" in sql
+    monkeypatch.setattr(winsearch, "IS_WINDOWS", False)
+    assert winsearch.search("preventivo", [tmp_path]) == []

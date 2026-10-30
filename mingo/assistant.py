@@ -21,7 +21,8 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import browser, clickfix, docfix, everyday, files, organize, review, security, study, system, writing
+from mingo.tools import (browser, clickfix, docfix, everyday, files, organize, review, security, study, system,
+                         winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
@@ -521,6 +522,11 @@ class Assistant:
         priority = [place[1]] if place else []
         priority += [p for p in self.memory.places().values() if p not in priority]
         results = self.index.search(query, priority=priority)
+        if not results:  # no name matches: what is written inside, from the index Windows already keeps
+            inside = winsearch.search(query, self.roots())
+            if inside:
+                return reply(f"Nessun nome corrisponde, ma {len(inside)} file parlano di «{query}» al loro interno:",
+                             self._file_list([self._file_row(p) for p in inside]))
         if not results and self.index.building:
             return reply("Sto ancora imparando dove sono i tuoi file (succede solo la prima volta). Riprova tra un minuto.")
         if not results:
@@ -528,6 +534,12 @@ class Assistant:
                 f"Non ho trovato file che corrispondono a «{query}». Prova con un'altra parola del nome, "
                 "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».", kind="warn")
         return reply(f"Ho trovato {len(results)} file:", self._file_list(results))
+
+    @staticmethod
+    def _file_row(p: Path) -> dict:
+        st = p.stat()
+        return {"path": str(p), "name": p.name, "folder": str(p.parent), "size": files.human_size(st.st_size),
+                "modified": time.strftime("%d/%m/%Y", time.localtime(st.st_mtime))}
 
     def _file_list(self, results: list[dict]) -> dict:
         items = []
