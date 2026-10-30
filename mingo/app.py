@@ -131,7 +131,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     if not _ensure_webview2():
         return
 
-    from mingo.shell import Bar, Island, Menu
+    from mingo.shell import Bar, Island, Menu, NotebookWindow
     from mingo.tray import Tray
 
     bar = Bar(server.url)
@@ -148,6 +148,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     except Exception:
         log.exception("island unavailable: Mingo stays in the tray")
         island = None
+    notebook_window = NotebookWindow(server.notebook_url)
+    assistant.open_notebook = notebook_window.show
     background = Background(assistant, notify=lambda t, m: None)
 
     def quit_app():
@@ -157,6 +159,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             menu.destroy()
         if island:
             island.destroy()
+        notebook_window.destroy()
         bar.destroy()
 
     tray = Tray(assistant, bar, on_quit=quit_app, menu=menu)

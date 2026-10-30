@@ -124,6 +124,7 @@ In locale su Windows: `powershell -ExecutionPolicy Bypass -File packaging\build.
 - **Modello IA**: di default `Qwen3-1.7B` quantizzato Q4_K_M (~1,1 GB, licenza Apache 2.0) scaricato da Hugging Face. L'indirizzo è in `mingo/config.py` e va verificato al primo test reale (dall'ambiente di sviluppo non era raggiungibile), aggiungendo anche il codice `sha256` del file.
 - **Tabella e/è, a/ha, li/gli** (`mingo/tools/omofoni.json.gz`): imparata da `packaging/italian_corpus.py` su circa 800 000 frasi italiane di [Tatoeba](https://tatoeba.org) (licenza CC BY 2.0 FR); contiene solo le decisioni, non le frasi.
 - **Dizionario italiano di LibreOffice** (`mingo/tools/hunspell/`, LibreItalia, licenza GPL 3, letto con `spylls`): dice se una parola esiste in tutte le sue forme (verbi coniugati compresi).
+- **Editor del Quaderno**: TipTap e ProseMirror (licenza MIT) con tiptap-markdown, uniti in `mingo/ui/vendor/editor.js` da `packaging/editor` (`npm ci && npm run build`).
 - **Silero VAD** (`silero-vad-lite`, licenza MIT): riconosce la voce dal rumore nella trascrizione dal vivo e nei comandi vocali.
 - **Firma del codice**: senza certificato, Windows SmartScreen mostra «App sconosciuta». Per il pubblico finale va messo a budget.
 - Icona nell'area di notifica e avvio automatico con Windows (per la sorveglianza dei download anche a finestra chiusa).

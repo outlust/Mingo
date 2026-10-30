@@ -217,3 +217,43 @@ class Island(Panel):
 
     def _resize(self, height: int) -> None:
         pass  # always the same pill
+
+
+class NotebookWindow:
+    """Mingo's notebook: a normal window (taskbar button, resizable), made the first time you open it; closing it
+    only hides it, the notes are saved as you write."""
+
+    def __init__(self, url: str):
+        self.url = url
+        self.window = None
+        self.quitting = False
+        self._lock = threading.Lock()
+
+    def show(self) -> None:
+        threading.Thread(target=self._show, name="notebook-show", daemon=True).start()
+
+    def _show(self) -> None:
+        import webview
+
+        with self._lock:
+            if self.window is None:
+                self.window = webview.create_window("Quaderno di Mingo", self.url, width=1040, height=760,
+                                                    min_size=(520, 420), background_color="#16171B", text_select=True)
+                self.window.events.closing += self._on_closing
+                return
+        self.window.show()
+        self.window.restore()
+
+    def _on_closing(self):
+        if self.quitting:
+            return True
+        threading.Thread(target=self.window.hide, daemon=True).start()
+        return False
+
+    def destroy(self) -> None:
+        self.quitting = True
+        if self.window is not None:
+            try:
+                self.window.destroy()
+            except Exception:
+                log.exception("cannot destroy the notebook")
