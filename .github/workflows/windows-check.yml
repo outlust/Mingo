@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install psutil sounddevice PyAudioWPatch pywin32==311
+      - run: pip install psutil sounddevice PyAudioWPatch pywin32==311 silero-vad-lite==0.4.0 spylls==0.1.7 pyspellchecker==0.9.1
       - name: Piper and the Italian voice
         shell: pwsh
         run: |

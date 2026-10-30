@@ -252,6 +252,8 @@ def _word_ok(old: str, new: str, at_start: bool, trusted: set) -> bool:
     if ("'" in lo or "'" in ln) and lo.split("'")[0] != ln.split("'")[0]:
         return False  # "l'inglese" stays "l'inglese", not "inglese"
     lo, ln = lo.split("'")[-1], ln.split("'")[-1]
+    if italian._hunspell():  # LibreOffice's dictionary: a word it knows is right, the AI may not swap it
+        return not italian.known(lo) and _distance(_plain(old), _plain(new)) <= 2 and italian.known(ln)
     words = italian._words()
     if not words:
         return difflib.SequenceMatcher(None, lo, ln).ratio() >= 0.8
