@@ -158,6 +158,10 @@ def best_fix(word: str) -> str | None:
     kind = _edit(low, best)
     if kind in ("changed", "accent"):
         return None
+    if kind == "dropped":  # only a letter typed twice ("giiraffe", "stranne"): not "halal" -> "hall", "miso" -> "mio"
+        j = next((j for j in range(len(best)) if low[j] != best[j]), len(best))
+        if not (0 < j < len(low) - 1 and low[j] in (low[j - 1], low[j + 1])) and not (j == len(best) and low[-1] == low[-2]):
+            return None
     alone = len(ranked) == 1 and kind in ("dropped", "swapped")  # "giiraffe": nothing else is near
     i = next((i for i in range(len(low)) if low[i] != best[i]), len(low)) if kind == "added" else 0
     doubled = kind == "added" and 0 < i < len(low) and (best[i] in (best[i - 1], best[i + 1]) or best[i:i + 2] == "cq")
@@ -290,9 +294,9 @@ def typos(text: str) -> str:
 
 # what is written -> what it may have to be
 SOUND_ALIKE = {"e": ("è",), "a": ("ha",), "o": ("ho",), "anno": ("hanno",), "ai": ("hai",), "li": ("gli", "lì"),
-               "ce": ("c'è",), "la": ("là",), "da": ("dà",), "se": ("sé",), "ne": ("né",), "si": ("sì",),
-               # the verb that agrees ("i ragazzi è" -> sono) and the subjunctive ("penso che è" -> sia)
-               "è": ("sono", "sia"), "ha": ("hanno", "abbia"), "era": ("erano", "fosse")}
+               "ce": ("c'è",), "la": ("là",), "da": ("dà",), "se": ("sé",), "ne": ("né",), "si": ("sì",)}
+# Not è/sia, ha/abbia, era/fosse: measured on 10 000 sentences, the words around do not tell them apart ("so che
+# è", "penso che sia"): 1 subjunctive in 51 fixed, and the table got worse for the others. The AI's work.
 # a word as it appears in a right sentence -> the ways it may have been written
 WRITTEN_AS: dict[str, list[str]] = {}
 for _written, _rights in SOUND_ALIKE.items():

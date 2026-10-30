@@ -93,7 +93,7 @@ def test_words_that_sound_the_same_learnt_from_sentences():
     assert model.fix("Ho un amico che e vegetariano.") == "Ho un amico che è vegetariano."
     assert model.fix("Li ostaggi sono liberi.") == "Gli ostaggi sono liberi."
     assert model.fix("Il pane e il burro. Io e te.") == "Il pane e il burro. Io e te."
-    assert italian_corpus.score(table, ["Lui è stato qui.", "Il pane e il burro."]) == (1, 1, 0, 2)  # "è" also stays "è"
+    assert italian_corpus.score(table, ["Lui è stato qui.", "Il pane e il burro."]) == (1, 1, 0, 1)
 
 
 @pytest.mark.parametrize("wrong,right", [  # LibreOffice's dictionary: every verb form, and only sure fixes
@@ -107,3 +107,9 @@ def test_words_that_sound_the_same_learnt_from_sentences():
 ])
 def test_the_dictionary_knows_the_words(wrong, right):
     assert tidy(wrong) == right
+
+
+@pytest.mark.parametrize("right", ["Questa carne è halal.", "Il miso è buono.", "Millie ha un gatto.",
+                                   "La centrale di Fukushima Dai-ichi."])
+def test_foreign_words_and_names_are_not_typos(right):  # found in the 10 000 sentences
+    assert tidy(right) == right
