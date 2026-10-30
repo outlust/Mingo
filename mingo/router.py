@@ -29,7 +29,8 @@ LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
     "close_program", "write", "recall", "remember_fact", "check_downloads", "pc_security", "help",
     "time", "date", "countdown", "weather", "reminder", "calc", "convert",
-    "live_start", "live_stop", "live_summary", "quiz_start", "explain", "doc_correct", "doc_outline", "chat",
+    "live_start", "live_stop", "live_summary", "quiz_start", "explain", "doc_correct", "doc_outline", "remember_place",
+    "chat",
 ]
 # Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
 EVERYDAY_INTENTS = {"time", "date", "countdown", "weather", "reminder", "calc", "convert"}
@@ -372,6 +373,8 @@ def route(text: str) -> Intent | None:
     for pattern, mode in write_modes:
         if re.search(pattern, n):
             body = raw.split(":", 1)[1].strip() if ":" in raw else ""
+            if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}", n):
+                return Intent("doc_work", {"mode": "correct"})  # the document in front, not a pasted text
             return Intent("write", {"mode": mode, "text": body})
 
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
@@ -425,4 +428,12 @@ def intent_from_llm(data: dict) -> Intent | None:
     }.get(name, {})
     if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact", "explain") and not arg:
         return None
+    if name == "write" and len(arg.split()) < 4:
+        return Intent("chat", confidence=0.6)  # nothing pasted to correct: "scrivimi una mail" is writing anew
+    if name == "remember_place":
+        folder = find_folder_word(arg)
+        if not folder:
+            return Intent("remember_fact", {"fact": arg}, confidence=0.6) if arg else None
+        what = re.split(r"\b(?:le tengo|li tengo|la tengo|lo tengo|sono|stanno|si trovano)\b", arg)[0].strip(" ,.")
+        return Intent("remember_place", {"name": what or arg, "path": folder}, confidence=0.6)
     return Intent(name, args, confidence=0.6)
