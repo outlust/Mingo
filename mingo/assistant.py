@@ -599,7 +599,8 @@ class Assistant:
 
     RECALL_SYSTEM = ("Ti do una domanda e le cose che l'utente ti ha chiesto di ricordare, numerate. Quali righe "
                      "rispondono alla domanda, anche con parole diverse (ragioniere = commercialista)? Rispondi solo con "
-                     "i numeri; nessuno se non c'entra niente. /no_think")
+                     "i numeri. Una riga va bene solo se risponde davvero a quella domanda (le chiavi non dicono dove hai "
+                     "parcheggiato): se nessuna risponde, lista vuota. /no_think")
     RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "items": {"type": "integer"}}},
                      "required": ["righe"]}
 
