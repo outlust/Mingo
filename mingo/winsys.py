@@ -270,6 +270,20 @@ def place_near_point(hwnd: int, x: int, y: int, gap_dip: int = 8) -> None:
     user32.SetWindowPos(hwnd, None, left, top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
 
 
+def monitor_work_area(x: int, y: int) -> tuple[int, int, int, int] | None:
+    """The usable part (without the taskbar) of the monitor at (x, y), in physical pixels."""
+    if not IS_WINDOWS:
+        return None
+    user32 = _user32()
+    monitor = user32.MonitorFromPoint(wintypes.POINT(x, y), 2)  # MONITOR_DEFAULTTONEAREST
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(MONITORINFO)
+    if not user32.GetMonitorInfoW(monitor, ctypes.byref(info)):
+        return None
+    work = info.rcWork
+    return work.left, work.top, work.right, work.bottom
+
+
 def place_top_center(hwnd: int, margin_dip: int = 24) -> dict | None:
     """Centre the bar at the top of the monitor under the mouse, all in physical pixels (any DPI scaling)."""
     if not IS_WINDOWS:
