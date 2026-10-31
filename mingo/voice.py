@@ -174,7 +174,13 @@ class PhraseDetector:
     CALIBRATION = 4  # blocks
     PRE_ROLL = 5  # blocks of air kept before the first word
 
-    def __init__(self, silence_after_speech: float, max_seconds: float, speech: "Speech | None" = None):
+    # how long a pause ends what you say, by how long you have been talking (seconds): a short command ends at
+    # once, a long request waits while you think ("crea un file… e dentro scrivi…")
+    ADAPTIVE = ((2.0, 0.7), (5.0, 1.2), (float("inf"), 1.8))
+
+    def __init__(self, silence_after_speech: float, max_seconds: float, speech: "Speech | None" = None,
+                 adaptive: bool = False):
+        self.adaptive = adaptive
         self.silence_blocks = round(silence_after_speech * RATE / BLOCK)
         self.max_blocks = round(max_seconds * RATE / BLOCK)
         self.speech = speech if speech is not None else Speech()
@@ -212,9 +218,17 @@ class PhraseDetector:
             self.quiet += 1
         else:
             del self.frames[:-self.PRE_ROLL - 1]  # waiting: keep just a little air, not minutes of silence
-        if self.spoke and (self.quiet >= self.silence_blocks or len(self.frames) >= self.max_blocks):
+        if self.spoke and (self.quiet >= self.needed_silence() or len(self.frames) >= self.max_blocks):
             return True
         return False
+
+    def needed_silence(self) -> int:
+        """Blocks of silence that end the phrase."""
+        if not self.adaptive or not self.spoke:
+            return self.silence_blocks
+        talked = (self.last - self.first + 1) * BLOCK / RATE
+        pause = next(p for limit, p in self.ADAPTIVE if talked < limit)
+        return round(pause * RATE / BLOCK)
 
     def wav(self) -> bytes:
         # keep a little air around the words, drop the long silences (they make the recogniser invent text)
@@ -238,9 +252,11 @@ class Recorder:
         except Exception as exc:
             raise EngineUnavailable("no_mic") from exc
 
-    def record(self, max_seconds: float = 30.0, silence_after_speech: float = 1.6, wait_for_speech: float = 6.0) -> bytes:
-        """One phrase: returns when the user stops talking (or presses stop); empty if nobody spoke."""
-        detector = PhraseDetector(silence_after_speech, max_seconds)
+    def record(self, max_seconds: float = 30.0, silence_after_speech: float = 1.6, wait_for_speech: float = 6.0,
+               adaptive: bool = False) -> bytes:
+        """One phrase: returns when the user stops talking (or presses stop); empty if nobody spoke.
+        adaptive: a short command ends at a short pause, a long request waits while you think."""
+        detector = PhraseDetector(silence_after_speech, max_seconds, adaptive=adaptive)
         wait_blocks = round(wait_for_speech * RATE / BLOCK)
         self.stop_event.clear()
         self.active = True

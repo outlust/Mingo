@@ -31,6 +31,7 @@ LLM_INTENTS = [
     "close_program", "write", "recall", "remember_fact", "check_downloads", "pc_security", "help",
     "time", "date", "countdown", "weather", "reminder", "calc", "convert",
     "live_start", "live_stop", "live_summary", "quiz_start", "explain", "doc_correct", "doc_outline", "remember_place",
+    "create_file",
     "chat",
 ]
 # Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
@@ -285,6 +286,12 @@ def route(text: str) -> Intent | None:
         return Intent("thanks")
     if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
         return Intent("how_are_you")
+    # «crea un file sul desktop chiamato test e dentro scrivi …» (before the rest: the text may say anything)
+    from mingo.tools import compose
+
+    made = compose.parse_create(raw)
+    if made and (made["content"] or made["name"] != "Nota di Mingo"):
+        return Intent("create_file", made)
     # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
     m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
                      r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
@@ -447,6 +454,11 @@ def intent_from_llm(data: dict) -> Intent | None:
     }.get(name, {})
     if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact", "explain") and not arg:
         return None
+    if name == "create_file":
+        from mingo.tools import compose
+
+        made = compose.parse_create(arg if re.match(r"\W*(crea|fa|prepara|scrivi)", arg, re.I) else f"crea un file {arg}")
+        return Intent("create_file", made, confidence=0.6) if made else None
     if name == "write" and len(arg.split()) < 4:
         return Intent("chat", confidence=0.6)  # nothing pasted to correct: "scrivimi una mail" is writing anew
     if name == "remember_place":

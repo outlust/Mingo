@@ -187,3 +187,28 @@ def test_the_island_says_what_mingo_is_doing():
     a.doc_busy = True
     a.events.push({"type": "doc_info", "text": "Correggo «Tesi.docx»: paragrafo 3 di 12"})
     assert a.island_view()["text"] == "Correggo «Tesi.docx»: paragrafo 3 di 12"
+
+
+def test_a_long_request_is_not_cut_while_you_think():
+    from mingo.voice import PhraseDetector, RATE
+
+    class NoSilero:
+        available = False
+
+    def run(talk_s, pause_s):
+        d = PhraseDetector(0.7, 60, speech=NoSilero(), adaptive=True)
+        loud = array.array("h", [3000, -3000] * (BLOCK // 2)).tobytes()
+        quiet = bytes(BLOCK * 2)
+        for _ in range(5):
+            d.feed(quiet)
+        for _ in range(int(talk_s * RATE / BLOCK)):
+            assert not d.feed(loud)
+        for i in range(int(pause_s * RATE / BLOCK)):
+            if d.feed(quiet):
+                return True
+        return False
+    assert run(1.0, 0.8)  # «scrivimi Chanel»: done after a short pause
+    assert not run(4.0, 0.9)  # in the middle of a long request: a breath is not the end
+    assert run(4.0, 1.3)
+    assert not run(8.0, 1.5)  # thinking what to say next
+    assert run(8.0, 2.0)
