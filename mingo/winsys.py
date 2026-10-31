@@ -89,7 +89,7 @@ def install_webview2() -> bool:
 GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_APPWINDOW = 0x00040000
-SWP_NOSIZE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0001, 0x0004, 0x0010
+SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0001, 0x0002, 0x0004, 0x0010
 
 
 class MONITORINFO(ctypes.Structure):
@@ -150,6 +150,18 @@ def window_rect(hwnd: int) -> tuple[int, int, int, int]:
     return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
 
 
+def resize_window(hwnd: int, width: int, height: int) -> None:
+    """A new size (in logical pixels, as pywebview takes them) without showing the window: pywebview's own resize
+    passes SWP_SHOWWINDOW, so a hidden chat came up empty at start when its page measured itself."""
+    user32 = _user32()
+    try:
+        scale = user32.GetDpiForWindow(wintypes.HWND(hwnd)) / 96 or 1.0
+    except AttributeError:  # before Windows 10 1607
+        scale = 1.0
+    user32.SetWindowPos(hwnd, None, 0, 0, round(width * scale), round(height * scale),
+                        SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE)
+
+
 def move_window(hwnd: int, x: int, y: int) -> None:
     _user32().SetWindowPos(hwnd, None, int(x), int(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
 
@@ -163,7 +175,9 @@ def plain_frame(hwnd: int) -> None:
     if not IS_WINDOWS:
         return
     dwm = _dll("dwmapi")
-    for attr, value in ((33, 1), (34, 0xFFFFFFFE)):  # DWMWA_WINDOW_CORNER_PREFERENCE = DONOTROUND, BORDER = none
+    # DWMWA_NCRENDERING_POLICY = disabled (no shadow around the rectangle), WINDOW_CORNER_PREFERENCE = DONOTROUND,
+    # BORDER_COLOR = none
+    for attr, value in ((2, 1), (33, 1), (34, 0xFFFFFFFE)):
         v = ctypes.c_uint(value)
         dwm.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v))
 
