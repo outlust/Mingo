@@ -10,6 +10,7 @@ Usage: python packaging/island_check.py            (all the ways, a summary at t
        python packaging/island_check.py <way>      (one way; exit code 0 if it is an oval)
 """
 import ctypes
+import ctypes.wintypes
 import http.server
 import json
 import os
@@ -22,7 +23,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 sys.stdout.reconfigure(encoding="utf-8")
 
-WAYS = ["app"]
+WAYS = ["native"]
 UI = os.path.join(ROOT, "mingo", "ui")
 
 
@@ -101,74 +102,72 @@ def is_oval(probes: dict) -> bool:
 
 
 def run_way(way: str) -> int:
-    global SERVER_ISLAND
-    import webview
+    """The native island (mingo/island_native.py), as the app makes it, over a white page."""
     from PIL import ImageGrab
 
-    from mingo import shell, winsys
+    from mingo import island_native, winsys
 
+    winsys.fullscreen_in_front = lambda: False  # the white test page fills the screen: the island stays anyway
     user32 = ctypes.windll.user32
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{server.server_address[1]}"
     back = white_screen()
+    time.sleep(3)
 
-    class TestIsland(shell.Island):
-        def _follow(self):  # the white test page fills the screen: the real island would step aside for it
-            if not self.visible:
-                self._open()
+    class Bar:
+        visible = False
+        on_visible = None
 
-    bar = shell.Bar(base + "/blank")
-    island = TestIsland(base + "/island", bar, None)
-    SERVER_ISLAND = island
+        def show(self, **kw):
+            pass
+
+    view = {"text": ""}
+    ops = []
+    island = island_native.NativeIsland(Bar(), None, view=lambda: dict(view), on_op=ops.append)
     result = {}
 
     def look(name):
-        hwnd = island._hwnd()
-        try:
-            dpi = (user32.GetDpiForSystem(), user32.GetDpiForWindow(hwnd))
-        except AttributeError:
-            dpi = None
-        print(f"[{way}] {name}: dpi system/window {dpi}, region {winsys.has_region(hwnd)}")
-        rect = winsys.window_rect(hwnd)
+        r = ctypes.wintypes.RECT()
+        user32.GetWindowRect(island.hwnd, ctypes.byref(r))
+        rect = (r.left, r.top, r.right - r.left, r.bottom - r.top)
         img = ImageGrab.grab(all_screens=True)
         pic, probes = picture(img, rect)
         img.crop((rect[0] - 10, rect[1] - 10, rect[0] + rect[2] + 10, rect[1] + rect[3] + 10)).save(
             f"island-{way}-{name}.png")
         result[name] = is_oval(probes)
-        print(f"\n[{way}] {name} {rect[2]}x{rect[3]}  oval={result[name]}  {probes}\n{pic}")
+        print(f"\n[{way}] {name} {rect[2]}x{rect[3]} scale {island._scale}  oval={result[name]}  {probes}\n{pic}")
+        return rect
 
-    def check():
-        try:
-            time.sleep(4)
-            island.start()
-            bar.resize(300)  # what the chat page does when it loads: it must stay hidden
-            time.sleep(5)
-            result["bar_hidden"] = not user32.IsWindowVisible(bar._hwnd())
-            look("small")
-            Handler.wide = True
-            time.sleep(4)
-            look("wide")
-            Handler.wide = False
-            time.sleep(4)
-            look("small-again")
-            island.window.resize(200, 100)  # something else resizes it (pywebview, a scaling change)...
-            island.window.resize(shell.ISLAND_WIDTH, shell.ISLAND_HEIGHT)
-            time.sleep(5)  # ...the island cuts its oval again
-            look("after-resize")
-        except Exception as exc:
-            import traceback
-            traceback.print_exc()
-            result["error"] = str(exc)
-        finally:
-            back.kill()
-            print(f"[{way}] chat hidden at start: {result.get('bar_hidden')}")
-            sys.stdout.flush()
-            ok = all(result.get(k) for k in ("small", "wide", "small-again", "after-resize", "bar_hidden"))
-            os._exit(0 if ok else 1)
-
-    webview.start(check, private_mode=True)
-    return 1
+    try:
+        island.start()
+        time.sleep(2)
+        rect = look("small")
+        view.update(text="Ciao, sono Mingo! Il microfono per parlarmi, la chat, il menu: sono qui in alto.", more=True)
+        time.sleep(2)
+        look("wide")
+        view.update(text="", more=False)
+        time.sleep(2)
+        rect = look("small-again")
+        # a real click on the chat button
+        box = island_native.layout({"text": ""})["chat"]
+        x = rect[0] + round((box[0] + box[2]) / 2 * island._scale)
+        y = rect[1] + round((box[1] + box[3]) / 2 * island._scale)
+        user32.SetCursorPos(x, y)
+        time.sleep(0.5)
+        user32.mouse_event(0x0002, 0, 0, 0, 0)
+        time.sleep(0.1)
+        user32.mouse_event(0x0004, 0, 0, 0, 0)
+        time.sleep(1.5)
+        result["click"] = "chat" in ops
+        print(f"[{way}] click on chat -> {ops}")
+    except Exception as exc:
+        import traceback
+        traceback.print_exc()
+        result["error"] = str(exc)
+    finally:
+        back.kill()
+        island.destroy()
+    sys.stdout.flush()
+    ok = all(result.get(k) for k in ("small", "wide", "small-again", "click"))
+    return 0 if ok else 1
 
 
 def set_scaling(steps: int) -> None:
@@ -193,7 +192,7 @@ def main() -> None:
     print("\n== risultato")
     for way, verdict in summary.items():
         print(f"{way:<20} {verdict}")
-    sys.exit(0 if summary.get("app") == "OVALE" else 1)
+    sys.exit(0 if summary.get("native") == "OVALE" else 1)
 
 
 if __name__ == "__main__":
