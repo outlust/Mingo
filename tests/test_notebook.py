@@ -106,7 +106,7 @@ def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypat
     bill = tmp_path / "bolletta luce marzo.pdf"
     bill.write_text("x")
     said, opened = [], []
-    monkeypatch.setattr(a, "listen", lambda: {"text": "trovami la bolletta della luce"})
+    monkeypatch.setattr(a, "listen", lambda quick=False: {"text": "trovami la bolletta della luce"})
     monkeypatch.setattr(a.index, "search", lambda q, priority=None: [a._file_row(bill)])
     monkeypatch.setattr(a, "act_open_location", lambda path: opened.append(path) or {"text": "ok"})
     monkeypatch.setattr(a.speaker, "say", lambda text: said.append(text) or True)
