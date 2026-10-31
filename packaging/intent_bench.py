@@ -95,6 +95,8 @@ CASES = [
     ("cosa vuol dire fotosintesi", "explain", "fotosintesi"),
     ("spiegami cos'è l'inflazione", "explain", "inflazione"),
     # small talk and help
+    ("scrivimi Chanel", "type_here", "Chanel"),
+    ("come si scrive Schwarzenegger?", "spell", "Schwarzenegger"),
     ("ciao mingo", "greeting", None),
     ("cosa sai fare?", "help", None),
     ("annulla", "undo_last", None),

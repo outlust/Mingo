@@ -154,7 +154,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
 
     def quit_app():
         background.stop()
-        tray.stop()
+        if tray:
+            tray.stop()
         if menu:
             menu.destroy()
         if island:
@@ -162,21 +163,26 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         notebook_window.destroy()
         bar.destroy()
 
-    tray = Tray(assistant, bar, on_quit=quit_app, menu=menu)
+    # Mingo lives in the island: no icon next to the clock (only as a fallback if the island cannot be made)
+    tray = None if island else Tray(assistant, bar, on_quit=quit_app, menu=menu)
     server.on_quit = quit_app
-    assistant.notify = tray.notify
-    background.notify = tray.notify
-    tray.start()
+    if tray:
+        assistant.notify = background.notify = tray.notify
+        tray.start()
+        assistant.on_dictation = tray.set_recording
+    else:
+        def island_notify(title: str, text: str) -> None:
+            assistant.island_say(f"{title}: {text}" if text else title, seconds=12)
+        assistant.notify = background.notify = island_notify
     background.start()
     assistant.foreground.start()
-    assistant.on_dictation = tray.set_recording
     keys = winsys.start_hotkeys({
         "M": bar.toggle,  # the chat
         "D": lambda: assistant.act("dictation_toggle", {}),  # dictation into the program in front
         "C": lambda: assistant.act("correct_selection", {}),  # correct the selected text
     })
     hotkey_ok = keys.get("M", False)
-    log.info("desktop ready: tray started, hotkeys %s, show at start %s", keys, show_at_start)
+    log.info("desktop ready: %s, hotkeys %s, show at start %s", "island" if island else "tray", keys, show_at_start)
 
     def on_ready():
         if island:
@@ -185,10 +191,14 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             bar.show()
         settings = assistant.settings
         if not settings.welcomed:
-            how = f"cliccami per il menu, premi {HOTKEY_LABEL} per la chat" if hotkey_ok else "cliccami per il menu"
-            tray.notify("Ciao, sono Mingo!", f"Mi trovi qui, vicino all'orologio: {how}. Intanto lavoro io in silenzio.")
+            if tray:
+                how = f"cliccami per il menu, premi {HOTKEY_LABEL} per la chat" if hotkey_ok else "cliccami per il menu"
+                tray.notify("Ciao, sono Mingo!", f"Mi trovi qui, vicino all'orologio: {how}. Intanto lavoro io in silenzio.")
+                threading.Timer(8, winsys.promote_tray_icon).start()
+            else:
+                assistant.island_say("Ciao, sono Mingo! Il microfono per parlarmi, la chat, il menu: sono qui in alto.",
+                                     seconds=15)
             settings.welcomed = True
             settings.save()
-            threading.Timer(8, winsys.promote_tray_icon).start()
 
     webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))

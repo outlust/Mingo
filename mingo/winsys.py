@@ -143,6 +143,15 @@ def pill_shape(hwnd: int) -> None:
     user32.SetWindowRgn(wintypes.HWND(hwnd), region, True)  # Windows owns the region from now on
 
 
+def no_activate(hwnd: int) -> None:
+    """Clicking the island does not take the keyboard from the program you write in (Word keeps its cursor)."""
+    if not IS_WINDOWS:
+        return
+    user32 = _user32()
+    style = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | 0x08000000)  # WS_EX_NOACTIVATE
+
+
 def fullscreen_in_front() -> bool:
     """A game, a full-screen video or a presentation is in front: the island steps aside."""
     if not IS_WINDOWS:

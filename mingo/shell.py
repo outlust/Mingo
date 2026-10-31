@@ -173,28 +173,49 @@ class Menu(Panel):
             winsys.place_near_point(self._hwnd(), *self._anchor)
 
 
-ISLAND_WIDTH = 300
-ISLAND_HEIGHT = 36
+ISLAND_WIDTH = 132  # three buttons: talk, chat, menu (about as big as a browser tab)
+ISLAND_WIDE = 440  # while it says something: an answer, a download, a warning
+ISLAND_HEIGHT = 34
 ISLAND_TOP = 6
 
 
 class Island(Panel):
-    """Mingo lives at the top of the screen, like the iPhone's Dynamic Island: a small pill that says what it is
-    doing in the background (correcting, transcribing, downloading). A click opens the chat bar in its place; it
-    steps aside while the bar is open and while a game, a video or a presentation fills the screen."""
+    """Mingo lives at the top of the screen, like the iPhone's Dynamic Island: a small pill with three buttons
+    (talk, chat, menu) that widens to say what Mingo is doing or answering, then goes back small. Clicking it
+    does not take the keyboard from the program you write in. It steps aside while the bar is open and while a
+    game, a video or a presentation fills the screen."""
 
     CHECK = 2.0  # seconds between looks at a full-screen app
 
     def __init__(self, url: str, bar: "Bar"):
         super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT)
         self.bar = bar
+        self.wide = False
         self.wanted = True  # shown unless the bar is open or a full-screen app is in front
         bar.on_visible = lambda open_: self._do("follow bar", self._follow)
         threading.Thread(target=self._watch, name="island-watch", daemon=True).start()
 
+    def _prepare(self) -> None:
+        super()._prepare()
+        try:
+            winsys.no_activate(self._hwnd())
+        except Exception:
+            log.exception("cannot keep the island from taking the keyboard")
+
     def _place(self) -> None:
         winsys.place_top_center(self._hwnd(), ISLAND_TOP)
         winsys.pill_shape(self._hwnd())
+
+    def set_wide(self, wide: bool) -> None:
+        if wide != self.wide:
+            self.wide = wide
+            self._do("width", self._apply_width)
+
+    def _apply_width(self) -> None:
+        self.width = ISLAND_WIDE if self.wide else ISLAND_WIDTH
+        self.window.resize(self.width, ISLAND_HEIGHT)
+        if self.visible:
+            self._place()
 
     def _follow(self) -> None:
         should = self.wanted and not self.bar.visible and not winsys.fullscreen_in_front()

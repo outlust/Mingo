@@ -285,6 +285,16 @@ def route(text: str) -> Intent | None:
         return Intent("thanks")
     if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
         return Intent("how_are_you")
+    # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
+    m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
+                     r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
+    if m and len(m.group(1).split()) <= 4 and not re.match(
+            r"(?:una?|un'|il|lo|la|le|i|gli|del|della|qualcosa|che|di|a|al|alla|in|nel|nella|su|per|questo|questa)\b",
+            m.group(1), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)", m.group(1), re.I):
+        return Intent("type_here", {"text": m.group(1).strip()})
+    m = re.fullmatch(r"(?:mingo,?\s+)?come si scrive\s+[«\"']?(.{1,60}?)[»\"']?[?.!]*", raw, re.I)
+    if m:
+        return Intent("spell", {"text": m.group(1).strip()})
     doc_intent = route_documents(raw, n)
     if doc_intent:
         return doc_intent

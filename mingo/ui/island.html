@@ -7,11 +7,13 @@
   <link rel="stylesheet" href="/ui/style.css">
 </head>
 <body class="island-body">
-  <button class="island" id="island" title="Apri Mingo">
-    <img src="/ui/mingo.webp" alt="" class="island-mascot">
-    <span class="island-text" id="island-text">Mingo</span>
-    <i class="island-dot" id="island-dot"></i>
-  </button>
+  <div class="island" id="island">
+    <span class="island-text" id="island-text" aria-live="polite"></span>
+    <button class="island-btn talk" id="island-talk" type="button" title="Parla con Mingo" aria-label="Parla con Mingo"></button>
+    <button class="island-btn" id="island-chat" type="button" title="Chat (Ctrl+Alt+M)" aria-label="Apri la chat"></button>
+    <button class="island-btn" id="island-menu" type="button" title="Menu" aria-label="Apri il menu"></button>
+  </div>
+  <script src="/ui/icons.js"></script>
   <script src="/ui/island.js"></script>
 </body>
 </html>
