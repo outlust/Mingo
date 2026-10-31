@@ -198,10 +198,11 @@ class Island(Panel):
     def __init__(self, url: str, bar: "Bar", settings=None):
         self.settings = settings  # remembers where you dragged it
         # pywebview makes windows at least 200 x 100 unless told otherwise (measured: the island came out huge)
-        # not transparent: measured on Windows (packaging/island_check.py), a transparent window shows its grey
-        # background around the page; the oval is cut by the window region instead
+        # Two guards, so the corners go on every PC: the page is transparent around the oval it draws (on PCs whose
+        # graphics card composes the page on its own, Windows' cut does not reach it: seen on a 150% Windows 11),
+        # and the window is cut to the oval by Windows (else its grey background shows around the page).
         super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT, min_size=(60, 20),
-                         background_color="#0B0B0E")
+                         background_color="#0B0B0E", transparent=True)
         self._cut: tuple[int, int] | None = None  # the size the oval was cut for
         self.bar = bar
         self.wide = False
