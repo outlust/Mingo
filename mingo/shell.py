@@ -198,10 +198,11 @@ class Island(Panel):
     def __init__(self, url: str, bar: "Bar", settings=None):
         self.settings = settings  # remembers where you dragged it
         # pywebview makes windows at least 200 x 100 unless told otherwise (measured: the island came out huge)
-        # transparent: only the oval drawn by the page is seen, whatever is behind (a white page, a photo); the
-        # window's own oval region below stays as a second guard
+        # not transparent: measured on Windows (packaging/island_check.py), a transparent window shows its grey
+        # background around the page; the oval is cut by the window region instead
         super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT, min_size=(60, 20),
-                         background_color="#0B0B0E", transparent=True)
+                         background_color="#0B0B0E")
+        self._cut: tuple[int, int] | None = None  # the size the oval was cut for
         self.bar = bar
         self.wide = False
         self.wanted = True  # shown unless the bar is open or a full-screen app is in front
@@ -236,27 +237,21 @@ class Island(Panel):
         self._shape()
 
     def _shape(self) -> None:
-        """An oval, nothing around it: the window's own region, set the WinForms way (kept on resizes);
-        the raw Windows call as a fallback."""
-        try:
-            from System import Action
-            from System.Drawing import Region
-            from System.Drawing.Drawing2D import GraphicsPath
+        """An oval, nothing around it: the window cut by Windows (SetWindowRgn) to the size it really has on screen,
+        in physical pixels (any display scaling). Measured on a real Windows over a white page: the corners show
+        what is behind. WinForms' own Region did not survive the resizes."""
+        hwnd = self._hwnd()
+        _, _, w, h = winsys.window_rect(hwnd)
+        winsys.pill_shape(hwnd)
+        self._cut = (w, h)
+        log.info("island oval %sx%s", w, h)
 
-            form = self.window.native
-
-            def apply():
-                w, h = form.Width, form.Height
-                path = GraphicsPath()
-                path.AddArc(0, 0, h, h, 90, 180)
-                path.AddArc(w - h, 0, h, h, 270, 180)
-                path.CloseFigure()
-                form.Region = Region(path)
-                log.info("island oval %sx%s", w, h)
-            form.Invoke(Action(apply))
-        except Exception:
-            log.exception("WinForms region failed: using the Windows one")
-            winsys.pill_shape(self._hwnd())
+    def _keep_shape(self) -> None:
+        """Something resized the window (a display scaling change, pywebview): cut the oval again."""
+        if self.visible:
+            _, _, w, h = winsys.window_rect(self._hwnd())
+            if (w, h) != self._cut:
+                self._shape()
 
     def drag(self) -> None:
         """Pressed on the logo: the island follows the mouse until the button is let go, then stays there."""
@@ -319,6 +314,7 @@ class Island(Panel):
         while not self.quitting:
             time.sleep(self.CHECK)
             self._do("follow", self._follow)
+            self._do("shape", self._keep_shape)
 
     def start(self) -> None:
         self._do("follow", self._follow)
