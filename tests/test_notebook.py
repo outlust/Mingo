@@ -1,3 +1,4 @@
+import pytest
 import json
 from mingo import notebook
 from mingo.assistant import Assistant
@@ -229,3 +230,32 @@ def test_create_a_file_with_glued_words():
     p = compose.parse_create("Prea un file sul desktop chiamato Spesa ed intoscrivi uova, pane")
     assert (p["name"], p["content"]) == ("Spesa", "uova, pane")
     assert compose.parse_create("crea un file chiamato giro intorno al lago")["name"] == "giro intorno al lago"
+
+
+@pytest.mark.parametrize("said", [
+    "Crea un file sul desktop chiamato test.txt e scrivi ciao a tutti",
+    "crea un file sul desktop che si chiama test.txt e al suo interno scrivi ciao a tutti",
+    "crea un file sul desktop di nome test punto txt con dentro ciao a tutti",
+    "Crea sul desktop un file test.txt con scritto ciao a tutti",
+    "fammi un file sul desktop, chiamalo test.txt e dentro scrivi ciao a tutti",
+    "crea un file sul desktop. Il nome è test.txt e il contenuto è ciao a tutti",
+    "crea un file sul desktop con nome test.txt e scrivici ciao a tutti",
+    "voglio un file sul desktop chiamato test.txt con dentro scritto ciao a tutti",
+    "mi serve un file di testo chiamato test sul desktop, scrivici ciao a tutti",
+    "crea il file test.txt sul desktop e scrivi ciao a tutti",
+    "crea test.txt sul desktop con scritto ciao a tutti",
+    "nuovo file sul desktop chiamato test, dentro scrivi ciao a tutti",
+    "crea un file chiamato test.txt sul desktop. Scrivi dentro: ciao a tutti",
+    "puoi crearmi un file sul desktop? Si deve chiamare test.txt e dentro scrivi ciao a tutti",
+    "crea un file sul desktop chiamato test txt e scrivi ciao a tutti",
+    "crea un file test sul desktop, il testo è ciao a tutti",
+    "scrivi ciao a tutti in un file chiamato test sul desktop",
+])
+def test_the_name_is_the_name_and_the_text_is_the_text(said):
+    """The name you give goes on the file, what you dictate goes inside (packaging/create_corpus.py: 99.5% of 50,000)."""
+    from mingo import router
+
+    intent = router.route(said)
+    assert intent and intent.name == "create_file", said
+    a = intent.args
+    assert (a["name"].lower(), a["ext"], a["folder"], a["content"].strip(" .").lower()) == ("test", ".txt", "Desktop", "ciao a tutti")

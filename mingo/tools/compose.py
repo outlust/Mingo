@@ -9,25 +9,58 @@ import re
 import unicodedata
 
 EXTENSIONS = {"txt": ".txt", "testo": ".txt", "text": ".txt", "md": ".md", "markdown": ".md", "nota": ".md"}
-_HEAD = re.compile(
-    r"^\W*(?:mingo,?\s+)?(?:per favore\s+)?(?:crea(?:mi)?|fa(?:mmi|i)|prepara(?:mi)?|scrivi(?:mi)?\s+(?=un\s+(?:file|documento)))\s+(?:un\s+|una\s+|il\s+)?"
-    r"(?:nuovo\s+)?(?:file|documento|nota|testo)\b(?P<rest>.*)$", re.I | re.S)
+
+# how you ask (the start of the request, after "Mingo," "ehm", "allora", "per favore"…)
+_FILLER = r"(?:(?:ehi|ehy|hey|ok|okay|allora|senti|ehm|eh|dai|mingo|per\s+favore|perfavore|ascolta)\s*[,.!]?\s+)*"
+_ASK = (r"(?:crea(?:mi|re)?|crei|fa(?:mmi|i|re)|mi\s+fai|prepara(?:mi|re)?|genera(?:mi|re)?|"
+        r"(?:puoi|potresti|riesci\s+a|devi|vorrei\s+che|voglio\s+che|mi\s+serve\s+che|mi\s+crei)(?:\s+(?:creare|crearmi|fare|farmi|"
+        r"preparare|preparmi|crei|creassi|faccia|facessi))?|apri(?:mi)?\s+(?=un\w*\s+nuov)|"
+        r"(?:voglio|vorrei|mi\s+serve|mi\s+servirebbe|ho\s+bisogno\s+di|serve)(?=\s+(?:un|una)\s+(?:nuov[oa]\s+)?(?:file|documento|nota)\b)|"
+        r"(?=(?:un|una)?\s*nuov[oa]\s+(?:file|documento|nota)\b))")
+_THING = r"(?:un|una|il|lo|un\s+nuovo|una\s+nuova)?\s*(?:nuov[oa]\s+)?(?:file|documento|nota|testo)\b"
+# where, said before the file («crea sul desktop un file …»): only places and small words
+_BEFORE = r"(?P<pre>(?:\s+(?:per\s+me|subito|adesso|velocemente|mi|sul|sulla|nel|nella|nei|nelle|in|cartella|desktop|scrivania|"
+_BEFORE += r"documenti|download|downloads|immagini|scaricati|per\s+favore)){0,5})"
+_HEAD = re.compile(rf"^\W*{_FILLER}(?:per\s+favore\s+)?{_ASK}(?:\s+per\s+favore)?{_BEFORE}\s*{_THING}(?P<rest>.*)$", re.I | re.S)
+# «crea test.txt sul desktop …»: the file named at once, with its format
+_BARE = re.compile(rf"^\W*{_FILLER}(?:per\s+favore\s+)?{_ASK}{_BEFORE}\s+(?P<rest>[«\"'“]?[\w\-]+(?:\s+[\w\-]+){{0,3}}"
+                   r"(?:\.|\s+punto\s+)(?:txt|md)\b.*)$", re.I | re.S)
+# «scrivi la lista della spesa in un file chiamato spesa»: the text first, then the file
+_REVERSE = re.compile(rf"^\W*{_FILLER}(?:scrivi(?:mi)?|salva(?:mi)?|metti(?:mi)?|annota(?:mi)?|segna(?:mi)?)\s+"
+                      r"(?P<content>.+?)\s+(?:in|su|dentro)\s+(?:un|una)\s+(?:nuov[oa]\s+)?(?:file|documento|nota)\b(?P<rest>.*)$",
+                      re.I | re.S)
+# where what goes in it starts: the first of these after the file's name
 _BODY = re.compile(
-    r"(?:,\s*|\s+)(?:(?:(?:e\s+|ed\s+)?(?:all['’ ]?interno|dentro)|(?:e|ed)\s+(?:d?ento|into|entro))(?:\s+(?:del|al)\s+(?:file|documento))?|"
-    r"con\s+(?:scritto|il\s+testo))"
-    r"\s*[,:.]?\s*(?:(?:ci\s+)?(?:devi|devo|deve|puoi|voglio)\s+)?(?:a\s+)?[\"«]?(?:scriver[ei]|scrivi(?:ci)?|mett(?:ere|i|ici)|"
-    r"c['’]?è\s+scritto|ci\s+sia\s+scritto)?[\"»]?\s*(?:che\s+)?[:,.]?\s*", re.I)
+    r"(?:[,.;:]\s*|\s+)(?:"
+    r"(?:(?:e|ed)\s+)?(?:poi\s+)?(?:(?:al\s+suo|all['’ ]?)\s*interno(?:\s+(?:del|al)\s+(?:file|documento))?|"
+    r"dentro(?:\s+(?:al|il|del)\s+(?:file|documento))?|nel\s+(?:file|documento))"
+    r"(?:\s*,)?(?:\s+ci)?(?:\s+(?:devi|puoi|dovresti|voglio\s+che|vorrei\s+che)\s+)?(?:\s*(?:a\s+)?[\"«]?(?:scriv(?:i|ici|ere|imi)|"
+    r"mett(?:i|ici|ere)|inserisci|aggiungi|c['’]?è\s+scritto|ci\s+sia\s+scritto|ci\s+deve\s+essere)[\"»]?)?"
+    r"|(?:e|ed)\s+(?:d?ento|into|entro)(?:\s*,)?(?:\s+ci)?(?:\s*(?:a\s+)?(?:scriv\w*|mett\w*))?"
+    r"|(?:e|ed)\s+(?:poi\s+)?(?:ci\s+)?(?:scriv(?:i|ici|ere)|mett(?:i|ici)|inserisci|aggiungi)(?:\s+(?:dentro|all['’ ]?interno))?"
+    r"|(?<=[,.;:]\s)(?:poi\s+)?(?:ci\s+)?(?:scriv(?:i|ici)|mett(?:i|ici)|inserisci)(?:\s+(?:dentro|all['’ ]?interno))?"
+    r"|con\s+(?:dentro(?:\s+scritto)?|scritto|il\s+testo|questo\s+testo|la\s+frase|il\s+contenuto|contenuto)"
+    r"|col\s+testo|che\s+(?:contiene|contenga|conterrà)|contenente|che\s+dica|che\s+dice|"
+    r"(?:in\s+cui|dove)\s+(?:scrivi|c['’]?è\s+scritto|ci\s+sia\s+scritto|metti)"
+    r"|(?:e\s+)?(?:il\s+)?(?:contenuto|testo)\s+(?:è|deve\s+essere|sarà|del\s+file\s+è)"
+    r"|(?:e\s+)?(?:ci\s+)?(?:c['’]?è|ci\s+sia)\s+scritto"
+    r")(?![\w'])\s*(?:che\s+)?[:,.]?\s*", re.I)
 # what the recogniser makes of «crea un file …» when it mishears the first word: «Prea un file», «Che è un file»,
 # «Create un fie»; taken only when the rest says it is a new file (its name, its place, what goes in it)
 _LOOSE_HEAD = re.compile(r"^\W*(?:\d+\.\s*)?(?:mingo,?\s+)?(?P<verb>\w+(?:\s+(?:è|ha))?)\s+(?:un|una|il)\s+(?:nuovo\s+)?(?P<thing>\w{3,9})\b"
                          r"(?P<rest>.*)$", re.I | re.S)
 _NEW_FILE_HINTS = re.compile(r"\b(?:chiamat[oa]|di\s+nome|intitolat[oa]|in\s*formato|d?entro|all['’ ]?interno|"
                              r"con\s+scritto)\b", re.I)
-_NAME = re.compile(r"\b(?:chiamat[oa]|di\s+nome|che\s+si\s+chiama|nominat[oa]|intitolat[oa]|col\s+nome|con\s+nome)\s+"
-                   r"[«\"']?(?P<name>[\w\- àèéìòù]+?(?:\.(?:txt|md))?)[»\"']?(?=\s*(?:in\s*formato|formato)|\s+(?:di\s+tipo|"
-                   r"sul|sulla|nel|nella|nei|in)\b|[,.?!]|\s*$)", re.I)
-_FORMAT = re.compile(r"\b(?:in\s*formato|formato|di\s+tipo|estensione)\s+\.?(txt|testo|text|md|markdown)\b|"
-                     r"\.(txt|md)\b", re.I)
+_STOP = (r"(?=\s*(?:in\s*)?formato|\s*(?:di\s+tipo|con\s+estensione|estensione)\b|\s+punto\s+(?:txt|md|testo)\b|\s+(?:sul|sulla|sui|nel|nella|nei|nelle|in|e|ed|"
+         r"dentro|con|col|che|all['’ ]?interno|al\s+suo)\b|\s*[,;!?:]|\.(?!(?:txt|md)\b)|\s*$)")
+_NAME = re.compile(r"\b(?:chiamat[oa]|chiamal[oa]|chiamars[ie]|(?:si\s+)?(?:deve|dovrà|devi|dovrebbe)\s+chiamar(?:e|si|lo|la)|"
+                   r"(?:lo|la)\s+chiami|chiamandol[oa]|di\s+nome|dal\s+nome|con\s+(?:il\s+)?nome|col\s+nome|"
+                   r"che\s+si\s+chiam[ai]|(?:il\s+(?:cui\s+)?)?nome\s+(?:è|sarà|deve\s+essere|del\s+file\s+è)|"
+                   r"intitolat[oa]|nominat[oa]|titolo)\s*:?\s+[«\"'“]?(?P<name>[^«»\"“”,;!?:]+?)[»\"'”]?" + _STOP, re.I)
+_DIRECT_NAME = re.compile(r"^\s*(?:di\s+testo\s+|txt\s+)?[«\"'“]?(?P<name>[\w\-]+(?:\s+[\w\-]+){0,3}\.(?:txt|md))[»\"'”]?(?![\w.])",
+                          re.I)
+_FORMAT = re.compile(r"\.(txt|md)\b|\bpunto\s+(txt|md|testo)\b|\b(?:in\s*formato|formato|di\s+tipo|estensione|tipo)\s+\.?"
+                     r"(txt|testo|text|md|markdown)\b|^\s*(?:di\s+)?(txt|md|markdown)\b|\bfile\s+(txt|md|markdown)\b", re.I)
 _FOLDERS = {"desktop": "Desktop", "scrivania": "Desktop", "documenti": "Documenti", "download": "Download",
             "downloads": "Download", "scaricati": "Download", "immagini": "Immagini"}
 
@@ -61,23 +94,58 @@ def _close_to_write(word: str) -> bool:
     return len(word) >= 4 and min(_distance(word, w) for w in ("scrivi", "scrivici", "scrivere")) <= 2
 
 
+_NOT_A_NAME = {"nuovo", "nuova", "vuoto", "vuota", "di", "per", "con", "che", "sul", "sulla", "nel", "nella", "nei", "in",
+               "e", "ed", "dove", "dentro", "txt", "md", "testo", "markdown", "chiamato", "chiamata", "da", "a", "qui", "li",
+               "lì", "qua", "adesso", "subito", "il", "lo", "la", "un", "una", "col", "dal", "intitolato", "nominato"}
+
+
+def _name_of(head: str, rest: str) -> str:
+    m = _NAME.search(head)
+    name = m.group("name") if m else ""
+    if not name:
+        m = _DIRECT_NAME.match(rest)  # «crea un file test.txt …»
+        name = m.group("name") if m else ""
+    if not name:  # «crea un file test sul desktop …»: one word right after "file", then where or what
+        m = re.match(r"\s*[«\"'“]?(?P<name>[\w\-]+)[»\"'”]?" + _STOP, head)
+        if m and _plain(m.group("name")) not in _NOT_A_NAME:
+            name = m.group("name")
+    name = re.sub(r"\s*(?:\.|\bpunto\s+)(?:txt|md|testo)$", "", name.strip(), flags=re.I)
+    name = re.sub(r"\s+(?:txt|md)$", "", name, flags=re.I)  # «chiamato test txt»
+    return name.strip(" .-'\"«»") or "Nota di Mingo"
+
+
 def parse_create(text: str) -> dict | None:
     """{"name", "ext", "folder", "content"} of a «crea un file … e dentro scrivi …» request; None if it is not one."""
-    m = _HEAD.match(text.strip())
-    rest = m.group("rest") if m else _misheard_create(text)
-    if rest is None:
-        return None
-    body = _BODY.search(rest)
-    head, content = (rest[:body.start()], rest[body.end():]) if body else (rest, "")
-    first = re.match(r"\s*[\"«]?(\w+)[\"»]?[,:.]?\s+", content)
-    if body and first and _close_to_write(first.group(1)):  # «dentro ascrivi …»: the verb, misheard
-        content = content[first.end():]
-    name_m = _NAME.search(head)
-    fmt = _FORMAT.search(head)
-    ext = EXTENSIONS.get((fmt.group(1) or fmt.group(2) or "").lower(), ".txt") if fmt else ".txt"
-    folder = next((label for word, label in _FOLDERS.items() if re.search(rf"\b{word}\b", _plain(head))), "Desktop")
-    name = (name_m.group("name").strip() if name_m else "") or "Nota di Mingo"
-    name = re.sub(r"\.(txt|md)$", "", name, flags=re.I).strip()
+    text = text.strip()
+    content = None
+    rev = _REVERSE.match(text)
+    if rev:
+        rest, content, pre = rev.group("rest"), rev.group("content"), ""
+    else:
+        m = _HEAD.match(text) or _BARE.match(text)
+        pre = m.group("pre") if m else ""
+        rest = m.group("rest") if m else _misheard_create(text)
+        if rest is None:
+            return None
+    if content is None:
+        body = _BODY.search(rest)
+        head, content = (rest[:body.start()], rest[body.end():]) if body else (rest, "")
+        first = re.match(r"\s*[\"«]?(\w+)[\"»]?[,:.]?\s+", content)
+        marker = body.group(0) if body else ""
+        if (body and first and re.search(r"dentro|ento|into|interno", marker, re.I)
+                and not re.search(r"scriv|mett|inseris|aggiung|scritto|essere", marker, re.I)
+                and _close_to_write(first.group(1)) and _plain(first.group(1)) != "scrivere"):
+            content = content[first.end():]  # «dentro ascrivi …»: the verb, misheard
+    else:
+        head = rest
+    where = f"{pre} {head}"
+    ext = ".txt"
+    found = list(_FORMAT.finditer(head))
+    if found:  # what you said about the format («in formato markdown», «.md») over the kind of file («un file txt»)
+        best = next((m for m in found if not m.group(4) and not m.group(5)), found[0])
+        ext = EXTENSIONS.get(next(g for g in best.groups() if g).lower(), ".txt")
+    folder = next((label for word, label in _FOLDERS.items() if re.search(rf"\b{word}\b", _plain(where))), "Desktop")
+    name = _name_of(head, rest)
     return {"name": name, "ext": ext, "folder": folder, "content": content.strip().lstrip(".,:;\"«» ").rstrip("\"» ")}
 
 
