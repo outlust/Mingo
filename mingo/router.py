@@ -263,9 +263,13 @@ def route_followup(text: str, shown: int) -> Intent | None:
     return None
 
 
+# the recogniser sometimes splits a command in two: «scrivi mi Chanel», «trova mi la bolletta»
+SPLIT_VERB = re.compile(r"^(\W*(?:scrivi|trova|cerca|apri|mostra|leggi|di|dim|fam|manda))\s+(mi|ci)\b", re.I)
+
+
 def clean(text: str) -> str:
     """What is asked, without polite words and with the command words put right: what the rules and the AI read."""
-    return fix_command_words(polite(text))
+    return fix_command_words(polite(SPLIT_VERB.sub(r"\1\2", text)))
 
 
 def route(text: str) -> Intent | None:

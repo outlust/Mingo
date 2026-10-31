@@ -31,6 +31,7 @@ const MINGO_ICONS = {
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
 };
 
 function mingoIcon(name, cls = "") {

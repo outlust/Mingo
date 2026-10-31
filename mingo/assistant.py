@@ -80,6 +80,12 @@ def btn(label: str, action: str, args: dict | None = None, style: str = "ghost",
     return {"label": label, "action": action, "args": args or {}, "style": style, "confirm": confirm}
 
 
+# The island's microphone listens until you press it again: a pause to think never cuts what you say (measured in
+# packaging/voice_scenarios.py: any automatic end cut long requests). Only safety nets: nobody talks for 15 s,
+# a minute of silence after you spoke (you forgot it on), 3 minutes in all.
+ISLAND_LISTEN = {"max_seconds": 180, "silence_after_speech": 60, "wait_for_speech": 15}
+
+
 def _short_folder(folder: str) -> str:
     """«C:\\Users\\Ada\\Documents\\Bollette» -> «Documenti, Bollette»: how a folder is said aloud."""
     home = str(Path.home())
@@ -414,8 +420,8 @@ class Assistant:
         self.start_voice_upgrade()
 
     def listen(self, quick: bool = False) -> dict:
-        """One phrase from the microphone, as text. quick: from the island: a short command ends at a short pause,
-        a long request waits while you think (or press the microphone again); the recogniser answers faster."""
+        """One phrase from the microphone, as text. quick: from the island: it listens until you press the
+        microphone again (pauses to think never cut you), and the recogniser answers faster."""
         if self.live:
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
@@ -430,7 +436,7 @@ class Assistant:
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice == "small"
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
-            wav = self.recorder.record(max_seconds=60, adaptive=True) if quick else self.recorder.record()
+            wav = self.recorder.record(**ISLAND_LISTEN) if quick else self.recorder.record()
             if not wav:
                 return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
             text = self.whisper.transcribe(wav, fast=quick)
@@ -1377,7 +1383,7 @@ class Assistant:
             return f"{n / 1024**2:,.0f} MB".replace(",", ".")
 
         if self.voice_state == "listening" or (self.recorder.active and not self.dictation.active):
-            return {"text": "Ti ascolto…", "kind": "mic", "busy": True}
+            return {"text": "Ti ascolto… premi ■ quando hai finito", "kind": "mic", "busy": True}
         if self.voice_state == "thinking":
             return {"text": "Ci penso…", "kind": "think", "busy": True}
         msg = self.island_message

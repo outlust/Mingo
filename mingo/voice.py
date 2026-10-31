@@ -190,6 +190,7 @@ class PhraseDetector:
 
     def reset(self) -> None:
         self.frames: list[bytes] = []
+        self.talking: list[bool] = []  # for each frame: was someone talking
         self.first = self.last = None
         self.quiet = 0
 
@@ -203,6 +204,7 @@ class PhraseDetector:
         voice = self.speech.score(chunk) if self.speech.available else 0.0  # every block: the network follows the sound
         self.seen += 1
         self.frames.append(chunk)
+        self.talking.append(False)
         if self.seen <= self.CALIBRATION:
             self.noise = lvl if self.noise is None else min(self.noise, lvl)
             return False
@@ -211,6 +213,7 @@ class PhraseDetector:
         else:
             talking = lvl > max(300.0, (self.noise or 0) * 3)
         if talking:
+            self.talking[-1] = True
             if self.first is None:
                 self.first = len(self.frames) - 1
             self.last, self.quiet = len(self.frames) - 1, 0
@@ -218,6 +221,7 @@ class PhraseDetector:
             self.quiet += 1
         else:
             del self.frames[:-self.PRE_ROLL - 1]  # waiting: keep just a little air, not minutes of silence
+            del self.talking[:-self.PRE_ROLL - 1]
         if self.spoke and (self.quiet >= self.needed_silence() or len(self.frames) >= self.max_blocks):
             return True
         return False
@@ -230,9 +234,18 @@ class PhraseDetector:
         pause = next(p for limit, p in self.ADAPTIVE if talked < limit)
         return round(pause * RATE / BLOCK)
 
+    KEEP_PAUSE = 8  # blocks: a pause to think is kept this long (0.8 s), the rest of it is dropped
+
     def wav(self) -> bytes:
-        # keep a little air around the words, drop the long silences (they make the recogniser invent text)
-        return to_wav(normalize(b"".join(self.frames[max(0, self.first - self.PRE_ROLL):self.last + 6])))
+        """The phrase: a little air around the words; a long pause to think in the middle shortened (silence makes
+        the recogniser slower and makes it invent text)."""
+        start, end = max(0, self.first - self.PRE_ROLL), self.last + 6
+        kept, quiet = [], 0
+        for frame, talk in zip(self.frames[start:end], self.talking[start:end]):
+            quiet = 0 if talk else quiet + 1
+            if quiet <= self.KEEP_PAUSE:
+                kept.append(frame)
+        return to_wav(normalize(b"".join(kept)))
 
 
 class Recorder:
