@@ -170,3 +170,22 @@ def test_long_answers_said_short_and_read_whole(monkeypatch):
     assert view["text"] == "Prima frase. Seconda frase." and view["more"]
     whole = a.act_last_answer()
     assert "Terza frase" in whole["text"] and whole["text"].startswith("Mi hai chiesto: «come si fa il pane in casa»")
+
+
+def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
+    from mingo.config import user_folders
+
+    a = Assistant()
+    monkeypatch.setattr(a.weather, "forecast", lambda city: {"current": {"temperature_2m": 14.4}, "place": city})
+    said = ("Crea un file sul desktop chiamato test in formato txt e all'interno del file scrivi oggi è il 31 del 10 "
+            "2026, sono le 14:21. Questo è il mio primo test con Mingo. Sono a Verona. E la temperatura è, non lo so "
+            "Mingo, scrivicela tu.")
+    out = a.handle(said)
+    made = user_folders()["Desktop"] / "test.txt"
+    assert made.read_text(encoding="utf-8") == ("oggi è il 31 del 10 2026, sono le 14:21. Questo è il mio primo test "
+                                                "con Mingo. Sono a Verona. E la temperatura è di 14 °C.\n")
+    assert out["text"].startswith("Ho creato «test.txt» in Desktop.")
+    a.handle("crea un file sul desktop chiamato test e dentro scrivi ciao")  # never over your file
+    assert (user_folders()["Desktop"] / "test (2).txt").read_text(encoding="utf-8") == "ciao\n"
+    a.handle("creami una nota nei documenti di nome idee.md con scritto comprare il latte")
+    assert (user_folders()["Documenti"] / "idee.md").read_text(encoding="utf-8") == "comprare il latte\n"

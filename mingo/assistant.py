@@ -21,8 +21,8 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, docfix, everyday, files, organize, review, security, study, system,
-                         winsearch, writing)
+from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, organize, review, security, study,
+                         system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
@@ -414,8 +414,8 @@ class Assistant:
         self.start_voice_upgrade()
 
     def listen(self, quick: bool = False) -> dict:
-        """One phrase from the microphone, as text. quick: a short command from the island: a short pause (0.7 s)
-        is enough to stop listening (or the microphone pressed again), and the recogniser answers faster."""
+        """One phrase from the microphone, as text. quick: from the island: a short command ends at a short pause,
+        a long request waits while you think (or press the microphone again); the recogniser answers faster."""
         if self.live:
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
@@ -430,7 +430,7 @@ class Assistant:
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice == "small"
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
-            wav = self.recorder.record(silence_after_speech=0.7, max_seconds=15) if quick else self.recorder.record()
+            wav = self.recorder.record(max_seconds=60, adaptive=True) if quick else self.recorder.record()
             if not wav:
                 return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
             text = self.whisper.transcribe(wav, fast=quick)
@@ -568,6 +568,50 @@ class Assistant:
         return reply(f"Si scrive «{word}»: {letters}.",
                      {"type": "buttons", "buttons": [btn("Scrivilo dove stavo scrivendo", "type_here", {"text": word},
                                                          style="primary")]})
+
+    def _fill_info(self, content: str):
+        """What Mingo puts where you asked it to ("la temperatura scrivicela tu"): (end of your sentence, whole one)."""
+        now = datetime.now()
+
+        def info(topic: str, sentence: str):
+            if topic == "weather":
+                city = compose.city_in(content) or self.settings.city
+                if not city:
+                    return None
+                try:
+                    t = round(self.weather.forecast(city)["current"]["temperature_2m"])
+                except (everyday.WeatherError, KeyError, TypeError, ValueError):
+                    return None
+                return f"di {t} °C", f"A {city} ci sono {t} °C"
+            if topic == "time":
+                return f"le {now.hour}:{now.minute:02d}", f"Sono le {now.hour}:{now.minute:02d}"
+            if topic == "date":
+                day = everyday.say_date(now.date(), now.date()).replace("oggi, ", "")
+                return f"{day} {now.year}", f"Oggi è {day} {now.year}"
+            if self.llm.status()["state"] in ("ready", "running"):  # anything else: a short answer of the AI
+                answer = self.llm.chat("Rispondi in poche parole, solo l'informazione chiesta, senza commenti. /no_think",
+                                       sentence, max_tokens=60, temperature=0.2).strip()
+                return (answer, answer) if answer else None
+            return None
+        return info
+
+    def do_create_file(self, name: str, ext: str = ".txt", folder: str = "Desktop", content: str = "") -> dict:
+        """«Crea un file sul desktop chiamato test e dentro scrivi …»: your words as dictated, what you asked Mingo
+        to add filled in."""
+        folder = folder if folder in user_folders() else "Desktop"
+        place = user_folders()[folder]
+        place.mkdir(parents=True, exist_ok=True)
+        safe = re.sub(r'[<>:"/\\|?*]', "", name).strip(" .") or "Nota di Mingo"
+        path, n = place / f"{safe}{ext}", 2
+        while path.exists():  # never over a file you already have
+            path, n = place / f"{safe} ({n}){ext}", n + 1
+        text, filled = compose.fill(content, self._fill_info(content)) if content else ("", [])
+        path.write_text(text + ("\n" if text else ""), encoding="utf-8")
+        added = f" Ho aggiunto io: {'; '.join(filled)}." if filled else ""
+        preview = {"type": "list", "items": [{"title": text[:300] or "(vuoto)", "subtitle": str(path)}]}
+        return reply(f"Ho creato «{path.name}» in {folder}.{added}", preview,
+                     {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
+                                                     btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
 
     def do_thanks(self) -> dict:
         return reply("Di niente! Se ti serve altro, sono qui.")
