@@ -13,7 +13,8 @@ _HEAD = re.compile(
     r"^\W*(?:mingo,?\s+)?(?:per favore\s+)?(?:crea(?:mi)?|fa(?:mmi|i)|prepara(?:mi)?|scrivi(?:mi)?\s+(?=un\s+(?:file|documento)))\s+(?:un\s+|una\s+|il\s+)?"
     r"(?:nuovo\s+)?(?:file|documento|nota|testo)\b(?P<rest>.*)$", re.I | re.S)
 _BODY = re.compile(
-    r"(?:,\s*|\s+)(?:e\s+|ed\s+)?(?:(?:all['’ ]?interno|d?entro|ento)(?:\s+(?:del|al)\s+(?:file|documento))?|con\s+(?:scritto|il\s+testo))"
+    r"(?:,\s*|\s+)(?:(?:(?:e\s+|ed\s+)?(?:all['’ ]?interno|dentro)|(?:e|ed)\s+(?:d?ento|into|entro))(?:\s+(?:del|al)\s+(?:file|documento))?|"
+    r"con\s+(?:scritto|il\s+testo))"
     r"\s*[,:.]?\s*(?:(?:ci\s+)?(?:devi|devo|deve|puoi|voglio)\s+)?(?:a\s+)?[\"«]?(?:scriver[ei]|scrivi(?:ci)?|mett(?:ere|i|ici)|"
     r"c['’]?è\s+scritto|ci\s+sia\s+scritto)?[\"»]?\s*(?:che\s+)?[:,.]?\s*", re.I)
 # what the recogniser makes of «crea un file …» when it mishears the first word: «Prea un file», «Che è un file»,
@@ -23,7 +24,7 @@ _LOOSE_HEAD = re.compile(r"^\W*(?:\d+\.\s*)?(?:mingo,?\s+)?(?P<verb>\w+(?:\s+(?:
 _NEW_FILE_HINTS = re.compile(r"\b(?:chiamat[oa]|di\s+nome|intitolat[oa]|in\s*formato|d?entro|all['’ ]?interno|"
                              r"con\s+scritto)\b", re.I)
 _NAME = re.compile(r"\b(?:chiamat[oa]|di\s+nome|che\s+si\s+chiama|nominat[oa]|intitolat[oa]|col\s+nome|con\s+nome)\s+"
-                   r"[«\"']?(?P<name>[\w\- àèéìòù]+?(?:\.(?:txt|md))?)[»\"']?(?=\s+(?:in\s+formato|informato|formato|di\s+tipo|"
+                   r"[«\"']?(?P<name>[\w\- àèéìòù]+?(?:\.(?:txt|md))?)[»\"']?(?=\s*(?:in\s*formato|formato)|\s+(?:di\s+tipo|"
                    r"sul|sulla|nel|nella|nei|in)\b|[,.?!]|\s*$)", re.I)
 _FORMAT = re.compile(r"\b(?:in\s*formato|formato|di\s+tipo|estensione)\s+\.?(txt|testo|text|md|markdown)\b|"
                      r"\.(txt|md)\b", re.I)
