@@ -114,16 +114,22 @@ def said_aloud(folder: str, sc: dict, noise: float, rng: random.Random, stretch:
     return noisy, end
 
 
-def listen(pcm: array.array) -> tuple[bytes, int]:
-    """Mingo's island microphone on this sound: (the phrase it keeps, sample where it stopped listening)."""
-    from mingo.voice import BLOCK, PhraseDetector
+PRESS_AFTER = 0.8  # seconds: you finish talking, then press the microphone again
 
-    d = PhraseDetector(1.6, 60, adaptive=True)  # as Recorder.record(max_seconds=60, adaptive=True)
+
+def listen(pcm: array.array, voice_end: int) -> tuple[bytes, int]:
+    """Mingo's island microphone on this sound, as Recorder.record(**ISLAND_LISTEN): it listens until you press
+    the button again, PRESS_AFTER seconds after your last word. (the phrase it keeps, sample where it stopped)."""
+    from mingo.assistant import ISLAND_LISTEN
+    from mingo.voice import BLOCK, RATE, PhraseDetector
+
+    d = PhraseDetector(ISLAND_LISTEN["silence_after_speech"], ISLAND_LISTEN["max_seconds"])
     raw = pcm.tobytes()
-    for i in range(0, len(raw) - BLOCK * 2 + 1, BLOCK * 2):
+    press = (voice_end + int(PRESS_AFTER * RATE)) * 2
+    for i in range(0, min(len(raw), press) - BLOCK * 2 + 1, BLOCK * 2):
         if d.feed(raw[i:i + BLOCK * 2]):
             return d.wav(), (i // 2) + BLOCK
-    return (d.wav() if d.spoke else b""), len(pcm)
+    return (d.wav() if d.spoke else b""), min(len(pcm), press // 2)
 
 
 def transcribe(cli: str, model: str, wav: bytes) -> str:
@@ -141,6 +147,12 @@ def transcribe(cli: str, model: str, wav: bytes) -> str:
     return voice.clean_transcript(run.stdout)
 
 
+def plain(s: str) -> str:
+    import unicodedata
+
+    return unicodedata.normalize("NFKD", s.lower()).encode("ascii", "ignore").decode()
+
+
 # ---- what Mingo does with it ----------------------------------------------------------------------------------
 
 def check(sc: dict, text: str, home: str) -> list[str]:
@@ -155,7 +167,7 @@ def check(sc: dict, text: str, home: str) -> list[str]:
         if not intent or intent.name != sc["intent"]:
             return [f"capito come {intent.name if intent else 'niente'} invece di {sc['intent']}"]
         for key, want in sc.get("args", {}).items():
-            if want.lower() not in str(intent.args.get(key, "")).lower():
+            if plain(want) not in plain(str(intent.args.get(key, ""))):
                 problems.append(f"{key}={intent.args.get(key)!r}, atteso {want!r}")
         return problems
     a = Assistant()
@@ -163,8 +175,8 @@ def check(sc: dict, text: str, home: str) -> list[str]:
     a.voice_mode = True
     answer = a.handle(text)
     folder, name = sc["file"]
-    path = user_folders()[folder] / name
-    if not path.exists():
+    path = next((p for p in user_folders()[folder].glob("*") if p.name.lower() == name.lower()), None)
+    if path is None:  # Windows does not mind the case: «Spesa.txt» is spesa.txt
         made = [str(p.relative_to(home)) for p in sorted(user_folders()[folder].glob("*")) if p.is_file()]
         return [f"nessun {folder}/{name} (file: {made or 'nessuno'}; risposta: {answer.get('text', '')[:120]!r})"]
     body = path.read_text(encoding="utf-8")
@@ -186,7 +198,7 @@ def run(cli: str, model: str, wav_dir: str, noise: float) -> int:
     failed = total = 0
     for voice_name in sorted(os.listdir(wav_dir)):
         folder = os.path.join(wav_dir, voice_name)
-        for stretch in (1.0, 1.4):  # as written, and someone who thinks longer
+        for stretch in (1.0, 2.5):  # as written, and someone who stops to think for seconds
             print(f"\n== voce {voice_name}, pause x{stretch}, rumore {noise:.0f}")
             for sc in SCENARIOS:
                 total += 1
@@ -197,7 +209,7 @@ def run(cli: str, model: str, wav_dir: str, noise: float) -> int:
                     os.environ["MINGO_HOME_OVERRIDE"] = home
                     os.environ["MINGO_DATA_DIR"] = os.path.join(tmp, "data")
                     pcm, voice_end = said_aloud(folder, sc, noise, rng, stretch)
-                    wav, stopped = listen(pcm)
+                    wav, stopped = listen(pcm, voice_end)
                     cut = stopped < voice_end
                     started = time.time()
                     text = transcribe(cli, model, wav) if wav else ""
