@@ -208,3 +208,14 @@ def test_create_a_file_when_the_recogniser_mishears_it():
     for other in ("apri un file chiamato bollette", "che è un file?", "trova un file chiamato test",
                   "cancella il file chiamato prova"):
         assert compose.parse_create(other) is None, other
+
+
+def test_a_question_about_a_file_is_not_a_new_file():
+    from mingo.tools import compose
+
+    for question in ("che ha un file chiamato bollette?", "chi ha un file?", "che è un file chiamato test?"):
+        assert compose.parse_create(question) is None, question
+    p = compose.parse_create('Che ha un file sul desktop chiamato "Spesa"? E dentro "Scrivi", latte e pane')
+    assert (p["name"], p["content"]) == ("Spesa", "latte e pane")
+    p = compose.parse_create("61. Crea un documento nei documenti chiamato idee. Ed entro a scrivi, il pane")
+    assert (p["name"], p["folder"], p["content"]) == ("idee", "Documenti", "il pane")
