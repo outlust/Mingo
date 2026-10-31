@@ -387,6 +387,15 @@ class NativeIsland:
             user32.DispatchMessageW(ctypes.byref(msg))
 
     def _create(self) -> None:
+        # This thread sees the screen in real pixels, monitor by monitor: the island is drawn sharp at the scaling of
+        # the screen it is on (not stretched by Windows), and its position is where it is seen.
+        try:
+            user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+            user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+            if not user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4)):  # per monitor v2
+                user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-2))  # system aware
+        except AttributeError:  # Windows before 10 1607
+            pass
         self._proc = WNDPROC(self._wndproc)  # kept alive: Windows calls it
         hinst = kernel32.GetModuleHandleW(None)
         wc = WNDCLASSEXW()
