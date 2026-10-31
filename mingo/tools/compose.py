@@ -13,13 +13,19 @@ _HEAD = re.compile(
     r"^\W*(?:mingo,?\s+)?(?:per favore\s+)?(?:crea(?:mi)?|fa(?:mmi|i)|prepara(?:mi)?|scrivi(?:mi)?\s+(?=un\s+(?:file|documento)))\s+(?:un\s+|una\s+|il\s+)?"
     r"(?:nuovo\s+)?(?:file|documento|nota|testo)\b(?P<rest>.*)$", re.I | re.S)
 _BODY = re.compile(
-    r"(?:,\s*|\s+)(?:e\s+)?(?:(?:all['’ ]?interno|dentro)(?:\s+(?:del|al)\s+(?:file|documento))?|con\s+(?:scritto|il\s+testo))"
-    r"\s*[,:]?\s*(?:(?:ci\s+)?(?:devi|devo|deve|puoi|voglio)\s+)?(?:scriver[ei]|scrivi(?:ci)?|mett(?:ere|i|ici)|"
-    r"c['’]?è\s+scritto|ci\s+sia\s+scritto)?\s*(?:che\s+)?[:,]?\s*", re.I)
+    r"(?:,\s*|\s+)(?:e\s+|ed\s+)?(?:(?:all['’ ]?interno|d?entro|ento)(?:\s+(?:del|al)\s+(?:file|documento))?|con\s+(?:scritto|il\s+testo))"
+    r"\s*[,:.]?\s*(?:(?:ci\s+)?(?:devi|devo|deve|puoi|voglio)\s+)?(?:scriver[ei]|scrivi(?:ci)?|mett(?:ere|i|ici)|"
+    r"c['’]?è\s+scritto|ci\s+sia\s+scritto)?\s*(?:che\s+)?[:,.]?\s*", re.I)
+# what the recogniser makes of «crea un file …» when it mishears the first word: «Prea un file», «Che è un file»,
+# «Create un fie»; taken only when the rest says it is a new file (its name, its place, what goes in it)
+_LOOSE_HEAD = re.compile(r"^\W*(?:mingo,?\s+)?(?P<verb>\w+(?:\s+è)?)\s+(?:un|una|il)\s+(?:nuovo\s+)?(?P<thing>\w{3,9})\b"
+                         r"(?P<rest>.*)$", re.I | re.S)
+_NEW_FILE_HINTS = re.compile(r"\b(?:chiamat[oa]|di\s+nome|intitolat[oa]|in\s*formato|d?entro|all['’ ]?interno|"
+                             r"con\s+scritto)\b", re.I)
 _NAME = re.compile(r"\b(?:chiamat[oa]|di\s+nome|che\s+si\s+chiama|nominat[oa]|intitolat[oa]|col\s+nome|con\s+nome)\s+"
-                   r"[«\"']?(?P<name>[\w\- àèéìòù]+?(?:\.(?:txt|md))?)[»\"']?(?=\s+(?:in\s+formato|formato|di\s+tipo|"
+                   r"[«\"']?(?P<name>[\w\- àèéìòù]+?(?:\.(?:txt|md))?)[»\"']?(?=\s+(?:in\s+formato|informato|formato|di\s+tipo|"
                    r"sul|sulla|nel|nella|nei|in)\b|[,.]|\s*$)", re.I)
-_FORMAT = re.compile(r"\b(?:in\s+formato|formato|di\s+tipo|estensione)\s+\.?(txt|testo|text|md|markdown)\b|"
+_FORMAT = re.compile(r"\b(?:in\s*formato|formato|di\s+tipo|estensione)\s+\.?(txt|testo|text|md|markdown)\b|"
                      r"\.(txt|md)\b", re.I)
 _FOLDERS = {"desktop": "Desktop", "scrivania": "Desktop", "documenti": "Documenti", "download": "Download",
             "downloads": "Download", "scaricati": "Download", "immagini": "Immagini"}
@@ -29,12 +35,27 @@ def _plain(s: str) -> str:
     return unicodedata.normalize("NFKD", s.lower()).encode("ascii", "ignore").decode()
 
 
+def _misheard_create(text: str) -> str | None:
+    """The rest of «Prea un file chiamato …» (the recogniser got «crea» wrong), None if it is something else."""
+    from mingo.tools.review import _distance
+
+    m = _LOOSE_HEAD.match(text.strip())
+    if not m or not _NEW_FILE_HINTS.search(m.group("rest")):
+        return None
+    verb, thing = _plain(m.group("verb")), _plain(m.group("thing"))
+    if not (verb == "che e" or min(_distance(verb, v) for v in ("crea", "creami", "creare")) <= 2):
+        return None
+    if min(_distance(thing, t) for t in ("file", "documento", "nota")) > 1:
+        return None
+    return m.group("rest")
+
+
 def parse_create(text: str) -> dict | None:
     """{"name", "ext", "folder", "content"} of a «crea un file … e dentro scrivi …» request; None if it is not one."""
     m = _HEAD.match(text.strip())
-    if not m:
+    rest = m.group("rest") if m else _misheard_create(text)
+    if rest is None:
         return None
-    rest = m.group("rest")
     body = _BODY.search(rest)
     head, content = (rest[:body.start()], rest[body.end():]) if body else (rest, "")
     name_m = _NAME.search(head)
@@ -43,16 +64,18 @@ def parse_create(text: str) -> dict | None:
     folder = next((label for word, label in _FOLDERS.items() if re.search(rf"\b{word}\b", _plain(head))), "Desktop")
     name = (name_m.group("name").strip() if name_m else "") or "Nota di Mingo"
     name = re.sub(r"\.(txt|md)$", "", name, flags=re.I).strip()
-    return {"name": name, "ext": ext, "folder": folder, "content": content.strip()}
+    return {"name": name, "ext": ext, "folder": folder, "content": content.strip().lstrip(".,:;\"«» ").rstrip("\"» ")}
 
 
 # ---- what is said to Mingo inside the text ------------------------------------------------------------------
 
 # "non lo so Mingo, scrivicela tu", "mettila tu", "aggiungi tu", "Mingo scrivi tu la temperatura"
 # (only a request counts: "Questo è il mio primo test con Mingo" is text to write)
+_ASKS = r"(?:scriv|mett|aggiung|inserisc|cerc|trov)"
 ASIDE = re.compile(r"(?:,\s*)?(?:\b(?:non\s+(?:lo\s+)?so|boh)\b[^.!?]*|"
-                   r"\bmingo\s*,?\s*(?:scriv|mett|aggiung|inserisc|cerc|trov|dimm|guard|controll)\w*[^.!?]*|"
-                   r"\b(?:scriv|mett|aggiung|inserisc|cerc|trov)\w*\s+tu\b[^.!?]*)", re.I)
+                   rf"\bmingo\s*,?\s*(?:ha\s+|a\s+)?(?:{_ASKS}|dimm|guard|controll)\w*[^.!?]*|"
+                   rf"\b{_ASKS}\w*(?:\s+(?:ce|ci|me|mi|la|lo|li|le)){{0,2}}\s+tu\b[^.!?]*|"
+                   rf"\b{_ASKS}\w*tu(?:la|lo|li|le)?\b[^.!?]*)", re.I)
 TOPICS = (("weather", re.compile(r"\b(temperatur|gradi|meteo|che tempo|piove|caldo|freddo)", re.I)),
           ("time", re.compile(r"\b(ora|ore|orario)\b", re.I)),
           ("date", re.compile(r"\b(data|giorno|oggi)\b", re.I)))

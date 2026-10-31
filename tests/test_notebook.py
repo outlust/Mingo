@@ -189,3 +189,22 @@ def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
     assert (user_folders()["Desktop"] / "test (2).txt").read_text(encoding="utf-8") == "ciao\n"
     a.handle("creami una nota nei documenti di nome idee.md con scritto comprare il latte")
     assert (user_folders()["Documenti"] / "idee.md").read_text(encoding="utf-8") == "comprare il latte\n"
+
+
+def test_create_a_file_when_the_recogniser_mishears_it():
+    """What whisper made of real requests (packaging/voice_scenarios.py): the file is still created."""
+    from mingo.tools import compose
+
+    p = compose.parse_create("Prea un file sul desktop chiamato Test Informato Utilisti e all'interno scrivi. Oggi è "
+                             "il 31. Sono a Verona. E la temperatura ret, non lo so Mingo, scrivi ce la tu")
+    assert (p["name"], p["folder"], p["content"][:11]) == ("Test", "Desktop", "Oggi è il 3")
+    assert compose.fill(p["content"], lambda t, s: ("di 14 °C", "x"))[0].endswith("temperatura ret di 14 °C.")
+    p = compose.parse_create("Che è un file sul desktop chiamato Promemoria. E dentro scrivi alle 15 devo chiamare "
+                             "Luca. Mingo aggiungitula data di oggi")
+    assert p["name"] == "Promemoria"
+    assert compose.fill(p["content"], lambda t, s: (t, t))[0] == "alle 15 devo chiamare Luca. Date."
+    p = compose.parse_create('Creami un documento nei documenti chiamato "idee" ed ento scrivi. Comprare il pane')
+    assert (p["name"], p["folder"], p["content"]) == ("idee", "Documenti", "Comprare il pane")
+    for other in ("apri un file chiamato bollette", "che è un file?", "trova un file chiamato test",
+                  "cancella il file chiamato prova"):
+        assert compose.parse_create(other) is None, other
