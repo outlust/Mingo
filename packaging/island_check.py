@@ -124,7 +124,13 @@ def run_way(way: str) -> int:
     result = {}
 
     def look(name):
-        rect = winsys.window_rect(island._hwnd())
+        hwnd = island._hwnd()
+        try:
+            dpi = (user32.GetDpiForSystem(), user32.GetDpiForWindow(hwnd))
+        except AttributeError:
+            dpi = None
+        print(f"[{way}] {name}: dpi system/window {dpi}, region {winsys.has_region(hwnd)}")
+        rect = winsys.window_rect(hwnd)
         img = ImageGrab.grab(all_screens=True)
         pic, probes = picture(img, rect)
         img.crop((rect[0] - 10, rect[1] - 10, rect[0] + rect[2] + 10, rect[1] + rect[3] + 10)).save(
@@ -165,7 +171,16 @@ def run_way(way: str) -> int:
     return 1
 
 
+def set_scaling(steps: int) -> None:
+    """The display scaling of the user's PC (150% = 2 steps above 100%), without signing out (the setting
+    Windows' own Settings app uses)."""
+    spi = ctypes.windll.user32.SystemParametersInfoW
+    print("scaling steps", steps, "->", spi(0x009F, steps, None, 1))  # SPI_SETLOGICALDPIOVERRIDE
+
+
 def main() -> None:
+    if len(sys.argv) > 2 and sys.argv[1] == "scale":
+        return set_scaling(int(sys.argv[2]))
     if len(sys.argv) > 1:
         sys.exit(run_way(sys.argv[1]))
     summary = {}
