@@ -81,6 +81,20 @@ if ($env:GOOGLE_CLIENT_ID) {
     Write-Host "Google Drive: no GOOGLE_CLIENT_ID secret, building without Drive"
 }
 
+# PyInstaller's own launcher, compiled here instead of the prebuilt one: antivirus programs know the prebuilt
+# launcher from other programs and often flag anything built with it ("Wacatac"); one compiled for Mingo is new
+# to them. If the compiler is missing, the prebuilt launcher is kept (Mingo still works).
+$pyiVersion = (python -c "import PyInstaller; print(PyInstaller.__version__)").Trim()
+$env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
+python -m pip install --force-reinstall --no-deps --no-binary pyinstaller "pyinstaller==$pyiVersion"
+if ($LASTEXITCODE -ne 0) {
+    Write-Warning "own PyInstaller launcher not compiled: using the prebuilt one"
+    python -m pip install --force-reinstall --no-deps "pyinstaller==$pyiVersion"
+} else {
+    Write-Host "PyInstaller $pyiVersion with a launcher compiled for Mingo"
+}
+Remove-Item Env:PYINSTALLER_COMPILE_BOOTLOADER
+
 python -m PyInstaller --noconfirm --clean --distpath dist --workpath build\pyinstaller packaging\mingo.spec
 
 $version = (python -c "import mingo; print(mingo.__version__)").Trim()
