@@ -158,7 +158,7 @@ def pill_shape(hwnd: int) -> dict:
     error = ctypes.get_last_error() if not ok else 0
     if not ok and region:
         gdi32.DeleteObject(region)
-    return {"size": (w, h), "region": bool(region), "set": bool(ok), "error": error, "has": has_region(hwnd)}
+    return {"size": (w, h), "region": bool(region), "set": bool(ok), "win32_code": error, "has": has_region(hwnd)}
 
 
 def has_region(hwnd: int) -> bool:
