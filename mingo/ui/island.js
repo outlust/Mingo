@@ -18,6 +18,14 @@ async function api(path, body) {
 }
 
 $("island-talk").append(mingoIcon("mic"));
+// while Mingo listens the microphone becomes a stop button: it listens until you press it again
+function setTalkIcon(name) {
+  const btn = $("island-talk");
+  if (btn.dataset.icon === name) return;
+  btn.dataset.icon = name;
+  btn.replaceChildren(mingoIcon(name));
+  btn.title = name === "stop" ? "Ho finito: fai" : "Parla con Mingo";
+}
 $("island-chat").append(mingoIcon("chat"));
 $("island-menu").append(mingoIcon("menu"));
 
@@ -43,6 +51,7 @@ async function refresh() {
       $("island-text").textContent = s.text || "";
       $("island-text").title = s.text || "";
       $("island-more").hidden = !s.more;
+      setTalkIcon(s.kind === "mic" ? "stop" : "mic");
       setWide(!!s.text);
     }
   } catch (e) {
@@ -54,7 +63,8 @@ async function refresh() {
 $("island-talk").addEventListener("click", () => {
   if ($("island").dataset.kind !== "mic") {  // pressed again while listening: Mingo stops and answers
     $("island").dataset.kind = "mic";
-    $("island-text").textContent = "Ti ascolto… (premi di nuovo quando hai finito)";
+    $("island-text").textContent = "Ti ascolto… premi ■ quando hai finito";
+    setTalkIcon("stop");
     setWide(true);
   }
   api("/api/island", { op: "talk" }).catch(() => {});

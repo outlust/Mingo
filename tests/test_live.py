@@ -212,3 +212,16 @@ def test_a_long_request_is_not_cut_while_you_think():
     assert run(4.0, 1.3)
     assert not run(8.0, 1.5)  # thinking what to say next
     assert run(8.0, 2.0)
+
+
+def test_island_microphone_waits_for_the_button_and_shortens_long_pauses():
+    """«Solo tasto»: a long pause to think never ends what you say; the pause is shortened before transcribing."""
+    from mingo.assistant import ISLAND_LISTEN
+    from mingo.voice import BLOCK, PhraseDetector, wav_seconds
+
+    d = PhraseDetector(ISLAND_LISTEN["silence_after_speech"], ISLAND_LISTEN["max_seconds"])
+    loud = array.array("h", [3000, -3000] * (BLOCK // 2)).tobytes()
+    quiet = bytes(BLOCK * 2)
+    for chunk in [quiet] * 5 + [loud] * 20 + [quiet] * 60 + [loud] * 15:  # 2 s, 6 s thinking, 1.5 s
+        assert not d.feed(chunk)
+    assert d.spoke and wav_seconds(d.wav()) < 5.0
