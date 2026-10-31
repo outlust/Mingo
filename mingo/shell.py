@@ -217,6 +217,14 @@ class Island(Panel):
             winsys.plain_frame(self._hwnd())  # no Windows 11 border and corners around the pill
         except Exception:
             log.exception("cannot keep the island from taking the keyboard")
+        try:  # the window under the transparent page: dark like the island while the page loads (not grey)
+            from System import Action
+            from System.Drawing import ColorTranslator
+
+            form = self.window.native
+            form.Invoke(Action(lambda: setattr(form, "BackColor", ColorTranslator.FromHtml("#0B0B0E"))))
+        except Exception:
+            log.exception("cannot darken the island's window")
 
     def _open(self) -> None:
         was = self.visible
