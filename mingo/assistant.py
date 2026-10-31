@@ -412,7 +412,9 @@ class Assistant:
         self.whisper = Whisper(self.settings.voice_model)
         self.start_voice_upgrade()
 
-    def listen(self) -> dict:
+    def listen(self, quick: bool = False) -> dict:
+        """One phrase from the microphone, as text. quick: a short command from the island, so a short pause
+        (0.9 s) is enough to stop listening."""
         if self.live:
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
@@ -427,7 +429,7 @@ class Assistant:
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice == "small"
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
-            wav = self.recorder.record()
+            wav = self.recorder.record(silence_after_speech=0.9, max_seconds=15) if quick else self.recorder.record()
             if not wav:
                 return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
             text = self.whisper.transcribe(wav)
@@ -1290,7 +1292,7 @@ class Assistant:
         """The island's microphone: you speak, Mingo does it and answers aloud, in a few words."""
         self.voice_state = "listening"
         try:
-            heard = self.listen()
+            heard = self.listen(quick=True)
             if heard.get("error"):
                 self.island_say(heard["error"], "warn")
                 self.speaker.say(heard["error"])
