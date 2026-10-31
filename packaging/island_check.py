@@ -22,7 +22,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 sys.path.insert(0, ROOT)
 sys.stdout.reconfigure(encoding="utf-8")
 
-WAYS = ["app", "transparent_only", "region_only", "win32_region", "transparent_win32"]
+WAYS = ["app"]
 UI = os.path.join(ROOT, "mingo", "ui")
 
 
@@ -71,7 +71,7 @@ SERVER_ISLAND = None
 
 def white_screen() -> subprocess.Popen:
     code = ("import tkinter as tk; r=tk.Tk(); r.configure(bg='white'); r.attributes('-fullscreen', True); "
-            "r.after(60000, r.destroy); r.mainloop()")
+            "r.after(120000, r.destroy); r.mainloop()")
     return subprocess.Popen([sys.executable, "-c", code])
 
 
@@ -85,18 +85,19 @@ def picture(img, rect) -> tuple[str, dict]:
         for c in range(cols):
             x = left + int((c + 0.5) * w / cols)
             p = img.getpixel((x, y))[:3]
-            line += "W" if min(p) > 225 else "#" if max(p) < 60 else "."
+            line += "W" if min(p) > 250 else "#" if max(p) < 60 else "."
         lines.append(line)
     def px(x, y):
         return img.getpixel((left + x, top + y))[:3]
     probes = {"top-left": px(1, 1), "top-right": px(w - 2, 1), "bottom-left": px(1, h - 2),
-              "bottom-right": px(w - 2, h - 2), "middle": px(w // 2, h // 2)}
+              "bottom-right": px(w - 2, h - 2), "inside-top": px(w // 2, 2), "inside-left": px(2, h // 2)}
     return "\n".join(lines), probes
 
 
 def is_oval(probes: dict) -> bool:
-    corners_white = all(min(probes[k]) > 225 for k in ("top-left", "top-right", "bottom-left", "bottom-right"))
-    return corners_white and max(probes["middle"]) < 90
+    """White (255: the page behind, not the window's grey 240) at the four corners, the island's dark inside."""
+    corners_white = all(min(probes[k]) > 250 for k in ("top-left", "top-right", "bottom-left", "bottom-right"))
+    return corners_white and max(probes["inside-top"]) < 90 and max(probes["inside-left"]) < 90
 
 
 def run_way(way: str) -> int:
@@ -107,38 +108,29 @@ def run_way(way: str) -> int:
     from mingo import shell, winsys
 
     user32 = ctypes.windll.user32
-    user32.SetProcessDPIAware()
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{server.server_address[1]}"
-
-    island_kwargs = {"transparent": way in ("app", "transparent_only", "transparent_win32")}
+    back = white_screen()
 
     class TestIsland(shell.Island):
-        def __init__(self, url, bar):
-            self.settings = None
-            shell.Panel.__init__(self, "Mingo island", url, shell.ISLAND_WIDTH, shell.ISLAND_HEIGHT,
-                                 min_size=(60, 20), background_color="#0B0B0E", **island_kwargs)
-            self.bar = bar
-            self.wide = False
-            self.wanted = True
-            bar.on_visible = lambda open_: None
-
         def _follow(self):  # the white test page fills the screen: the real island would step aside for it
             if not self.visible:
                 self._open()
 
-        def _shape(self):
-            if way in ("app", "region_only"):
-                return super()._shape()
-            if way in ("win32_region", "transparent_win32"):
-                winsys.pill_shape(self._hwnd())
-            # transparent_only: no region at all
-
     bar = shell.Bar(base + "/blank")
-    island = TestIsland(base + "/island", bar)
+    island = TestIsland(base + "/island", bar, None)
     SERVER_ISLAND = island
     result = {}
+
+    def look(name):
+        rect = winsys.window_rect(island._hwnd())
+        img = ImageGrab.grab(all_screens=True)
+        pic, probes = picture(img, rect)
+        img.crop((rect[0] - 10, rect[1] - 10, rect[0] + rect[2] + 10, rect[1] + rect[3] + 10)).save(
+            f"island-{way}-{name}.png")
+        result[name] = is_oval(probes)
+        print(f"\n[{way}] {name} {rect[2]}x{rect[3]}  oval={result[name]}  {probes}\n{pic}")
 
     def check():
         try:
@@ -147,25 +139,27 @@ def run_way(way: str) -> int:
             bar.resize(300)  # what the chat page does when it loads: it must stay hidden
             time.sleep(5)
             result["bar_hidden"] = not user32.IsWindowVisible(bar._hwnd())
-            for wide in (False, True):
-                Handler.wide = wide
-                time.sleep(4)
-                rect = winsys.window_rect(island._hwnd())
-                img = ImageGrab.grab(all_screens=True)
-                pic, probes = picture(img, rect)
-                name = "wide" if wide else "small"
-                img.crop((rect[0] - 10, rect[1] - 10, rect[0] + rect[2] + 10, rect[1] + rect[3] + 10)).save(
-                    f"island-{way}-{name}.png")
-                result[name] = is_oval(probes)
-                print(f"\n[{way}] {name} {rect[2]}x{rect[3]}  oval={result[name]}  {probes}\n{pic}")
+            look("small")
+            Handler.wide = True
+            time.sleep(4)
+            look("wide")
+            Handler.wide = False
+            time.sleep(4)
+            look("small-again")
+            island.window.resize(200, 100)  # something else resizes it (pywebview, a scaling change)...
+            island.window.resize(shell.ISLAND_WIDTH, shell.ISLAND_HEIGHT)
+            time.sleep(5)  # ...the island cuts its oval again
+            look("after-resize")
         except Exception as exc:
             import traceback
             traceback.print_exc()
             result["error"] = str(exc)
         finally:
+            back.kill()
             print(f"[{way}] chat hidden at start: {result.get('bar_hidden')}")
             sys.stdout.flush()
-            os._exit(0 if result.get("small") and result.get("wide") and result.get("bar_hidden") else 1)
+            ok = all(result.get(k) for k in ("small", "wide", "small-again", "after-resize", "bar_hidden"))
+            os._exit(0 if ok else 1)
 
     webview.start(check, private_mode=True)
     return 1
@@ -174,18 +168,13 @@ def run_way(way: str) -> int:
 def main() -> None:
     if len(sys.argv) > 1:
         sys.exit(run_way(sys.argv[1]))
-    back = white_screen()
-    time.sleep(3)
     summary = {}
-    try:
-        for way in WAYS:
-            try:
-                code = subprocess.run([sys.executable, __file__, way], timeout=120).returncode
-            except subprocess.TimeoutExpired:
-                code = "timeout"
-            summary[way] = "OVALE" if code == 0 else f"NO ({code})"
-    finally:
-        back.kill()
+    for way in WAYS:
+        try:
+            code = subprocess.run([sys.executable, __file__, way], timeout=150).returncode
+        except subprocess.TimeoutExpired:
+            code = "timeout"
+        summary[way] = "OVALE" if code == 0 else f"NO ({code})"
     print("\n== risultato")
     for way, verdict in summary.items():
         print(f"{way:<20} {verdict}")
