@@ -107,6 +107,7 @@ def run_way(way: str) -> int:
 
     from mingo import island_native, winsys
 
+    ctypes.windll.user32.SetProcessDPIAware()  # as Mingo (pywebview does it): the screen in real pixels
     winsys.fullscreen_in_front = lambda: False  # the white test page fills the screen: the island stays anyway
     user32 = ctypes.windll.user32
     back = white_screen()
