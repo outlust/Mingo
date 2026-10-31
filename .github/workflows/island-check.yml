@@ -1,0 +1,26 @@
+name: Island check
+
+# The island on a real Windows over a white page: an oval with nothing around it? No installer is built.
+on:
+  push:
+    paths: ["packaging/island_check.py", ".github/workflows/island-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  island:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pillow -r requirements.txt
+      - run: python packaging/island_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: island-pictures
+          path: island-*.png
