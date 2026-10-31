@@ -30,6 +30,7 @@ const MINGO_ICONS = {
   dictate: '<path d="M4 6h8M4 10h8M4 14h5"/><rect x="15" y="3" width="5" height="9" rx="2.5"/><path d="M13 10.5a4.5 4.5 0 0 0 9 0M17.5 15v3"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
 };
 
 function mingoIcon(name, cls = "") {

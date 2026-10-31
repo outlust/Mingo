@@ -180,7 +180,7 @@ def test_the_voice_detector_hears_no_voice_in_a_hum():
 
 def test_the_island_says_what_mingo_is_doing():
     a = Assistant()
-    assert a.island_view() == {"text": "Mingo", "kind": "idle", "busy": False}
+    assert a.island_view() == {"text": "", "kind": "idle", "busy": False}
     a.llm.download.state = {"active": True, "done": 512 * 1024**2, "total": 2048 * 1024**2, "error": None}
     view = a.island_view()
     assert view["busy"] and view["kind"] == "download" and "25%" in view["text"]

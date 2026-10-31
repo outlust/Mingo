@@ -97,3 +97,37 @@ def test_what_follows_a_list_of_files(tmp_path, monkeypatch):
     a.handle("fammi vedere dov'è")
     assert opened == [("file", str(files[1])), ("file", str(files[0])), ("folder", str(files[0]))]
     assert "quale apro" in json.dumps(a.handle("apri il quinto"), ensure_ascii=False)
+
+
+def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypatch):
+    from mingo import assistant as assistant_module
+
+    a = Assistant()
+    bill = tmp_path / "bolletta luce marzo.pdf"
+    bill.write_text("x")
+    said, opened = [], []
+    monkeypatch.setattr(a, "listen", lambda: {"text": "trovami la bolletta della luce"})
+    monkeypatch.setattr(a.index, "search", lambda q, priority=None: [a._file_row(bill)])
+    monkeypatch.setattr(a, "act_open_location", lambda path: opened.append(path) or {"text": "ok"})
+    monkeypatch.setattr(a.speaker, "say", lambda text: said.append(text) or True)
+    out = a.voice_turn()
+    assert opened == [str(bill)] and a.last_files == [str(bill)]  # the folder opened, «aprilo» still works
+    assert said and said[0].startswith("Trovato «bolletta luce marzo.pdf»") and "ti ho aperto la cartella" in said[0]
+    assert a.island_view()["text"] == said[0] and a.voice_state == ""
+    assert assistant_module.spoken("Fatto. Ecco la lista:\n- uno\n- due") == "Fatto. Ecco la lista:"
+
+
+def test_write_me_a_word_where_you_were_writing(monkeypatch):
+    from mingo import assistant as assistant_module
+
+    a = Assistant()
+    typed, focused = [], []
+    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(assistant_module.winsys, "type_text", lambda text: typed.append(text) or True)
+    a.foreground.last = 1234
+    monkeypatch.setattr(a.foreground, "focus_last", lambda: focused.append(a.foreground.last) or True)
+    assert a.handle("scrivimi Chanel.")["text"] == "Scritto: «Chanel»."
+    assert typed == ["Chanel"] and focused == [1234]
+    spell = a.handle("come si scrive Chanel?")
+    assert "C - H - A - N - E - L" in spell["text"]
+    assert a.handle("scrivimi una mail per chiedere le ferie").get("text") != "Scritto: «una mail per chiedere le ferie»."

@@ -80,6 +80,23 @@ def btn(label: str, action: str, args: dict | None = None, style: str = "ghost",
     return {"label": label, "action": action, "args": args or {}, "style": style, "confirm": confirm}
 
 
+def _short_folder(folder: str) -> str:
+    """«C:\\Users\\Ada\\Documents\\Bollette» -> «Documenti, Bollette»: how a folder is said aloud."""
+    home = str(Path.home())
+    rest = folder[len(home):].strip("\\/") if folder.lower().startswith(home.lower()) else folder
+    names = {"documents": "Documenti", "downloads": "Download", "desktop": "Desktop", "pictures": "Immagini",
+             "music": "Musica", "videos": "Video"}
+    parts = [names.get(p.lower(), p) for p in re.split(r"[\\/]", rest) if p]
+    return ", ".join(parts[-3:]) or folder
+
+
+def spoken(text: str) -> str:
+    """The first sentences of an answer, without lists and symbols: what Mingo says aloud."""
+    text = re.sub(r"[*_#`•→]", " ", text.split("\n")[0])
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    return " ".join(sentences[:2]).strip()
+
+
 def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
     return {"text": text, "blocks": [b for b in blocks if b], "kind": kind}
 
@@ -135,6 +152,9 @@ class Assistant:
                                    self._on_dictation_change)
         self.foreground = winsys.ForegroundTracker()  # started by the desktop app
         self.live: LiveSession | None = None
+        self.voice_mode = False  # a request said aloud from the island: the answer is spoken and short
+        self.voice_state = ""  # "listening", "thinking" while a voice turn runs
+        self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
         self.last_lesson: dict | None = None  # {"title", "path", "text", "summary"} after a transcription
         self.quiz: dict | None = None
@@ -515,6 +535,37 @@ class Assistant:
         path = self.last_files[n - 1]
         return self.act_open_location(path) if where else self.act_open_file(path)
 
+    def do_type_here(self, text: str) -> dict:
+        """«Scrivimi Chanel»: the word goes where you were writing (Word, the browser, a chat), not into Mingo."""
+        word = text.strip().strip(" .!?«»\"'")
+        if not word:
+            return reply("Cosa scrivo?", kind="warn")
+        if not IS_WINDOWS or not self.foreground.last:
+            return reply(f"Si scrive così: «{word}». Clicca dove vuoi scriverlo e chiedimelo di nuovo.",
+                         {"type": "buttons", "buttons": [btn("Copia", "copy_text", {"text": word})]})
+        self.foreground.focus_last()
+        if not winsys.type_text(word):
+            return reply(f"Non sono riuscito a scrivere lì. Si scrive così: «{word}».", kind="warn")
+        return reply(f"Scritto: «{word}».", kind="ok")
+
+    def act_type_here(self, text: str) -> dict:
+        return self.do_type_here(text)
+
+    def act_copy_text(self, text: str) -> dict:
+        ok = False
+        if IS_WINDOWS:
+            user32, kernel32 = clickfix._dlls()
+            ok = clickfix.write_clipboard(user32, kernel32, text)
+        return reply("Copiato: incollalo con Ctrl+V." if ok else f"«{text}»", kind="ok" if ok else "info")
+
+    def do_spell(self, text: str) -> dict:
+        """«Come si scrive Chanel?»: the word, its letters one by one, and a button to write it where you were."""
+        word = text.strip().strip(" .!?«»\"'")
+        letters = " - ".join(ch.upper() if ch.isalpha() else ("spazio" if ch == " " else ch) for ch in word)
+        return reply(f"Si scrive «{word}»: {letters}.",
+                     {"type": "buttons", "buttons": [btn("Scrivilo dove stavo scrivendo", "type_here", {"text": word},
+                                                         style="primary")]})
+
     def do_thanks(self) -> dict:
         return reply("Di niente! Se ti serve altro, sono qui.")
 
@@ -550,6 +601,13 @@ class Assistant:
             return reply(
                 f"Non ho trovato file che corrispondono a «{query}». Prova con un'altra parola del nome, "
                 "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».", kind="warn")
+        if self.voice_mode:  # said aloud: open where the best one is, and say it in a few words
+            top = results[0]
+            self._file_list(results)  # «aprilo», «la seconda» keep working
+            self.act_open_location(top["path"])
+            others = f" Ne ho trovati altri {len(results) - 1}: li vedi nella chat." if len(results) > 1 else ""
+            return reply(f"Trovato «{top['name']}» in {_short_folder(top['folder'])}: ti ho aperto la cartella.{others}",
+                         self._file_list(results), kind="ok")
         return reply(f"Ho trovato {len(results)} file:", self._file_list(results))
 
     @staticmethod
@@ -1222,15 +1280,49 @@ class Assistant:
         self.notebook.save(new, out)
         return {"name": new, "markdown": out}
 
+    ISLAND_MESSAGE_SECONDS = 9
+
+    def island_say(self, text: str, kind: str = "info", seconds: float | None = None) -> None:
+        """A short message in the island (an answer, a warning): it widens a moment, then goes back small."""
+        self.island_message = (text, kind, time.time() + (seconds or self.ISLAND_MESSAGE_SECONDS))
+
+    def voice_turn(self) -> dict:
+        """The island's microphone: you speak, Mingo does it and answers aloud, in a few words."""
+        self.voice_state = "listening"
+        try:
+            heard = self.listen()
+            if heard.get("error"):
+                self.island_say(heard["error"], "warn")
+                self.speaker.say(heard["error"])
+                return heard
+            self.voice_state = "thinking"
+            self.voice_mode = True
+            try:
+                answer = self.handle(heard["text"])
+            finally:
+                self.voice_mode = False
+            said = spoken(answer.get("text", ""))
+            self.island_say(said or "Fatto.", answer.get("kind", "info"))
+            if said:
+                self.speaker.say(said)
+            return {"heard": heard["text"], **answer}
+        finally:
+            self.voice_state = ""
+
     def island_view(self) -> dict:
         """What the island at the top of the screen says: what Mingo is doing now, the most important first."""
         def mb(n: int) -> str:
             return f"{n / 1024**2:,.0f} MB".replace(",", ".")
 
+        if self.voice_state == "listening" or (self.recorder.active and not self.dictation.active):
+            return {"text": "Ti ascolto…", "kind": "mic", "busy": True}
+        if self.voice_state == "thinking":
+            return {"text": "Ci penso…", "kind": "think", "busy": True}
+        msg = self.island_message
+        if msg and msg[2] > time.time():
+            return {"text": msg[0], "kind": "say", "level": msg[1], "busy": False}
         if self.dictation.active:
             return {"text": "Dettatura: parla pure", "kind": "mic", "busy": True}
-        if self.recorder.active:
-            return {"text": "Ti ascolto…", "kind": "mic", "busy": True}
         if self.live:
             st = self.live_status()
             return {"text": f"Trascrivo «{st['title']}» · {st['elapsed']}", "kind": "mic", "busy": True}
@@ -1248,7 +1340,7 @@ class Assistant:
                         "kind": "download", "busy": True}
         if self.index.building:
             return {"text": "Imparo dove sono i tuoi file…", "kind": "index", "busy": True}
-        return {"text": "Mingo", "kind": "idle", "busy": False}
+        return {"text": "", "kind": "idle", "busy": False}
 
     def live_fix_status(self) -> dict | None:
         c = self.live_fix

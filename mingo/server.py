@@ -223,9 +223,17 @@ class MingoServer:
                         return self._json({"error": str(exc) or "error"}, 400)
                     return self._json({"error": "bad op"}, 400)
                 if path == "/api/island":
-                    if server.island and data.get("op") == "expand":
-                        server.island.expand()
-                    return self._json({"ok": bool(server.island)})
+                    op, island = data.get("op"), server.island
+                    if op == "talk":  # the microphone: Mingo listens, does it and answers aloud
+                        if not (a.voice_state or a.recorder.active):
+                            threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
+                    elif op in ("expand", "chat") and island:
+                        island.expand()
+                    elif op == "menu" and server.menu:
+                        server.menu.show()
+                    elif op == "size" and island:
+                        island.set_wide(bool(data.get("wide")))
+                    return self._json({"ok": True})
                 if path == "/api/menu":
                     menu, op = server.menu, data.get("op")
                     if menu:
