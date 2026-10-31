@@ -1,0 +1,45 @@
+name: Voice scenarios
+
+# Long and short requests said to the island, end to end: Piper voice with thinking pauses -> Mingo's microphone
+# logic -> whisper -> Mingo -> the file it creates. Does not build the installer.
+on:
+  push:
+    paths: ["packaging/voice_scenarios.py", ".github/workflows/voice-scenarios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [small-q5_1, medium-q5_0]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build whisper.cpp
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp wcpp
+          cmake -S wcpp -B wcpp/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build wcpp/build -j 4 --target whisper-cli
+      - name: Voices
+        run: |
+          which ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          pip install piper-tts psutil silero-vad-lite==0.4.0 pyspellchecker spylls==0.1.7
+          mkdir voices
+          for v in paola/medium/it_IT-paola-medium riccardo/x_low/it_IT-riccardo-x_low; do
+            curl -sSfL -o voices/$(basename $v).onnx "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/$v.onnx"
+            curl -sSfL -o voices/$(basename $v).onnx.json "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/$v.onnx.json"
+          done
+          python packaging/voice_scenarios.py synth said voices/it_IT-paola-medium.onnx voices/it_IT-riccardo-x_low.onnx
+      - name: Model
+        run: |
+          mkdir models
+          curl -sSfL -o models/ggml-${{ matrix.model }}.bin "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${{ matrix.model }}.bin"
+      - name: Requests said to the island
+        run: python packaging/voice_scenarios.py run wcpp/build/bin/whisper-cli models/ggml-${{ matrix.model }}.bin said 80
