@@ -14,17 +14,17 @@ _HEAD = re.compile(
     r"(?:nuovo\s+)?(?:file|documento|nota|testo)\b(?P<rest>.*)$", re.I | re.S)
 _BODY = re.compile(
     r"(?:,\s*|\s+)(?:e\s+|ed\s+)?(?:(?:all['’ ]?interno|d?entro|ento)(?:\s+(?:del|al)\s+(?:file|documento))?|con\s+(?:scritto|il\s+testo))"
-    r"\s*[,:.]?\s*(?:(?:ci\s+)?(?:devi|devo|deve|puoi|voglio)\s+)?(?:scriver[ei]|scrivi(?:ci)?|mett(?:ere|i|ici)|"
-    r"c['’]?è\s+scritto|ci\s+sia\s+scritto)?\s*(?:che\s+)?[:,.]?\s*", re.I)
+    r"\s*[,:.]?\s*(?:(?:ci\s+)?(?:devi|devo|deve|puoi|voglio)\s+)?(?:a\s+)?[\"«]?(?:scriver[ei]|scrivi(?:ci)?|mett(?:ere|i|ici)|"
+    r"c['’]?è\s+scritto|ci\s+sia\s+scritto)?[\"»]?\s*(?:che\s+)?[:,.]?\s*", re.I)
 # what the recogniser makes of «crea un file …» when it mishears the first word: «Prea un file», «Che è un file»,
 # «Create un fie»; taken only when the rest says it is a new file (its name, its place, what goes in it)
-_LOOSE_HEAD = re.compile(r"^\W*(?:mingo,?\s+)?(?P<verb>\w+(?:\s+è)?)\s+(?:un|una|il)\s+(?:nuovo\s+)?(?P<thing>\w{3,9})\b"
+_LOOSE_HEAD = re.compile(r"^\W*(?:\d+\.\s*)?(?:mingo,?\s+)?(?P<verb>\w+(?:\s+(?:è|ha))?)\s+(?:un|una|il)\s+(?:nuovo\s+)?(?P<thing>\w{3,9})\b"
                          r"(?P<rest>.*)$", re.I | re.S)
 _NEW_FILE_HINTS = re.compile(r"\b(?:chiamat[oa]|di\s+nome|intitolat[oa]|in\s*formato|d?entro|all['’ ]?interno|"
                              r"con\s+scritto)\b", re.I)
 _NAME = re.compile(r"\b(?:chiamat[oa]|di\s+nome|che\s+si\s+chiama|nominat[oa]|intitolat[oa]|col\s+nome|con\s+nome)\s+"
                    r"[«\"']?(?P<name>[\w\- àèéìòù]+?(?:\.(?:txt|md))?)[»\"']?(?=\s+(?:in\s+formato|informato|formato|di\s+tipo|"
-                   r"sul|sulla|nel|nella|nei|in)\b|[,.]|\s*$)", re.I)
+                   r"sul|sulla|nel|nella|nei|in)\b|[,.?!]|\s*$)", re.I)
 _FORMAT = re.compile(r"\b(?:in\s*formato|formato|di\s+tipo|estensione)\s+\.?(txt|testo|text|md|markdown)\b|"
                      r"\.(txt|md)\b", re.I)
 _FOLDERS = {"desktop": "Desktop", "scrivania": "Desktop", "documenti": "Documenti", "download": "Download",
@@ -43,11 +43,21 @@ def _misheard_create(text: str) -> str | None:
     if not m or not _NEW_FILE_HINTS.search(m.group("rest")):
         return None
     verb, thing = _plain(m.group("verb")), _plain(m.group("thing"))
-    if not (verb == "che e" or min(_distance(verb, v) for v in ("crea", "creami", "creare")) <= 2):
+    if verb in ("che e", "che ha", "chi ha"):  # «che ha un file chiamato bollette?» is a question, unless it says what to write
+        if not _BODY.search(m.group("rest")):
+            return None
+    elif min(_distance(verb, v) for v in ("crea", "creami", "creare")) > 2:
         return None
     if min(_distance(thing, t) for t in ("file", "documento", "nota")) > 1:
         return None
     return m.group("rest")
+
+
+def _close_to_write(word: str) -> bool:
+    from mingo.tools.review import _distance
+
+    word = _plain(word)
+    return len(word) >= 4 and min(_distance(word, w) for w in ("scrivi", "scrivici", "scrivere")) <= 2
 
 
 def parse_create(text: str) -> dict | None:
@@ -58,6 +68,9 @@ def parse_create(text: str) -> dict | None:
         return None
     body = _BODY.search(rest)
     head, content = (rest[:body.start()], rest[body.end():]) if body else (rest, "")
+    first = re.match(r"\s*[\"«]?(\w+)[\"»]?[,:.]?\s+", content)
+    if body and first and _close_to_write(first.group(1)):  # «dentro ascrivi …»: the verb, misheard
+        content = content[first.end():]
     name_m = _NAME.search(head)
     fmt = _FORMAT.search(head)
     ext = EXTENSIONS.get((fmt.group(1) or fmt.group(2) or "").lower(), ".txt") if fmt else ".txt"
