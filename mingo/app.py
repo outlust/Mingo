@@ -142,12 +142,19 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     except Exception:
         log.exception("custom tray menu unavailable, using the Windows menu")
         menu = None
-    try:
-        island = Island(server.island_url, bar, assistant.settings)
-        server.island = island
+    island = None
+    try:  # drawn by Mingo itself with real transparency: an oval on every PC (mingo/island_native.py)
+        from mingo.island_native import NativeIsland
+
+        island = NativeIsland(bar, assistant.settings, view=assistant.island_view, on_op=server.island_op)
     except Exception:
-        log.exception("island unavailable: Mingo stays in the tray")
-        island = None
+        log.exception("native island unavailable: the web one instead")
+    if island is None:
+        try:
+            island = Island(server.island_url, bar, assistant.settings)
+        except Exception:
+            log.exception("island unavailable: Mingo stays in the tray")
+    server.island = island
     notebook_window = NotebookWindow(server.notebook_url)
     assistant.open_notebook = notebook_window.show
     background = Background(assistant, notify=lambda t, m: None)

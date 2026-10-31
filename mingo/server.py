@@ -51,6 +51,27 @@ class MingoServer:
     def start(self) -> None:
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
+    def island_op(self, op: str, data: dict | None = None) -> None:
+        """A button of the island: from its page, or from the native island (mingo/island_native.py)."""
+        a, island, data = self.assistant, self.island, data or {}
+        if op == "talk":  # the microphone: Mingo listens, does it and answers aloud
+            if a.voice_state == "listening" and a.recorder.active:
+                a.recorder.stop()  # pressed again: I finished talking, go on now
+            elif not (a.voice_state or a.recorder.active):
+                threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
+        elif op in ("expand", "chat") and island:
+            island.expand()
+        elif op == "more" and self.shell:  # «Leggi tutto»: the whole answer, in the chat
+            self.shell.show(run={"action": "last_answer", "args": {}})
+        elif op == "menu" and self.menu:
+            self.menu.show()
+        elif op == "size" and island:
+            island.set_wide(bool(data.get("wide")))
+        elif op == "drag" and island:
+            island.drag()
+        elif op == "home" and island:
+            island.home()
+
     def stop(self) -> None:
         self.httpd.shutdown()
 
@@ -226,24 +247,7 @@ class MingoServer:
                         return self._json({"error": str(exc) or "error"}, 400)
                     return self._json({"error": "bad op"}, 400)
                 if path == "/api/island":
-                    op, island = data.get("op"), server.island
-                    if op == "talk":  # the microphone: Mingo listens, does it and answers aloud
-                        if a.voice_state == "listening" and a.recorder.active:
-                            a.recorder.stop()  # pressed again: I finished talking, go on now
-                        elif not (a.voice_state or a.recorder.active):
-                            threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
-                    elif op in ("expand", "chat") and island:
-                        island.expand()
-                    elif op == "more" and server.shell:  # «Leggi tutto»: the whole answer, in the chat
-                        server.shell.show(run={"action": "last_answer", "args": {}})
-                    elif op == "menu" and server.menu:
-                        server.menu.show()
-                    elif op == "size" and island:
-                        island.set_wide(bool(data.get("wide")))
-                    elif op == "drag" and island:
-                        island.drag()
-                    elif op == "home" and island:
-                        island.home()
+                    server.island_op(data.get("op"), data)
                     return self._json({"ok": True})
                 if path == "/api/menu":
                     menu, op = server.menu, data.get("op")
