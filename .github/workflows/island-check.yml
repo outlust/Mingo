@@ -1,7 +1,7 @@
 name: Island check
 
 # The island on a real Windows over a white page: an oval with nothing around it? At 100% and at 150% display
-# scaling, on Windows Server 2022 and 2025 (the Windows 11 desktop). No installer is built.
+# scaling and more, on Windows Server 2022 and 2025 (the Windows 11 desktop). No installer is built.
 on:
   push:
     paths: ["packaging/island_check.py", ".github/workflows/island-check.yml"]
@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
-        scale: [0, 2]
+        scale: [0, 2, 4]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
