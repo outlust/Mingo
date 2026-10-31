@@ -22,7 +22,7 @@ MENU_WIDTH = 300
 
 
 class Panel:
-    def __init__(self, title: str, url: str, width: int, height: int):
+    def __init__(self, title: str, url: str, width: int, height: int, **window):
         import webview
 
         self.width = width
@@ -35,7 +35,8 @@ class Panel:
         self.on_visible = lambda visible: None  # the island hides while the bar is open
         self.window = webview.create_window(
             title, url, width=width, height=height, frameless=True, easy_drag=False,
-            on_top=True, hidden=True, resizable=False, text_select=True, background_color="#16171B",
+            on_top=True, hidden=True, resizable=False, text_select=True,
+            **{"background_color": "#16171B", **window},
         )
         self.window.events.closing += self._on_closing
         threading.Thread(target=self._worker, name=f"{title}-worker", daemon=True).start()
@@ -173,9 +174,9 @@ class Menu(Panel):
             winsys.place_near_point(self._hwnd(), *self._anchor)
 
 
-ISLAND_WIDTH = 132  # three buttons: talk, chat, menu (about as big as a browser tab)
-ISLAND_WIDE = 440  # while it says something: an answer, a download, a warning
-ISLAND_HEIGHT = 34
+ISLAND_WIDTH = 140  # the logo and three buttons: talk, chat, menu (smaller than a browser tab)
+ISLAND_WIDE = 420  # while it says something: an answer, a download, a warning
+ISLAND_HEIGHT = 30
 ISLAND_TOP = 6
 
 
@@ -188,7 +189,9 @@ class Island(Panel):
     CHECK = 2.0  # seconds between looks at a full-screen app
 
     def __init__(self, url: str, bar: "Bar"):
-        super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT)
+        # pywebview makes windows at least 200 x 100 unless told otherwise (measured: the island came out huge)
+        super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT, min_size=(60, 20),
+                         background_color="#0B0B0E")
         self.bar = bar
         self.wide = False
         self.wanted = True  # shown unless the bar is open or a full-screen app is in front
@@ -199,8 +202,19 @@ class Island(Panel):
         super()._prepare()
         try:
             winsys.no_activate(self._hwnd())
+            winsys.plain_frame(self._hwnd())  # no Windows 11 border and corners around the pill
         except Exception:
             log.exception("cannot keep the island from taking the keyboard")
+
+    def _open(self) -> None:
+        was = self.visible
+        super()._open()
+        if not was and self.visible:
+            try:
+                self.window.resize(self.width, ISLAND_HEIGHT)  # the size pywebview may have changed when showing
+                self._place()
+            except Exception:
+                log.exception("cannot shape the island")
 
     def _place(self) -> None:
         winsys.place_top_center(self._hwnd(), ISLAND_TOP)
