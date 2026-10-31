@@ -131,3 +131,42 @@ def test_write_me_a_word_where_you_were_writing(monkeypatch):
     spell = a.handle("come si scrive Chanel?")
     assert "C - H - A - N - E - L" in spell["text"]
     assert a.handle("scrivimi una mail per chiedere le ferie").get("text") != "Scritto: «una mail per chiedere le ferie»."
+
+
+def test_web_search_uses_your_browser_engine(monkeypatch):
+    from mingo.tools import browser
+
+    assert browser.engine_for("auto", "BraveHTML") == "brave"
+    assert browser.engine_for("auto", "ChromeHTML") == "google"
+    assert browser.engine_for("auto", "MSEdgeHTM") == "bing"
+    assert browser.engine_for("auto", "") == "google"
+    assert browser.engine_for("duckduckgo", "BraveHTML") == "duckduckgo"  # a choice of yours wins
+    assert browser.search_url("orari farmacia", "brave") == "https://search.brave.com/search?q=orari+farmacia"
+    opened = []
+    monkeypatch.setattr(browser, "open_in_browser", opened.append)
+    monkeypatch.setattr(browser, "default_browser_id", lambda: "BraveHTML")
+    a = Assistant()
+    assert a.handle("cerca su internet gli orari della farmacia")["text"].endswith("su Brave Search, nel tuo browser.")
+    assert opened[0].startswith("https://search.brave.com/")
+
+
+def test_long_answers_said_short_and_read_whole(monkeypatch):
+    a = Assistant()
+
+    class Brain:
+        def status(self):
+            return {"state": "ready"}
+
+        def chat(self, system, user, schema=None, **kw):
+            if schema is not None:  # which action: none, just talk
+                return json.dumps({"intent": "chat", "arg": ""})
+            assert "una o due frasi brevi" in system  # asked aloud: a short answer
+            return "Prima frase. Seconda frase. Terza frase lunghissima con tanti dettagli."
+    a.llm = Brain()
+    monkeypatch.setattr(a, "listen", lambda quick=False: {"text": "come si fa il pane in casa"})
+    monkeypatch.setattr(a.speaker, "say", lambda text: True)
+    a.voice_turn()
+    view = a.island_view()
+    assert view["text"] == "Prima frase. Seconda frase." and view["more"]
+    whole = a.act_last_answer()
+    assert "Terza frase" in whole["text"] and whole["text"].startswith("Mi hai chiesto: «come si fa il pane in casa»")

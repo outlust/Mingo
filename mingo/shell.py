@@ -175,7 +175,7 @@ class Menu(Panel):
 
 
 ISLAND_WIDTH = 140  # the logo and three buttons: talk, chat, menu (smaller than a browser tab)
-ISLAND_WIDE = 420  # while it says something: an answer, a download, a warning
+ISLAND_WIDE = 470  # while it says something: an answer, a download, a warning
 ISLAND_HEIGHT = 30
 ISLAND_TOP = 6
 
@@ -188,7 +188,8 @@ class Island(Panel):
 
     CHECK = 2.0  # seconds between looks at a full-screen app
 
-    def __init__(self, url: str, bar: "Bar"):
+    def __init__(self, url: str, bar: "Bar", settings=None):
+        self.settings = settings  # remembers where you dragged it
         # pywebview makes windows at least 200 x 100 unless told otherwise (measured: the island came out huge)
         super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT, min_size=(60, 20),
                          background_color="#0B0B0E")
@@ -217,8 +218,74 @@ class Island(Panel):
                 log.exception("cannot shape the island")
 
     def _place(self) -> None:
-        winsys.place_top_center(self._hwnd(), ISLAND_TOP)
-        winsys.pill_shape(self._hwnd())
+        hwnd = self._hwnd()
+        pos = getattr(self.settings, "island_pos", None)
+        if pos:  # where you left it (the middle of the island stays there when it widens)
+            winsys.move_window(hwnd, pos[0] - winsys.window_rect(hwnd)[2] // 2, pos[1])
+        else:
+            winsys.place_top_center(hwnd, ISLAND_TOP)
+        self._shape()
+
+    def _shape(self) -> None:
+        """An oval, nothing around it: the window's own region, set the WinForms way (kept on resizes);
+        the raw Windows call as a fallback."""
+        try:
+            from System import Action
+            from System.Drawing import Region
+            from System.Drawing.Drawing2D import GraphicsPath
+
+            form = self.window.native
+
+            def apply():
+                w, h = form.Width, form.Height
+                path = GraphicsPath()
+                path.AddArc(0, 0, h, h, 90, 180)
+                path.AddArc(w - h, 0, h, h, 270, 180)
+                path.CloseFigure()
+                form.Region = Region(path)
+            form.Invoke(Action(apply))
+        except Exception:
+            log.exception("WinForms region failed: using the Windows one")
+            winsys.pill_shape(self._hwnd())
+
+    def drag(self) -> None:
+        """Pressed on the logo: the island follows the mouse until the button is let go, then stays there."""
+        self._do("drag", self._drag)
+
+    def _drag(self) -> None:
+        hwnd = self._hwnd()
+        x0, y0 = winsys.cursor_position()
+        left, top, w, _ = winsys.window_rect(hwnd)
+        moved = False
+        while winsys.left_button_down():
+            x, y = winsys.cursor_position()
+            if moved or abs(x - x0) + abs(y - y0) > 4:
+                moved = True
+                winsys.move_window(hwnd, left + x - x0, max(0, top + y - y0))
+            time.sleep(0.01)
+        if moved and self.settings is not None:
+            left, top, w, _ = winsys.window_rect(hwnd)
+            self.settings.island_pos = [left + w // 2, top]
+            self.settings.save()
+
+    def home(self) -> None:
+        """Double click on the logo: back to the top centre."""
+        if self.settings is not None:
+            self.settings.island_pos = None
+            self.settings.save()
+        self._do("place", self._place)
+
+    def gaze(self) -> tuple[float, float]:
+        """Where the mouse is, seen from Mingo's eyes (the logo on the left): -1..1 across and down."""
+        try:
+            left, top, w, h = winsys.window_rect(self._hwnd())
+            x, y = winsys.cursor_position()
+        except Exception:
+            return 0.0, 0.0
+        ex, ey = left + h // 2, top + h // 2
+        dx, dy = x - ex, y - ey
+        reach = 300.0  # pixels: farther than this, the eyes look all the way
+        return max(-1.0, min(1.0, dx / reach)), max(-1.0, min(1.0, dy / reach))
 
     def set_wide(self, wide: bool) -> None:
         if wide != self.wide:
@@ -229,7 +296,7 @@ class Island(Panel):
         self.width = ISLAND_WIDE if self.wide else ISLAND_WIDTH
         self.window.resize(self.width, ISLAND_HEIGHT)
         if self.visible:
-            self._place()
+            self._place()  # same middle, new oval
 
     def _follow(self) -> None:
         should = self.wanted and not self.bar.visible and not winsys.fullscreen_in_front()

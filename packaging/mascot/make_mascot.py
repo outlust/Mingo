@@ -92,7 +92,7 @@ def ease(t):
     return t * t * (3 - 2 * t)
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[2] != "sheet":
     out = sys.argv[2]
     MAX = float(sys.argv[3]) if len(sys.argv) > 3 else 22
     frames, durations = [], []
@@ -112,4 +112,20 @@ if __name__ == "__main__":
                    lossless=False, quality=90, method=6)
     static = frame(0)
     static.save(f"{out}.png")
-        print(len(frames), "frames", file=sys.stderr)
+    print(len(frames), "frames", file=sys.stderr)
+
+
+def gaze_sheet(path: str, size: int = 64, steps: int = 5, max_x: float = 22, max_y: float = 14) -> None:
+    """A grid of the mascot looking everywhere (left to right in the rows, up to down in the columns): the island
+    shows the one looking at the mouse pointer. Usage: python make_mascot.py <source.jpg> sheet <out.png>"""
+    sheet = Image.new("RGBA", (size * steps, size * steps), (0, 0, 0, 0))
+    for row in range(steps):
+        for col in range(steps):
+            dx = -max_x + 2 * max_x * col / (steps - 1)
+            dy = -max_y + 2 * max_y * row / (steps - 1)
+            sheet.alpha_composite(frame(dx, dy, size), (col * size, row * size))
+    sheet.save(path, optimize=True)
+
+
+if __name__ == "__main__" and len(sys.argv) > 3 and sys.argv[2] == "sheet":
+    gaze_sheet(sys.argv[3])

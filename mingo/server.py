@@ -130,6 +130,9 @@ class MingoServer:
                                        "live_fix": a.live_fix_status()})
                 if parts.path == "/api/island":
                     return self._json(a.island_view())
+                if parts.path == "/api/gaze":  # where the mouse is: Mingo's eyes follow it
+                    dx, dy = server.island.gaze() if server.island else (0.0, 0.0)
+                    return self._json({"x": round(dx, 2), "y": round(dy, 2)})
                 if parts.path == "/api/notes":
                     return self._json({"notes": a.notebook.notes(), "folder": str(a.notebook.folder)})
                 if parts.path == "/api/note":
@@ -225,14 +228,22 @@ class MingoServer:
                 if path == "/api/island":
                     op, island = data.get("op"), server.island
                     if op == "talk":  # the microphone: Mingo listens, does it and answers aloud
-                        if not (a.voice_state or a.recorder.active):
+                        if a.voice_state == "listening" and a.recorder.active:
+                            a.recorder.stop()  # pressed again: I finished talking, go on now
+                        elif not (a.voice_state or a.recorder.active):
                             threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
                     elif op in ("expand", "chat") and island:
                         island.expand()
+                    elif op == "more" and server.shell:  # «Leggi tutto»: the whole answer, in the chat
+                        server.shell.show(run={"action": "last_answer", "args": {}})
                     elif op == "menu" and server.menu:
                         server.menu.show()
                     elif op == "size" and island:
                         island.set_wide(bool(data.get("wide")))
+                    elif op == "drag" and island:
+                        island.drag()
+                    elif op == "home" and island:
+                        island.home()
                     return self._json({"ok": True})
                 if path == "/api/menu":
                     menu, op = server.menu, data.get("op")

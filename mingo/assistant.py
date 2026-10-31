@@ -155,6 +155,7 @@ class Assistant:
         self.voice_mode = False  # a request said aloud from the island: the answer is spoken and short
         self.voice_state = ""  # "listening", "thinking" while a voice turn runs
         self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
+        self.last_answer: dict | None = None  # the whole answer to the last request said aloud: «Leggi tutto»
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
         self.last_lesson: dict | None = None  # {"title", "path", "text", "summary"} after a transcription
         self.quiz: dict | None = None
@@ -413,8 +414,8 @@ class Assistant:
         self.start_voice_upgrade()
 
     def listen(self, quick: bool = False) -> dict:
-        """One phrase from the microphone, as text. quick: a short command from the island, so a short pause
-        (0.9 s) is enough to stop listening."""
+        """One phrase from the microphone, as text. quick: a short command from the island: a short pause (0.7 s)
+        is enough to stop listening (or the microphone pressed again), and the recogniser answers faster."""
         if self.live:
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
@@ -429,10 +430,10 @@ class Assistant:
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice == "small"
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
-            wav = self.recorder.record(silence_after_speech=0.9, max_seconds=15) if quick else self.recorder.record()
+            wav = self.recorder.record(silence_after_speech=0.7, max_seconds=15) if quick else self.recorder.record()
             if not wav:
                 return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
-            text = self.whisper.transcribe(wav)
+            text = self.whisper.transcribe(wav, fast=quick)
         except EngineUnavailable as exc:
             return {"error": voice_message(str(exc))}
         except OSError as exc:
@@ -838,8 +839,9 @@ class Assistant:
         return self.act_write(text, mode)
 
     def do_web_search(self, query: str) -> dict:
-        browser.open_in_browser(browser.search_url(query))
-        return reply(f"Ho aperto la ricerca di «{query}» nel browser (con DuckDuckGo, che non ti traccia).", kind="ok")
+        engine = browser.engine_for(self.settings.search_engine)
+        browser.open_in_browser(browser.search_url(query, engine))
+        return reply(f"Ho cercato «{query}» su {browser.ENGINES[engine][0]}, nel tuo browser.", kind="ok")
 
     def do_open_site(self, url: str) -> dict:
         verdict = security.check_url(url)
@@ -918,7 +920,10 @@ class Assistant:
         live = CHAT_LIVE.format(today=everyday.say_date(now.date(), now.date()) + f" {now.year}",
                                 now=f"{now.hour}:{now.minute:02d}",
                                 city=f" L'utente abita a {self.settings.city}." if self.settings.city else "")
-        answer = self.llm.chat(CHAT_SYSTEM.replace(" /no_think", " ") + live + " /no_think", text, max_tokens=400, temperature=0.4)
+        short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "
+                 "dillo nella seconda frase in poche parole.") if self.voice_mode else ""
+        answer = self.llm.chat(CHAT_SYSTEM.replace(" /no_think", " ") + live + short + " /no_think", text,
+                               max_tokens=160 if self.voice_mode else 400, temperature=0.4)
         return reply(answer)
 
     # ---- everyday life ------------------------------------------------------
@@ -1284,9 +1289,18 @@ class Assistant:
 
     ISLAND_MESSAGE_SECONDS = 9
 
-    def island_say(self, text: str, kind: str = "info", seconds: float | None = None) -> None:
-        """A short message in the island (an answer, a warning): it widens a moment, then goes back small."""
-        self.island_message = (text, kind, time.time() + (seconds or self.ISLAND_MESSAGE_SECONDS))
+    def island_say(self, text: str, kind: str = "info", seconds: float | None = None, more: bool = False) -> None:
+        """A short message in the island (an answer, a warning): it widens a moment, then goes back small.
+        more: there is a longer answer, opened in the chat with «Leggi tutto»."""
+        self.island_message = (text, kind, time.time() + (seconds or self.ISLAND_MESSAGE_SECONDS), more)
+
+    def act_last_answer(self) -> dict:
+        """«Leggi tutto» in the island: the whole answer to what you asked aloud, in the chat (nothing done again)."""
+        last = self.last_answer
+        if not last:
+            return reply("Non ho una risposta da mostrarti: chiedimi qualcosa.")
+        return {**{k: v for k, v in last.items() if k != "heard"},
+                "text": f"Mi hai chiesto: «{last['heard']}»\n\n{last.get('text', '')}"}
 
     def voice_turn(self) -> dict:
         """The island's microphone: you speak, Mingo does it and answers aloud, in a few words."""
@@ -1304,7 +1318,9 @@ class Assistant:
             finally:
                 self.voice_mode = False
             said = spoken(answer.get("text", ""))
-            self.island_say(said or "Fatto.", answer.get("kind", "info"))
+            self.last_answer = {"heard": heard["text"], **answer}
+            more = said != answer.get("text", "").strip() or bool(answer.get("blocks"))
+            self.island_say(said or "Fatto.", answer.get("kind", "info"), seconds=14 if more else None, more=more)
             if said:
                 self.speaker.say(said)
             return {"heard": heard["text"], **answer}
@@ -1322,7 +1338,7 @@ class Assistant:
             return {"text": "Ci penso…", "kind": "think", "busy": True}
         msg = self.island_message
         if msg and msg[2] > time.time():
-            return {"text": msg[0], "kind": "say", "level": msg[1], "busy": False}
+            return {"text": msg[0], "kind": "say", "level": msg[1], "busy": False, "more": msg[3]}
         if self.dictation.active:
             return {"text": "Dettatura: parla pure", "kind": "mic", "busy": True}
         if self.live:
