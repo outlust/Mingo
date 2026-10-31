@@ -219,3 +219,13 @@ def test_a_question_about_a_file_is_not_a_new_file():
     assert (p["name"], p["content"]) == ("Spesa", "latte e pane")
     p = compose.parse_create("61. Crea un documento nei documenti chiamato idee. Ed entro a scrivi, il pane")
     assert (p["name"], p["folder"], p["content"]) == ("idee", "Documenti", "il pane")
+
+
+def test_create_a_file_with_glued_words():
+    from mingo.tools import compose
+
+    p = compose.parse_create("Crea un file sul desktop chiamato TESTI FORMATOTESTI e all'interno scrivi ciao")
+    assert (p["name"], p["content"]) == ("TESTI", "ciao")
+    p = compose.parse_create("Prea un file sul desktop chiamato Spesa ed intoscrivi uova, pane")
+    assert (p["name"], p["content"]) == ("Spesa", "uova, pane")
+    assert compose.parse_create("crea un file chiamato giro intorno al lago")["name"] == "giro intorno al lago"
