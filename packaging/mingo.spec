@@ -1,4 +1,5 @@
 # PyInstaller spec: one-folder build (starts faster and triggers fewer antivirus false positives than one-file).
+import sys
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
@@ -37,6 +38,31 @@ a = Analysis(
     noarchive=False,
 )
 pyz = PYZ(a.pure)
+
+# Who made the program, in its Windows properties: a program that says nothing about itself looks suspicious to
+# antivirus programs.
+from PyInstaller.utils.win32.versioninfo import (FixedFileInfo, StringFileInfo, StringStruct, StringTable,
+                                                VarFileInfo, VarStruct, VSVersionInfo)
+
+sys.path.insert(0, str(ROOT))
+import mingo  # noqa: E402
+
+_v = tuple(int(x) for x in (mingo.__version__.split(".") + ["0", "0", "0"])[:4])
+version_info = VSVersionInfo(
+    ffi=FixedFileInfo(filevers=_v, prodvers=_v),
+    kids=[
+        StringFileInfo([StringTable("041004B0", [
+            StringStruct("CompanyName", "Mingo"),
+            StringStruct("FileDescription", "Mingo - assistente locale per Windows"),
+            StringStruct("FileVersion", mingo.__version__),
+            StringStruct("InternalName", "Mingo"),
+            StringStruct("OriginalFilename", "Mingo.exe"),
+            StringStruct("ProductName", "Mingo"),
+            StringStruct("ProductVersion", mingo.__version__),
+        ])]),
+        VarFileInfo([VarStruct("Translation", [0x0410, 1200])]),
+    ],
+)
 exe = EXE(
     pyz,
     a.scripts,
@@ -46,5 +72,6 @@ exe = EXE(
     icon=str(ROOT / "packaging" / "mingo.ico"),
     console=False,
     upx=False,
+    version=version_info,
 )
 coll = COLLECT(exe, a.binaries, a.datas, name="Mingo", upx=False)
