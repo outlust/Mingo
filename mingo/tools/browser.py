@@ -7,8 +7,41 @@ from urllib.parse import quote_plus
 MAX_BYTES = 3 * 1024 * 1024
 
 
-def search_url(query: str) -> str:
-    return "https://duckduckgo.com/?q=" + quote_plus(query) + "&kl=it-it"
+# the search engine of each browser: Mingo searches the way your own browser does
+ENGINES = {
+    "google": ("Google", "https://www.google.com/search?q={q}&hl=it"),
+    "brave": ("Brave Search", "https://search.brave.com/search?q={q}"),
+    "bing": ("Bing", "https://www.bing.com/search?q={q}&setlang=it"),
+    "duckduckgo": ("DuckDuckGo", "https://duckduckgo.com/?q={q}&kl=it-it"),
+    "ecosia": ("Ecosia", "https://www.ecosia.org/search?q={q}"),
+}
+BROWSER_ENGINES = (("brave", "brave"), ("chrome", "google"), ("msedge", "bing"), ("edge", "bing"), ("firefox", "google"),
+                   ("opera", "google"), ("vivaldi", "google"), ("duckduckgo", "duckduckgo"), ("ecosia", "ecosia"))
+
+
+def default_browser_id() -> str:
+    """The browser Windows opens links with ("BraveHTML", "ChromeHTML", "MSEdgeHTM"...); "" elsewhere."""
+    try:
+        import winreg
+
+        key = r"Software\Microsoft\Windows\Shell\Associations\UrlAssociations\https\UserChoice"
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, key) as k:
+            return str(winreg.QueryValueEx(k, "ProgId")[0])
+    except (ImportError, OSError):
+        return ""
+
+
+def engine_for(choice: str = "auto", browser_id: str | None = None) -> str:
+    """The engine to use: the one you chose, else the one of your default browser (Brave -> Brave Search,
+    Chrome -> Google, Edge -> Bing), else Google."""
+    if choice in ENGINES:
+        return choice
+    bid = (default_browser_id() if browser_id is None else browser_id).lower()
+    return next((engine for name, engine in BROWSER_ENGINES if name in bid), "google")
+
+
+def search_url(query: str, engine: str = "google") -> str:
+    return ENGINES.get(engine, ENGINES["google"])[1].format(q=quote_plus(query))
 
 
 def normalize_url(url: str) -> str:

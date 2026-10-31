@@ -163,6 +163,8 @@ class Settings:
     welcomed: bool = False
     city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
+    search_engine: str = "auto"  # "auto" = the one of your default browser; or google, brave, bing, duckduckgo, ecosia
+    island_pos: list | None = None  # where you dragged the island ([x, y] on the screen); None = top centre
     ai_correction: bool = False  # off: only the sure corrections (rules, dictionary, learnt table), instant
     voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
     brain_choice: str = ""  # "" = chosen for this PC; "small" = the big AI turned out too slow here

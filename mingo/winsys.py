@@ -143,6 +143,21 @@ def pill_shape(hwnd: int) -> None:
     user32.SetWindowRgn(wintypes.HWND(hwnd), region, True)  # Windows owns the region from now on
 
 
+def window_rect(hwnd: int) -> tuple[int, int, int, int]:
+    """(left, top, width, height) in screen pixels."""
+    rect = wintypes.RECT()
+    _user32().GetWindowRect(hwnd, ctypes.byref(rect))
+    return rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top
+
+
+def move_window(hwnd: int, x: int, y: int) -> None:
+    _user32().SetWindowPos(hwnd, None, int(x), int(y), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+
+
+def left_button_down() -> bool:
+    return bool(_dll("user32").GetAsyncKeyState(0x01) & 0x8000)  # VK_LBUTTON
+
+
 def plain_frame(hwnd: int) -> None:
     """No rounded corners and no border from Windows 11: the island's own pill shape is the only edge."""
     if not IS_WINDOWS:

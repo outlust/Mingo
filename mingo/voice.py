@@ -54,15 +54,16 @@ class Whisper(ManagedServer):
             "-l", "it", "-t", str(threads), "-nt",
         ]
 
-    def transcribe(self, wav: bytes, prompt: str = PROMPT, raw: bool = False) -> str:
-        """raw: keep punctuation as heard (dictation); otherwise a cleaned command."""
+    def transcribe(self, wav: bytes, prompt: str = PROMPT, raw: bool = False, fast: bool = False) -> str:
+        """raw: keep punctuation as heard (dictation); otherwise a cleaned command. fast: a short command from the
+        island, two guesses at a time instead of five (quicker answer, the prompt keeps Mingo's words right)."""
         self.ensure_running()
         self.last_used = started = time.time()
         boundary = uuid.uuid4().hex
         parts = []
         fields = {
             "language": "it", "response_format": "json", "temperature": "0.0",
-            "beam_size": "5",  # the server default is greedy: beam search makes fewer mistakes
+            "beam_size": "2" if fast else "5",  # the server default is greedy: beam search makes fewer mistakes
             "audio_ctx": str(audio_ctx(wav)),
             "suppress_nst": "true",  # no "(musica)" or "[applausi]" invented on background noise
             "prompt": prompt,

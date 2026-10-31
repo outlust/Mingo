@@ -143,7 +143,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         log.exception("custom tray menu unavailable, using the Windows menu")
         menu = None
     try:
-        island = Island(server.island_url, bar)
+        island = Island(server.island_url, bar, assistant.settings)
         server.island = island
     except Exception:
         log.exception("island unavailable: Mingo stays in the tray")
@@ -186,8 +186,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
 
     def on_ready():
         if island:
-            island.start()
-        if show_at_start:
+            island.start()  # Mingo starts small, in the island: the chat opens from it
+        elif show_at_start:
             bar.show()
         settings = assistant.settings
         if not settings.welcomed:
