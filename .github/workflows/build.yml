@@ -13,7 +13,8 @@ on:
                    "packaging/outline_bench.py", ".github/workflows/outline-bench.yml",
                    "packaging/intent_bench.py", "packaging/intent_corpus.py", ".github/workflows/intent-bench.yml",
                    "packaging/voice_scenarios.py", ".github/workflows/voice-scenarios.yml",
-                   "packaging/island_check.py", ".github/workflows/island-check.yml"]
+                   "packaging/island_check.py", ".github/workflows/island-check.yml",
+                   "packaging/create_corpus.py"]
   pull_request:
   workflow_dispatch:
 

@@ -273,6 +273,7 @@ def clean(text: str) -> str:
 
 
 def route(text: str) -> Intent | None:
+    said = text  # as you said it: the words to write in a file are not "cleaned" («… test con Mingo»)
     text = clean(text)
     raw = text.strip()
     n = normalize(raw)
@@ -293,7 +294,7 @@ def route(text: str) -> Intent | None:
     # «crea un file sul desktop chiamato test e dentro scrivi …» (before the rest: the text may say anything)
     from mingo.tools import compose
 
-    made = compose.parse_create(raw)
+    made = compose.parse_create(said) or compose.parse_create(raw)
     if made and (made["content"] or made["name"] != "Nota di Mingo"):
         return Intent("create_file", made)
     # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
