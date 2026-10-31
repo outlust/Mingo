@@ -143,6 +143,16 @@ def pill_shape(hwnd: int) -> None:
     user32.SetWindowRgn(wintypes.HWND(hwnd), region, True)  # Windows owns the region from now on
 
 
+def plain_frame(hwnd: int) -> None:
+    """No rounded corners and no border from Windows 11: the island's own pill shape is the only edge."""
+    if not IS_WINDOWS:
+        return
+    dwm = _dll("dwmapi")
+    for attr, value in ((33, 1), (34, 0xFFFFFFFE)):  # DWMWA_WINDOW_CORNER_PREFERENCE = DONOTROUND, BORDER = none
+        v = ctypes.c_uint(value)
+        dwm.DwmSetWindowAttribute(wintypes.HWND(hwnd), attr, ctypes.byref(v), ctypes.sizeof(v))
+
+
 def no_activate(hwnd: int) -> None:
     """Clicking the island does not take the keyboard from the program you write in (Word keeps its cursor)."""
     if not IS_WINDOWS:

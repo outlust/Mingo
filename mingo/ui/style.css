@@ -260,14 +260,16 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 /* ---- the island at the top of the screen: three buttons, wider while it talks ---- */
 .island-body { background: #0B0B0E; }
 .island { box-sizing: border-box; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: flex-end;
-  gap: 4px; padding: 0 5px 0 12px; background: #0B0B0E; color: var(--ink); border-radius: 999px;
+  gap: 2px; padding: 0 4px 0 6px; background: #0B0B0E; color: var(--ink); border-radius: 999px;
   font: 600 12.5px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
 .island-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .island:not(.wide) .island-text { display: none; }
-.island:not(.wide) { justify-content: center; padding: 0 5px; }
-.island-btn { all: unset; box-sizing: border-box; width: 34px; height: 26px; border-radius: 999px; display: grid;
+.island:not(.wide) { justify-content: space-between; }
+.island-logo { width: 22px; height: 22px; object-fit: contain; flex: none; margin-right: 4px; }
+.island.wide .island-text { margin-left: 4px; }
+.island-btn { all: unset; box-sizing: border-box; width: 30px; height: 24px; border-radius: 999px; display: grid;
   place-items: center; cursor: pointer; color: var(--ink-2); flex: none; transition: background .15s, color .15s; }
-.island-btn svg { width: 16px; height: 16px; }
+.island-btn svg { width: 15px; height: 15px; }
 .island-btn:hover { background: #22232A; color: var(--ink); }
 .island-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .island-btn.talk { color: var(--accent); }
