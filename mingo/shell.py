@@ -242,15 +242,16 @@ class Island(Panel):
         what is behind. WinForms' own Region did not survive the resizes."""
         hwnd = self._hwnd()
         _, _, w, h = winsys.window_rect(hwnd)
-        winsys.pill_shape(hwnd)
-        self._cut = (w, h)
-        log.info("island oval %sx%s", w, h)
+        done = winsys.pill_shape(hwnd)
+        self._cut = (w, h) if done.get("has") else None  # not cut: try again at the next look
+        log.info("island oval %s", done)
 
     def _keep_shape(self) -> None:
         """Something resized the window (a display scaling change, pywebview): cut the oval again."""
         if self.visible:
-            _, _, w, h = winsys.window_rect(self._hwnd())
-            if (w, h) != self._cut:
+            hwnd = self._hwnd()
+            _, _, w, h = winsys.window_rect(hwnd)
+            if (w, h) != self._cut or not winsys.has_region(hwnd):
                 self._shape()
 
     def drag(self) -> None:

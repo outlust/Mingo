@@ -27,7 +27,7 @@ _DLLS: dict[str, "ctypes.WinDLL"] = {}
 def _dll(name: str):
     """Private copies of user32/dwmapi: setting argtypes on ctypes.windll would change them for pywebview and pystray too."""
     if name not in _DLLS:
-        _DLLS[name] = ctypes.WinDLL(name)
+        _DLLS[name] = ctypes.WinDLL(name, use_last_error=True)
     return _DLLS[name]
 
 
@@ -131,16 +131,46 @@ def prepare_bar_window(hwnd: int) -> None:
     set_attr(34, 0x002E2A27)   # DWMWA_BORDER_COLOR (COLORREF 0x00BBGGRR)
 
 
-def pill_shape(hwnd: int) -> None:
-    """The island's shape: a pill (fully round ends), on Windows 10 too."""
-    if not IS_WINDOWS:
-        return
+def _region_api():
     user32, gdi32 = _user32(), _dll("gdi32")
+    gdi32.CreateRoundRectRgn.restype = wintypes.HRGN
+    gdi32.CreateRoundRectRgn.argtypes = [ctypes.c_int] * 6
+    gdi32.CreateRectRgn.restype = wintypes.HRGN
+    gdi32.CreateRectRgn.argtypes = [ctypes.c_int] * 4
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    user32.SetWindowRgn.restype = ctypes.c_int
+    user32.SetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN, wintypes.BOOL]
+    user32.GetWindowRgn.restype = ctypes.c_int
+    user32.GetWindowRgn.argtypes = [wintypes.HWND, wintypes.HRGN]
+    return user32, gdi32
+
+
+def pill_shape(hwnd: int) -> dict:
+    """The island's shape: a pill (fully round ends), on Windows 10 too. Returns what happened (for the log)."""
+    if not IS_WINDOWS:
+        return {}
+    user32, gdi32 = _region_api()
     rect = wintypes.RECT()
-    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect))
     w, h = rect.right - rect.left, rect.bottom - rect.top
     region = gdi32.CreateRoundRectRgn(0, 0, w + 1, h + 1, h, h)
-    user32.SetWindowRgn(wintypes.HWND(hwnd), region, True)  # Windows owns the region from now on
+    ok = user32.SetWindowRgn(wintypes.HWND(hwnd), region, True)  # Windows owns the region from now on
+    error = ctypes.get_last_error() if not ok else 0
+    if not ok and region:
+        gdi32.DeleteObject(region)
+    return {"size": (w, h), "region": bool(region), "set": bool(ok), "error": error, "has": has_region(hwnd)}
+
+
+def has_region(hwnd: int) -> bool:
+    """Is the window still cut to a shape (something may have taken the region away)?"""
+    if not IS_WINDOWS:
+        return False
+    user32, gdi32 = _region_api()
+    probe = gdi32.CreateRectRgn(0, 0, 0, 0)
+    try:
+        return user32.GetWindowRgn(wintypes.HWND(hwnd), probe) not in (0, 1)  # ERROR, NULLREGION
+    finally:
+        gdi32.DeleteObject(probe)
 
 
 def window_rect(hwnd: int) -> tuple[int, int, int, int]:
