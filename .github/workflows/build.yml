@@ -11,7 +11,8 @@ on:
                    "packaging/brain_bench.py", ".github/workflows/brain-bench.yml",
                    "packaging/italian_corpus.py", ".github/workflows/italian-corpus.yml",
                    "packaging/outline_bench.py", ".github/workflows/outline-bench.yml",
-                   "packaging/intent_bench.py", "packaging/intent_corpus.py", ".github/workflows/intent-bench.yml"]
+                   "packaging/intent_bench.py", "packaging/intent_corpus.py", ".github/workflows/intent-bench.yml",
+                   "packaging/voice_scenarios.py", ".github/workflows/voice-scenarios.yml"]
   pull_request:
   workflow_dispatch:
 
