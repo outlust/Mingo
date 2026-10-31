@@ -118,7 +118,14 @@ class Panel:
         self._do("resize", lambda: self._resize(height))
 
     def _resize(self, height: int) -> None:
-        self.window.resize(self.width, height)
+        self._size(self.width, height)
+
+    def _size(self, width: int, height: int) -> None:
+        """Resize without showing (pywebview's resize would bring a hidden window up)."""
+        if winsys.IS_WINDOWS:
+            winsys.resize_window(self._hwnd(), width, height)
+        else:
+            self.window.resize(width, height)
 
     def destroy(self) -> None:
         self.quitting = True
@@ -169,7 +176,7 @@ class Menu(Panel):
         self._do("show", self._show)
 
     def _resize(self, height: int) -> None:
-        self.window.resize(self.width, height)
+        self._size(self.width, height)
         if self.visible and self._anchor:
             winsys.place_near_point(self._hwnd(), *self._anchor)
 
@@ -191,8 +198,10 @@ class Island(Panel):
     def __init__(self, url: str, bar: "Bar", settings=None):
         self.settings = settings  # remembers where you dragged it
         # pywebview makes windows at least 200 x 100 unless told otherwise (measured: the island came out huge)
+        # transparent: only the oval drawn by the page is seen, whatever is behind (a white page, a photo); the
+        # window's own oval region below stays as a second guard
         super().__init__("Mingo island", url, ISLAND_WIDTH, ISLAND_HEIGHT, min_size=(60, 20),
-                         background_color="#0B0B0E")
+                         background_color="#0B0B0E", transparent=True)
         self.bar = bar
         self.wide = False
         self.wanted = True  # shown unless the bar is open or a full-screen app is in front
@@ -212,7 +221,7 @@ class Island(Panel):
         super()._open()
         if not was and self.visible:
             try:
-                self.window.resize(self.width, ISLAND_HEIGHT)  # the size pywebview may have changed when showing
+                self._size(self.width, ISLAND_HEIGHT)  # the size pywebview may have changed when showing
                 self._place()
             except Exception:
                 log.exception("cannot shape the island")
@@ -243,6 +252,7 @@ class Island(Panel):
                 path.AddArc(w - h, 0, h, h, 270, 180)
                 path.CloseFigure()
                 form.Region = Region(path)
+                log.info("island oval %sx%s", w, h)
             form.Invoke(Action(apply))
         except Exception:
             log.exception("WinForms region failed: using the Windows one")
@@ -294,7 +304,7 @@ class Island(Panel):
 
     def _apply_width(self) -> None:
         self.width = ISLAND_WIDE if self.wide else ISLAND_WIDTH
-        self.window.resize(self.width, ISLAND_HEIGHT)
+        self._size(self.width, ISLAND_HEIGHT)
         if self.visible:
             self._place()  # same middle, new oval
 
