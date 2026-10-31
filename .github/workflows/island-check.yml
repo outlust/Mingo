@@ -1,6 +1,6 @@
 name: Island check
 
-# The island on a real Windows over a white page: an oval with nothing around it? At 100% and at 150% display
+# The native island on a real Windows over a white page: an oval with nothing around it, and a real click? At
 # scaling and more, on Windows Server 2022 and 2025 (the Windows 11 desktop). No installer is built.
 on:
   push:
