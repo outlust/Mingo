@@ -89,7 +89,8 @@ _RULES = [
      r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa)\b"),
     ("frozen_app", r"\b(?:programma|programmi|app|applicazione|applicazioni|finestra|chrome|word|excel|powerpoint|"
                    r"edge|firefox|outlook|teams|team|spotify|gioco|zoom|discord|photoshop|esplora\s+file|steam|whatsapp|"
-                   r"telegram|vlc|acrobat|paint|blocco\s+note|notepad|browser)\b",
+                   r"telegram|vlc|acrobat|paint|blocco\s+note|notepad|browser)\b|"
+                   r"\bbloccat\w*\s+e\s+non\s+rispond\w*",  # «Prome si è bloccato e non risponde»: an app, even misheard
      r"\b(?:si\s+e\s+bloccat\w*|bloccat\w*|impallat\w*|non\s+risponde|non\s+rispondono|congelat\w*|freezat\w*|"
      r"fermo|non\s+si\s+chiude|non\s+si\s+chiudono|appes\w*)\b"),
     ("audio", r"\b(?:cuffi\w*|auricolar\w*|airpods|airpod|headset|casse|cassa|cassette|altoparlant\w*|speaker|audio|"

@@ -54,7 +54,15 @@ _SOUNDS = [
     (r"apdeit|ap[ -]date", "update"),
     (r"imeil|i[ -]mail|e-mail", "email"),
     (r"pass[ -]word|pasword|passwor", "password"),
-    (r"minco|mingò|minko|mink[o]", "mingo"),
+    (r"minco|mingò|minko|mink[o]|mimbo|mingbo|minbo|mingho", "mingo"),
+    # heard by Whisper on the voice test (packaging/voice_accuracy.py)
+    (r"catella|catela|cattella|cartela|catelle", "cartella"),
+    (r"connettemi", "connettermi"),
+    (r"risponte|risponta", "risponde"),
+    (r"schermosi", "schermo si"),
+    (r"msb", "usb"),
+    (r"doccato", "bloccato"),
+    (r"(?:cerita|certa)(?= su internet)", "cerca"),
 ]
 _SOUNDS_RE = [(re.compile(rf"(?<![\w'’]){a}(?![\w'’])", re.I), b) for a, b in _SOUNDS]
 # «bingo», «mango»: Mingo misheard, only where you call it (at the start, or before a comma)
