@@ -156,7 +156,7 @@ def match(text: str) -> str | None:
     "display_resolution", "second_monitor", "brightness", "bluetooth", "printer", "keyboard", "mouse", "usb",
     "updates", "battery", "time", "frozen_app"."""
     n = _plain(text)
-    n = re.sub(r"^(?:ehi\s+|ok\s+|allora\s+|senti\s+|scusa\s+|mingo\s+|aiuto\s+|aiutami\s+|dai\s+|per\s+favore\s+|"
+    n = re.sub(r"^(?:ehi\s+|ok\s+|allora\s+|senti\s+|scusa\s+|mingo\s+|aiuto\s+|aiutami\s+|help\s+|dai\s+|per\s+favore\s+|"
                r"perfavore\s+|ti\s+prego\s+|puoi\s+|potresti\s+)+", "", n)
     if not n or (_NOT_A_PROBLEM.search(n) and not re.search(r"\b(?:non|problema|aiut)\w*\b", n)):
         return None
