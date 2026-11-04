@@ -223,6 +223,16 @@ def _vocab() -> set[str]:
     return _VOCAB
 
 
+_STEMS: set[str] = set()
+
+
+def _stems() -> set[str]:
+    """The first six letters of Mingo's words: «bollett» in a rule makes «bolletta» one of them too."""
+    if not _STEMS:
+        _STEMS.update(w[:6] for w in _vocab() if len(w) >= 6)
+    return _STEMS
+
+
 def _known(word: str) -> bool:
     from mingo.tools import italian
 
@@ -240,7 +250,7 @@ def swaps(text: str) -> str:
         if _known(low) or low in _vocab():
             return w
         found = {low[:i] + low[i + 1] + low[i] + low[i + 2:] for i in range(len(low) - 1) if low[i] != low[i + 1]}
-        found = [c for c in found if c in _vocab()]
+        found = [c for c in found if c in _vocab()] or [c for c in found if _known(c) and c[:6] in _stems()]
         if len(found) != 1:
             return w
         return found[0].capitalize() if w[:1].isupper() else found[0]
