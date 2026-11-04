@@ -1,0 +1,25 @@
+name: IT helper check
+
+# Mingo's IT helper (mingo/tools/fixit.py) on a real Windows: every check runs, a turned screen is straightened.
+on:
+  push:
+    paths: ["packaging/fixit_check.py", ".github/workflows/fixit-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python packaging/fixit_check.py

@@ -1,0 +1,85 @@
+"""Mingo's IT helper on a real Windows (run in CI): every check runs without errors, and the fixes that can be
+tried on a test PC really work (a screen turned upside down is straightened).
+
+Usage: python packaging/fixit_check.py
+"""
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+sys.stdout.reconfigure(encoding="utf-8")
+os.environ.setdefault("MINGO_DATA_DIR", os.path.join(os.environ.get("RUNNER_TEMP", "."), "mingo-fixit"))
+
+import ctypes  # noqa: E402
+
+ctypes.windll.user32.SetProcessDPIAware()
+from mingo.assistant import Assistant  # noqa: E402
+from mingo.tools import fixit  # noqa: E402
+
+ok = True
+
+
+def check(name, fn):
+    global ok
+    try:
+        value = fn()
+        print(f"✓ {name}: {value}")
+        return value
+    except Exception as exc:
+        ok = False
+        print(f"✗ {name}: {type(exc).__name__}: {exc}")
+        return None
+
+
+check("network", fixit.network_state)
+check("internet", fixit.internet_works)
+check("can reach", fixit.can_reach)
+check("names", fixit.names_work)
+check("printers", fixit.printers)
+check("spooler", lambda: fixit.service_running("spooler"))
+check("bluetooth service", lambda: fixit.service_running("bthserv"))
+check("usb drives", fixit.removable_drives)
+check("frozen programs", fixit.frozen_programs)
+check("mic privacy", lambda: fixit.privacy_blocked("microphone"))
+check("monitors", fixit.monitor_count)
+
+
+def audio():
+    try:
+        a = fixit.Audio()
+    except OSError as exc:  # a CI machine may have no sound card at all
+        return f"no audio here ({exc})"
+    try:
+        return {"outputs": a.devices(fixit.RENDER), "default": a.default(fixit.RENDER), "level": a.level(fixit.RENDER)}
+    finally:
+        a.close()
+
+
+check("audio", audio)
+screens = check("screens", fixit.screens) or []
+if screens:
+    dev = screens[0]["device"]
+    turned = fixit.rotate(dev, 180)
+    time.sleep(1)
+    upside = fixit.screens()[0]["angle"]
+    print(f"  turned upside down: {turned}, angle now {upside}")
+    out = Assistant().do_fix_pc("display_rotated")
+    time.sleep(1)
+    angle = fixit.screens()[0]["angle"]
+    print(f"  Mingo: «{out['text']}» → angle {angle}")
+    if turned and upside == 180:
+        ok &= angle == 0
+    else:
+        print("  (this test PC does not let its screen turn: nothing to straighten)")
+
+a = Assistant()
+for problem in fixit.PROBLEMS:
+    if problem == "second_monitor":
+        continue  # it switches the screens of the test PC
+    out = check(f"answer for {problem}", lambda: a.do_fix_pc(problem))
+    if out and "Non sono riuscito a controllare" in out["text"]:
+        ok = False
+        print(f"✗ {problem} broke while checking")
+print("\n== risultato:", "OK" if ok else "PROBLEMI")
+sys.exit(0 if ok else 1)
