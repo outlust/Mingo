@@ -27,7 +27,7 @@ body { background: var(--frame); color: var(--ink); font: 15px/1.45 "Segoe UI Va
 button { font: inherit; color: inherit; }
 svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
-.frame { height: 100vh; display: flex; flex-direction: column; padding: 8px 10px 10px; max-width: 640px; margin: 0 auto;
+.frame { position: relative; height: 100vh; display: flex; flex-direction: column; padding: 8px 10px 10px; max-width: 640px; margin: 0 auto;
   background: radial-gradient(120% 80% at 10% 0%, #1E1F25 0%, var(--frame) 60%); }
 
 /* top bar */
@@ -323,3 +323,29 @@ html:has(.island-body), .island-body { background: transparent; color-scheme: no
 .nb-status { display: flex; justify-content: space-between; gap: 16px; padding: 6px 18px; font-size: 12px;
   color: var(--ink-3); border-top: 1px solid var(--line); }
 #nb-fixes { color: var(--ok); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---- the mini tutorial ---- */
+.tutorial { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 10px; padding: 22px 28px; background: var(--frame); border-radius: inherit;
+  text-align: center; animation: tut-in .18s ease-out; }
+@keyframes tut-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.mini-island { display: flex; align-items: center; gap: 3px; height: 36px; padding: 0 5px 0 7px; border-radius: 999px;
+  background: #0B0B0E; box-shadow: 0 0 0 1px var(--line); margin-bottom: 6px; }
+.mini-logo { width: 28px; height: 28px; border-radius: 50%; transition: box-shadow .2s; }
+.mini-space { width: 40px; }
+.mini-btn { width: 34px; height: 28px; border-radius: 999px; display: grid; place-items: center; color: var(--ink-3);
+  transition: background .2s, color .2s; }
+.mini-btn svg { width: 16px; height: 16px; }
+.mini-btn.on, .mini-logo.on { background: var(--accent-soft); color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.tut-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--ink); }
+.tut-text { margin: 0; max-width: 440px; color: var(--ink-2); font-size: 14px; }
+.tut-example { margin: 0; max-width: 460px; color: var(--ink); font-size: 13.5px; font-style: italic;
+  background: var(--card-2); padding: 6px 12px; border-radius: 10px; }
+.tut-foot { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.tut-dots { display: flex; gap: 6px; margin-right: 6px; }
+.tut-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--pill); }
+.tut-dots i.on { background: var(--accent); }
+.tut-skip { all: unset; cursor: pointer; color: var(--ink-3); font-size: 13px; padding: 6px 8px; border-radius: 8px; }
+.tut-skip:hover { color: var(--ink); }
+.tut-skip:focus-visible { outline: 2px solid var(--accent); }
+@media (prefers-reduced-motion: reduce) { .tutorial { animation: none; } }

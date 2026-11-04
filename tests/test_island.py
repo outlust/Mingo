@@ -39,3 +39,14 @@ def test_without_windows_there_is_no_native_island():
     if sys.platform != "win32":
         with pytest.raises(RuntimeError):
             n.NativeIsland(bar=None, settings=None, view=lambda: {}, on_op=lambda op: None)
+
+
+def test_after_stop_the_island_says_it_is_thinking():
+    """■ pressed: the microphone is off, the words are being understood: «Ci penso…», not a stuck square."""
+    from mingo.assistant import Assistant
+
+    a = Assistant()
+    a.voice_state = "listening"
+    a.recorder.active = False
+    view = a.island_view()
+    assert view["kind"] == "think" and view["text"] == "Ci penso…"

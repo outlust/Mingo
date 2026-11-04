@@ -491,6 +491,34 @@ def focus(hwnd: int) -> bool:
     return ok
 
 
+def program_windows(pids: set[int]) -> list[int]:
+    """The visible top-level windows of these processes: what has an X to click."""
+    if not IS_WINDOWS:
+        return []
+    user32 = _user32()
+    found: list[int] = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(hwnd, _):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32.IsWindowVisible(hwnd) and not user32.GetWindow(hwnd, 4):  # GW_OWNER: no dialogs
+            found.append(int(hwnd) if hwnd else 0)
+        return True
+
+    user32.EnumWindows(proc(each), 0)
+    return found
+
+
+def close_windows(hwnds: list[int]) -> None:
+    """Like clicking their X: the program closes itself, and asks to save what is not saved."""
+    if not IS_WINDOWS:
+        return
+    user32 = _user32()
+    for hwnd in hwnds:
+        user32.PostMessageW(wintypes.HWND(hwnd), 0x0010, 0, 0)  # WM_CLOSE
+
+
 def window_program(hwnd: int) -> str:
     """The program of a window, e.g. "obsidian.exe" ("" if unknown)."""
     import psutil

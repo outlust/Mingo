@@ -9,7 +9,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from mingo import __version__
-from mingo.engine import EngineUnavailable
 from mingo.assistant import Assistant
 
 log = logging.getLogger(__name__)
@@ -39,10 +38,6 @@ class MingoServer:
     @property
     def menu_url(self) -> str:
         return f"http://127.0.0.1:{self.port}/menu?t={self.token}"
-
-    @property
-    def notebook_url(self) -> str:
-        return f"http://127.0.0.1:{self.port}/notebook?t={self.token}"
 
     @property
     def island_url(self) -> str:
@@ -132,11 +127,10 @@ class MingoServer:
                 if not self._host_ok():
                     return self._send(403, b"forbidden", "text/plain")
                 parts = urlsplit(self.path)
-                if parts.path in ("/", "/menu", "/island", "/notebook"):
+                if parts.path in ("/", "/menu", "/island"):
                     if parse_qs(parts.query).get("t", [""])[0] != server.token:
                         return self._send(403, "Apri Mingo dalla sua icona.".encode(), "text/plain; charset=utf-8")
-                    return self._static({"/": "index.html", "/menu": "menu.html", "/island": "island.html",
-                                         "/notebook": "notebook.html"}[parts.path])
+                    return self._static({"/": "index.html", "/menu": "menu.html", "/island": "island.html"}[parts.path])
                 if parts.path.startswith("/ui/"):
                     return self._static(parts.path[4:])
                 if not parts.path.startswith("/api/"):
@@ -154,11 +148,6 @@ class MingoServer:
                 if parts.path == "/api/gaze":  # where the mouse is: Mingo's eyes follow it
                     dx, dy = server.island.gaze() if server.island else (0.0, 0.0)
                     return self._json({"x": round(dx, 2), "y": round(dy, 2)})
-                if parts.path == "/api/notes":
-                    return self._json({"notes": a.notebook.notes(), "folder": str(a.notebook.folder)})
-                if parts.path == "/api/note":
-                    name = parse_qs(parts.query).get("name", [""])[0]
-                    return self._json({"name": name, "markdown": a.notebook.read(name)})
                 if parts.path == "/api/home":
                     return self._json(a.home())
                 if parts.path == "/api/settings":
@@ -222,30 +211,13 @@ class MingoServer:
                             run = data.get("run")
                             if not (isinstance(run, dict) and isinstance(run.get("action"), str)):
                                 run = None
-                            shell.show(command=data.get("command"), listen=bool(data.get("listen")), run=run)
+                            shell.show(command=data.get("command"), listen=bool(data.get("listen")), run=run,
+                                       tutorial=bool(data.get("tutorial")))
                     return self._json({"ok": True, "shell": bool(shell)})
-                if path == "/api/note":
-                    op, name = data.get("op"), str(data.get("name", ""))
-                    try:
-                        if op == "save":
-                            return self._json(a.notebook.save(name, str(data.get("markdown", ""))))
-                        if op == "new":
-                            new = a.notebook.new_name()
-                            return self._json(a.notebook.save(new, ""))
-                        if op == "rename":
-                            return self._json({"name": a.notebook.rename(name, str(data.get("new", "")))})
-                        if op == "fix":
-                            cursor = data.get("cursor")
-                            return self._json({"edits": a.notebook_fix(str(data.get("text", ""))[:20000],
-                                                                       int(cursor) if cursor is not None else None)})
-                        if op == "outline":
-                            return self._json(a.notebook_outline(name, str(data.get("markdown", ""))))
-                        if op == "open":
-                            a.open_notebook()
-                            return self._json({"ok": True})
-                    except (ValueError, OSError, EngineUnavailable) as exc:
-                        return self._json({"error": str(exc) or "error"}, 400)
-                    return self._json({"error": "bad op"}, 400)
+                if path == "/api/tutorial":  # seen: it does not open by itself again (the menu still has it)
+                    a.settings.tutorial_done = True
+                    a.settings.save()
+                    return self._json({"ok": True})
                 if path == "/api/island":
                     server.island_op(data.get("op"), data)
                     return self._json({"ok": True})

@@ -70,3 +70,26 @@ def test_llm_output_is_restricted_to_closed_list():
 def test_fixing_problems_is_not_tidying():
     intent = route("sistema tutti i problemi del pc")
     assert intent is None or intent.name != "organize"
+
+
+def test_closing_a_program_by_its_name():
+    """«chiudi lo sleep»: found among all open programs (not only the heavy ones) and closed without a click."""
+    import subprocess
+
+    from mingo.assistant import Assistant
+    from mingo.tools import system
+
+    import psutil
+
+    # a program that is not Mingo's own (Mingo never closes its own engines): started, then left on its own
+    pid = int(subprocess.run(["sh", "-c", "sleep 30 >/dev/null 2>&1 & echo $!"], capture_output=True, text=True).stdout)
+    try:
+        assert route("chiudi lo sleep per favore").args == {"name": "sleep"}
+        assert system.find_program("lo sleep")["name"] == "sleep"
+        out = Assistant().do_close_program("sleep")
+        assert out["text"].startswith("Ho chiuso") and not psutil.pid_exists(pid)
+    finally:
+        if psutil.pid_exists(pid):
+            psutil.Process(pid).kill()
+    assert system.find_program("un programma che non esiste") is None
+    assert system.ALIASES["blocco note"] == ["notepad.exe"]

@@ -131,7 +131,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     if not _ensure_webview2():
         return
 
-    from mingo.shell import Bar, Island, Menu, NotebookWindow
+    from mingo.shell import Bar, Island, Menu
     from mingo.tray import Tray
 
     bar = Bar(server.url)
@@ -155,8 +155,6 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         except Exception:
             log.exception("island unavailable: Mingo stays in the tray")
     server.island = island
-    notebook_window = NotebookWindow(server.notebook_url)
-    assistant.open_notebook = notebook_window.show
     background = Background(assistant, notify=lambda t, m: None)
 
     def quit_app():
@@ -167,7 +165,6 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             menu.destroy()
         if island:
             island.destroy()
-        notebook_window.destroy()
         bar.destroy()
 
     # Mingo lives in the island: no icon next to the clock (only as a fallback if the island cannot be made)
@@ -207,5 +204,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
                                      seconds=15)
             settings.welcomed = True
             settings.save()
+        if island and not settings.tutorial_done:  # how it works, in four quick steps (once; then from the menu)
+            threading.Timer(2.0, lambda: bar.show(tutorial=True)).start()
 
     webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))

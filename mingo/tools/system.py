@@ -69,8 +69,95 @@ def heavy_processes(limit: int = 8) -> list[dict]:
     ]
 
 
+# what people call programs, as Windows names them (several names for the same app across versions)
+ALIASES = {
+    "blocco note": ["notepad.exe"], "notepad": ["notepad.exe"], "calcolatrice": ["calculatorapp.exe", "calc.exe"],
+    "word": ["winword.exe"], "excel": ["excel.exe"], "powerpoint": ["powerpnt.exe"], "outlook": ["olk.exe", "outlook.exe"],
+    "chrome": ["chrome.exe"], "google chrome": ["chrome.exe"], "google": ["chrome.exe"], "edge": ["msedge.exe"],
+    "firefox": ["firefox.exe"], "brave": ["brave.exe"], "opera": ["opera.exe"], "spotify": ["spotify.exe"],
+    "discord": ["discord.exe"], "teams": ["ms-teams.exe", "teams.exe"], "whatsapp": ["whatsapp.exe", "whatsapp.root.exe"],
+    "telegram": ["telegram.exe"], "steam": ["steam.exe"], "paint": ["mspaint.exe"], "foto": ["photos.exe"],
+    "impostazioni": ["systemsettings.exe"], "vlc": ["vlc.exe"], "zoom": ["zoom.exe"], "obs": ["obs64.exe"],
+    "visual studio code": ["code.exe"], "vs code": ["code.exe"], "vscode": ["code.exe"], "acrobat": ["acrobat.exe", "acrord32.exe"],
+    "adobe reader": ["acrord32.exe", "acrobat.exe"], "lettore multimediale": ["microsoft.media.player.exe"],
+    "skype": ["skype.exe"], "slack": ["slack.exe"], "notion": ["notion.exe"], "epic": ["epicgameslauncher.exe"],
+}
+_SMALL = r"^(?:il|lo|la|l['’]|i|gli|le|un|una|programma|app|applicazione|finestra\s+di)\s+"
+
+
+def find_program(said: str) -> dict | None:
+    """The open program you mean («chrome», «il blocco note», «spotifai»): {"name": exe, "label", "pids"}.
+    Programs with a window on screen first; never Windows' own processes nor Mingo."""
+    import re
+
+    from mingo import winsys
+    from mingo.tools.finder import close
+
+    want = said.lower().strip(" .!?")
+    want = re.sub(r"\s+(?:per favore|grazie|subito|adesso)$", "", want)
+    for _ in range(3):
+        want = re.sub(_SMALL, "", want).strip()
+    me = os.getpid()
+    try:
+        own = {me} | {c.pid for c in psutil.Process(me).children(recursive=True)}
+    except psutil.Error:
+        own = {me}
+    running: dict[str, list[int]] = defaultdict(list)
+    for p in psutil.process_iter(["name"]):
+        name = (p.info["name"] or "").lower()
+        if name and p.pid not in own and name not in PROTECTED:
+            running[name].append(p.pid)
+    if not want or not running:
+        return None
+
+    def score(exe: str) -> int:
+        stem, label = Path(exe).stem.lower(), _friendly(exe).lower()
+        if exe in ALIASES.get(want, []):
+            return 100
+        if want in (stem, label, exe):
+            return 90
+        if len(want) >= 3 and (want in label or want in stem):
+            return 70
+        if len(want) >= 4 and (close(want, stem) or close(want, label)):
+            return 50
+        return 0
+
+    best = max(running, key=lambda exe: (score(exe), len(winsys.program_windows(set(running[exe]))) > 0))
+    if score(best) == 0:
+        return None
+    return {"name": best, "label": _friendly(best), "pids": running[best]}
+
+
+def close_gracefully(exe: str, wait: float = 5.0) -> str:
+    """Closes the program as its X would: "closed", "asking" (its windows are still there: it is asking to save),
+    or "running" (no window to close, or it does not answer)."""
+    from mingo import winsys
+
+    key = exe.lower()
+    if key in PROTECTED:
+        raise PermissionError("Questo processo serve a Windows: non lo chiudo.")
+    procs = [p for p in psutil.process_iter(["name"]) if (p.info["name"] or "").lower() == key and p.pid != os.getpid()]
+    if not procs:
+        return "closed"
+    windows = winsys.program_windows({p.pid for p in procs})
+    if not windows:
+        if IS_WINDOWS:
+            return "running"
+        for p in procs:  # elsewhere (tests): the polite signal
+            try:
+                p.terminate()
+            except psutil.Error:
+                pass
+    winsys.close_windows(windows)
+    gone, alive = psutil.wait_procs(procs, timeout=wait)
+    if not alive:
+        return "closed"
+    return "asking" if winsys.program_windows({p.pid for p in alive}) else "closed"
+
+
 def close_program(name: str) -> tuple[int, int]:
-    """Politely closes every process with that executable name; never touches protected ones."""
+    """Stops every process with that executable name at once (when it does not close by itself); never touches
+    protected ones."""
     key = name.lower()
     if key in PROTECTED:
         raise PermissionError("Questo processo serve a Windows: non lo chiudo.")
