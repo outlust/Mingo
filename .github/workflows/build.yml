@@ -14,7 +14,7 @@ on:
                    "packaging/intent_bench.py", "packaging/intent_corpus.py", ".github/workflows/intent-bench.yml",
                    "packaging/voice_scenarios.py", ".github/workflows/voice-scenarios.yml",
                    "packaging/island_check.py", ".github/workflows/island-check.yml",
-                   "packaging/create_corpus.py", "packaging/fixit_corpus.py", "packaging/skills_corpus.py",
+                   "packaging/create_corpus.py", "packaging/fixit_corpus.py", "packaging/skills_corpus.py", "packaging/voice_corpus.py",
                    "packaging/fixit_check.py", ".github/workflows/fixit-check.yml"]
   pull_request:
   workflow_dispatch:

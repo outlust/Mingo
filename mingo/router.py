@@ -86,10 +86,10 @@ def route_study(raw: str, n: str) -> Intent | None:
             or re.search(r"\b(avvia|inizia|attiva|fai partire|parti con) (la )?trascrizione\b|^trascrivi( dal vivo)?[.!]?$", n):
         return Intent("live_start", {"text": raw})
     if re.search(r"\binterrogami\b|\bfammi (delle |qualche |un paio di |alcune |una )?domand[ae]\b|\bsimula(mi)? (un |una |l |l')?"
-                 r"interrogazione\b|\bmettimi alla prova\b", n):
+                 r"interrogazione\b|\bsimula(?:mi)? un'?interrogazione\b|\bmettimi alla prova\b", n):
         return Intent("quiz_start")
     m = re.match(r"(?:mingo,?\s+)?(?:cosa|che cosa|che) (?:vuol dire|vuole dire|significa)\s+(.+?)[?.!]*$", raw, re.I) \
-        or re.match(r"(?:mingo,?\s+)?(?:spiegami|mi spieghi|spiega)\s+(?:cos['’ ]?(?:e|è)\s+|cosa (?:vuol dire|significa)\s+|"
+        or re.match(r"(?:mingo,?\s+)?(?:spiegami|mi spieghi|spiega)\s+(?:cos['’ ]?(?:e|è)\s+|cosa (?:e|è)\s+|cosa (?:vuol dire|significa)\s+|"
                     r"il significato di\s+|la parola\s+)(.+?)[?.!]*$", raw, re.I)
     if m:
         return Intent("explain", {"term": m.group(1).strip(" «»\"'")})
@@ -269,11 +269,15 @@ SPLIT_VERB = re.compile(r"^(\W*(?:scrivi|trova|cerca|apri|mostra|leggi|di|dim|fa
 
 def clean(text: str) -> str:
     """What is asked, without polite words and with the command words put right: what the rules and the AI read."""
-    return fix_command_words(polite(SPLIT_VERB.sub(r"\1\2", text)))
+    from mingo import heard
+
+    return fix_command_words(polite(SPLIT_VERB.sub(r"\1\2", heard.numbers(text))))
 
 
 def route(text: str) -> Intent | None:
-    intent = _route(text)
+    from mingo import heard
+
+    intent = _route(heard.fix(text), text)  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
     if intent is None:  # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
         from mingo.tools import howto
 
@@ -283,7 +287,7 @@ def route(text: str) -> Intent | None:
     return intent
 
 
-def _route(text: str) -> Intent | None:
+def _route(text: str, original: str | None = None) -> Intent | None:
     said = text  # as you said it: the words to write in a file are not "cleaned" («… test con Mingo»)
     text = clean(text)
     raw = text.strip()
@@ -305,7 +309,9 @@ def _route(text: str) -> Intent | None:
     # «crea un file sul desktop chiamato test e dentro scrivi …» (before the rest: the text may say anything)
     from mingo.tools import compose
 
-    made = compose.parse_create(said) or compose.parse_create(raw)
+    # the words to write are taken as said («scrivi dentro dentro la scatola…» is not a repeat)
+    made = (original and original != said and compose.parse_create(original)) or compose.parse_create(said) \
+        or compose.parse_create(raw)
     if made and (made["content"] or made["name"] != "Nota di Mingo"):
         return Intent("create_file", made)
     # «come faccio a…», «mi insegni a…»: the how-to guide first (not the action, not the IT check)
@@ -324,7 +330,9 @@ def _route(text: str) -> Intent | None:
     # «non mi va internet», «le cuffie non si sentono», «lo schermo è girato»: Mingo as an IT helper
     from mingo.tools import fixit
 
-    problem = fixit.match(said)
+    from mingo import heard
+
+    problem = fixit.match(heard.numbers(said))
     if problem:
         return Intent("fix_pc", {"problem": problem})
     # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
@@ -404,7 +412,7 @@ def _route(text: str) -> Intent | None:
     # "riordina tutto", "metti in ordine tutte le cartelle" (but "tutto il desktop" is just the desktop)
     everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
                            r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
-    if everything or re.search(r"\b(ordina|metti in ordine|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
+    if everything or re.search(r"\b(ordina|metti in ordine|metti a posto|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
                                r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
         return Intent("organize", organize_args(raw, everything=bool(everything)))
     if re.search(r"\b(pc|computer|portatile)\b.*\b(protett|sicur|al sicuro)|\bantivirus\b.*\b(attiv|acces|funzion|aggiornat)|"
@@ -413,7 +421,8 @@ def _route(text: str) -> Intent | None:
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
             or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
         return Intent("check_downloads")
-    if re.search(r"\b(spazio|disco (?:e |è )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n):
+    if re.search(r"\b(spazio|disco (?:e |è )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
+            or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
         return Intent("space")
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
@@ -442,7 +451,7 @@ def _route(text: str) -> Intent | None:
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
                  r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
                  r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
-        or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’]è da qualche parte |"
+        or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’ ]?(?:è|e) da qualche parte |"
                     r"mi serve |mi servono |ho bisogno del(?:la|lo|l')? ?|ho scaricato .{0,40}?(?=\b(?:un|una|il|la)\b))(.+)",
                     raw, re.I)
     if m and (re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|"
