@@ -137,9 +137,20 @@ def run_way(way: str) -> int:
         print(f"\n[{way}] {name} {rect[2]}x{rect[3]} scale {island._scale}  oval={result[name]}  {probes}\n{pic}")
         return rect
 
+    def shown() -> bool:
+        return bool(user32.IsWindowVisible(island.hwnd))
+
     try:
+        sw, sh = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+        user32.SetCursorPos(sw // 2, sh // 2)  # the mouse far from the top
         island.start()
         time.sleep(2)
+        result["hidden at start"] = not shown()
+        print(f"[{way}] hidden at start: {result['hidden at start']}")
+        user32.SetCursorPos(sw // 2, 0)  # to the top of the screen, in the middle: it zips open
+        time.sleep(1.0)
+        result["opens at the top"] = shown() and island.opened == 1.0
+        print(f"[{way}] opens with the mouse at the top: {result['opens at the top']}")
         rect = look("small")
         view.update(text="Ciao, sono Mingo! Il microfono per parlarmi, la chat, il menu: sono qui in alto.", more=True)
         time.sleep(2)
@@ -159,6 +170,16 @@ def run_way(way: str) -> int:
         time.sleep(1.5)
         result["click"] = "chat" in ops
         print(f"[{way}] click on chat -> {ops}")
+        user32.SetCursorPos(sw // 2, sh // 2)  # away: it lingers a moment, then zips closed
+        time.sleep(0.3)
+        lingers = shown()
+        time.sleep(1.5)
+        result["closes when the mouse goes away"] = lingers and not shown()
+        print(f"[{way}] closes when the mouse goes away: {result['closes when the mouse goes away']}")
+        view.update(text="Ho creato «spesa.txt» sul desktop.")
+        time.sleep(1.2)
+        result["opens to say something"] = shown()
+        print(f"[{way}] opens by itself to say something: {result['opens to say something']}")
     except Exception as exc:
         import traceback
         traceback.print_exc()
@@ -167,7 +188,8 @@ def run_way(way: str) -> int:
         back.kill()
         island.destroy()
     sys.stdout.flush()
-    ok = all(result.get(k) for k in ("small", "wide", "small-again", "click"))
+    ok = all(result.get(k) for k in ("hidden at start", "opens at the top", "small", "wide", "small-again", "click",
+                                     "closes when the mouse goes away", "opens to say something"))
     return 0 if ok else 1
 
 
