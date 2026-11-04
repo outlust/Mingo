@@ -26,7 +26,21 @@ SENTENCES = [
     ("Quanti giorni mancano a Natale?", "countdown"),
     ("Quanto fa il venti per cento di trecentocinquanta?", "calc"),
     ("In che giorno della settimana cade il quindici agosto?", "date"),
+    # the IT helper and the PC actions: English words said in Italian
+    ("Mingo, il Wi-Fi è spento e non riesco a connettermi.", "fix_pc"),
+    ("Le cuffie Bluetooth sono collegate ma non sento niente.", "fix_pc"),
+    ("Il mouse non si muove più.", "fix_pc"),
+    ("La chiavetta USB non si vede.", "fix_pc"),
+    ("Su Teams non mi sentono, il microfono non va.", "fix_pc"),
+    ("Lo schermo si è girato al contrario.", "fix_pc"),
+    ("Chrome si è bloccato e non risponde.", "fix_pc"),
+    ("Fammi uno screenshot.", "pc_do"),
+    ("Apri Spotify.", "pc_do"),
+    ("Alza il volume al massimo.", "pc_do"),
 ]
+# a candidate context with the IT helper's words, measured against Mingo's own before it replaces it
+PROMPT_TECH = ("Ciao Mingo, il Wi-Fi e il Bluetooth non vanno e le cuffie non si sentono. Trova la bolletta della luce in "
+               "PDF. Metti in ordine Download, Desktop e Documenti sul computer.")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from mingo.router import route  # noqa: E402
 from mingo.voice import AUDIO_CTX_MIN, PROMPT, clean_transcript  # noqa: E402  the exact settings Mingo uses
@@ -71,18 +85,20 @@ def main() -> None:
     threads = str(min(8, os.cpu_count() or 4))
     for model in models:
         print(f"\n== {os.path.basename(model)}")
-        for label in ("beam5+prompt+ac",):
+        for label in ("beam5+prompt+ac", "beam5+prompt_tech+ac"):
             total_err, total_time, understood, asked, lines = 0.0, 0.0, 0, 0, []
             for (ref, intent), wav in zip(SENTENCES, wavs):
                 cmd = [cli, "-m", model, "-f", wav, "-l", "it", "-t", threads, "-bs", "5", "-nt", "-np"]
                 if "prompt" in label:
-                    cmd += ["--prompt", PROMPT]
+                    cmd += ["--prompt", PROMPT_TECH if "tech" in label else PROMPT]
                 if "+ac" in label:  # the audio context Mingo uses: sized on the clip, never below the minimum
                     cmd += ["-ac", str(min(1500, max(AUDIO_CTX_MIN, int(50 * seconds(wav)) + 128)))]
                 start = time.time()
                 out = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8").stdout
                 total_time += time.time() - start
                 hyp = clean_transcript(out)
+                if hyp.rstrip(".").lower() == PROMPT_TECH.rstrip(".").lower():
+                    hyp = ""
                 err = wer(ref, hyp)
                 total_err += err
                 verdict = ""
