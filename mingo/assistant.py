@@ -976,33 +976,40 @@ class Assistant:
         return {"type": "list", "items": [{"title": f"{mark[ok]} {text}"} for ok, text in rows]}
 
     def _fix_internet(self) -> dict:
-        state = fixit.network_state()
-        wifi, rows = state["wifi"], []
-        if not state["up"] and not state["apipa"]:
-            return reply("Il PC non è collegato a nessuna rete. Accendi il Wi-Fi (o togli la modalità aereo) e scegli "
-                         "la tua rete; se usi il cavo, controlla che sia ben inserito.",
-                         {"type": "buttons", "buttons": [self._settings_btn("Apri il Wi-Fi", "wifi"),
-                                                         self._settings_btn("Modalità aereo", "airplane")]}, kind="warn")
-        if state["apipa"] and not state["up"]:
-            fixit.renew_address()
-            state = fixit.network_state()
-            if not state["up"]:
-                return reply("Il PC è collegato, ma il router non gli dà un indirizzo. Spegni il router (o il modem) per "
-                             "30 secondi e riaccendilo: quasi sempre basta.",
-                             {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
-                             kind="warn")
-            rows.append((True, "Ho chiesto un nuovo indirizzo al router"))
-        if wifi:
+        """From the most basic to the least: is the Wi-Fi on, is the card on, is the PC on a network, is the cable
+        in, does the router answer, and only then the line, the names of the sites (DNS) and the provider."""
+        rows: list[tuple[bool | None, str]] = []
+        wifi_btns = {"type": "buttons", "buttons": [self._settings_btn("Scegli la rete Wi-Fi", "wifi"),
+                                                    self._settings_btn("Modalità aereo", "airplane")]}
+        if not fixit.gateways():
+            got = self._join_a_network(rows)
+            if isinstance(got, dict):
+                return got
+        gw = fixit.gateways()
+        if not gw:
+            return reply("Il PC non riesce a collegarsi a nessuna rete. Scegli la tua rete Wi-Fi qui sotto; se usi il cavo, "
+                         "staccalo e riattaccalo bene.", self._checks(rows), wifi_btns, kind="warn")
+        wifi = fixit.wifi_details()
+        if wifi.get("connected"):
             sig = wifi.get("signal")
-            rows.append((sig is None or sig >= 40, f"Wi-Fi «{wifi['ssid']}»" + (f", segnale {sig}%" if sig is not None else "")))
+            rows.append((sig is None or sig >= 40, f"Collegato al Wi-Fi «{wifi['ssid']}»" + (f", segnale {sig}%" if sig is not None else "")))
+        else:
+            rows.append((True, "Collegato alla rete"))
+        weak = wifi.get("signal") is not None and wifi["signal"] < 40
         if fixit.internet_works():
-            weak = wifi.get("signal") is not None and wifi["signal"] < 40
             rows.append((True, "Internet risponde"))
+            fixed = [t for ok, t in rows if ok and t.startswith(("Ho ", "Mi sono"))]
+            head = ("Risolto: " + "; ".join(t[0].lower() + t[1:] for t in fixed) + ". Ora internet va."
+                    if fixed else "Internet funziona.")
             tip = (" Il segnale è debole: avvicinati al router o metti il PC più in alto." if weak else
-                   " Se un sito non si apre, il problema è di quel sito o del programma: prova a riavviare il browser.")
-            return reply("Internet funziona." + tip, self._checks(rows), kind="ok" if not weak else "warn")
-        reach = fixit.can_reach()
-        if reach and not fixit.names_work():
+                   "" if fixed else " Se un sito non si apre, il problema è di quel sito o del programma: prova a riavviare il browser.")
+            return reply(head + tip, self._checks(rows), kind="warn" if weak else "ok")
+        router_ok = fixit.ping(gw[0])
+        rows.append((router_ok, "Il router risponde" if router_ok else "Il router non risponde"))
+        if not router_ok and weak:
+            return reply("Il PC è collegato al Wi-Fi ma il segnale è troppo debole e il router non risponde. Avvicinati al "
+                         "router; se sei vicino, spegnilo per 30 secondi e riaccendilo.", self._checks(rows), wifi_btns, kind="warn")
+        if fixit.can_reach() and not fixit.names_work():
             fixit.flush_dns()
             rows.append((True, "Ho svuotato la memoria dei nomi dei siti (DNS)"))
             if fixit.internet_works():
@@ -1012,11 +1019,79 @@ class Assistant:
                          "basta, lo strumento di Windows qui sotto lo ripara.", self._checks(rows),
                          {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
                          kind="warn")
-        rows.append((False, "Il router non porta su internet"))
+        rows.append((False, "Internet non risponde"))
         return reply("Il PC è collegato al router, ma il router non va su internet. Spegni il modem/router, aspetta 30 "
                      "secondi e riaccendilo; se ancora niente, il problema è della linea: chiama il tuo gestore.",
                      self._checks(rows),
                      {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]}, kind="warn")
+
+    def _join_a_network(self, rows: list) -> dict | None:
+        """The PC is on no network: switch on what is off and join a network it knows. A reply when it cannot."""
+        wifi_btns = {"type": "buttons", "buttons": [self._settings_btn("Scegli la rete Wi-Fi", "wifi"),
+                                                    self._settings_btn("Modalità aereo", "airplane")]}
+        cards = fixit.adapters()
+        for card in cards:
+            if card["status"] == "Disabled" and (card["wifi"] or card["wired"]):
+                what = "del Wi-Fi" if card["wifi"] else "di rete"
+                if fixit.enable_adapter(card["name"]):
+                    rows.append((True, f"Ho riattivato la scheda {what} (era disattivata)"))
+                else:
+                    rows.append((False, f"La scheda {what} è disattivata"))
+                    return reply(f"La scheda {what} di questo PC è disattivata e non sono riuscito a riaccenderla (serve il "
+                                 "permesso di amministratore). Aprila qui sotto e premi «Attiva».", self._checks(rows),
+                                 {"type": "buttons", "buttons": [self._settings_btn("Schede di rete", "adapters")]}, kind="warn")
+        wifi = fixit.wifi_details()
+        airplane = fixit.airplane_mode()
+        if airplane:
+            rows.append((False, "La modalità aereo è attiva"))
+        if wifi.get("present") and not wifi.get("radio_on"):
+            if wifi.get("hardware_off"):
+                rows.append((False, "Il Wi-Fi è spento dal tasto del PC"))
+                return reply("Il Wi-Fi è spento dal tasto del portatile: premi il tasto con l'antenna (spesso Fn + F2, F5 o "
+                             "F12) o l'interruttore sul lato, poi riprova.", self._checks(rows), wifi_btns, kind="warn")
+            if fixit.turn_wifi_on():
+                rows.append((True, "Ho riacceso il Wi-Fi (era spento)"))
+                fixit.wait_for_network(15)
+            else:
+                rows.append((False, "Il Wi-Fi è spento"))
+                return reply("Il Wi-Fi è spento e Windows non mi lascia riaccenderlo. Premi l'icona del Wi-Fi in basso a "
+                             "destra (vicino all'orologio) e accendilo" + (", poi togli la modalità aereo." if airplane else "."),
+                             self._checks(rows), wifi_btns, kind="warn")
+        elif airplane and not wifi.get("present"):
+            return reply("La modalità aereo è attiva: per questo il PC non va su internet. Toglila qui sotto.",
+                         self._checks(rows), wifi_btns, kind="warn")
+        if fixit.gateways():
+            return None
+        wifi = fixit.wifi_details()
+        if wifi.get("present") and wifi.get("radio_on") and not wifi.get("connected"):
+            known = fixit.known_networks_in_range()
+            for name in known[:2]:
+                if fixit.connect_wifi(name) and fixit.wait_for_network(15):
+                    rows.append((True, f"Mi sono ricollegato al Wi-Fi «{name}»"))
+                    return None
+            rows.append((False, "Il Wi-Fi è acceso ma non è collegato a nessuna rete"))
+            if known:
+                return reply(f"Ho provato a collegarmi a «{known[0]}» ma non risponde. Spegni il router per 30 secondi e "
+                             "riaccendilo, poi scegli la rete qui sotto.", self._checks(rows), wifi_btns, kind="warn")
+            return reply("Il Wi-Fi è acceso ma non vedo nessuna rete che il PC conosce. Scegli la tua rete qui sotto e "
+                         "scrivi la password (è sotto il router). Se la tua rete non c'è, il router è spento.",
+                         self._checks(rows), wifi_btns, kind="warn")
+        plugged = fixit.cable_plugged(cards or None)
+        if plugged is False and not wifi.get("present"):
+            rows.append((False, "Il cavo di rete è scollegato"))
+            return reply("Il cavo di rete non è collegato: controlla che sia ben inserito nel PC e nel router (deve fare "
+                         "«clic») e che le lucine vicino alla presa siano accese.", self._checks(rows), kind="warn")
+        if fixit.network_state()["apipa"]:
+            fixit.renew_address()
+            if fixit.wait_for_network(8):
+                rows.append((True, "Ho chiesto un nuovo indirizzo al router"))
+                return None
+            rows.append((False, "Il router non dà un indirizzo al PC"))
+            return reply("Il PC è collegato, ma il router non gli dà un indirizzo. Spegni il router (o il modem) per "
+                         "30 secondi e riaccendilo: quasi sempre basta.", self._checks(rows),
+                         {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
+                         kind="warn")
+        return None
 
     def _fix_audio(self) -> dict:
         audio = fixit.Audio()

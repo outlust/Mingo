@@ -40,24 +40,139 @@ def windows(monkeypatch):
     return opened
 
 
+class FakeNet:
+    """A PC's network, as the Wi-Fi switch, the cards and the router leave it."""
+
+    def __init__(self, monkeypatch, **state):
+        self.radio_on, self.hardware_off, self.airplane, self.ssid = True, False, False, "Casa"
+        self.wifi, self.known, self.cards, self.internet, self.dns, self.router = True, ["Casa"], [], True, True, True
+        self.connected, self.apipa, self.can_turn_on, self.did = True, False, True, []
+        self.__dict__.update(state)
+        for name in ("gateways", "wifi_details", "airplane_mode", "turn_wifi_on", "known_networks_in_range",
+                     "connect_wifi", "wait_for_network", "adapters", "enable_adapter", "ping", "internet_works",
+                     "can_reach", "names_work", "flush_dns", "renew_address", "network_state"):
+            monkeypatch.setattr(fixit, name, getattr(self, name))
+
+    def gateways(self):
+        return ["192.168.1.1"] if (self.connected and self.radio_on and self.wifi) or getattr(self, "cable", False) else []
+
+    def wifi_details(self):
+        if not self.wifi:
+            return {"present": False}
+        on = self.radio_on and not self.hardware_off
+        return {"present": True, "radio_on": on, "hardware_off": self.hardware_off, "connected": on and self.connected,
+                "ssid": self.ssid if on and self.connected else "", "signal": 80 if on and self.connected else None}
+
+    def airplane_mode(self):
+        return self.airplane
+
+    def turn_wifi_on(self):
+        self.did.append("wifi on")
+        if self.can_turn_on:
+            self.radio_on = True
+        return self.radio_on
+
+    def known_networks_in_range(self):
+        return list(self.known)
+
+    def connect_wifi(self, name):
+        self.did.append(f"connect {name}")
+        self.connected = True
+        return True
+
+    def wait_for_network(self, seconds=12):
+        return bool(self.gateways())
+
+    def adapters(self):
+        return self.cards
+
+    def enable_adapter(self, name):
+        self.did.append(f"enable {name}")
+        return False
+
+    def ping(self, host):
+        return self.router
+
+    def internet_works(self):
+        return self.internet and bool(self.gateways()) and self.dns
+
+    def can_reach(self):
+        return self.internet
+
+    def names_work(self):
+        return self.dns
+
+    def flush_dns(self):
+        self.did.append("flush")
+        self.dns = True
+        return True
+
+    def renew_address(self):
+        self.did.append("renew")
+
+    def network_state(self):
+        return {"up": [], "apipa": ["Wi-Fi"] if self.apipa else [], "wifi": {}}
+
+
+def test_wifi_turned_off_is_turned_back_on_first(windows, monkeypatch):
+    """«Il wifi non va» with the Wi-Fi switched off: Mingo switches it on before talking about routers."""
+    net = FakeNet(monkeypatch, radio_on=False)
+    out = Assistant().do_fix_pc("internet")
+    assert net.did[0] == "wifi on" and out["kind"] == "ok"
+    assert out["text"].startswith("Risolto: ho riacceso il Wi-Fi") and "router" not in out["text"]
+
+
+def test_wifi_off_by_the_laptop_key_is_explained(windows, monkeypatch):
+    FakeNet(monkeypatch, radio_on=False, hardware_off=True)
+    out = Assistant().do_fix_pc("internet")
+    assert "tasto" in out["text"] and "modem" not in out["text"]
+
+
+def test_wifi_on_but_not_connected_joins_a_known_network(windows, monkeypatch):
+    net = FakeNet(monkeypatch, connected=False)
+    out = Assistant().do_fix_pc("internet")
+    assert "connect Casa" in net.did and out["kind"] == "ok" and "«Casa»" in out["text"]
+
+
+def test_no_known_network_asks_to_choose_one(windows, monkeypatch):
+    FakeNet(monkeypatch, connected=False, known=[])
+    out = Assistant().do_fix_pc("internet")
+    assert "Scegli la tua rete" in out["text"]
+    assert out["blocks"][-1]["buttons"][0]["args"] == {"page": "wifi"}
+
+
+def test_unplugged_cable_on_a_desktop(windows, monkeypatch):
+    FakeNet(monkeypatch, wifi=False, cards=[{"name": "Ethernet", "status": "Disconnected", "wifi": False, "wired": True}])
+    out = Assistant().do_fix_pc("internet")
+    assert "cavo" in out["text"] and "router non va" not in out["text"]
+
+
+def test_disabled_wifi_card_is_reported(windows, monkeypatch):
+    net = FakeNet(monkeypatch, wifi=False, cards=[{"name": "Wi-Fi", "status": "Disabled", "wifi": True, "wired": False}])
+    out = Assistant().do_fix_pc("internet")
+    assert "enable Wi-Fi" in net.did and "disattivata" in out["text"]
+
+
+def test_airplane_mode_without_wifi_card(windows, monkeypatch):
+    FakeNet(monkeypatch, wifi=False, airplane=True)
+    assert "modalità aereo" in Assistant().do_fix_pc("internet")["text"]
+
+
 def test_internet_names_fixed_by_itself(windows, monkeypatch):
-    monkeypatch.setattr(fixit, "network_state", lambda: {"up": ["Wi-Fi"], "apipa": [], "wifi": {"ssid": "Casa", "signal": 80}})
-    online = iter([False, True])  # down, then up after the DNS memory is emptied
-    monkeypatch.setattr(fixit, "internet_works", lambda: next(online))
-    monkeypatch.setattr(fixit, "can_reach", lambda: True)
-    monkeypatch.setattr(fixit, "names_work", lambda: False)
-    flushed = []
-    monkeypatch.setattr(fixit, "flush_dns", lambda: flushed.append(1) or True)
+    net = FakeNet(monkeypatch, dns=False)
     out = Assistant().do_fix_pc("internet")
-    assert flushed and out["kind"] == "ok" and out["text"].startswith("Risolto")
+    assert "flush" in net.did and out["kind"] == "ok" and out["text"].startswith("Risolto")
 
 
-def test_internet_off_says_to_turn_on_the_wifi(windows, monkeypatch):
-    monkeypatch.setattr(fixit, "network_state", lambda: {"up": [], "apipa": [], "wifi": {}})
+def test_router_without_internet_is_the_last_answer(windows, monkeypatch):
+    FakeNet(monkeypatch, internet=False)
     out = Assistant().do_fix_pc("internet")
-    assert "non è collegato" in out["text"]
-    assert {"label": "Apri il Wi-Fi", "action": "fix_settings", "args": {"page": "wifi"}, "style": "ghost",
-            "confirm": None} in out["blocks"][0]["buttons"]
+    assert "il router non va su internet" in out["text"]
+
+
+def test_working_internet_says_so(windows, monkeypatch):
+    out = (FakeNet(monkeypatch), Assistant().do_fix_pc("internet"))[1]
+    assert out["kind"] == "ok" and out["text"].startswith("Internet funziona")
 
 
 class FakeAudio:
@@ -110,11 +225,11 @@ def test_frozen_programs_offered_to_close(windows, monkeypatch):
 
 def test_every_problem_has_an_answer(windows, monkeypatch):
     """Whatever the PC says, each problem ends in words and, where useful, a button (never an error)."""
-    for name in ("network_state", "internet_works", "can_reach", "names_work", "screens", "printers",
+    FakeNet(monkeypatch, internet=False)
+    for name in ("screens", "printers",
                  "removable_drives", "frozen_programs", "service_running", "privacy_blocked", "monitor_count"):
         monkeypatch.setattr(fixit, name, lambda *a, **k: None)
     monkeypatch.setattr(fixit, "Audio", FakeAudio)
-    monkeypatch.setattr(fixit, "network_state", lambda: {"up": ["Wi-Fi"], "apipa": [], "wifi": {}})
     monkeypatch.setattr(fixit, "screens", lambda: [])
     monkeypatch.setattr(fixit, "printers", lambda: [])
     monkeypatch.setattr(fixit, "removable_drives", lambda: [])
