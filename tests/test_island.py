@@ -50,3 +50,24 @@ def test_after_stop_the_island_says_it_is_thinking():
     a.recorder.active = False
     view = a.island_view()
     assert view["kind"] == "think" and view["text"] == "Ci penso…"
+
+
+def test_the_island_opens_like_a_zip():
+    """Closed: nothing. Opening: a dot in the middle that widens to both sides. Open: the whole island."""
+    img = n.render({"text": ""}, 1.5)
+    w, h = img.size
+    closed, early, half, done = (n.zip_frame(img, p) for p in (0.0, 0.08, 0.5, 1.0))
+    assert closed.getchannel("A").getextrema() == (0, 0)
+    assert early.getpixel((w // 2, h // 2))[3] > 0 and early.getpixel((8, h // 2))[3] == 0  # the middle first
+    assert half.getpixel((w // 2, h // 2))[3] == 255
+    assert done is img and n.ease(0) == 0 and n.ease(1) == 1 and n.ease(0.5) > 0.5  # fast, then gently
+
+
+def test_the_island_hides_unless_told_otherwise():
+    from mingo.assistant import Assistant
+
+    a = Assistant()
+    assert a.settings.island_autohide is True
+    a.set_setting("island_autohide", False)
+    assert a.settings.island_autohide is False
+    assert any(i["key"] == "island_autohide" for i in a.settings_view()["items"])
