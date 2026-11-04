@@ -39,7 +39,7 @@ _BROKEN = (r"(?:non\s+(?:(?:mi|ci|si|me|gli|le|lo|la|ne|piu|proprio|riesco\s+a|r
            r"|si\s+(?:e\s+)?(?:bloccat\w*|blocca|impalla\w*|spent\w*|spegne|disconnett\w*|scollega\w*|stacca\w*|"
            r"interromp\w*|disattiva\w*)"
            r"|(?:ha|hanno)\s+smesso|smesso\s+di|va\s+male|funziona\s+male|da\s+errore|errore|problem\w*|guast\w*|"
-           r"aiut\w*|come\s+(?:faccio|si\s+fa|posso|risolvo|sistemo)|cosa\s+(?:faccio|devo\s+fare)|sistema\w*|ripara\w*|"
+           r"aiut\w*|come\s+(?:risolvo|sistemo)|cosa\s+(?:faccio|devo\s+fare)|sistema\w*|ripara\w*|"
            r"risolv\w*|muto|mutat\w*|zitto|niente|nulla|nessun\w*|senza|scollegat\w*|disconness\w*|offline|cade|cadono|"
            r"salta|saltano|lent\w*|lentissim\w*|non\s+c\s+e|manca|assente|limitat\w*|instabile)")
 

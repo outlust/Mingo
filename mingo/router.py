@@ -273,6 +273,17 @@ def clean(text: str) -> str:
 
 
 def route(text: str) -> Intent | None:
+    intent = _route(text)
+    if intent is None:  # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
+        from mingo.tools import howto
+
+        topic = howto.match(text)
+        if topic:
+            return Intent("howto", {"topic": topic})
+    return intent
+
+
+def _route(text: str) -> Intent | None:
     said = text  # as you said it: the words to write in a file are not "cleaned" («… test con Mingo»)
     text = clean(text)
     raw = text.strip()
@@ -297,6 +308,19 @@ def route(text: str) -> Intent | None:
     made = compose.parse_create(said) or compose.parse_create(raw)
     if made and (made["content"] or made["name"] != "Nota di Mingo"):
         return Intent("create_file", made)
+    # «come faccio a…», «mi insegni a…»: the how-to guide first (not the action, not the IT check)
+    from mingo.tools import howto
+
+    if howto.is_lesson(said):
+        topic = howto.match(said)
+        if topic:
+            return Intent("howto", {"topic": topic})
+    # «alza il volume», «fammi uno screenshot», «blocca il PC», «apri la calcolatrice»: done on the PC
+    from mingo.tools import pcdo
+
+    action = pcdo.match(said)
+    if action:
+        return Intent("pc_do", action)
     # «non mi va internet», «le cuffie non si sentono», «lo schermo è girato»: Mingo as an IT helper
     from mingo.tools import fixit
 

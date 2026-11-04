@@ -1,0 +1,62 @@
+"""Things done on the PC (mingo/tools/pcdo.py) and the how-to guide (mingo/tools/howto.py): recognised however
+they are said, and answered (packaging/skills_corpus.py: 100% of 50,000 generated sentences)."""
+import pytest
+
+from mingo import router
+from mingo.assistant import Assistant
+from mingo.tools import howto, pcdo
+
+HELD_OUT = [  # written apart from the generator
+    ("ehi abbassa un po' che è troppo forte", ("pc_do", "volume_down")), ("metti il volume al 70 per cento", ("pc_do", "volume_set")),
+    ("zitto, togli l'audio", ("pc_do", "mute")), ("salta questa canzone", ("pc_do", "media_next")),
+    ("fai una cattura dello schermo", ("pc_do", "screenshot")), ("voglio il tema scuro", ("pc_do", "dark_mode")),
+    ("spegni il computer fra due ore", ("pc_do", "shutdown")), ("vado via, blocca il pc", ("pc_do", "lock")),
+    ("svuota il cestino che è pieno", ("pc_do", "empty_bin")), ("apri la calcolatrice per favore", ("pc_do", "open_app")),
+    ("aprimi le foto", ("pc_do", "open_folder")), ("quanta batteria mi resta?", ("pc_do", "battery_level")),
+    ("quanta ram ha questo computer?", ("pc_do", "pc_info")), ("abbassa la luminosità", ("pc_do", "brightness_down")),
+    ("come faccio a fare uno screenshot di una parte dello schermo?", ("howto", "screenshot")),
+    ("come si comprime una cartella per mandarla via mail?", ("howto", "zip")), ("come apro un file rar?", ("howto", "unzip")),
+    ("come metto i numeri alle pagine in word?", ("howto", "page_numbers")), ("come faccio il sommario della tesi?", ("howto", "toc")),
+    ("come trasformo un file word in pdf?", ("howto", "save_pdf")), ("come faccio la somma di una colonna in excel?", ("howto", "excel_sum")),
+    ("come si cambia lo sfondo del desktop?", ("howto", "wallpaper")), ("dove trovo la password del wifi?", ("howto", "wifi_password")),
+    ("come metto due finestre una accanto all'altra?", ("howto", "split_screen")), ("come faccio la @ sulla tastiera?", ("howto", "special_chars")),
+    ("come riapro la scheda che ho chiuso per sbaglio?", ("howto", "reopen_tab")), ("come si collega il pc alla tv?", ("howto", "second_screen")),
+    ("come si aggiunge una stampante?", ("howto", "add_printer")), ("come faccio a vedere i file nascosti?", ("howto", "hidden_files")),
+    ("non mi va internet", ("fix_pc", None)), ("non si accoppia il bluetooth, come faccio?", ("fix_pc", None)),
+    ("ferma spotify", ("close_program", None)), ("apri la foto del passaporto", ("find_file", None)),
+    ("dove si trova l'estratto conto?", ("where_is", None)), ("come si scrive Chanel", ("spell", None)),
+    ("crea un file chiamato zip e scrivi ciao", ("create_file", None)), ("che tempo fa", ("weather", None)),
+]
+
+
+@pytest.mark.parametrize("said,want", HELD_OUT)
+def test_recognised(said, want):
+    intent = router.route(said)
+    assert intent and intent.name == want[0], (said, intent)
+    if want[1]:
+        assert (intent.args.get("action") or intent.args.get("topic")) == want[1], (said, intent)
+
+
+def test_details_are_understood():
+    assert pcdo.match("metti il volume al 30%") == {"action": "volume_set", "level": 30}
+    assert pcdo.match("volume al massimo")["level"] == 100
+    assert pcdo.match("spegni il pc tra un'ora")["minutes"] == 60
+    assert pcdo.match("spegni il pc fra mezz'ora")["minutes"] == 30
+    assert pcdo.match("apri il blocco note") == {"action": "open_app", "app": "blocco note"}
+    assert pcdo.match("apri i download") == {"action": "open_folder", "folder": "Download"}
+    assert pcdo.match("il pc è muto") is None and pcdo.match("come faccio uno screenshot") is None
+
+
+def test_every_guide_answer_is_there():
+    a = Assistant()
+    for gid, *_ in howto.GUIDE:
+        out = a.do_howto(gid)
+        assert out["text"].strip(), gid
+
+
+def test_what_cannot_be_undone_is_asked(monkeypatch):
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    a = Assistant()
+    for action in ("shutdown", "restart", "empty_bin"):
+        out = a.do_pc_do(action)
+        assert out["blocks"][0]["buttons"][0]["style"] == "danger", action  # a button to confirm, nothing done yet

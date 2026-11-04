@@ -21,8 +21,8 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, organize, review, security,
-                         study, system, winsearch, writing)
+from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, howto, organize, pcdo, review,
+                         security, study, system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
@@ -1234,7 +1234,204 @@ class Assistant:
                      {"type": "buttons", "buttons": [btn(f"Chiudi {nm}", "close_program", {"name": exe}, style="danger")
                                                      for exe, nm in zip(stuck, names)]}, kind="warn")
 
+    # ---- doing things on the PC (mingo/tools/pcdo.py) and the how-to guide (mingo/tools/howto.py) ---------
+
+    def do_pc_do(self, action: str, **detail) -> dict:
+        """«Alza il volume», «fammi uno screenshot», «blocca il PC»: done at once; what cannot be undone is asked."""
+        if not pcdo.IS_WINDOWS and action not in ("battery_level", "ip_address", "pc_info"):
+            return reply("Questo lo posso fare solo su Windows.", kind="warn")
+        handler = getattr(self, f"_do_{action}", None)
+        if handler is None:
+            return reply("Non so ancora farlo.", kind="warn")
+        try:
+            return handler(**detail)
+        except Exception:
+            log.exception("PC action %s", action)
+            return reply("Non ci sono riuscito questa volta.", kind="warn")
+
+    def _volume(self, change=None, level=None, muted=None) -> dict:
+        audio = fixit.Audio()
+        try:
+            now = audio.level(fixit.RENDER)
+            if now is None:
+                return reply("Non trovo nessuna uscita audio.", kind="warn")
+            if muted is not None:
+                audio.set_level(fixit.RENDER, muted=muted)
+            else:
+                vol = max(0, min(100, level)) / 100 if level is not None else max(0.0, min(1.0, now[1] + change))
+                audio.set_level(fixit.RENDER, muted=False if vol > 0 else None, volume=vol)  # a volume asked is a volume heard
+            final = audio.level(fixit.RENDER)
+        finally:
+            audio.close()
+        if final and final[0]:
+            return reply("Audio in muto.", kind="ok")
+        return reply(f"Volume al {round((final or now)[1] * 100)}%.", kind="ok")
+
+    def _brightness(self, level: int) -> dict:
+        if fixit.set_brightness(level):
+            return reply(f"Luminosità al {level}%.", kind="ok")
+        return reply("Questo schermo non si regola da qui: usa i tasti col sole (o i pulsanti del monitor).",
+                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]}, kind="warn")
+
+    def _do_brightness_set(self, level: int) -> dict:
+        return self._brightness(level)
+
+    def _do_brightness_up(self) -> dict:
+        return self._brightness(90)
+
+    def _do_brightness_down(self) -> dict:
+        return self._brightness(40)
+
+    def _do_volume_up(self) -> dict:
+        return self._volume(change=0.1)
+
+    def _do_volume_down(self) -> dict:
+        return self._volume(change=-0.1)
+
+    def _do_volume_set(self, level: int) -> dict:
+        return self._volume(level=level)
+
+    def _do_mute(self) -> dict:
+        return self._volume(muted=True)
+
+    def _do_unmute(self) -> dict:
+        return self._volume(muted=False)
+
+    def _do_media_pause(self) -> dict:
+        pcdo.media("play_pause")
+        return reply("Pausa.", kind="ok")
+
+    def _do_media_play(self) -> dict:
+        pcdo.media("play_pause")
+        return reply("Riparte.", kind="ok")
+
+    def _do_media_next(self) -> dict:
+        pcdo.media("next")
+        return reply("Prossima.", kind="ok")
+
+    def _do_media_prev(self) -> dict:
+        pcdo.media("prev")
+        return reply("Precedente.", kind="ok")
+
+    def _do_screenshot(self) -> dict:
+        path = pcdo.screenshot(user_folders()["Immagini"] / "Screenshot")
+        return reply("Fatto: ho salvato lo screenshot in Immagini › Screenshot.",
+                     {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
+                                                     btn("Mostra", "open_location", {"path": str(path)}),
+                                                     btn("Solo una parte", "pc_do", {"action": "open_app", "app": "cattura"})]},
+                     kind="ok")
+
+    def _do_dark_mode(self) -> dict:
+        pcdo.set_theme(dark=True)
+        return reply("Modalità scura attivata.", kind="ok")
+
+    def _do_light_mode(self) -> dict:
+        pcdo.set_theme(dark=False)
+        return reply("Modalità chiara attivata.", kind="ok")
+
+    def _do_lock(self) -> dict:
+        threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
+        return reply("Blocco il PC.", kind="ok")
+
+    def _when(self, minutes) -> str:
+        if not minutes:
+            return "adesso"
+        if minutes % 60 == 0:
+            hours = minutes // 60
+            return "tra un'ora" if hours == 1 else f"tra {hours} ore"
+        return f"tra {minutes} minuti"
+
+    def _do_shutdown(self, minutes=None) -> dict:
+        when = self._when(minutes)
+        return reply(f"Spengo il PC {when}? Salva prima il lavoro aperto.",
+                     {"type": "buttons", "buttons": [btn(f"Spegni {when}", "power", {"what": "shutdown", "minutes": minutes or 0},
+                                                         style="danger")]}, kind="warn")
+
+    def _do_restart(self, minutes=None) -> dict:
+        when = self._when(minutes)
+        return reply(f"Riavvio il PC {when}? Salva prima il lavoro aperto.",
+                     {"type": "buttons", "buttons": [btn(f"Riavvia {when}", "power", {"what": "restart", "minutes": minutes or 0},
+                                                         style="danger")]}, kind="warn")
+
+    def _do_shutdown_cancel(self) -> dict:
+        if pcdo.power("cancel", None):
+            return reply("Spegnimento annullato.", kind="ok")
+        return reply("Non c'era nessuno spegnimento programmato.")
+
+    def _do_sleep(self, minutes=None) -> dict:
+        return reply("Metto il PC in sospensione?",
+                     {"type": "buttons", "buttons": [btn("Sospendi", "power", {"what": "sleep"}, style="primary")]})
+
+    def act_power(self, what: str, minutes: int = 0) -> dict:
+        if what == "sleep":
+            threading.Timer(1.0, pcdo.sleep_now).start()
+            return reply("Vado in sospensione.", kind="ok")
+        if pcdo.power(what, minutes):
+            verb = "Spengo" if what == "shutdown" else "Riavvio"
+            extra = " Se cambi idea dimmi «annulla lo spegnimento»." if minutes else ""
+            return reply(f"{verb} il PC {self._when(minutes)}.{extra}", kind="ok")
+        return reply("Windows non me lo ha lasciato fare.", kind="warn")
+
+    def _do_empty_bin(self) -> dict:
+        return reply("Svuoto il Cestino? I file dentro spariranno per sempre.",
+                     {"type": "buttons", "buttons": [btn("Svuota il Cestino", "empty_bin", style="danger")]}, kind="warn")
+
+    def act_empty_bin(self) -> dict:
+        if pcdo.empty_bin():
+            return reply("Cestino svuotato.", kind="ok")
+        return reply("Non sono riuscito a svuotarlo.", kind="warn")
+
+    def _do_show_desktop(self) -> dict:
+        pcdo.show_desktop()
+        return reply("Ecco il desktop.", kind="ok") | {"silent": True}
+
+    def _do_open_app(self, app: str) -> dict:
+        if pcdo.open_app(app):
+            return reply(f"Apro {app}.", kind="ok") | {"silent": True}
+        return reply(f"Non trovo «{app}» su questo PC.", kind="warn")
+
+    def act_pc_do(self, action: str, **detail) -> dict:
+        return self.do_pc_do(action, **detail)
+
+    def _do_open_folder(self, folder: str) -> dict:
+        path = user_folders().get(folder)
+        if path and path.exists():
+            os.startfile(str(path))
+            return reply(f"Apro {folder}.", kind="ok") | {"silent": True}
+        return reply(f"Non trovo la cartella {folder}.", kind="warn")
+
+    def _do_battery_level(self) -> dict:
+        b = pcdo.battery()
+        if not b:
+            return reply("Questo PC non ha una batteria (è collegato alla corrente).")
+        text = f"Batteria al {b['percent']}%" + (", in carica." if b["plugged"] else ".")
+        if b["minutes"] and not b["plugged"]:
+            h, m = divmod(b["minutes"], 60)
+            text += f" Dura ancora circa {f'{h} ore e ' if h else ''}{m} minuti."
+        return reply(text, kind="warn" if b["percent"] < 20 and not b["plugged"] else "info")
+
+    def _do_ip_address(self) -> dict:
+        ip = pcdo.local_ip()
+        return reply(f"L'indirizzo del PC nella tua rete è {ip}." if ip else "Il PC non è collegato a nessuna rete.")
+
+    def _do_pc_info(self) -> dict:
+        i = pcdo.pc_info()
+        return reply(f"{i['windows']}, processore {i['cpu']} ({i['cores']} core), {i['ram_gb']} GB di RAM.")
+
+    def do_howto(self, topic: str) -> dict:
+        """«Come faccio uno screenshot?»: the steps from the guide, and, when Mingo can, the offer to do it."""
+        text, extra = howto.answer(topic)
+        buttons = []
+        if extra and extra.get("do"):
+            buttons.append(btn("Fallo tu", "chat", {"text": extra["do"]}, style="primary"))
+        if extra and extra.get("settings"):
+            page = extra["settings"]
+            buttons.append(btn("Apri le impostazioni" if page.startswith("ms-settings") else "Apri", "fix_settings", {"page": page}))
+        return reply(text, {"type": "buttons", "buttons": buttons} if buttons else None)
+
     def act_fix_settings(self, page: str) -> dict:
+        if page == "ms-windows-store:" and pcdo.open_app("microsoft store"):
+            return reply("Ti ho aperto il Microsoft Store.", kind="ok") | {"silent": True}
         if fixit.open_settings(page):
             return reply("Ti ho aperto la pagina giusta.", kind="ok") | {"silent": True}
         return reply("Questa pagina si apre solo su Windows.", kind="warn")
