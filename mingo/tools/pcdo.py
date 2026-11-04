@@ -76,6 +76,12 @@ RULES = [
                    r"istantanea\s+dello\s+schermo|schermata)\b"),
     ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\btogli\s+(?:la\s+)?modalita\s+scura\b"),
     ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
+    ("wifi_off", r"\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+|l\s+)?(?:wifi|wi\s+fi|wireless)\b"),
+    ("wifi_on", r"\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+)?(?:wifi|wi\s+fi|wireless)\b|"
+                r"\b(?:collegati|connettiti|ricollegati|riconnettiti|collegami|connettimi|ricollegami)\s+(?:a\s+|al\s+|alla\s+)?"
+                r"(?:wifi|wi\s+fi|rete|internet)\b"),
+    ("bluetooth_off", r"\b(?:spegni|spegnimi|disattiva|disabilita)\s+(?:il\s+)?bluetooth\b"),
+    ("bluetooth_on", r"\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita)\s+(?:il\s+)?bluetooth\b"),
     ("lock", r"\b(?:blocca|bloccami)\s+(?:il\s+|lo\s+)?(?:pc|computer|schermo|portatile)\b|\bblocco\s+schermo\b"),
     ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
     ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b"),

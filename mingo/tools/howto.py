@@ -15,6 +15,10 @@ def _plain(text: str) -> str:
 
 # (id, what the question is about, the answer, extra: {"settings": page} or {"do": request for Mingo})
 GUIDE = [
+    ("wifi_on", r"\b(?:accend\w*|attiv\w*|riaccend\w*|riattiv\w*)\b.*\b(?:wifi|wi\s+fi|wireless)\b",
+     "Clicca l'icona della rete in basso a destra (vicino all'orologio) e premi «Wi-Fi»; poi scegli la tua rete. "
+     "Su alcuni portatili c'è anche un tasto con l'antenna (spesso Fn + F2, F5 o F12). Oppure dimmi «accendi il Wi-Fi».",
+     {"do": "accendi il wifi"}),
     ("screenshot", r"screenshot|screen\s*shot|screen\b|cattur\w*\s+(?:lo\s+|lo\s+|dello\s+|una\s+parte\s+dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|schermata",
      "Win+Maiusc+S: scegli la parte di schermo, poi incollala dove vuoi (Ctrl+V). Win+Stamp salva tutto lo schermo "
      "in Immagini › Screenshot. Oppure dimmi «fammi uno screenshot».", {"do": "fammi uno screenshot"}),

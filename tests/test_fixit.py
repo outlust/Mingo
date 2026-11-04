@@ -240,3 +240,26 @@ def test_every_problem_has_an_answer(windows, monkeypatch):
     for problem in fixit.PROBLEMS:
         out = a.do_fix_pc(problem)
         assert out["text"] and "Non sono riuscito a controllare" not in out["text"], problem
+
+
+def test_wifi_switched_off_and_bluetooth_on_by_voice(windows, monkeypatch):
+    from mingo.tools import pcdo
+
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    switched = []
+    monkeypatch.setattr(fixit, "set_radio", lambda kind, on: switched.append((kind, on)) or True)
+    a = Assistant()
+    for said in ("spegni il wifi", "accendi il bluetooth"):
+        intent = router.route(said)
+        out = a.do_pc_do(**intent.args)
+        assert out["kind"] == "ok"
+    assert switched == [("wifi", False), ("bluetooth", True)]
+
+
+def test_turn_on_the_wifi_reconnects_too(windows, monkeypatch):
+    net = FakeNet(monkeypatch, radio_on=False)
+    from mingo.tools import pcdo
+
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    out = Assistant().do_pc_do("wifi_on")
+    assert net.did[0] == "wifi on" and out["kind"] == "ok"

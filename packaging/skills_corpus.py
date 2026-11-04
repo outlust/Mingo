@@ -25,6 +25,11 @@ DO = {
                                "volume più basso", "abbassami l'audio"],
     ("pc_do", "volume_set"): ["metti il volume al 30", "volume al 50%", "porta il volume a 80", "volume al massimo",
                               "imposta l'audio al 20 per cento", "metti il volume a cinquanta"],
+    ("pc_do", "wifi_on"): ["accendi il wifi", "attiva il wi-fi", "riaccendi il wifi", "collegati al wifi", "connettiti al wifi",
+                           "riattiva il wireless", "ricollegati a internet"],
+    ("pc_do", "wifi_off"): ["spegni il wifi", "disattiva il wi-fi", "togli il wifi", "spegni il wireless"],
+    ("pc_do", "bluetooth_on"): ["accendi il bluetooth", "attiva il bluetooth", "riattiva il bluetooth"],
+    ("pc_do", "bluetooth_off"): ["spegni il bluetooth", "disattiva il bluetooth"],
     ("pc_do", "mute"): ["silenzia", "metti in muto", "togli l'audio", "muto", "silenzia il pc", "azzera il volume"],
     ("pc_do", "unmute"): ["togli il muto", "riattiva l'audio", "rimetti l'audio", "riattiva il suono"],
     ("pc_do", "media_pause"): ["metti in pausa la musica", "pausa", "ferma la musica", "stoppa il video",
@@ -57,6 +62,7 @@ DO = {
                            "quanta memoria ram ha il computer"],
 }
 HOW = {
+    "wifi_on": ["accendere il wifi", "attivare il wi-fi", "riaccendere il wifi"],
     "screenshot": ["fare uno screenshot", "catturare lo schermo", "fare una foto allo schermo", "fare uno screen"],
     "zip": ["zippare una cartella", "comprimere una cartella", "fare un file zip", "comprimere dei file"],
     "unzip": ["estrarre un file zip", "aprire un file zip", "scompattare un archivio", "decomprimere un file"],
