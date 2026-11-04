@@ -31,7 +31,7 @@ LLM_INTENTS = [
     "close_program", "write", "recall", "remember_fact", "check_downloads", "pc_security", "help",
     "time", "date", "countdown", "weather", "reminder", "calc", "convert",
     "live_start", "live_stop", "live_summary", "quiz_start", "explain", "doc_correct", "doc_outline", "remember_place",
-    "create_file",
+    "create_file", "fix_pc",
     "chat",
 ]
 # Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
@@ -297,6 +297,12 @@ def route(text: str) -> Intent | None:
     made = compose.parse_create(said) or compose.parse_create(raw)
     if made and (made["content"] or made["name"] != "Nota di Mingo"):
         return Intent("create_file", made)
+    # «non mi va internet», «le cuffie non si sentono», «lo schermo è girato»: Mingo as an IT helper
+    from mingo.tools import fixit
+
+    problem = fixit.match(said)
+    if problem:
+        return Intent("fix_pc", {"problem": problem})
     # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
     m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
                      r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
@@ -436,7 +442,10 @@ LLM_SYSTEM = (
     "calc (calcoli e percentuali), convert (conversioni di unità), live_start (trascrivere dal vivo una lezione o "
     "riunione), live_stop (fermare la trascrizione), live_summary (riassunto della lezione), doc_correct (correggere il documento "
     "o il testo che ho aperto), doc_outline (schematizzare, sistemare gli appunti per studiarli), quiz_start (interrogazione "
-    "o domande per ripassare), explain (cosa vuol dire una parola), chat (nessuna delle precedenti). "
+    "o domande per ripassare), explain (cosa vuol dire una parola), fix_pc (un problema del PC da risolvere: internet o wifi, "
+    "audio o cuffie, microfono, webcam, schermo girato o sgranato, secondo monitor, luminosità, bluetooth, stampante, "
+    "tastiera, mouse, chiavetta USB, aggiornamenti, batteria, ora sbagliata, programma bloccato; in arg il problema), "
+    "chat (nessuna delle precedenti). "
     "In «arg» metti la parte importante della richiesta (nome del file, ricerca, programma, cartella, testo), altrimenti stringa vuota. /no_think"
 )
 LLM_SCHEMA = {
@@ -460,6 +469,11 @@ def intent_from_llm(data: dict) -> Intent | None:
     }.get(name, {})
     if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact", "explain") and not arg:
         return None
+    if name == "fix_pc":
+        from mingo.tools import fixit
+
+        problem = fixit.match(arg) or (arg if arg in fixit.PROBLEMS else None)
+        return Intent("fix_pc", {"problem": problem}, confidence=0.6) if problem else None
     if name == "create_file":
         from mingo.tools import compose
 
