@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import machine, notebook, office, router, textdocs, winsys
+from mingo import machine, office, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
@@ -145,8 +145,6 @@ class Assistant:
     def __init__(self, settings: Settings | None = None, memory: Memory | None = None, log: ActionLog | None = None):
         self.settings = settings or Settings.load()
         self.memory = memory or Memory()
-        self.notebook = notebook.Notebook(self.memory.root)
-        self.open_notebook = lambda: None  # set by the desktop app: shows the notebook window
         self.log = log or ActionLog()
         self.llm = self._new_llm()
         self.whisper = self._new_whisper()
@@ -437,6 +435,8 @@ class Assistant:
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
         try:
             wav = self.recorder.record(**ISLAND_LISTEN) if quick else self.recorder.record()
+            if self.voice_state == "listening":
+                self.voice_state = "thinking"  # the island says «Ci penso…» while the words are understood
             if not wav:
                 return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
             text = self.whisper.transcribe(wav, fast=quick)
@@ -872,14 +872,22 @@ class Assistant:
         return reply("Ho dato un'occhiata al PC:", *blocks)
 
     def do_close_program(self, name: str) -> dict:
-        target = name.lower()
-        candidates = system.heavy_processes(limit=40)
-        match = next((p for p in candidates if target in p["label"].lower() or target in p["name"].lower()), None)
+        """«Chiudi Spotify»: closed at once, as its X would (the program itself asks to save what is not saved)."""
+        match = system.find_program(name)
         if not match:
             return reply(f"Non trovo nessun programma aperto che si chiama «{name}».", kind="warn")
-        return reply(f"Vuoi che chiuda {match['label']}? Usa {match['ram']} di memoria.",
-                     {"type": "buttons", "buttons": [btn(f"Chiudi {match['label']}", "close_program", {"name": match["name"]}, style="danger",
-                                                         confirm="Se hai lavoro non salvato, salvalo prima. Procedo?")]})
+        try:
+            how = system.close_gracefully(match["name"])
+        except PermissionError as exc:
+            return reply(str(exc), kind="warn")
+        label = match["label"]
+        force = {"type": "buttons", "buttons": [btn(f"Chiudi {label} di forza", "close_program", {"name": match["name"]},
+                                                    style="danger", confirm="Quello che non è salvato va perso. Procedo?")]}
+        if how == "closed":
+            return reply(f"Ho chiuso {label}.", kind="ok")
+        if how == "asking":
+            return reply(f"{label} ti sta chiedendo qualcosa prima di chiudersi (forse di salvare): rispondi lì.", force)
+        return reply(f"{label} non si chiude da solo: lavora senza finestre.", force, kind="warn")
 
     def do_write(self, mode: str = "correggi", text: str = "") -> dict:
         if not text:
@@ -1319,24 +1327,6 @@ class Assistant:
                 "che stai scrivendo; i concetti corretti li evidenzio in giallo con un commento.",
     }
 
-    # ---- the notebook: Mingo's own editor (mingo/notebook.py, mingo/ui/notebook.html) ------------------
-
-    def notebook_fix(self, text: str, cursor: int | None) -> list[dict]:
-        """The corrections of the finished sentences of the paragraph being written."""
-        return notebook.live_edits(text, cursor, self._fix)
-
-    def notebook_outline(self, name: str, markdown: str) -> dict:
-        """The note as study notes, in a new note next to it (the original is never touched)."""
-        lines = [prefix + words for _, prefix, words in docfix.markdown_lines(markdown)]
-        text = "\n".join(re.sub(r"^\s*(?:#+|[-*+]|\d+[.)])\s+", "", line) for line in lines if line.strip())
-        if not text.strip():
-            raise ValueError("La nota è vuota.")
-        data = review.outline(self.llm, text, correct=self._fix)
-        out = review.outline_markdown(review.outline_lines(data))
-        new = self.notebook.new_name(f"Schema - {name}"[:70])
-        self.notebook.save(new, out)
-        return {"name": new, "markdown": out}
-
     ISLAND_MESSAGE_SECONDS = 9
 
     def island_say(self, text: str, kind: str = "info", seconds: float | None = None, more: bool = False) -> None:
@@ -1382,6 +1372,8 @@ class Assistant:
         def mb(n: int) -> str:
             return f"{n / 1024**2:,.0f} MB".replace(",", ".")
 
+        if self.voice_state == "listening" and not self.recorder.active:  # ■ pressed: now it is understanding
+            return {"text": "Ci penso…", "kind": "think", "busy": True}
         if self.voice_state == "listening" or (self.recorder.active and not self.dictation.active):
             return {"text": "Ti ascolto… premi ■ quando hai finito", "kind": "mic", "busy": True}
         if self.voice_state == "thinking":

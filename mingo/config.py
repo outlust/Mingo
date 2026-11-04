@@ -161,6 +161,7 @@ class Settings:
     tidy_after_days: int = 7
     extra_folders: list[str] = field(default_factory=list)
     welcomed: bool = False
+    tutorial_done: bool = False  # the mini tutorial opens by itself until it is seen once
     city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
     search_engine: str = "auto"  # "auto" = the one of your default browser; or google, brave, bing, duckduckgo, ecosia

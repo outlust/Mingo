@@ -62,7 +62,8 @@ function fitWindow() {
   clearTimeout(fitTimer);
   fitTimer = setTimeout(() => {
     const scroll = $("scroll");
-    const wanted = window.innerHeight - scroll.clientHeight + $("scroll-inner").offsetHeight;
+    let wanted = window.innerHeight - scroll.clientHeight + $("scroll-inner").offsetHeight;
+    if ($("tutorial")) wanted = Math.max(wanted, 330);  // room for the tutorial's card
     api("/api/bar", { op: "resize", height: Math.ceil(wanted) }).catch(() => {});
   }, 30);
 }
@@ -303,10 +304,7 @@ function liveEnded() {
 
 function showEmptyChat() {
   $("clear").disabled = true;
-  chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" },
-    el("p", { class: "hello", text: "Ciao! Scrivimi qui sotto o premi il microfono e parla." }),
-    el("div", { class: "chips" }, ["Il PC è lento", "Trovami la bolletta", "Che tempo fa domani?", "Quanto manca a Natale?", "È sicuro questo sito?"].map((t) =>
-      el("button", { class: "chip", type: "button", text: t, onclick: () => (t.endsWith("?") ? prefill("È sicuro ") : send(t)) })))));
+  chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" }));  // clean: just where to write
 }
 
 function clearEmpty() {
@@ -491,7 +489,8 @@ async function refreshStatus() {
     const downloading = s.llm.state === "download" || s.voice.state === "download" || s.voice.upgrading;
     $("dot").className = "dot " + (llmReady ? "ok" : "warn");
     const pct = (d) => (d.total ? Math.floor((d.done / d.total) * 100) : 0);
-    let text = "Tutto resta sul tuo PC";
+    const QUIET = "";
+    let text = QUIET;
     if (s.llm.state === "download") {
       text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
     } else if (s.live) {
@@ -502,6 +501,7 @@ async function refreshStatus() {
       text = "Sto imparando dove sono i tuoi file…";
     }
     $("status").textContent = text;
+    $("status-row").hidden = text === QUIET;  // the line shows up only when there is something to know
     $("status").title = engineLabel(s.llm, "IA", "~" + (s.llm.size || "1 GB")) + " · " + engineLabel(s.voice, "Voce", "~" + (s.voice.size || "500 MB"));
     updateProgress(s);
     if (downloading || progressBars.size || s.live) delay = 1000;
@@ -557,9 +557,65 @@ window.mingo = {
       runFromMenu(opts.run);
     }
     fitWindow();
-    if (opts.listen) startListening();
+    if (opts.tutorial) showTutorial(0);
+    else if (opts.listen) startListening();
   },
 };
+
+// ---- the mini tutorial: how Mingo works, in four quick steps (first start, then from the menu) ----------
+
+const TUTORIAL = [
+  { focus: "logo", title: "Mingo vive qui, in alto", text: "Trascina il logo per spostarlo. Doppio clic per rimetterlo al centro." },
+  { focus: "talk", title: "Premi il microfono e parla", text: "Con calma, anche a pause. Quando hai finito premi ■.",
+    example: "«Crea un file sul desktop chiamato spesa e scrivi latte e uova»" },
+  { focus: "chat", title: "Preferisci scrivere?", text: "Apri la chat dall'isola, oppure premi Ctrl+Alt+M ovunque." },
+  { focus: "menu", title: "Tutto il resto è nel menu", text: "Impostazioni, azioni rapide e questo tutorial, quando vuoi." },
+];
+let tutorialStep = -1;
+
+function miniIsland(focus) {
+  const btn = (name, icon) => el("span", { class: "mini-btn" + (focus === name ? " on" : "") }, mingoIcon(icon));
+  return el("div", { class: "mini-island", "aria-hidden": "true" },
+    el("img", { class: "mini-logo" + (focus === "logo" ? " on" : ""), src: "/ui/mingo.png", alt: "" }),
+    el("span", { class: "mini-space" }),
+    btn("talk", "mic"), btn("chat", "chat"), btn("menu", "menu"));
+}
+
+function showTutorial(step = 0) {
+  tutorialStep = step;
+  const s = TUTORIAL[step];
+  const last = step === TUTORIAL.length - 1;
+  const box = el("div", { class: "tutorial", id: "tutorial", role: "dialog", "aria-label": "Come funziona Mingo" },
+    miniIsland(s.focus),
+    el("h2", { class: "tut-title", text: s.title }),
+    el("p", { class: "tut-text", text: s.text }),
+    s.example ? el("p", { class: "tut-example", text: s.example }) : null,
+    el("div", { class: "tut-foot" },
+      el("span", { class: "tut-dots" }, TUTORIAL.map((_, i) => el("i", { class: i === step ? "on" : "" }))),
+      last ? null : el("button", { class: "tut-skip", type: "button", text: "Salta", onclick: endTutorial }),
+      el("button", { class: "btn primary tut-next", type: "button", text: last ? "Inizia" : "Avanti ›",
+        onclick: () => (last ? endTutorial() : showTutorial(step + 1)) })));
+  const old = $("tutorial");
+  if (old) old.replaceWith(box); else $("frame").append(box);
+  box.querySelector(".tut-next").focus();
+  fitWindow();
+}
+
+function endTutorial() {
+  tutorialStep = -1;
+  const box = $("tutorial");
+  if (box) box.remove();
+  api("/api/tutorial", { done: true }).catch(() => {});
+  input.focus();
+  fitWindow();
+}
+
+document.addEventListener("keydown", (e) => {
+  if (tutorialStep < 0) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); if (tutorialStep < TUTORIAL.length - 1) showTutorial(tutorialStep + 1); }
+  else if (e.key === "ArrowLeft" && tutorialStep > 0) { e.preventDefault(); showTutorial(tutorialStep - 1); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); endTutorial(); }
+}, true);
 
 $("clear").addEventListener("click", clearChat);
 $("speak").addEventListener("click", toggleSpeak);

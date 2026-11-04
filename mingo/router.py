@@ -387,7 +387,8 @@ def route(text: str) -> Intent | None:
         return Intent("space")
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
-        return Intent("close_program", {"name": m.group(1).strip(" .")})
+        name = re.sub(r"^(?:il|lo|la|l['’]|i|gli|le)\s*", "", m.group(1).strip(" .!?"), flags=re.I)
+        return Intent("close_program", {"name": re.sub(r"\s+(?:per favore|grazie)$", "", name, flags=re.I)})
     if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
         return Intent("performance")
 

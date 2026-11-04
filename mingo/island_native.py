@@ -325,6 +325,7 @@ class NativeIsland:
         self._press = None  # (what, cursor x, y, window x, y) while the button is down
         self._moved = False
         self._ticks = 0
+        self._hold = 0.0
         self._scale = 1.0
         self._ready = threading.Event()
         bar.on_visible = lambda open_: self._post(self._follow)
@@ -469,8 +470,9 @@ class NativeIsland:
             except Exception:
                 log.exception("island view")
                 v = {}
-            self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
-                              busy=bool(v.get("busy")), more=bool(v.get("more")))
+            if not (v.get("kind") == "mic" and time.time() < self._hold):
+                self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
+                                  busy=bool(v.get("busy")), more=bool(v.get("more")))
         if self._ticks % 17 == 0:  # a game or a video in full screen, the chat open: step aside
             self._follow()
         gx, gy = self.gaze()
@@ -606,7 +608,10 @@ class NativeIsland:
             return
         if what and what == self._what(px, py):
             op = {"talk": "talk", "chat": "chat", "menu": "menu", "more": "more"}[what]
-            if op == "talk" and self.state.get("kind") != "mic":
+            if op == "talk" and self.state.get("kind") == "mic":  # ■: done talking, Mingo works on it now
+                self._set(kind="think", text="Ci penso…", busy=True)
+                self._hold = time.time() + 1.5  # the next look at Mingo may still say "listening": not for a moment
+            elif op == "talk" and self.state.get("kind") != "think":
                 self._set(kind="mic", text="Ti ascolto… premi ■ quando hai finito")  # at once, not at the next look
             threading.Thread(target=self._run_op, args=(op,), name=f"island-{op}", daemon=True).start()
 
