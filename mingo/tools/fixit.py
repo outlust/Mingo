@@ -45,20 +45,23 @@ _BROKEN = (r"(?:non\s+(?:(?:mi|ci|si|me|gli|le|lo|la|ne|piu|proprio|riesco\s+a|r
 
 _RULES = [
     # the most specific first
-    ("mic", r"\b(?:microfono|microfon\w*|mic|micro)\b|non\s+(?:mi\s+)?sentono|non\s+mi\s+sente\b|"
+    ("mic", r"\b(?:microfono|microfon\w*|mic|micro)\b|non\s+(?:mi\s+)?sentono|non\s+mi\s+sente\b|nessuno\s+mi\s+sente|"
             r"non\s+sentono\s+(?:quello\s+che\s+dico|la\s+mia\s+voce|cosa\s+dico)|la\s+mia\s+voce\s+non", None),
     ("webcam", r"\b(?:webcam|web\s+cam|telecamera|fotocamera|videocamera|camera\s+del\s+(?:pc|portatile|computer))\b|"
                r"non\s+mi\s+vedono|non\s+mi\s+vede\s+nessuno", None),
     ("second_monitor", r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
                        r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
      _BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend"),
+    # «il monitor che ho attaccato resta nero»: the other screen, said by what was done to it
+    ("second_monitor", r"\b(?:monitor|schermo|display)\s+che\s+ho\s+(?:attaccato|collegato|messo|aggiunto)\b",
+     r"\b(?:nero|non\s+\w+|niente|spento|segnale|resta)\b"),
     ("display_rotated", r"\b(?:schermo|monitor|display|desktop|immagine|video|pc|computer|portatile|tutto)\b",
      r"\b(?:girat\w*|capovolt\w*|ruotat\w*|al\s+contrario|sottosopra|sotto\s+sopra|storto|in\s+verticale|di\s+lato|"
      r"a\s+testa\s+in\s+giu|ribaltat\w*|rovesciat\w*|di\s+traverso|in\s+orizzontale\s+storto|girato\s+di\s+lato)\b"),
     ("display_resolution", r"\b(?:schermo|monitor|display|desktop|tutto|scritte|testo|testi|icone|immagine|immagini|"
                            r"risoluzione|caratteri|finestre)\b",
      r"\b(?:sgranat\w*|sfocat\w*|pixelat\w*|a\s+quadretti|enorm\w*|gigant\w*|troppo\s+(?:grand\w*|piccol\w*)|"
-     r"piccolissim\w*|ingrandit\w*|zoomat\w*|tagliat\w*|non\s+entra|esce\s+fuori|sborda\w*|risoluzione|"
+     r"piccolissim\w*|minuscol\w*|sfuocat\w*|ingrandit\w*|zoomat\w*|tagliat\w*|non\s+entra|esce\s+fuori|sborda\w*|risoluzione|"
      r"stirat\w*|allungat\w*|schiacciat\w*|deformat\w*|non\s+(?:si\s+)?legg\w*|illeggibil\w*|"
      r"tutto\s+(?:grand\w*|piccol\w*|ingrandit\w*)|grandissim\w*|esc\w*\s+fuori|fuori\s+dallo\s+schermo)\b"),
     ("brightness", r"\b(?:luminosita|schermo|monitor|display|luce\s+dello\s+schermo)\b",
@@ -69,14 +72,14 @@ _RULES = [
      _BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore"),
     ("keyboard", r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
                  r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
-     _BROKEN + r"|sbagliat\w*|strani|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|impazzit\w*|"
+     _BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|impazzit\w*|"
      r"in\s+inglese|in\s+americano|in\s+un\s+altra\s+lingua|layout|esce\s+(?:un\s+)?(?:altr\w*|sbagliat\w*)|"
-     r"altro\s+simbolo|riesco\s+a\s+(?:fare|scrivere|trovare)|come\s+(?:si\s+)?(?:fa|scrive)|dove\s+(?:e|si\s+trova)"),
+     r"altro\s+simbolo|(?:tutto\s+)?in\s+maiuscolo|tutto\s+maiuscolo|riesco\s+a\s+(?:fare|scrivere|trovare)|come\s+(?:si\s+)?(?:fa|scrive)|dove\s+(?:e|si\s+trova)"),
     ("mouse", r"\b(?:mouse|touchpad|touch\s+pad|trackpad|cursore|puntatore|freccina|freccetta|tappetino)\b",
      _BROKEN + r"|scatt\w*|sparit\w*|impazzit\w*|fermo|non\s+si\s+muove|da\s+solo|trema"),
     ("usb", r"\b(?:chiavetta|chiavette|pennetta|pendrive|pen\s+drive|chiave\s+usb|usb|hard\s+disk\s+esterno|"
             r"disco\s+esterno|ssd\s+esterno|scheda\s+sd|micro\s+sd|sd\s+card|memoria\s+esterna)\b",
-     _BROKEN + r"|vede|legge|compare|appare"),
+     _BROKEN + r"|vede|legge|compare|appare|non\s+viene\s+(?:vist|lett|rilevat|riconosciut|trovat)\w*"),
     ("updates", r"\b(?:aggiornament\w*|windows\s+update|update|aggiorn\w*\s+(?:il\s+)?(?:windows|pc|computer|sistema))\b|"
                 r"\bwindows\b.*\baggiorn\w*",
      _BROKEN + r"|bloccat\w*|fallit\w*|infinit\w*|non\s+finisce|si\s+ferma|ferm\w*|percentuale|riavvi\w*|come\s+si|"
@@ -84,14 +87,15 @@ _RULES = [
     ("battery", r"\b(?:batteria|caricabatteri\w*|alimentatore|portatile|laptop|pc|computer|in\s+carica)\b",
      r"\b(?:si\s+scarica\w*|scarica\s+subito|dura\s+(?:solo\s+)?(?:poco|pochissimo|un\s+ora|mezz\s+ora|\d+\s+(?:minuti|ore))|"
      r"non\s+(?:si\s+)?carica(?:re|no)?\b(?!\s+(?:le|i|nessun\w*|il|la|niente|siti|pagin\w*|video|youtube))|non\s+tiene|"
-     r"finisce\s+subito|non\s+sale|ferma\s+al|resta\s+al|in\s+carica\s+ma)"),
+     r"finisce\s+subito|non\s+sale|ferma\s+al|resta\s+al|in\s+carica\s+ma|non\s+arriva\s+(?:mai\s+)?(?:al|a)\b)"),
     ("time", r"\b(?:ora|ore|orario|orologio|data|giorno)\b",
-     r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa)\b"),
+     r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa|vecchi[ao]|"
+     r"(?:di|del)\s+(?:ieri|domani|l\s+altro\s+ieri|un\s+altro\s+giorno))\b"),
     ("frozen_app", r"\b(?:programma|programmi|app|applicazione|applicazioni|finestra|chrome|word|excel|powerpoint|"
                    r"edge|firefox|outlook|teams|team|spotify|gioco|zoom|discord|photoshop|esplora\s+file|steam|whatsapp|"
                    r"telegram|vlc|acrobat|paint|blocco\s+note|notepad|browser)\b|"
                    r"\bbloccat\w*\s+e\s+non\s+rispond\w*",  # «Prome si è bloccato e non risponde»: an app, even misheard
-     r"\b(?:si\s+e\s+bloccat\w*|bloccat\w*|impallat\w*|non\s+risponde|non\s+rispondono|congelat\w*|freezat\w*|"
+     r"\b(?:si\s+e\s+bloccat\w*|bloccat\w*|impallat\w*|piantat\w*|impiantat\w*|inchiodat\w*|incantat\w*|non\s+risponde|non\s+rispondono|congelat\w*|freezat\w*|"
      r"fermo|non\s+si\s+chiude|non\s+si\s+chiudono|appes\w*)\b"),
     ("audio", r"\b(?:cuffi\w*|auricolar\w*|airpods|airpod|headset|casse|cassa|cassette|altoparlant\w*|speaker|audio|"
               r"suono|suoni|volume|jack|musica|sonoro)\b|non\s+(?:si\s+)?sent\w*\s+(?:niente|nulla|piu|bene)|"
@@ -104,9 +108,10 @@ _RULES = [
                  r"linea|wi)\b|non\s+(?:mi\s+)?(?:connette|collega|naviga)|sono\s+offline|senza\s+connessione|"
                  r"\b(?:mi|si|ti)\s+connett\w*|\bconnetter\w*|\bconnesso\b|\bsi\s+collega\b|\b(?:pc|computer|portatile)\s+e\s+offline|"
                  r"\bcampo\b|modalita\s+aereo|mappamondo",
-     _BROKEN + r"|lent\w*|cade|caduta|caduto|salta\w*|scarso|debole|non\s+carica\w*|"
+     _BROKEN + r"|lent\w*|cade|caduta|caduto|salta\w*|scarso|debol\w*|non\s+carica\w*|"
      r"non\s+ho\s+(?:piu\s+)?(?:internet|connessione|rete|campo)|spent\w*|spegn\w*|grigi\w*|croce|"
-     r"\bno\b|offline|aereo|mappamondo|non\s+(?:mi\s+)?(?:riesco\s+a\s+)?conn\w*"),
+     r"\bno\b|offline|aereo|mappamondo|non\s+(?:mi\s+)?(?:riesco\s+a\s+)?conn\w*|a\s+scatti|aggancia\w*|"
+     r"(?:funziona|va)\s+(?:sul|col|con\s+il)\s+(?:telefono|cellulare)\s+ma\s+non"),
 ]
 _COMPILED = [(pid, re.compile(subj), re.compile(sym) if sym else None) for pid, subj, sym in _RULES]
 # not a problem to fix: a search, a command, a question about something else
@@ -116,7 +121,7 @@ _NOT_A_PROBLEM = re.compile(r"^(?:cerca|cercami|cercare|trova|trovami|apri|aprim
                             r"|\bsu\s+internet\b.*\b(?:ricett\w*|come\s+si\s+fa|cerca|notizie|prezzo)\b")
 
 
-PROBLEMS = [pid for pid, _, _ in _RULES]
+PROBLEMS = list(dict.fromkeys(pid for pid, _, _ in _RULES))
 
 
 # the words that tell the problem: one wrong letter in them is forgiven («schremo», «bluetotoh»)

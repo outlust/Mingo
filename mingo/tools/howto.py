@@ -189,6 +189,7 @@ GUIDE = [
 ]
 _COMPILED = [(gid, re.compile(rf"\b(?:{rx})"), text, extra) for gid, rx, text, extra in GUIDE]
 _QUESTION = re.compile(r"\b(?:come|dove|quale|quali|qual|cosa\s+devo|si\s+puo|posso|spiegami|insegnami|mi\s+insegni|"
+                       r"in\s+che\s+modo|in\s+quale\s+modo|"
                        r"mi\s+spieghi|tutorial|scorciatoi\w*|"
                        r"combinazion\w*|tasti\s+per|tasto\s+per|non\s+so|vorrei\s+sapere|voglio\s+sapere|mi\s+dici|"
                        r"c\s+e\s+un\s+modo|esiste\s+un\s+modo|modo\s+per|procedura|aiutami\s+a|mi\s+aiuti\s+a|"
@@ -197,6 +198,7 @@ _QUESTION = re.compile(r"\b(?:come|dove|quale|quali|qual|cosa\s+devo|si\s+puo|po
 
 # a question for sure (not «blocca il PC», not «le cuffie non vanno»): the guide answers before anything else
 _TEACH = re.compile(r"\b(?:come\s+(?:faccio|si\s+fa|posso|si\s+puo|devo|dovrei|fare|si)|mi\s+insegni|insegnami|mi\s+spieghi|"
+                    r"in\s+(?:che|quale)\s+modo|"
                     r"spiegami|c\s+e\s+un\s+modo|esiste\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|voglio\s+sapere|"
                     r"qual\s+e\s+la\s+scorciatoia|scorciatoia\s+per|aiutami\s+a|mi\s+aiuti\s+a|tutorial|"
                     r"come\s+\w+(?:are|ere|ire)(?:lo|la|li|le|ne|mi|ci)?|dove\s+(?:trovo|si\s+trova|vedo|leggo)|"
@@ -221,10 +223,33 @@ def match(text: str) -> str | None:
                  r"\bcome\s+si\s+dice\b|\bcome\s+si\s+chiama\b|\bdove\s+(?:ho\s+messo|ho\s+salvato|sono\s+(?:i|le)\s+mie|"
                  r"si\s+trova\s+(?:il|la|l|lo|i|gli|le|un|una)\s+(?!tasto))", n):
         return None  # spelling, small talk, translation: other answers
-    for gid, rx, _, _ in _COMPILED:
-        if rx.search(n):
-            return gid
+    for form in (n, _infinitive(n)):
+        for gid, rx, _, _ in _COMPILED:
+            if rx.search(form):
+                return gid
     return None
+
+
+# «come collego», «come tolgo», «in che modo allego»: the guide is written with the infinitive
+_IRREGULAR = {"tolgo": "togliere", "faccio": "fare", "spengo": "spegnere", "scelgo": "scegliere", "metto": "mettere",
+              "tengo": "tenere", "vengo": "venire", "pongo": "porre", "do": "dare", "vado": "andare", "esco": "uscire"}
+
+
+def _infinitive(n: str) -> str:
+    from mingo.tools import italian
+
+    def verb(m: re.Match) -> str:
+        w = m.group(2)
+        if w in _IRREGULAR:
+            return m.group(1) + _IRREGULAR[w]
+        stem = w[:-1]
+        for end in ("are", "ere", "ire"):
+            if italian.known(stem + end):
+                return m.group(1) + stem + end
+        if w.endswith("isco") and italian.known(w[:-4] + "ire"):  # «pulisco» → «pulire»
+            return m.group(1) + w[:-4] + "ire"
+        return m.group(0)
+    return re.sub(r"\b((?:come|modo)\s+(?:(?:lo|la|li|le|ne|ci|mi|si)\s+)?)([a-z]{3,}o)\b", verb, n)
 
 
 def answer(gid: str) -> tuple[str, dict | None]:

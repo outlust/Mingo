@@ -277,11 +277,12 @@ def clean(text: str) -> str:
 def route(text: str) -> Intent | None:
     from mingo import heard
 
-    intent = _route(heard.swaps(heard.fix(text)), text)  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
+    meant = heard.swaps(heard.fix(text))  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
+    intent = _route(meant, text)
     if intent is None:  # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
         from mingo.tools import howto
 
-        topic = howto.match(text)
+        topic = howto.match(meant)
         if topic:
             return Intent("howto", {"topic": topic})
     return intent
@@ -421,7 +422,7 @@ def _route(text: str, original: str | None = None) -> Intent | None:
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
             or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
         return Intent("check_downloads")
-    if re.search(r"\b(spazio|disco (?:e |è )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
+    if re.search(r"\b(spazio|disco (?:e |è )?(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
             or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
         return Intent("space")
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
