@@ -57,6 +57,15 @@ def audio():
 
 
 check("audio", audio)
+from pathlib import Path  # noqa: E402
+
+from mingo.tools import pcdo  # noqa: E402
+
+check("pc info", pcdo.pc_info)
+check("local ip", pcdo.local_ip)
+check("battery", pcdo.battery)
+shot = check("screenshot", lambda: pcdo.screenshot(Path(os.environ.get("RUNNER_TEMP", ".")) / "shots"))
+ok &= bool(shot and Path(shot).stat().st_size > 1000)
 screens = check("screens", fixit.screens) or []
 if screens:
     dev = screens[0]["device"]
