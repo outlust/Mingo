@@ -21,8 +21,8 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, organize, review, security, study,
-                         system, winsearch, writing)
+from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, organize, review, security,
+                         study, system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
@@ -950,6 +950,310 @@ class Assistant:
         verb = "merita" if len(flagged) == 1 else "meritano"
         return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
                      *[self._file_verdict(r) for r in flagged[:10]], kind="warn")
+
+    # ---- Mingo as an IT helper (mingo/tools/fixit.py) -----------------------------------------------------
+
+    def _settings_btn(self, label: str, page: str) -> dict:
+        return btn(label, "fix_settings", {"page": page})
+
+    def do_fix_pc(self, problem: str) -> dict:
+        """«Non mi va internet», «le cuffie non si sentono»: Mingo looks, fixes what is safe to fix, and says the
+        rest in a few plain steps, with the right Windows page one click away."""
+        handler = getattr(self, f"_fix_{problem}", None)
+        if handler is None:
+            return reply("Non conosco ancora questo problema: dimmi meglio cosa succede.", kind="warn")
+        if not fixit.IS_WINDOWS:
+            return reply("Posso controllarlo solo su Windows.", kind="warn")
+        try:
+            return handler()
+        except Exception:
+            log.exception("IT check %s", problem)
+            return reply("Non sono riuscito a controllare: ti apro le impostazioni giuste.", kind="warn")
+
+    @staticmethod
+    def _checks(rows: list[tuple[bool | None, str]]) -> dict:
+        mark = {True: "✓", False: "✗", None: "•"}
+        return {"type": "list", "items": [{"title": f"{mark[ok]} {text}"} for ok, text in rows]}
+
+    def _fix_internet(self) -> dict:
+        state = fixit.network_state()
+        wifi, rows = state["wifi"], []
+        if not state["up"] and not state["apipa"]:
+            return reply("Il PC non è collegato a nessuna rete. Accendi il Wi-Fi (o togli la modalità aereo) e scegli "
+                         "la tua rete; se usi il cavo, controlla che sia ben inserito.",
+                         {"type": "buttons", "buttons": [self._settings_btn("Apri il Wi-Fi", "wifi"),
+                                                         self._settings_btn("Modalità aereo", "airplane")]}, kind="warn")
+        if state["apipa"] and not state["up"]:
+            fixit.renew_address()
+            state = fixit.network_state()
+            if not state["up"]:
+                return reply("Il PC è collegato, ma il router non gli dà un indirizzo. Spegni il router (o il modem) per "
+                             "30 secondi e riaccendilo: quasi sempre basta.",
+                             {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
+                             kind="warn")
+            rows.append((True, "Ho chiesto un nuovo indirizzo al router"))
+        if wifi:
+            sig = wifi.get("signal")
+            rows.append((sig is None or sig >= 40, f"Wi-Fi «{wifi['ssid']}»" + (f", segnale {sig}%" if sig is not None else "")))
+        if fixit.internet_works():
+            weak = wifi.get("signal") is not None and wifi["signal"] < 40
+            rows.append((True, "Internet risponde"))
+            tip = (" Il segnale è debole: avvicinati al router o metti il PC più in alto." if weak else
+                   " Se un sito non si apre, il problema è di quel sito o del programma: prova a riavviare il browser.")
+            return reply("Internet funziona." + tip, self._checks(rows), kind="ok" if not weak else "warn")
+        reach = fixit.can_reach()
+        if reach and not fixit.names_work():
+            fixit.flush_dns()
+            rows.append((True, "Ho svuotato la memoria dei nomi dei siti (DNS)"))
+            if fixit.internet_works():
+                return reply("Risolto: il PC non trovava gli indirizzi dei siti. Ho svuotato la memoria dei nomi (DNS) "
+                             "e ora internet va.", self._checks(rows), kind="ok")
+            return reply("Il PC raggiunge internet ma non trova gli indirizzi dei siti (DNS). Riavvia il router; se non "
+                         "basta, lo strumento di Windows qui sotto lo ripara.", self._checks(rows),
+                         {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
+                         kind="warn")
+        rows.append((False, "Il router non porta su internet"))
+        return reply("Il PC è collegato al router, ma il router non va su internet. Spegni il modem/router, aspetta 30 "
+                     "secondi e riaccendilo; se ancora niente, il problema è della linea: chiama il tuo gestore.",
+                     self._checks(rows),
+                     {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]}, kind="warn")
+
+    def _fix_audio(self) -> dict:
+        audio = fixit.Audio()
+        try:
+            outs = audio.devices(fixit.RENDER)
+            current = audio.default(fixit.RENDER)
+            done, rows = [], []
+            if not outs:
+                return reply("Windows non vede nessuna uscita audio. Se le cuffie sono Bluetooth, accendile e accoppiale; "
+                             "se hanno il filo, staccale e riattaccale bene (prova anche l'altra presa).",
+                             {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth"),
+                                                             self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
+            phones = [d for d in outs if fixit.HEADPHONE_WORDS.search(d["name"])]
+            if phones and current and not any(p["id"] == current["id"] for p in phones):
+                if audio.set_default(phones[0]["id"]):
+                    done.append(f"il suono andava su «{current['name']}»: l'ho spostato su «{phones[0]['name']}»")
+                    current = audio.default(fixit.RENDER)
+            level = audio.level(fixit.RENDER)
+            if level:
+                muted, vol = level
+                if muted:
+                    audio.set_level(fixit.RENDER, muted=False)
+                    done.append("l'audio era muto: l'ho riattivato")
+                if vol < 0.15:
+                    audio.set_level(fixit.RENDER, volume=0.5)
+                    done.append(f"il volume era al {round(vol * 100)}%: l'ho portato al 50%")
+            rows.append((True, f"Il suono esce da: {current['name'] if current else '?'}"))
+            rows += [(None, f"Disponibile: {d['name']}") for d in outs if not current or d["id"] != current["id"]]
+        finally:
+            audio.close()
+        buttons = {"type": "buttons", "buttons": [self._settings_btn("Scegli l'uscita audio", "sound")]}
+        if done:
+            return reply("Fatto: " + "; ".join(done) + ". Prova adesso.", self._checks(rows), buttons, kind="ok")
+        if not phones:
+            return reply("Le cuffie non risultano collegate: Windows vede solo " +
+                         ", ".join(f"«{d['name']}»" for d in outs) + ". Se sono Bluetooth accoppiale; se hanno il filo, "
+                         "staccale e riattaccale fino in fondo.", self._checks(rows),
+                         {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth"),
+                                                         self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
+        return reply("L'audio è acceso, non è muto e va sull'uscita giusta. Se ancora non senti, controlla il volume "
+                     "del programma (YouTube, Spotify…) e prova a riavviarlo.", self._checks(rows), buttons)
+
+    def _fix_mic(self) -> dict:
+        rows, done = [], []
+        if fixit.privacy_blocked("microphone"):
+            return reply("Windows ha bloccato il microfono per le app (privacy). Attiva «Accesso al microfono» nella "
+                         "pagina che ti apro.", {"type": "buttons", "buttons": [self._settings_btn("Permessi microfono", "mic_privacy")]},
+                         kind="warn")
+        audio = fixit.Audio()
+        try:
+            mics = audio.devices(fixit.CAPTURE)
+            current = audio.default(fixit.CAPTURE)
+            if not mics:
+                return reply("Windows non vede nessun microfono: ricollega le cuffie (o il microfono) e riprova.",
+                             {"type": "buttons", "buttons": [self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
+            level = audio.level(fixit.CAPTURE)
+            if level:
+                muted, vol = level
+                if muted:
+                    audio.set_level(fixit.CAPTURE, muted=False)
+                    done.append("il microfono era disattivato: l'ho riattivato")
+                if vol < 0.3:
+                    audio.set_level(fixit.CAPTURE, volume=0.8)
+                    done.append(f"era al {round(vol * 100)}%: l'ho alzato all'80%")
+            rows.append((True, f"Microfono in uso: {current['name'] if current else '?'}"))
+        finally:
+            audio.close()
+        tip = " Nel programma della chiamata (Teams, Zoom, Meet…) controlla anche di non essere in muto e di aver scelto questo microfono."
+        if done:
+            return reply("Fatto: " + "; ".join(done) + "." + tip, self._checks(rows), kind="ok")
+        return reply("Il microfono è acceso e permesso." + tip, self._checks(rows),
+                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni audio", "sound")]})
+
+    def _fix_webcam(self) -> dict:
+        if fixit.privacy_blocked("webcam"):
+            return reply("Windows ha bloccato la fotocamera per le app (privacy). Attiva «Accesso alla fotocamera» nella "
+                         "pagina che ti apro.", {"type": "buttons", "buttons": [self._settings_btn("Permessi fotocamera", "cam_privacy")]},
+                         kind="warn")
+        return reply("La fotocamera è permessa. Controlla: 1) che nessun altro programma la stia usando (chiudilo); "
+                     "2) se il portatile ha una tendina o un tasto con la fotocamera barrata; 3) nel programma della chiamata, "
+                     "di aver scelto la fotocamera giusta.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Permessi fotocamera", "cam_privacy")]})
+
+    def _fix_display_rotated(self) -> dict:
+        turned = [s for s in fixit.screens() if s["angle"]]
+        if not turned:
+            return reply("Lo schermo risulta già dritto. Se lo vedi storto, prova Ctrl+Alt+Freccia su.",
+                         {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]})
+        fixed = [s for s in turned if fixit.straighten(s["device"])]
+        if fixed:
+            return reply("Fatto: ho raddrizzato lo schermo." + ("" if len(fixed) == len(turned) else
+                         " Uno schermo non si è lasciato girare: usa Ctrl+Alt+Freccia su."), kind="ok")
+        return reply("Non sono riuscito a girarlo: premi Ctrl+Alt+Freccia su, oppure scegli «Orizzontale» nella pagina "
+                     "che ti apro.", {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]},
+                     kind="warn")
+
+    def _fix_display_resolution(self) -> dict:
+        rows, buttons = [], []
+        for s in fixit.screens():
+            best = s["best"]
+            ok = (s["width"], s["height"]) == best or (s["height"], s["width"]) == best
+            rows.append((ok, f"{s['name']}: {s['width']}×{s['height']}" + ("" if ok else f" (consigliata {best[0]}×{best[1]})")))
+            if not ok:
+                buttons.append(btn(f"Rimetti {best[0]}×{best[1]}", "fix_resolution", {"device": s["device"]}, style="primary"))
+        buttons.append(self._settings_btn("Ridimensiona testo e icone", "display"))
+        if len(buttons) > 1:
+            return reply("Lo schermo non è alla sua risoluzione: per questo è sgranato o sproporzionato. Rimetto quella "
+                         "giusta?", self._checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn")
+        return reply("La risoluzione è già quella giusta. Se testo e icone sono troppo grandi o piccoli, cambia "
+                     "«Ridimensionamento» (di solito 100%, 125% o 150%) nella pagina che ti apro.", self._checks(rows),
+                     {"type": "buttons", "buttons": buttons})
+
+    def _fix_second_monitor(self) -> dict:
+        before = fixit.monitor_count()
+        fixit.extend_screens()
+        time.sleep(3)
+        after = fixit.monitor_count()
+        if after > 1:
+            return reply(f"Fatto: ora uso {after} schermi, estesi uno accanto all'altro. Per duplicare l'immagine "
+                         "premi Win+P e scegli «Duplica».", kind="ok")
+        return reply("Windows non vede il secondo schermo. Controlla che sia acceso e sull'ingresso giusto (HDMI 1, "
+                     "HDMI 2…), stacca e riattacca il cavo, poi premi Win+P e scegli «Estendi».",
+                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]},
+                     kind="warn" if before <= 1 else "info")
+
+    def _fix_brightness(self) -> dict:
+        return reply("Per la luminosità: sul portatile usa i tasti col sole (spesso con Fn), oppure il cursore nella "
+                     "pagina che ti apro; un monitor esterno ha i suoi pulsanti. Se lo schermo è giallo la sera è la "
+                     "«Luce notturna»: la puoi spegnere.",
+                     {"type": "buttons", "buttons": [btn("Luminosità 80%", "fix_brightness", {"percent": 80}, style="primary"),
+                                                     btn("Luminosità 40%", "fix_brightness", {"percent": 40}),
+                                                     self._settings_btn("Luce notturna", "night_light")]})
+
+    def _fix_bluetooth(self) -> dict:
+        running = fixit.service_running("bthserv")
+        if running is False:
+            return reply("Il servizio Bluetooth di Windows è fermo: riavvia il PC (o accendilo da Servizi). Poi accendi il "
+                         "Bluetooth nella pagina che ti apro.",
+                         {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth")]}, kind="warn")
+        return reply("Per collegare un dispositivo Bluetooth: 1) mettilo in modalità accoppiamento (di solito tieni "
+                     "premuto il tasto finché la luce lampeggia); 2) nella pagina che ti apro scegli «Aggiungi "
+                     "dispositivo»; 3) se era già collegato e non va, «Rimuovi» e ricollegalo.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Apri Bluetooth", "bluetooth")]})
+
+    def _fix_printer(self) -> dict:
+        if fixit.service_running("spooler") is False:
+            return reply("Il servizio di stampa di Windows è fermo: riavvia il PC e riprova.", kind="warn")
+        found = fixit.printers()
+        if not found:
+            return reply("Il PC non ha nessuna stampante installata. Accendila, collegala (cavo o stessa rete Wi-Fi) "
+                         "e aggiungila nella pagina che ti apro.",
+                         {"type": "buttons", "buttons": [self._settings_btn("Stampanti", "printers")]}, kind="warn")
+        rows, buttons = [], []
+        for p in found:
+            stuck = p.get("errors") or 0
+            state = "offline" if p.get("offline") else (f"{p.get('jobs')} in coda" if p.get("jobs") else "pronta")
+            rows.append((not p.get("offline") and not stuck, f"{p['name']}{' (predefinita)' if p.get('default') else ''}: {state}"))
+            if p.get("jobs"):
+                buttons.append(btn(f"Svuota la coda di {p['name']}", "fix_print_queue", {"name": p["name"]}, style="primary"))
+        buttons.append(self._settings_btn("Stampanti", "printers"))
+        if any(p.get("offline") for p in found):
+            text = "La stampante risulta offline: accendila e controlla che sia sulla stessa rete Wi-Fi del PC (o il cavo)."
+        elif buttons[:-1]:
+            text = "Ci sono stampe bloccate in coda: svuotala e riprova a stampare."
+        else:
+            text = "La stampante risulta pronta. Controlla carta e inchiostro, e che nel programma sia scelta lei."
+        return reply(text, self._checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn" if rows and not all(r[0] for r in rows) else "info")
+
+    def _fix_keyboard(self) -> dict:
+        return reply("Se la tastiera scrive lettere o simboli sbagliati, quasi sempre è cambiata la lingua: premi "
+                     "Win+Spazio (o Alt+Shift) e scegli «Italiano». Se escono numeri al posto delle lettere, premi "
+                     "Bloc Num (o Fn+Bloc Num). La chiocciola sulla tastiera italiana è AltGr+ò.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Lingua e tastiera", "language")]})
+
+    def _fix_mouse(self) -> dict:
+        return reply("Se il touchpad non va, spesso è stato spento: premi il tasto con il touchpad (o Fn+F-qualcosa) "
+                     "oppure accendilo nella pagina che ti apro. Per un mouse senza fili: cambia la pila e riattacca "
+                     "la chiavetta USB.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Touchpad", "touchpad"),
+                                                     self._settings_btn("Mouse", "mouse")]})
+
+    def _fix_usb(self) -> dict:
+        drives = fixit.removable_drives()
+        if drives:
+            return reply("Windows la vede: è " + ", ".join(drives) + ". La apro?",
+                         {"type": "buttons", "buttons": [btn(f"Apri {d}", "open_location", {"path": d}, style="primary")
+                                                         for d in drives[:3]]}, kind="ok")
+        return reply("Windows non vede nessuna chiavetta o disco esterno. Prova un'altra porta USB (meglio dietro al PC "
+                     "fisso), un altro cavo, e se è un disco grande che abbia la sua alimentazione accesa.", kind="warn")
+
+    def _fix_updates(self) -> dict:
+        return reply("Gli aggiornamenti bloccati di solito ripartono così: 1) riavvia il PC; 2) nella pagina che ti apro "
+                     "premi «Verifica disponibilità aggiornamenti»; 3) lascia il PC acceso e collegato alla corrente. Se è "
+                     "fermo da ore sulla stessa percentuale, spegnilo tenendo premuto il tasto e riaccendilo.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Windows Update", "update")]})
+
+    def _fix_battery(self) -> dict:
+        return reply("Per la batteria: controlla che il caricabatterie sia quello giusto e ben inserito (la spia si "
+                     "accende?), poi attiva «Risparmio batteria» e abbassa la luminosità. Se resta ferma a una percentuale, "
+                     "a volte è voluto: alcuni PC si fermano all'80% per proteggerla.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Batteria", "battery")]})
+
+    def _fix_time(self) -> dict:
+        return reply("Nella pagina che ti apro attiva «Imposta ora automaticamente» e «Fuso orario automaticamente», "
+                     "poi premi «Sincronizza ora».", {"type": "buttons", "buttons": [self._settings_btn("Data e ora", "time")]})
+
+    def _fix_frozen_app(self) -> dict:
+        stuck = fixit.frozen_programs()
+        if not stuck:
+            return reply("Al momento nessun programma risulta bloccato. Se uno non risponde, aspetta qualche secondo: "
+                         "a volte sta lavorando. Altrimenti dimmi «chiudi» e il suo nome.")
+        names = [system._friendly(n) for n in stuck]
+        return reply("Questi programmi non rispondono: " + ", ".join(names) + ". Li chiudo? Quello che non era salvato "
+                     "potrebbe andare perso.",
+                     {"type": "buttons", "buttons": [btn(f"Chiudi {nm}", "close_program", {"name": exe}, style="danger")
+                                                     for exe, nm in zip(stuck, names)]}, kind="warn")
+
+    def act_fix_settings(self, page: str) -> dict:
+        if fixit.open_settings(page):
+            return reply("Ti ho aperto la pagina giusta.", kind="ok") | {"silent": True}
+        return reply("Questa pagina si apre solo su Windows.", kind="warn")
+
+    def act_fix_resolution(self, device: str) -> dict:
+        if fixit.best_resolution(device):
+            return reply("Fatto: ho rimesso la risoluzione giusta.", kind="ok")
+        return reply("Non sono riuscito a cambiarla: sceglila nella pagina dello schermo.", kind="warn")
+
+    def act_fix_brightness(self, percent: int) -> dict:
+        if fixit.set_brightness(int(percent)):
+            return reply(f"Luminosità al {int(percent)}%.", kind="ok")
+        return reply("Questo schermo non si regola da qui (un monitor esterno ha i suoi pulsanti).",
+                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]}, kind="warn")
+
+    def act_fix_print_queue(self, name: str) -> dict:
+        if fixit.clear_print_queue(name):
+            return reply(f"Coda di {name} svuotata: riprova a stampare.", kind="ok")
+        return reply("Non sono riuscito a svuotarla: riavvia il PC e la stampante.", kind="warn")
 
     def do_pc_security(self) -> dict:
         """Is this PC protected? What Windows' own Security Center says, in plain words."""
