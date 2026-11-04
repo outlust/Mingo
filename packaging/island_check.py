@@ -91,14 +91,20 @@ def picture(img, rect) -> tuple[str, dict]:
     def px(x, y):
         return img.getpixel((left + x, top + y))[:3]
     probes = {"top-left": px(1, 1), "top-right": px(w - 2, 1), "bottom-left": px(1, h - 2),
-              "bottom-right": px(w - 2, h - 2), "inside-top": px(w // 2, 2), "inside-left": px(2, h // 2)}
+              "bottom-right": px(w - 2, h - 2), "inside-top": px(w // 2, 2), "inside-left": px(2, h // 2),
+              "behind": px(-8, h // 2)}  # what is on screen next to the island: the corners must show the same
     return "\n".join(lines), probes
 
 
 def is_oval(probes: dict) -> bool:
-    """White (255: the page behind, not the window's grey 240) at the four corners, the island's dark inside."""
-    corners_white = all(min(probes[k]) > 250 for k in ("top-left", "top-right", "bottom-left", "bottom-right"))
-    return corners_white and max(probes["inside-top"]) < 90 and max(probes["inside-left"]) < 90
+    """The four corners show what is behind the island (the white page, or the desktop if the page is not up
+    yet), the island's dark is inside."""
+    behind = probes["behind"]
+    if max(behind) < 40:  # behind as dark as the island: this picture proves nothing
+        return False
+    see_through = all(max(abs(a - b) for a, b in zip(probes[k], behind)) <= 12
+                      for k in ("top-left", "top-right", "bottom-left", "bottom-right"))
+    return see_through and max(probes["inside-top"]) < 90 and max(probes["inside-left"]) < 90
 
 
 def run_way(way: str) -> int:
