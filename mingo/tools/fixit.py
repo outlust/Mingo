@@ -272,8 +272,9 @@ def airplane_mode() -> bool:
         return False
 
 
-def _radios(turn_wifi_on: bool = False) -> dict:
-    """The Wi-Fi radio through Windows' own radio switch (as the Wi-Fi button in the quick settings)."""
+def _radios(kind: str = "wifi", turn: bool | None = None) -> dict:
+    """The Wi-Fi or Bluetooth radio through Windows' own switch (as the buttons in the quick settings).
+    turn: True/False to switch it on/off, None only to look. {"on": bool} when the PC has that radio, else {}."""
     import asyncio
     import threading
 
@@ -282,12 +283,13 @@ def _radios(turn_wifi_on: bool = False) -> dict:
     async def work():
         from winrt.windows.devices.radios import Radio, RadioKind, RadioState
 
+        want = RadioKind.WI_FI if kind == "wifi" else RadioKind.BLUETOOTH
         await Radio.request_access_async()
         for r in await Radio.get_radios_async():
-            if r.kind == RadioKind.WI_FI:
-                if turn_wifi_on and r.state != RadioState.ON:
-                    await r.set_state_async(RadioState.ON)
-                result["wifi_on"] = r.state == RadioState.ON
+            if r.kind == want:
+                if turn is not None and (r.state == RadioState.ON) != turn:
+                    await r.set_state_async(RadioState.ON if turn else RadioState.OFF)
+                result["on"] = r.state == RadioState.ON
 
     def run():
         try:
@@ -301,8 +303,16 @@ def _radios(turn_wifi_on: bool = False) -> dict:
     return result
 
 
+def set_radio(kind: str, on: bool) -> bool | None:
+    """Switch the Wi-Fi or the Bluetooth on or off: True if it is now as asked, None if the PC has no such radio."""
+    if not IS_WINDOWS:
+        return None
+    got = _radios(kind, on)
+    return None if not got else got["on"] == on
+
+
 def turn_wifi_on() -> bool:
-    return IS_WINDOWS and bool(_radios(turn_wifi_on=True).get("wifi_on"))
+    return bool(set_radio("wifi", True))
 
 
 def known_networks_in_range() -> list[str]:

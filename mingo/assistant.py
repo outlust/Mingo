@@ -1404,6 +1404,37 @@ class Assistant:
         pcdo.set_theme(dark=False)
         return reply("Modalità chiara attivata.", kind="ok")
 
+    def _do_wifi_on(self) -> dict:
+        wifi = fixit.wifi_details()
+        if wifi.get("connected") and fixit.gateways():
+            return reply(f"Il Wi-Fi è già acceso e collegato a «{wifi['ssid']}».", kind="ok")
+        return self._fix_internet()  # switches it on, joins a known network, says how it went
+
+    def _do_wifi_off(self) -> dict:
+        done = fixit.set_radio("wifi", False)
+        if done is None:
+            return reply("Questo PC non ha il Wi-Fi.", kind="info")
+        if done:
+            return reply("Ho spento il Wi-Fi. Per riaccenderlo dimmi «accendi il Wi-Fi».", kind="ok")
+        return reply("Windows non mi lascia spegnere il Wi-Fi: fallo dall'icona della rete in basso a destra.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Wi-Fi", "wifi")]}, kind="warn")
+
+    def _bluetooth(self, on: bool) -> dict:
+        done = fixit.set_radio("bluetooth", on)
+        if done is None:
+            return reply("Non trovo il Bluetooth su questo PC: forse non ce l'ha, o è spento il suo servizio.",
+                         {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth")]}, kind="warn")
+        if done:
+            return reply("Ho acceso il Bluetooth." if on else "Ho spento il Bluetooth.", kind="ok")
+        return reply(f"Windows non mi lascia {'accendere' if on else 'spegnere'} il Bluetooth: fallo nella pagina qui sotto.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth")]}, kind="warn")
+
+    def _do_bluetooth_on(self) -> dict:
+        return self._bluetooth(True)
+
+    def _do_bluetooth_off(self) -> dict:
+        return self._bluetooth(False)
+
     def _do_lock(self) -> dict:
         threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
         return reply("Blocco il PC.", kind="ok")
