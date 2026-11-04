@@ -45,11 +45,13 @@ GUIDE = [
     ("wallpaper", r"sfondo|wallpaper|immagine\s+del\s+desktop",
      "Tasto destro sul desktop › «Personalizza» › «Sfondo» e scegli l'immagine. Da una foto: tasto destro sulla foto "
      "› «Imposta come sfondo».", {"settings": "ms-settings:personalization-background"}),
-    ("install", r"install\w*\s+(?:un\s+)?(?:programma|app|applicazione|software|gioco)|scaricare\s+(?:un\s+)?(?:programma|app)",
+    ("install", r"install\w*\s+(?:un\s+|una\s+|le\s+|i\s+|gli\s+|dei\s+|delle\s+|nuov[ei]\s+)?(?:programm\w*|app|applicazion\w*|software|gioc\w*)|scaricare\s+(?:un\s+)?(?:programma|app)",
      "Il modo più sicuro è il Microsoft Store: cerca l'app e premi «Installa». Altrimenti scaricala solo dal sito "
      "ufficiale, apri il file da Download e segui «Avanti». Prima di aprirlo posso controllarlo io.",
      {"settings": "ms-windows-store:"}),
-    ("uninstall", r"disinstall\w*|rimuov\w*\s+(?:un\s+)?(?:programma|app|applicazione|gioco)|eliminare\s+(?:un\s+)?(?:programma|app)|togliere\s+(?:un\s+)?programma",
+    ("uninstall", r"disinstall\w*|rimuov\w*\s+(?:un\s+)?(?:programma|app|applicazione|gioco)|eliminare\s+(?:un\s+)?(?:programma|app)|togliere\s+(?:un\s+)?programma|"
+                  r"(?:cancellar\w*|eliminar\w*|toglier\w*|rimuover\w*)\s+(?:un\s+|una\s+|i\s+|le\s+|gli\s+)?(?:programm\w*|app|applicazion\w*|gioc\w*)"
+                  r"(?!.*\b(?:avvio|accensione|automatic\w*|esecuzione))",
      "Impostazioni › App › App installate › i tre puntini accanto al programma › «Disinstalla».",
      {"settings": "ms-settings:appsfeatures"}),
     ("page_numbers", r"numer\w*\s+(?:di\s+|alle\s+|le\s+)?pagin\w*|numerare\s+le\s+pagine",
@@ -134,7 +136,7 @@ GUIDE = [
      "scanner») e premi «Analizza».", {"settings": "ms-settings:printers"}),
     ("night_light", r"luce\s+notturna|filtro\s+(?:della\s+)?luce\s+blu|luce\s+blu",
      "Impostazioni › Schermo › «Luce notturna»: la accendi o la programmi la sera.", {"settings": "ms-settings:nightlight"}),
-    ("text_size", r"ingrandi\w*\s+(?:il\s+)?(?:testo|scritte|caratteri)|scritte\s+piu\s+grandi|testo\s+piu\s+grande|"
+    ("text_size", r"ingrandi\w*\s+(?:il\s+|le\s+|i\s+)?(?:testo|scritte|caratteri|lettere)|scritte\s+piu\s+grandi|testo\s+piu\s+grande|"
                   r"rimpicciol\w*|caratteri\s+piu\s+grandi|ingrandire\s+tutto",
      "Impostazioni › Schermo › «Ridimensionamento» (125% o 150% ingrandisce tutto). Solo il testo: Accessibilità › "
      "Dimensioni testo. In una pagina web: Ctrl e + / Ctrl e −.", {"settings": "ms-settings:display"}),
@@ -223,10 +225,10 @@ def match(text: str) -> str | None:
                  r"\bcome\s+si\s+dice\b|\bcome\s+si\s+chiama\b|\bdove\s+(?:ho\s+messo|ho\s+salvato|sono\s+(?:i|le)\s+mie|"
                  r"si\s+trova\s+(?:il|la|l|lo|i|gli|le|un|una)\s+(?!tasto))", n):
         return None  # spelling, small talk, translation: other answers
-    for form in (n, _infinitive(n)):
-        for gid, rx, _, _ in _COMPILED:
-            if rx.search(form):
-                return gid
+    inf = _infinitive(n)
+    for gid, rx, _, _ in _COMPILED:  # each guide on both forms, in the guide's order (the specific ones first)
+        if rx.search(n) or rx.search(inf):
+            return gid
     return None
 
 

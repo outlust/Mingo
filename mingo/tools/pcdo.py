@@ -62,7 +62,7 @@ RULES = [
                     r"\b(?:volume|audio)\s+(?:piu\s+)?(?:basso|giu|piano)\b|^abbassa\b.*\btroppo\s+(?:forte|alto)\b|"
                     r"^(?:piu\s+piano|abbassa(?:lo)?|volume\s+piu\s+basso)$|^abbassa(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
     ("unmute", r"\b(?:riattiva|rimetti|ridammi|accendi|togli\s+(?:il\s+)?muto)\b.*\b(?:audio|suono|volume)\b|\btogli\s+(?:il\s+)?muto\b"),
-    ("mute", r"^muto$|\btogli\s+(?:tutto\s+)?(?:il\s+)?volume\b|\b(?:metti\w*\s+(?:in\s+|il\s+)?muto|silenzia\w*|^silenzio|ammutolisci|togli\s+(?:l\s+)?audio|togli\s+(?:il\s+)?suono|spegni\s+(?:l\s+)?audio|"
+    ("mute", r"^muto$|\bazzera\s+(?:l\s+|il\s+)?(?:audio|volume|suono)\b|\btogli\s+(?:tutto\s+)?(?:il\s+)?volume\b|\b(?:metti\w*\s+(?:in\s+|il\s+)?muto|silenzia\w*|^silenzio|ammutolisci|togli\s+(?:l\s+)?audio|togli\s+(?:il\s+)?suono|spegni\s+(?:l\s+)?audio|"
              r"azzera\s+il\s+volume)\b"),
     ("media_pause", r"\b(?:metti\s+in\s+pausa|pausa)\b.*\b(?:musica|canzone|video|brano|spotify|youtube|film|podcast)\b|"
                     r"\b(?:ferma|stoppa|fermami)\b.*\b(?:musica|canzone|video|brano|film|podcast)\b|"
