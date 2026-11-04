@@ -41,6 +41,7 @@ ok &= isinstance(cards, list) and bool(cards)  # a CI machine has at least its E
 check("cable plugged", fixit.cable_plugged)
 check("known wifi in range", fixit.known_networks_in_range)
 check("wifi radio", fixit._radios)
+check("bluetooth radio", lambda: fixit._radios("bluetooth"))
 gw = check("router answers", lambda: fixit.ping((fixit.gateways() or ["127.0.0.1"])[0]))
 internet = check("Mingo on internet", lambda: Assistant().do_fix_pc("internet"))
 ok &= bool(internet and internet["text"].startswith("Internet funziona"))  # the runner is online: no false alarm
