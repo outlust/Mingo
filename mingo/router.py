@@ -277,7 +277,7 @@ def clean(text: str) -> str:
 def route(text: str) -> Intent | None:
     from mingo import heard
 
-    intent = _route(heard.fix(text), text)  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
+    intent = _route(heard.swaps(heard.fix(text)), text)  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
     if intent is None:  # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
         from mingo.tools import howto
 

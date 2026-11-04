@@ -62,3 +62,13 @@ def test_a_new_file_keeps_its_words_as_said():
 def test_what_whisper_really_wrote(said, problem):
     got = router.route(said)
     assert got.name == "fix_pc" and got.args["problem"] == problem, got
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("la vetnola fa rumore", "la ventola fa rumore"), ("Winodws non si aggiorna", "Windows non si aggiorna"),
+    ("un timer di cinque minuit", "un timer di cinque minuti"), ("le immagiin please", "le immagini please"),
+    ("fa freddo a torino", "fa freddo a torino"),  # a town is not a typo of «tornio»
+    ("ricordati che Marco è allergico", "ricordati che Marco è allergico"), ("cosa hai slavato", "cosa hai slavato"),
+])
+def test_two_swapped_letters(said, meant):
+    assert heard.swaps(said) == meant
