@@ -44,7 +44,12 @@ _BODY = re.compile(
     r"(?:in\s+cui|dove)\s+(?:scrivi|c['’]?è\s+scritto|ci\s+sia\s+scritto|metti)"
     r"|(?:e\s+)?(?:il\s+)?(?:contenuto|testo)\s+(?:è|deve\s+essere|sarà|del\s+file\s+è)"
     r"|(?:e\s+)?(?:ci\s+)?(?:c['’]?è|ci\s+sia)\s+scritto"
+    r"|(?:la|questa)\s+frase|(?:il|questo)\s+testo|le\s+parole"  # «… chiamato idee la frase comprare un regalo»
     r")(?![\w'])\s*(?:che\s+)?[:,.]?\s*", re.I)
+# «salva in un file chiamato idee …», «scrivi in una nota …»: the verb said to the file, not to the text
+_SAVE_IN = re.compile(r"^(\W*(?:(?:ehm|eh|allora|senti|ok|ehi|mingo|per\s+favore|dai|scusa)[,\s]+)*)"
+                      r"(?:salva|scrivi|metti|annota|segna)(?:mi)?\s+(?:in|su|dentro)\s+(?=(?:un|una)\s+(?:nuov[oa]\s+)?"
+                      r"(?:file|documento|nota)\b)", re.I)
 # what the recogniser makes of «crea un file …» when it mishears the first word: «Prea un file», «Che è un file»,
 # «Create un fie»; taken only when the rest says it is a new file (its name, its place, what goes in it)
 _LOOSE_HEAD = re.compile(r"^\W*(?:\d+\.\s*)?(?:mingo,?\s+)?(?P<verb>\w+(?:\s+(?:è|ha))?)\s+(?:un|una|il)\s+(?:nuovo\s+)?(?P<thing>\w{3,9})\b"
@@ -116,7 +121,7 @@ def _name_of(head: str, rest: str) -> str:
 
 def parse_create(text: str) -> dict | None:
     """{"name", "ext", "folder", "content"} of a «crea un file … e dentro scrivi …» request; None if it is not one."""
-    text = text.strip()
+    text = _SAVE_IN.sub(r"\1crea ", text.strip())
     content = None
     rev = _REVERSE.match(text)
     if rev:
@@ -130,6 +135,8 @@ def parse_create(text: str) -> dict | None:
     if content is None:
         body = _BODY.search(rest)
         head, content = (rest[:body.start()], rest[body.end():]) if body else (rest, "")
+        if not body and re.search(r"\w:\s+\S", rest):  # «… chiamato idee: comprare un regalo»
+            head, content = rest.split(":", 1)
         first = re.match(r"\s*[\"«]?(\w+)[\"»]?[,:.]?\s+", content)
         marker = body.group(0) if body else ""
         if (body and first and re.search(r"dentro|ento|into|interno", marker, re.I)
@@ -146,6 +153,7 @@ def parse_create(text: str) -> dict | None:
         ext = EXTENSIONS.get(next(g for g in best.groups() if g).lower(), ".txt")
     folder = next((label for word, label in _FOLDERS.items() if re.search(rf"\b{word}\b", _plain(where))), "Desktop")
     name = _name_of(head, rest)
+    content = re.sub(r"^\s*(?:la\s+frase|questa\s+frase|il\s+testo|questo\s+testo|le\s+parole)\s*:?\s+", "", content, flags=re.I)
     return {"name": name, "ext": ext, "folder": folder, "content": content.strip().lstrip(".,:;\"«» ").rstrip("\"» ")}
 
 

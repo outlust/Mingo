@@ -72,3 +72,27 @@ def test_what_whisper_really_wrote(said, problem):
 ])
 def test_two_swapped_letters(said, meant):
     assert heard.swaps(said) == meant
+
+
+@pytest.mark.parametrize("said, forbidden", [  # a wrong action here would hurt: «non» must never be lost
+    ("non alzare il volume", "volume_up"), ("non niente alzare il volume", "volume_up"), ("non spegnere il computer", "shutdown"),
+    ("non riavviare il pc", "restart"), ("non svuotare il cestino", "empty_bin"), ("non bloccare il computer", "lock"),
+    ("riavvia chrome", "restart"), ("riavvia il router", "restart"), ("chiudi la finestra", "shutdown"),
+    ("spegni lo schermo", "shutdown"), ("come si spegne il computer", "shutdown"), ("il computer si spegne da solo", "shutdown"),
+    ("ricordami di spegnere il computer alle sei", "shutdown"), ("ho svuotato il cestino per sbaglio", "empty_bin"),
+])
+def test_never_the_wrong_action(said, forbidden):
+    got = router.route(said)
+    assert not (got and got.name == "pc_do" and got.args.get("action") == forbidden), (said, got)
+
+
+def test_stop_a_shutdown_by_saying_not_to():
+    assert router.route("non spegnere più il pc").args == {"action": "shutdown_cancel"}
+
+
+@pytest.mark.parametrize("said, kept", [
+    ("non trovo niente nel desktop", "niente"), ("che tipo di file è", "tipo"), ("se niente funziona", "niente"),
+    ("non c'è niente da fare", "niente"), ("il tipo strano", "tipo"),
+])
+def test_pause_words_that_mean_something_stay(said, kept):
+    assert kept in heard.fix(said)

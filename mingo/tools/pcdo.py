@@ -57,16 +57,16 @@ RULES = [
                    r"(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|cento|massimo|meta)\b"),
     ("volume_up", r"\b(?:alza(?:mi)?|aumenta|sali|piu\s+alto|piu\s+forte|volume\s+su|alzare)\b.*\b(?:volume|audio|suono|musica)\b|"
                   r"\b(?:volume|audio)\s+(?:piu\s+)?(?:alto|su|forte)\b|^alza\b.*\b(?:troppo\s+(?:basso|piano)|non\s+sento)\b|"
-                  r"^(?:piu\s+forte|alza(?:lo)?|volume\s+piu\s+alto)$"),
+                  r"^(?:piu\s+forte|alza(?:lo)?|volume\s+piu\s+alto)$|^alza(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
     ("volume_down", r"\b(?:abbassa(?:mi)?|diminuisci|riduci|piu\s+basso|piu\s+piano|volume\s+giu|abbassare)\b.*\b(?:volume|audio|suono|musica)\b|"
                     r"\b(?:volume|audio)\s+(?:piu\s+)?(?:basso|giu|piano)\b|^abbassa\b.*\btroppo\s+(?:forte|alto)\b|"
-                    r"^(?:piu\s+piano|abbassa(?:lo)?|volume\s+piu\s+basso)$"),
+                    r"^(?:piu\s+piano|abbassa(?:lo)?|volume\s+piu\s+basso)$|^abbassa(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
     ("unmute", r"\b(?:riattiva|rimetti|ridammi|accendi|togli\s+(?:il\s+)?muto)\b.*\b(?:audio|suono|volume)\b|\btogli\s+(?:il\s+)?muto\b"),
-    ("mute", r"^muto$|\b(?:metti\w*\s+(?:in\s+|il\s+)?muto|silenzia\w*|^silenzio|ammutolisci|togli\s+(?:l\s+)?audio|togli\s+(?:il\s+)?suono|spegni\s+(?:l\s+)?audio|"
+    ("mute", r"^muto$|\btogli\s+(?:tutto\s+)?(?:il\s+)?volume\b|\b(?:metti\w*\s+(?:in\s+|il\s+)?muto|silenzia\w*|^silenzio|ammutolisci|togli\s+(?:l\s+)?audio|togli\s+(?:il\s+)?suono|spegni\s+(?:l\s+)?audio|"
              r"azzera\s+il\s+volume)\b"),
     ("media_pause", r"\b(?:metti\s+in\s+pausa|pausa)\b.*\b(?:musica|canzone|video|brano|spotify|youtube|film|podcast)\b|"
                     r"\b(?:ferma|stoppa|fermami)\b.*\b(?:musica|canzone|video|brano|film|podcast)\b|"
-                    r"^(?:pausa|metti\s+pausa|stop\s+musica)$"),
+                    r"^(?:pausa|metti\s+(?:in\s+)?pausa|stop\s+musica)$"),
     ("media_play", r"\b(?:riprendi|fai\s+ripartire|riparti|play|continua|rimetti|fai\s+partire)\b.*\b(?:musica|canzone|video|brano|spotify|film|podcast)\b|"
                    r"^(?:play|riprendi)$"),
     ("media_next", r"\b(?:prossima|successiva|salta|avanti|next|cambia)\b.*\b(?:canzone|brano|traccia|pezzo)\b|"
@@ -76,8 +76,8 @@ RULES = [
                    r"istantanea\s+dello\s+schermo|schermata)\b"),
     ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\btogli\s+(?:la\s+)?modalita\s+scura\b"),
     ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
-    ("wifi_off", r"\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+|l\s+)?(?:wifi|wi\s+fi|wireless)\b"),
-    ("wifi_on", r"\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+)?(?:wifi|wi\s+fi|wireless)\b|"
+    ("wifi_off", r"\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b"),
+    ("wifi_on", r"\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b|"
                 r"\b(?:collegati|connettiti|ricollegati|riconnettiti|collegami|connettimi|ricollegami)\s+(?:a\s+|al\s+|alla\s+)?"
                 r"(?:wifi|wi\s+fi|rete|internet)\b"),
     ("bluetooth_off", r"\b(?:spegni|spegnimi|disattiva|disabilita)\s+(?:il\s+)?bluetooth\b"),
@@ -137,7 +137,14 @@ def match(text: str) -> dict | None:
     n = _plain(text)
     n = re.sub(_START, "", n)
     n = re.sub(r"(?:\s+(?:per\s+favore|perfavore|grazie|subito|adesso|ti\s+prego|dai))+$", "", n)
-    if not n or re.search(r"^come\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|non\s+(?:va|funziona|sento|riesco)|"
+    # «non spegnere il PC», «non alzare il volume», «lascia stare»: never the action. Only «non spegnere/riavviare
+    # più» asks for something: to cancel a shutdown already set.
+    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti)\s+)?(?:spegnere|riavviare)\b", n):
+        return {"action": "shutdown_cancel"}
+    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti|piu)\s+)*\w+(?:are|ere|ire)(?:lo|la|li|le|mi|ci)?\b|"
+                r"(?:lascia|lasciamo)\s+(?:stare|perdere)|non\s+serve|non\s+c\s+e\s+bisogno", n):
+        return None
+    if not n or re.search(r"^come\b|\bin\s+(?:che|quale)\s+modo\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|non\s+(?:va|funziona|sento|riesco)|"
                           r"insegn\w*|spieg\w*|c\s+e\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|scorciatoia|aiutami\s+a)\b", n):
         return None  # a question or a problem: not a command
     for action, rx in _COMPILED:

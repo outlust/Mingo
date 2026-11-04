@@ -66,6 +66,36 @@ _SOUNDS = [
 ]
 _SOUNDS_RE = [(re.compile(rf"(?<![\w'’]){a}(?![\w'’])", re.I), b) for a, b in _SOUNDS]
 # «bingo», «mango»: Mingo misheard, only where you call it (at the start, or before a comma)
+# «grazie mille bingo», «buongiorno mango»: Mingo misheard at the end of a greeting or a thanks
+_NAME_END_RE = re.compile(r"(\b(?:grazie(?:\s+mille|\s+tante)?|ciao|buongiorno|buonasera|salve|ok|perfetto|bravo|brava)[,\s]+)"
+                          r"(?:bingo|mango|mino|ringo|lingo|minio|minco|mimbo)(?=\W*$)", re.I)
+# «apri la niente cartella»: «niente» said as a pause, between an article and its word (but «non sento niente»)
+_NIENTE_RE = re.compile(r"\b(il|lo|la|le|gli|un|una|su|del|della|dei|nel|nella|sul|sulla|al|alla) niente\s+(?!da\b|di\b)", re.I)
+# «vuota niente il cestino», «riaccendi il tipo wifi»: a pause word inside a command, between the verb (or the
+# article) and Mingo's word. Only there: «non trovo niente nel desktop», «che tipo di file» stay as they are.
+_PAUSE_IN_COMMAND_RE = re.compile(r"(\bnon\s+)?\b(\w+)\s+(?:(?:niente|tipo)\s+)+(?=((?:il|lo|la|l'|i|gli|le|in|un|una)\s+)?([\w'-]+))",
+                                  re.I)
+
+
+# «non niente alzare», «come niente aggiungo», «in che tipo modo»: after these words a «niente»/«tipo» is a pause
+# («non» must never be lost: «non alzare il volume» is not «alza il volume»)
+_PAUSE_AFTER_RE = re.compile(r"\b(non|come|che|e)\s+(?:(?:niente|tipo)\s+)+(?!di\b|da\b|più\b|piu\b)", re.I)
+
+
+_SHORT_VERBS = {"apri", "fai", "dai", "alza", "togli", "crea", "vai", "usa", "dimmi", "leggi", "metti", "trova", "cerca"}
+
+
+def _pause_in_command(m: re.Match) -> str:
+    negated, before, article_after, after = m.group(1), m.group(2).lower(), m.group(3), m.group(4).lower().strip("'")
+    if negated or after in ("di", "da"):
+        return m.group(0)  # «non fai niente il sabato», «niente di nuovo»
+    article = before in ("il", "lo", "la", "i", "gli", "le", "un", "una")
+    imperative = before.endswith(("a", "i")) and (before in _vocab() or before in _SHORT_VERBS)
+    if (imperative and article_after) or ((article or imperative) and (after in _vocab() or after in _TECH)):
+        return (m.group(1) or "") + m.group(2) + " "
+    return m.group(0)
+
+
 _NAME_RE = re.compile(r"^(\W*(?:ehi |ok |ciao |hey )?(?:mingo,? )?)(?:bingo|mango|mino|ringo|lingo|minio)\b", re.I)
 # letters said one by one: «u s b», «p d f», «h d m i»
 _LETTERS_RE = re.compile(r"(?<![\w'’])((?:[a-z] ){1,4}[a-z])(?![\w'’])", re.I)
@@ -103,8 +133,12 @@ def fix(text: str) -> str:
     s = re.sub(r"^\W*\.\.\.\s*|\s*\.\.\.\s*", " ", s)
     s = re.sub(r"\s{2,}", " ", s).strip()
     s = _NAME_RE.sub(lambda m: m.group(1) + "mingo", s)
+    s = _NAME_END_RE.sub(lambda m: m.group(1) + "mingo", s)
+    s = _NIENTE_RE.sub(lambda m: f"{m.group(1)} ", s)
     for pattern, word in _SOUNDS_RE:
         s = pattern.sub(word, s)
+    s = _PAUSE_IN_COMMAND_RE.sub(_pause_in_command, s)
+    s = _PAUSE_AFTER_RE.sub(r"\1 ", s)
     s = _LETTERS_RE.sub(lambda m: m.group(1).replace(" ", "") if m.group(1).replace(" ", "").lower() in _ACRONYMS
                         else m.group(1), s)
     s = _C_E_RE.sub("c'", s)
