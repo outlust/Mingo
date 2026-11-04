@@ -1,0 +1,55 @@
+import pytest
+
+from mingo import heard, router
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("ehm trovami la bolletta della luce", "trovami la bolletta della luce"),
+    ("Cioè... mingo il blutut non trova le cuffie.", "mingo il bluetooth non trova le cuffie."),
+    ("Il maus non va più.", "Il mouse non va più."),
+    ("metti in ordine i daunload", "metti in ordine i download"),
+    ("il uai fai non va", "il wifi non va"),
+    ("come si si scrive schwarzenegger", "come si scrive schwarzenegger"),
+    ("Aiuto la u s b non va", "Aiuto la usb non va"),
+    ("l audio non va", "l'audio non va"),
+    ("non ce connessione", "non c'è connessione"),
+    ("il wifi e spento", "il wifi è spento"),
+    ("apri tipo crom", "apri chrome"),
+    ("per faovre apri word", "per favore apri word"),
+    ("ehi mango chiudi spotify", "ehi mingo chiudi spotify"),
+])
+def test_what_speaking_adds_is_taken_away(said, meant):
+    assert heard.fix(said) == meant
+
+
+@pytest.mark.parametrize("said", [
+    "non sento niente", "che tipo di file è", "crea un file di tipo txt", "si è bloccato chrome",
+    "Ascolta la lezione e scrivi tutto", "non ce la faccio", "ciao ciao", "il mango è buono",
+])
+def test_the_words_that_matter_stay(said):
+    assert heard.fix(said) == said
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("tra dieci minuti", "tra 10 minuti"), ("alle sette", "alle 7"), ("quanto fa trentasette per dodici", "quanto fa 37 per 12"),
+    ("calcola il dieci per cento di ottanta", "calcola il 10 per cento di 80"), ("duemilaventisei", "2026"),
+    ("sei sicuro", "sei sicuro"), ("alle sei", "alle 6"), ("grazie mille", "grazie mille"), ("un file", "un file"),
+])
+def test_numbers_in_letters(said, meant):
+    assert heard.numbers(said) == meant
+
+
+@pytest.mark.parametrize("said, intent", [
+    ("ehm, il uai fai è spento", "fix_pc"), ("Il maus non va più.", "fix_pc"), ("non mi connetto", "fix_pc"),
+    ("il pc non suona", "fix_pc"), ("metti a posto le immagini", "organize"), ("quali file sono più pesanti", "space"),
+    ("simula un'interrogazione", "quiz_start"), ("Graize mille.", "thanks"), ("metti un timer di cinque minuti", "reminder"),
+    ("ehi ehm mango termina edge", "close_program"), ("spiegami cosa è la democrazia", "explain"),
+])
+def test_spoken_requests_are_understood(said, intent):
+    got = router.route(said)
+    assert got is not None and got.name == intent, (said, got)
+
+
+def test_a_new_file_keeps_its_words_as_said():
+    got = router.route("crea un file chiamato spesa e scrivi dentro dentro la scatola ci sono i cavi")
+    assert got.name == "create_file" and got.args["content"] == "dentro la scatola ci sono i cavi"

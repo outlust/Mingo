@@ -50,7 +50,7 @@ _RULES = [
     ("webcam", r"\b(?:webcam|web\s+cam|telecamera|fotocamera|videocamera|camera\s+del\s+(?:pc|portatile|computer))\b|"
                r"non\s+mi\s+vedono|non\s+mi\s+vede\s+nessuno", None),
     ("second_monitor", r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
-                       r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|due\s+schermi|due\s+monitor)\b",
+                       r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
      _BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend"),
     ("display_rotated", r"\b(?:schermo|monitor|display|desktop|immagine|video|pc|computer|portatile|tutto)\b",
      r"\b(?:girat\w*|capovolt\w*|ruotat\w*|al\s+contrario|sottosopra|sotto\s+sopra|storto|in\s+verticale|di\s+lato|"
@@ -88,24 +88,30 @@ _RULES = [
     ("time", r"\b(?:ora|ore|orario|orologio|data|giorno)\b",
      r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa)\b"),
     ("frozen_app", r"\b(?:programma|programmi|app|applicazione|applicazioni|finestra|chrome|word|excel|powerpoint|"
-                   r"edge|firefox|outlook|teams|spotify|gioco|zoom|discord|photoshop|esplora\s+file)\b",
+                   r"edge|firefox|outlook|teams|team|spotify|gioco|zoom|discord|photoshop|esplora\s+file|steam|whatsapp|"
+                   r"telegram|vlc|acrobat|paint|blocco\s+note|notepad|browser)\b",
      r"\b(?:si\s+e\s+bloccat\w*|bloccat\w*|impallat\w*|non\s+risponde|non\s+rispondono|congelat\w*|freezat\w*|"
      r"fermo|non\s+si\s+chiude|non\s+si\s+chiudono|appes\w*)\b"),
     ("audio", r"\b(?:cuffi\w*|auricolar\w*|airpods|airpod|headset|casse|cassa|cassette|altoparlant\w*|speaker|audio|"
               r"suono|suoni|volume|jack|musica|sonoro)\b|non\s+(?:si\s+)?sent\w*\s+(?:niente|nulla|piu|bene)|"
-              r"\b(?:pc|computer|portatile)\s+e\s+muto\b|"
+              r"\b(?:pc|computer|portatile)\s+e\s+muto\b|\bnon\s+(?:mi\s+)?suona\b|non\s+fa\s+(?:piu\s+)?(?:rumore|suoni)\b|"
               r"non\s+sento|non\s+si\s+sente",
      _BROKEN + r"|non\s+ha\b|basso|bassissimo|gracchi\w*|disturbat\w*|frusci\w*|dalle\s+casse|dal\s+pc\s+invece|non\s+sento|"
-     r"collegat\w*|attaccat\w*|inserit\w*"),
+     r"collegat\w*|attaccat\w*|inserit\w*|suona|rumore"),
     ("internet", r"\b(?:internet|wifi|wi\s+fi|wi\s+fy|wireless|wlan|rete|connessione|connessioni|online|router|"
                  r"modem|hotspot|ethernet|cavo\s+di\s+rete|navigare|navigo|sito|siti|pagina|pagine|youtube|google|fibra|adsl|"
-                 r"linea|wi)\b|non\s+(?:mi\s+)?(?:connette|collega|naviga)|sono\s+offline|senza\s+connessione",
-     _BROKEN + r"|lent\w*|cade|salta|scarso|debole|non\s+carica\w*|non\s+ho\s+(?:piu\s+)?(?:internet|connessione|rete|campo)"),
+                 r"linea|wi)\b|non\s+(?:mi\s+)?(?:connette|collega|naviga)|sono\s+offline|senza\s+connessione|"
+                 r"\b(?:mi|si|ti)\s+connett\w*|\bconnetter\w*|\bconnesso\b|\bsi\s+collega\b|\b(?:pc|computer|portatile)\s+e\s+offline|"
+                 r"\bcampo\b|modalita\s+aereo|mappamondo",
+     _BROKEN + r"|lent\w*|cade|caduta|caduto|salta\w*|scarso|debole|non\s+carica\w*|"
+     r"non\s+ho\s+(?:piu\s+)?(?:internet|connessione|rete|campo)|spent\w*|spegn\w*|grigi\w*|croce|"
+     r"\bno\b|offline|aereo|mappamondo|non\s+(?:mi\s+)?(?:riesco\s+a\s+)?conn\w*"),
 ]
 _COMPILED = [(pid, re.compile(subj), re.compile(sym) if sym else None) for pid, subj, sym in _RULES]
 # not a problem to fix: a search, a command, a question about something else
 _NOT_A_PROBLEM = re.compile(r"^(?:cerca|cercami|cercare|trova|trovami|apri|aprimi|chiudi|chiudimi|crea|creami|scrivi|"
-                            r"scrivimi|metti|mettimi|alza|abbassa|che\s+tempo|quanto\s+manca|ricordami|traduci)\b"
+                            r"scrivimi|metti|mettimi|alza|abbassa|che\s+tempo|quanto\s+manca|ricordami|traduci|"
+                            r"ricorda|ricordati|segnati|segna|memorizza|annota|annotati|tieni\s+a\s+mente)\b"
                             r"|\bsu\s+internet\b.*\b(?:ricett\w*|come\s+si\s+fa|cerca|notizie|prezzo)\b")
 
 
