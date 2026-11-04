@@ -17,7 +17,7 @@ import threading
 import time
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 log = logging.getLogger(__name__)
 
@@ -193,6 +193,38 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
     return img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
 
 
+OPEN_SECONDS = 0.24  # the zip: from a dot in the middle to the whole island
+LINGER = 0.7  # seconds the island stays after the mouse goes away
+HOT_EDGE = 2  # px from the top of the screen: the mouse there shows the island
+
+
+def ease(p: float) -> float:
+    """Fast, then gently into place (cubic out)."""
+    p = max(0.0, min(1.0, p))
+    return 1 - (1 - p) ** 3
+
+
+def zip_frame(img: Image.Image, p: float) -> Image.Image:
+    """The island p of the way open (0 closed, 1 open), like a zip: a dot in the middle that opens to both sides,
+    showing what is under it. Same size as the island, transparent where it is still closed."""
+    if p >= 1:
+        return img
+    w, h = img.size
+    e = ease(p)
+    if e <= 0:
+        return Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    pw = max(2, round(h + (w - h) * e))
+    ph = max(2, round(h * (0.55 + 0.45 * e)))
+    mask = Image.new("L", (w * SS, h * SS), 0)
+    x0, y0 = (w - pw) * SS // 2, (h - ph) * SS // 2
+    ImageDraw.Draw(mask).rounded_rectangle((x0, y0, x0 + pw * SS - 1, y0 + ph * SS - 1), radius=ph * SS / 2,
+                                           fill=round(255 * min(1.0, e * 2.2)))
+    mask = mask.resize((w, h), Image.LANCZOS)
+    out = img.copy()
+    out.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    return out
+
+
 def hit(state: dict, x: float, y: float) -> str | None:
     """What is under the point (logical pixels inside the island): a button, the logo, or None."""
     box = layout(state)
@@ -264,6 +296,7 @@ if sys.platform == "win32":
     user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, wintypes.LPVOID]
     user32.SetTimer.restype = ctypes.c_size_t
     user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+    user32.KillTimer.argtypes = [wintypes.HWND, ctypes.c_size_t]
     user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
     user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
     user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
@@ -327,6 +360,11 @@ class NativeIsland:
         self._ticks = 0
         self._hold = 0.0
         self._scale = 1.0
+        self.allowed = False  # not hidden by the chat or a full-screen app
+        self.opened = 0.0  # 0 closed … 1 open (the zip)
+        self._target = 0.0
+        self._wanted_at = 0.0  # last moment something wanted it open (it lingers a moment after)
+        self._animating = False
         self._ready = threading.Event()
         bar.on_visible = lambda open_: self._post(self._follow)
         threading.Thread(target=self._run, name="island-native", daemon=True).start()
@@ -422,7 +460,10 @@ class NativeIsland:
                     self._jobs.get_nowait()()
                 return 0
             if msg == WM_TIMER:
-                self._tick()
+                if wparam == 2:
+                    self._animate()
+                else:
+                    self._tick()
                 return 0
             if msg == WM_MOUSEACTIVATE:
                 return MA_NOACTIVATE  # clicking does not take the keyboard from the program you write in
@@ -480,7 +521,8 @@ class NativeIsland:
         animated = self.state.get("kind") in ("mic", "think") or self.state.get("busy")
         pulse = 0.5 + 0.5 * math.cos(time.time() * 2 * math.pi / 1.2) if animated else 1.0
         self.state.update(gaze=cell, pulse=round(pulse, 1))
-        if self.visible:
+        self._decide()
+        if self.visible and not self._animating:
             self._draw()
 
     def _set(self, **changes) -> None:
@@ -496,11 +538,11 @@ class NativeIsland:
 
     def _draw(self, force: bool = False) -> None:
         scale = self._dpi_scale()
-        key = (repr(sorted(self.state.items())), scale)
+        key = (repr(sorted(self.state.items())), scale, round(self.opened, 3))
         if key == self._drawn and not force:
             return
         self._drawn, self._scale = key, scale
-        img = render(self.state, scale)
+        img = zip_frame(render(self.state, scale), self.opened)
         if self._anchor is None:  # where it lives: where you left it, else the top centre of the screen
             pos = getattr(self.settings, "island_pos", None)
             self._anchor = tuple(pos) if pos else self._top_centre()
@@ -554,18 +596,85 @@ class NativeIsland:
     def _follow(self) -> None:
         from mingo import winsys
 
-        should = self.wanted and not getattr(self.bar, "visible", False) and not winsys.fullscreen_in_front()
-        if should and not self.visible:
-            self._draw(force=True)
-            user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
-            self.visible = True
-        elif not should and self.visible:
-            user32.ShowWindow(self.hwnd, SW_HIDE)
-            self.visible = False
+        self.allowed = self.wanted and not getattr(self.bar, "visible", False) and not winsys.fullscreen_in_front()
+        self._decide()
+
+    def _autohide(self) -> bool:
+        """Hidden until the mouse goes to the top of the screen: only when it lives at the top (dragged lower
+        down, it stays in sight) and unless turned off in the settings."""
+        if not getattr(self.settings, "island_autohide", True):
+            return False
+        if self._anchor is None:
+            return True
+        from mingo import winsys
+
+        area = winsys.monitor_area(*self._anchor)
+        return area is None or self._anchor[1] - area[1] <= round(40 * self._dpi_scale())
+
+    def _mouse_wants_it(self) -> bool:
+        pt = wintypes.POINT()
+        user32.GetCursorPos(ctypes.byref(pt))
+        if self.visible and self.opened > 0:  # on it (or right next to it): it stays
+            left, top, right, bottom = self._rect()
+            pad = round(10 * self._scale)
+            if left - pad <= pt.x <= right + pad and top - pad <= pt.y <= bottom + pad:
+                return True
+        if self._anchor is None:
+            return False
+        from mingo import winsys
+
+        area = winsys.monitor_area(*self._anchor)
+        if not area or not (area[0] <= pt.x < area[2]):
+            return False
+        reach = max(layout(self.state)["size"][0] * self._scale / 2 + 80 * self._scale, 250 * self._scale)
+        # the top edge, above the island (not the corners: the X of a maximized window is up there)
+        return pt.y <= area[1] + HOT_EDGE and abs(pt.x - self._anchor[0]) <= reach
+
+    def _decide(self) -> None:
+        """Open or closed: open while the mouse is at the top or on it, while Mingo listens, thinks or says
+        something, while you drag it; it lingers a moment after, then zips closed."""
+        if self._anchor is None:
+            pos = getattr(self.settings, "island_pos", None)
+            self._anchor = tuple(pos) if pos else self._top_centre()
+        now = time.time()
+        busy = self.state.get("kind") in ("mic", "think") or bool(self.state.get("text"))
+        wants = self.allowed and (not self._autohide() or busy or self._press is not None or self._mouse_wants_it())
+        if wants:
+            self._wanted_at = now
+        target = 1.0 if self.allowed and (wants or now - self._wanted_at < LINGER) else 0.0
+        if target != self._target:
+            self._target = target
+            if target and not self.visible:
+                self.opened = 0.0
+                self._draw(force=True)
+                user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
+                self.visible = True
+            if not self._animating:
+                self._animating = True
+                self._anim_at = now
+                user32.SetTimer(self.hwnd, 2, 15, None)
+
+    def _animate(self) -> None:
+        now = time.time()
+        step = (now - self._anim_at) / OPEN_SECONDS
+        self._anim_at = now
+        if self._target > self.opened:
+            self.opened = min(self._target, self.opened + step)
+        else:
+            self.opened = max(self._target, self.opened - step)
+        self._draw()
+        if self.opened == self._target:
+            self._animating = False
+            user32.KillTimer(self.hwnd, 2)
+            if self.opened == 0 and self.visible:
+                user32.ShowWindow(self.hwnd, SW_HIDE)
+                self.visible = False
 
     # ---- the mouse --------------------------------------------------------------------------------------------
 
     def _what(self, px: int, py: int) -> str | None:
+        if self.opened < 1:  # still opening or closing: nothing to click yet
+            return None
         return hit(self.state, px / self._scale, py / self._scale)
 
     def _mouse_move(self, px: int, py: int) -> None:

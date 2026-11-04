@@ -565,7 +565,7 @@ window.mingo = {
 // ---- the mini tutorial: how Mingo works, in four quick steps (first start, then from the menu) ----------
 
 const TUTORIAL = [
-  { focus: "logo", title: "Mingo vive qui, in alto", text: "Trascina il logo per spostarlo. Doppio clic per rimetterlo al centro." },
+  { focus: "logo", title: "Mingo si nasconde in alto", text: "Porta il mouse al bordo alto dello schermo, al centro: Mingo si apre. Quando ti allontani si richiude." },
   { focus: "talk", title: "Premi il microfono e parla", text: "Con calma, anche a pause. Quando hai finito premi ■.",
     example: "«Crea un file sul desktop chiamato spesa e scrivi latte e uova»" },
   { focus: "chat", title: "Preferisci scrivere?", text: "Apri la chat dall'isola, oppure premi Ctrl+Alt+M ovunque." },

@@ -252,6 +252,8 @@ class Assistant:
                       "disabled": not self.speaker.available})
         items.append({"key": "ai_correction", "label": "Correzione anche con l'IA (trova più errori, ma può sbagliare)",
                       "value": s.ai_correction})
+        items.append({"key": "island_autohide", "label": "Nascondi l'isola: compare portando il mouse in alto",
+                      "value": s.island_autohide})
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status(),
                 "performance": self.performance_view()}
 
@@ -360,6 +362,8 @@ class Assistant:
             winsys.set_autostart(bool(value))
         elif key == "ai_correction":
             s.ai_correction = bool(value)
+        elif key == "island_autohide":
+            s.island_autohide = bool(value)
         elif key == "speak_replies":
             s.speak_replies = bool(value)
             if not value:
