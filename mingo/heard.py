@@ -162,7 +162,7 @@ def _number(word: str) -> int | None:
 
 
 # letters swapped while typing the words around a request: «per faovre», «graize», «subtio»
-_SWAP_WORDS = ("favore", "grazie", "subito", "mingo", "scusa", "aiutami")
+_SWAP_WORDS = ("favore", "grazie", "subito", "mingo", "scusa", "aiutami", "help")
 _SWAPPED_RE = re.compile(r"(?<![\w'’])([a-z]{5,7})(?![\w'’])", re.I)
 
 
@@ -172,6 +172,79 @@ def _unswap(m: re.Match) -> str:
         if w.lower() != good and len(w) == len(good) and w[0].lower() == good[0] and sorted(w.lower()) == sorted(good):
             return good
     return w
+
+
+# the words of Mingo's commands that are not in the Italian dictionary
+_TECH = {"windows", "wifi", "bluetooth", "download", "desktop", "chrome", "spotify", "webcam", "touchpad", "mouse",
+         "router", "screenshot", "youtube", "teams", "zoom", "excel", "word", "update", "online", "offline", "hotspot",
+         "airpods", "headset", "please", "fahrenheit", "celsius", "trackpad", "antivirus", "firewall", "email", "password", "hdmi"}
+_WORD_RE = re.compile(r"(?<![\w'’])([a-zàèéìòù]{5,})(?![\w'’])", re.I)
+
+
+_VOCAB: set[str] = set()
+
+
+def _vocab() -> set[str]:
+    """The words Mingo's rules look for, read from their own code (it works in the installed app too, where there
+    are no .py files): a swapped word is put back only into one of these («tornio» is never what «torino» meant)."""
+    if not _VOCAB:
+        import types
+
+        from mingo import router
+        from mingo.tools import compose, everyday, fixit, howto, pcdo
+
+        def strings(code):
+            for c in code.co_consts:
+                if isinstance(c, str):
+                    yield c
+                elif isinstance(c, types.CodeType):
+                    yield from strings(c)
+
+        def walk(value, depth=0):
+            if isinstance(value, str):
+                yield value
+            elif isinstance(value, re.Pattern):
+                yield value.pattern
+            elif isinstance(value, types.FunctionType):
+                yield from strings(value.__code__)
+            elif isinstance(value, (list, tuple, set, frozenset)) and depth < 3:
+                for v in value:
+                    yield from walk(v, depth + 1)
+            elif isinstance(value, dict) and depth < 3:
+                for k, v in value.items():
+                    yield from walk(k, depth + 1)
+                    yield from walk(v, depth + 1)
+
+        for module in (router, fixit, pcdo, howto, everyday, compose):
+            for value in vars(module).values():
+                for text in walk(value):
+                    _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
+        _VOCAB.update(_TECH)
+    return _VOCAB
+
+
+def _known(word: str) -> bool:
+    from mingo.tools import italian
+
+    return word in _TECH or italian.known(word)
+
+
+def swaps(text: str) -> str:
+    """Two letters swapped («vetnola», «aggoirnato», «winodws»): put back when exactly one swap makes a known word.
+    Words with a capital in the middle of a sentence are names, and stay as they are."""
+    def fix(m: re.Match) -> str:
+        w = m.group(1)
+        if w[:1].isupper() and text[:m.start()].strip(" «\"'"):  # a name (not the first word)
+            return w
+        low = w.lower()
+        if _known(low) or low in _vocab():
+            return w
+        found = {low[:i] + low[i + 1] + low[i] + low[i + 2:] for i in range(len(low) - 1) if low[i] != low[i + 1]}
+        found = [c for c in found if c in _vocab()]
+        if len(found) != 1:
+            return w
+        return found[0].capitalize() if w[:1].isupper() else found[0]
+    return _WORD_RE.sub(fix, text)
 
 
 _NUMBER_WORD = re.compile(r"(?<![\w'’])([a-zàèéìòù]+)(?![\w'’])", re.I)
