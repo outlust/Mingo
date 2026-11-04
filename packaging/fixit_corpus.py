@@ -109,7 +109,7 @@ SAY = {
     "updates": [
         "gli aggiornamenti sono bloccati", "windows update non funziona", "l'aggiornamento è fermo al 30 percento",
         "non riesco ad aggiornare windows", "l'aggiornamento è fallito", "windows non si aggiorna",
-        "si è bloccato l'aggiornamento", "l'update non finisce mai", "come aggiorno windows",
+        "si è bloccato l'aggiornamento", "l'update non finisce mai", "windows non riesce ad aggiornarsi",
     ],
     "battery": [
         "la batteria si scarica subito", "il portatile non carica", "la batteria dura pochissimo",
