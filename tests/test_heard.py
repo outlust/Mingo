@@ -53,3 +53,12 @@ def test_spoken_requests_are_understood(said, intent):
 def test_a_new_file_keeps_its_words_as_said():
     got = router.route("crea un file chiamato spesa e scrivi dentro dentro la scatola ci sono i cavi")
     assert got.name == "create_file" and got.args["content"] == "dentro la scatola ci sono i cavi"
+
+
+@pytest.mark.parametrize("said, problem", [  # as Whisper wrote them on the voice test
+    ("Mimbo di wifi spento e non riesco a connettemi", "internet"), ("Lo schermosi e girato al contrario", "display_rotated"),
+    ("Prome si è doccato e non risponte", "frozen_app"), ("La chiavetta MSB non si vede", "usb"),
+])
+def test_what_whisper_really_wrote(said, problem):
+    got = router.route(said)
+    assert got.name == "fix_pc" and got.args["problem"] == problem, got
