@@ -156,6 +156,76 @@ def _fix_typos(n: str) -> str:
     return " ".join(out)
 
 
+# ---- the simplest way of saying it: «non va internet», «audio rotto», «chiavetta ko» ---------------------------
+
+# the thing named, by problem (as _plain writes it: no accents, no apostrophes)
+_SIMPLE_THINGS = {
+    "internet": ["internet", "wifi", "wi fi", "wi fy", "rete", "rete wifi", "connessione", "router", "modem", "linea",
+                 "youtube", "google", "siti", "sito", "pagine", "wireless", "fibra", "adsl", "hotspot", "cavo di rete",
+                 "ethernet", "navigazione", "rete internet", "connessione internet", "internet del pc"],
+    "audio": ["audio", "suono", "suoni", "cuffie", "cuffiette", "auricolari", "casse", "cassa", "altoparlanti",
+              "altoparlante", "volume", "musica", "airpods", "jack", "speaker", "headset", "audio del pc",
+              "audio del computer", "sonoro"],
+    "mic": ["microfono", "micro", "mic", "microfono delle cuffie"],
+    "webcam": ["webcam", "telecamera", "fotocamera", "videocamera", "cam", "camera"],
+    "printer": ["stampante", "stampa", "stampanti"],
+    "keyboard": ["tastiera", "tasti", "tasto", "chiocciola", "accenti", "lettere"],
+    "mouse": ["mouse", "touchpad", "trackpad", "freccina", "freccia", "cursore", "puntatore", "touch pad"],
+    "usb": ["chiavetta", "usb", "pennetta", "disco esterno", "hard disk esterno", "hard disk", "scheda sd", "sd",
+            "pen drive", "pendrive", "chiavetta usb", "porta usb", "porte usb"],
+    "bluetooth": ["bluetooth"],
+    "second_monitor": ["secondo schermo", "secondo monitor", "monitor esterno", "schermo esterno", "proiettore", "tv",
+                       "hdmi", "televisore", "doppio schermo", "altro schermo"],
+    "battery": ["batteria", "caricabatterie", "caricabatteria", "caricatore", "alimentatore", "ricarica"],
+    "updates": ["aggiornamenti", "aggiornamento", "windows update", "update"],
+    "brightness": ["luminosita"],
+    "time": ["ora", "orologio", "data", "orario"],
+    "frozen_app": ["google chrome", "chrome", "team", "word", "excel", "powerpoint", "teams", "zoom", "spotify", "programma", "app",
+                   "applicazione", "esplora file", "browser", "edge", "firefox", "outlook", "discord", "whatsapp",
+                   "gioco", "steam"],
+}
+_SIMPLE_BY_NOUN = {noun: pid for pid, nouns in _SIMPLE_THINGS.items() for noun in nouns}
+_SIMPLE_NOUN = "|".join(sorted((re.escape(x).replace(r"\ ", r"\s+") for x in _SIMPLE_BY_NOUN), key=len, reverse=True))
+_SIMPLE_ART = r"(?:(?:il|lo|la|l|i|gli|le|un|una|mio|mia|miei|mie|tuo|del|della|dello|dei|delle|con|col)\s+)*"
+_SIMPLE_VERB = r"(?:va|vanno|funziona|funzionano|parte|partono|risponde|rispondono|si\s+accende|si\s+accendono|si\s+sente)"
+_SIMPLE_AFTER = (rf"non\s+(?:mi\s+|ci\s+)?{_SIMPLE_VERB}(?:\s+piu)?(?:\s+bene)?|niente|zero|nada|"
+                 r"(?:e\s+|sono\s+|si\s+e\s+|si\s+sono\s+)?(?:rott|sparit|mort|guast|andat|impazzit|saltat|partit|"
+                 r"bloccat|in\s+tilt|fuori\s+uso)\w*|ko|k\s+o|kaputt|problem\w*|non\s+c\s+e(?:\s+piu)?|in\s+panne")
+_SIMPLE_BEFORE = (rf"non\s+(?:mi\s+|ci\s+)?{_SIMPLE_VERB}(?:\s+piu)?(?:\s+bene)?|niente|zero|nessun\w*|"
+                  r"(?:ho\s+)?(?:dei\s+|un\s+|qualche\s+|grossi\s+)?problem\w*(?:\s+(?:con|col|al|alla|allo|ai|alle|nel|nella|del|della))?|"
+                  r"guasto|non\s+c\s+e(?:\s+piu)?|e\s+(?:rott|sparit|mort|guast)\w*")
+_SIMPLE_RE = re.compile(rf"(?:(?:{_SIMPLE_BEFORE})\s+{_SIMPLE_ART}(?P<a>{_SIMPLE_NOUN})|"
+                        rf"{_SIMPLE_ART}(?P<b>{_SIMPLE_NOUN})\s+(?:{_SIMPLE_AFTER}))")
+_SIMPLE_END = re.compile(r"(?:\s+(?:aiutami|aiuto|ti\s+prego|per\s+favore|di\s+nuovo|ancora|da\s+ieri|da\s+stamattina|da\s+oggi|"
+                         r"cosa\s+faccio|che\s+faccio|come\s+faccio|come\s+risolvo|puoi\s+sistemarlo|sistemalo(?:\s+tu)?|"
+                         r"all\s+improvviso|non\s+so\s+perche|help|uffa|cavolo|accidenti|mingo|grazie|sul\s+pc|"
+                         r"del\s+pc|del\s+computer|sul\s+computer|sul\s+portatile|nel\s+pc))+$")
+
+
+# «internet c'è?», «ho internet?», «il wifi va?», «sono connesso?»: asked, and the check answers it
+_SIMPLE_ASK_RE = re.compile(rf"(?:(?:ho|c\s+e|ce|va|funziona|ce\s+l\s+ho)\s+{_SIMPLE_ART}(?P<a>{_SIMPLE_NOUN})|"
+                            rf"{_SIMPLE_ART}(?P<b>{_SIMPLE_NOUN})\s+(?:c\s+e|ce|va|funziona|ok|c\s+e\s+o\s+no|va\s+o\s+no|funziona\s+o\s+no)|"
+                            r"(?P<c>sono\s+(?:connesso|connessa|collegato|collegata|online|in\s+rete)))")
+
+
+def _simple(n: str) -> str | None:
+    """«non va internet», «audio rotto», «problemi con la stampante», «aiuto chrome non va»: the whole request is
+    a thing of the PC and a word for «it does not work». Longer sentences are for the rules below."""
+    n = re.sub(r"^(?:(?:mi\s+aiuti|uffa|oddio|ciao|ciao\s+mingo|aiuto|aiutami|help|scusa|senti|allora|ehi|mingo|ho\s+un\s+problema)"
+               r"\s+)+", "", n)
+    n = _SIMPLE_END.sub("", n).strip()
+    m = _SIMPLE_RE.fullmatch(n) or _SIMPLE_RE.fullmatch(re.sub(r"^(?:niente|zero)\s+", "", n))  # «niente, programma ko»
+    if not m:
+        ask = _SIMPLE_ASK_RE.fullmatch(n)
+        if not ask:
+            return None
+        if ask.group("c"):
+            return "internet"
+        m = ask
+    noun = re.sub(r"\s+", " ", m.group("a") or m.group("b"))
+    return _SIMPLE_BY_NOUN.get(noun)
+
+
 def match(text: str) -> str | None:
     """The PC problem in the request, or None: "internet", "audio", "mic", "webcam", "display_rotated",
     "display_resolution", "second_monitor", "brightness", "bluetooth", "printer", "keyboard", "mouse", "usb",
@@ -166,6 +236,10 @@ def match(text: str) -> str | None:
     if not n or (_NOT_A_PROBLEM.search(n) and not re.search(r"\b(?:non|problema|aiut)\w*\b", n)):
         return None
     fixed = _fix_typos(n)
+    for attempt in ((fixed, n) if fixed != n else (n,)):
+        simple = _simple(attempt)
+        if simple:
+            return simple
     for attempt in ((fixed, n) if fixed != n else (n,)):
         for pid, subject, symptom in _COMPILED:
             if subject.search(attempt) and (symptom is None or symptom.search(attempt)):

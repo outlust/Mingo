@@ -16,6 +16,24 @@ _PAUSED_ONLY = r"(?:ascolta|sì|si|no|guarda|aspetta|comunque)"
 # noise anywhere: they are never the thing asked
 _ANYWHERE = r"(?:cioè|cioe|praticamente|insomma|diciamo|dunque|ecco|allora)"
 
+_NIENTE_THING_RE = re.compile(r"^\W*(?:(?:niente|zero|nessun\w*)[,.\s]+)+(?:l'|(?:il|lo|la|l|i|gli|le)\s+)?([a-zà-ù-]+)", re.I)
+
+
+def _niente_thing(s: str) -> bool:
+    for pattern, word in _SOUNDS_RE:  # «niente uai fai», «niente spotifi»: the word as it was meant
+        s = pattern.sub(word, s)
+    s = _LETTERS_RE.sub(lambda m: m.group(1).replace(" ", ""), s)
+    m = _NIENTE_THING_RE.match(s)
+    if not m or re.search(r"\b(?:on|off|si|sì|acceso|accesa|spento|spenta|su|giu|giù|alto|alta|basso|bassa)\W*$", s, re.I):
+        return False  # «niente, wifi on»: a pause before a command
+    from mingo.tools import fixit
+
+    word = re.sub(r"[^a-z]", "", m.group(1).lower().replace("à", "a"))
+    return any(noun.split()[0] == word for noun in fixit._SIMPLE_BY_NOUN)
+
+
+_OPENING_NOT_NIENTE_RE = re.compile(
+    rf"^(?:\W*(?:{_DISCOURSE.replace('|niente', '')}\b(?:\s*[,.…!]+|\s+)|{_PAUSED_ONLY}\s*(?:[,.…!]+\s*)))+", re.I)
 _PURE_RE = re.compile(rf"(?<![\w'’]){_PURE}(?![\w'’])\s*(?:[,.…]+)?\s*", re.I)
 _ANYWHERE_RE = re.compile(rf"(?<![\w'’]){_ANYWHERE}(?![\w'’])\s*(?:[,.…]+)?\s*", re.I)
 _OPENING_RE = re.compile(rf"^(?:\W*(?:{_DISCOURSE}\b(?:\s*[,.…!]+|\s+)|{_PAUSED_ONLY}\s*(?:[,.…!]+\s*)))+", re.I)
@@ -112,7 +130,7 @@ _E_IS_RE = re.compile(r"(?<=\w )e (?=(?:tutto |troppo |molto |sempre |di nuovo |
                       r"pien|sgranat|sfocat|enorm|piccol|stort|disattivat|attiv|collegat|scollegat|instabil|debol|"
                       r"al contrario|in carica|lentissim|bassissim|bloccat))", re.I)
 # the same word (or two) said twice: «il il», «non mi non mi»
-_TWICE_RE = re.compile(r"(?<![\w'’])((\w+)(?:\s+\w+)?)\s+\1(?![\w'’])", re.I)
+_TWICE_RE = re.compile(r"(?<![\w'’])(((?:\w+['’])?\w+)(?:\s+(?:\w+['’])?\w+)?)\s+\1(?![\w'’])", re.I)
 _TWICE_OK = {"ciao", "no", "sì", "piano", "pian", "via", "bene", "molto", "poco", "subito", "presto", "ah", "oh"}
 
 
@@ -126,7 +144,7 @@ def fix(text: str) -> str:
         return text
     s = text
     s = _PURE_RE.sub(" ", s)
-    s = _OPENING_RE.sub("", s.strip())
+    s = _OPENING_NOT_NIENTE_RE.sub("", s.strip())  # «niente» waits: «niente audio» is the problem itself
     s = _ANYWHERE_RE.sub(" ", s)
     s = _PAUSED_RE.sub(" ", s)
     s = _TIPO_RE.sub(" ", s)
@@ -153,6 +171,9 @@ def fix(text: str) -> str:
     s = re.sub(r"\s+([,.?!])", r"\1", s)
     s = re.sub(r"^[\s,.;:…]+", "", s)
     s = re.sub(r"\s{2,}", " ", s).strip()
+    if re.match(r"(?:niente|zero)\b", s, re.I) and not _niente_thing(s):  # «niente, apri chrome»: a pause
+        s = re.sub(r"^(?:(?:niente|zero)[\s,.…!]*)+", "", s, flags=re.I)
+        s = _OPENING_RE.sub("", s)
     return s or text
 
 
@@ -312,7 +333,7 @@ def numbers(text: str) -> str:
         before = text[:m.start()].rstrip().lower()
         if w in ("un", "una", "uno") or w == "cento" and re.search(r"\bper$", before):
             continue  # an article far more often than a number; «per cento» is a percentage
-        if w in ("sei", "mille") and not (_NUMBER_JOB.match(after) or re.search(r"\b(?:alle|le|fa|per|meno|più|piu|diviso|tra|fra)$", before)):
+        if w in ("sei", "mille", "zero") and not (_NUMBER_JOB.match(after) or re.search(r"\b(?:alle|le|fa|per|meno|più|piu|diviso|tra|fra)$", before)):
             continue  # «sei sicuro?», «grazie mille»
         out.append(text[last:m.start()] + str(n))
         last = m.end()

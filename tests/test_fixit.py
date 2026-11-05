@@ -263,3 +263,26 @@ def test_turn_on_the_wifi_reconnects_too(windows, monkeypatch):
     monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
     out = Assistant().do_pc_do("wifi_on")
     assert net.did[0] == "wifi on" and out["kind"] == "ok"
+
+
+@pytest.mark.parametrize("said, problem", [  # the simplest way people say it
+    ("non va internet", "internet"), ("wifi non va", "internet"), ("niente internet", "internet"), ("internet c'è?", "internet"),
+    ("ho problemi con il wifi", "internet"), ("audio rotto", "audio"), ("niente audio", "audio"), ("le cuffie non vanno", "audio"),
+    ("batteria non va", "battery"), ("chiavetta ko", "usb"), ("aiuto chrome non va", "frozen_app"), ("google chrome non va", "frozen_app"),
+    ("problema stampante", "printer"), ("mouse morto", "mouse"), ("la data non va", "time"), ("microfono non va", "mic"),
+    ("la webcam non funziona", "webcam"), ("tastiera rotta", "keyboard"), ("hdmi non va", "second_monitor"),
+    ("aggiornamenti non vanno", "updates"), ("sono connesso?", "internet"),
+])
+def test_the_simplest_way_of_saying_it(said, problem):
+    got = router.route(said)
+    assert got is not None and got.name == "fix_pc" and got.args["problem"] == problem, (said, got)
+
+
+@pytest.mark.parametrize("said, action", [
+    ("batteria?", "battery_level"), ("volume su", "volume_up"), ("più piano", "volume_down"), ("muto", "mute"), ("zitto", "mute"),
+    ("wifi on", "wifi_on"), ("wifi off", "wifi_off"), ("bluetooth on", "bluetooth_on"), ("niente, wifi on", "wifi_on"),
+    ("luminosità su", "brightness_up"), ("blocca pc", "lock"), ("ip?", "ip_address"), ("cartella download", "open_folder"),
+])
+def test_short_commands(said, action):
+    got = router.route(said)
+    assert got is not None and got.name == "pc_do" and got.args["action"] == action, (said, got)
