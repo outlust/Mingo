@@ -27,7 +27,10 @@ EXECUTE = re.compile(
     r"(\biex\b|invoke-expression|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|downloadstring|downloadfile|"
     r"net\.webclient|start-process|frombase64string|-e(?:nc|ncodedcommand)?\s+[a-z0-9+/=]{20,}|"
     r"-w(?:indowstyle)?\s+h(?:idden)?\b|-nop(?:rofile)?\b|executionpolicy\s+bypass|-ep\s+bypass|\.hta\b|\.ps1\b|"
-    r"\|\s*(?:iex|cmd|sh)\b|&&\s*start\b)", re.I)
+    r"\|\s*(?:iex|cmd|sh)\b|&&\s*start\b|"
+    r"-o(?:utfile)?\s+\S+\.(?:exe|bat|cmd|ps1|hta|vbs|js|msi|scr|dll)\b)", re.I)  # downloads a program to run
+# these run what they are given straight from the internet: a web address is enough
+RUNS_FROM_WEB = {"mshta", "msiexec", "rundll32", "regsvr32"}
 BAIT = re.compile(r"(not a robot|non sono un robot|captcha|verification id|verifica id|ray id|cloudflare|human verification|✅|✔)", re.I)
 
 BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "opera.exe", "brave.exe", "vivaldi.exe", "iexplore.exe",
@@ -38,6 +41,15 @@ LAUNCH_PARENTS = {"explorer.exe", "windowsterminal.exe", "openconsole.exe", "con
 
 SAFE_TEXT = ("Mingo ha bloccato un comando pericoloso copiato da una pagina web. "
              "Non incollarlo in Esegui (Win+R), nel Terminale o nella barra di Esplora file.")
+
+
+def normalize(command: str) -> str:
+    return " ".join(command.lower().split())
+
+
+def shorten(command: str, most: int = 160) -> str:
+    command = " ".join(command.split())
+    return command if len(command) <= most else command[:most - 1] + "…"
 
 
 def assess(text: str) -> tuple[bool, list[str]]:
@@ -58,7 +70,10 @@ def assess(text: str) -> tuple[bool, list[str]]:
         reasons.append("contiene una finta verifica «non sono un robot»")
     if re.search(r"#\s{3,}|#.*(robot|verif|id[:\s])", sample, re.I):
         reasons.append("nasconde il comando dietro un commento innocuo")
-    dangerous = bool(net or run or bait)
+    # A web address alone is not enough: «curl https://…» in a script of yours is normal. It takes code that runs
+    # (or a program downloaded to be run), a fake «I am not a robot», or a program that runs what it downloads.
+    name = launcher.group(1).split(".")[0].lower()
+    dangerous = bool(run or bait or (net and name in RUNS_FROM_WEB))
     return dangerous, reasons if dangerous else []
 
 
@@ -193,7 +208,7 @@ class ClipboardGuard:
         if write_clipboard(user32, kernel32, SAFE_TEXT):
             self._skip_seq = user32.GetClipboardSequenceNumber()
         self.last_blocked = text
-        log.warning("blocked a ClickFix command copied by %s", source)
+        log.warning("blocked a ClickFix command copied by %s: %s (%s)", source, shorten(text, 300), "; ".join(reasons))
         self.on_block(text, source, reasons)
 
     def restore(self) -> bool:
@@ -212,9 +227,10 @@ class ClipboardGuard:
 class CommandSentinel:
     """Stops a command interpreter started from the Run box, Explorer or a terminal with a ClickFix command."""
 
-    def __init__(self, on_stop, interval: float = 0.5):
+    def __init__(self, on_stop, interval: float = 0.5, allowed=()):
         self.on_stop = on_stop
         self.interval = interval
+        self.allowed: set[str] = {normalize(c) for c in allowed}  # commands the person said were theirs
         self._stop = threading.Event()
         self._seen: set[int] = set()
 
@@ -252,10 +268,11 @@ class CommandSentinel:
             except psutil.Error:
                 continue
             dangerous, reasons = assess(command)
-            if dangerous:
+            if dangerous and normalize(command) not in self.allowed:
                 self._kill(proc)
-                log.warning("stopped a ClickFix command started by %s", parent.name())
-                self.on_stop(command, reasons)
+                log.warning("stopped a ClickFix command started by %s: %s (%s)", parent.name(), shorten(command, 300),
+                            "; ".join(reasons))
+                self.on_stop(command, reasons, parent.name())
 
     @staticmethod
     def _kill(proc: psutil.Process) -> None:

@@ -170,6 +170,7 @@ class Settings:
     ai_correction: bool = False  # off: only the sure corrections (rules, dictionary, learnt table), instant
     voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
     brain_choice: str = ""  # "" = chosen for this PC; "small" = the big AI turned out too slow here
+    clickfix_allowed: list[str] = field(default_factory=list)  # commands you said were yours: never stopped again
 
     def plan(self):
         return pc_plan(self.profile)
