@@ -190,7 +190,8 @@ class Assistant:
     def set_clickfix_guard(self, enabled: bool) -> None:
         if enabled and not self.clipboard_guard:
             self.clipboard_guard = clickfix.ClipboardGuard(self._on_clickfix_clipboard)
-            self.command_sentinel = clickfix.CommandSentinel(self._on_clickfix_command)
+            self.command_sentinel = clickfix.CommandSentinel(self._on_clickfix_command,
+                                                             allowed=self.settings.clickfix_allowed)
             if not (self.clipboard_guard.start() and self.command_sentinel.start()):
                 self.clipboard_guard = self.command_sentinel = None
         elif not enabled and self.clipboard_guard:
@@ -208,13 +209,29 @@ class Assistant:
         self.events.push({"type": "security_alert", "text": message})
         self.notify("Truffa bloccata", "Una pagina web ha provato a farti eseguire un comando pericoloso. L'ho bloccato.")
 
-    def _on_clickfix_command(self, command: str, reasons: list[str]) -> None:
-        message = ("Ho fermato un comando pericoloso appena avviato: " + ", ".join(reasons)
-                   + ". Se te l'ha chiesto una pagina web («verifica di non essere un robot»), era una truffa.")
-        self.news.add("shield", message, [btn("Controlla i download", "chat", {"text": "controlla i download"}, style="primary")],
-                      key="clickfix_cmd")
+    def _on_clickfix_command(self, command: str, reasons: list[str], parent: str = "") -> None:
+        started = {"explorer.exe": "da Esegui (Win+R) o da Esplora file", "cmd.exe": "da una finestra del Prompt dei comandi",
+                   "windowsterminal.exe": "dal Terminale", "openconsole.exe": "dal Terminale",
+                   "conhost.exe": "da una finestra di comandi"}.get(parent.lower(), f"da {parent}" if parent else "")
+        message = (f"Ho fermato un comando pericoloso avviato {started}: " + ", ".join(reasons)
+                   + f". Il comando era: «{clickfix.shorten(command)}». Se te l'ha chiesto una pagina web («verifica di "
+                   "non essere un robot»), era una truffa. Se invece l'hai lanciato tu e sai cos'è, puoi permetterlo.")
+        self.news.add("shield", message, [
+            btn("Controlla i download", "chat", {"text": "controlla i download"}, style="primary"),
+            btn("Era mio, permettilo", "clickfix_allow", {"command": command}, style="ghost",
+                confirm="Non lo blocco più. Fallo solo se il comando l'hai scritto tu o viene da un programma di cui ti fidi."),
+        ], key="clickfix_cmd")
         self.events.push({"type": "security_alert", "text": message})
         self.notify("Comando pericoloso fermato", "Ho bloccato un comando che stava per scaricare un programma sospetto.")
+
+    def act_clickfix_allow(self, command: str) -> dict:
+        """«Era mio»: this exact command is never stopped again (the others still are)."""
+        if command not in self.settings.clickfix_allowed:
+            self.settings.clickfix_allowed.append(command)
+            self.settings.save()
+        if self.command_sentinel:
+            self.command_sentinel.allowed.add(clickfix.normalize(command))
+        return reply("Va bene: questo comando non lo blocco più. Rilancialo pure.", kind="ok")
 
     def act_restore_clipboard(self) -> dict:
         if self.clipboard_guard and self.clipboard_guard.restore():
