@@ -23,12 +23,16 @@ LAUNCHER = re.compile(
     r"\b(powershell(?:\.exe)?|pwsh|mshta(?:\.exe)?|cmd(?:\.exe)?\s*/[ckr]|wscript|cscript|rundll32|regsvr32|certutil|"
     r"bitsadmin|msiexec|conhost|forfiles|curl(?:\.exe)?|wget|finger)\b", re.I)
 NETWORK = re.compile(r"(https?://|ftp://|\\\\[\w.-]+@?\w*\\|\b\d{1,3}(?:\.\d{1,3}){3}\b|\b[a-z0-9-]+\.(?:com|net|org|ru|xyz|top|shop|site|live|cc|io|me)/)", re.I)
+# runs code that comes from the internet or is hidden: this is what a ClickFix command is for
 EXECUTE = re.compile(
-    r"(\biex\b|invoke-expression|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod|downloadstring|downloadfile|"
-    r"net\.webclient|start-process|frombase64string|-e(?:nc|ncodedcommand)?\s+[a-z0-9+/=]{20,}|"
-    r"-w(?:indowstyle)?\s+h(?:idden)?\b|-nop(?:rofile)?\b|executionpolicy\s+bypass|-ep\s+bypass|\.hta\b|\.ps1\b|"
-    r"\|\s*(?:iex|cmd|sh)\b|&&\s*start\b|"
+    r"(\biex\b|invoke-expression|downloadstring|downloadfile|net\.webclient|frombase64string|"
+    r"-e(?:nc|ncodedcommand)?\s+[a-z0-9+/=]{20,}|\.hta\b|"
+    r"\|\s*(?:iex|cmd|sh|powershell)\b|&&\s*start\b|"
     r"-o(?:utfile)?\s+\S+\.(?:exe|bat|cmd|ps1|hta|vbs|js|msi|scr|dll)\b)", re.I)  # downloads a program to run
+# normal in the start-up scripts of many programs (a hidden window, no profile, a .ps1 of their own): a scam only
+# together with a web address
+QUIET = re.compile(r"(-w(?:indowstyle)?\s+h(?:idden)?\b|-nop(?:rofile)?\b|executionpolicy\s+bypass|-ep\s+bypass|"
+                   r"\.ps1\b|start-process|invoke-webrequest|\biwr\b|\birm\b|invoke-restmethod)", re.I)
 # these run what they are given straight from the internet: a web address is enough
 RUNS_FROM_WEB = {"mshta", "msiexec", "rundll32", "regsvr32"}
 BAIT = re.compile(r"(not a robot|non sono un robot|captcha|verification id|verifica id|ray id|cloudflare|human verification|✅|✔)", re.I)
@@ -62,9 +66,10 @@ def assess(text: str) -> tuple[bool, list[str]]:
         return False, []
     reasons = [f"avvia «{launcher.group(1).split('.')[0].lower()}», un programma che esegue comandi"]
     net, run, bait = NETWORK.search(sample), EXECUTE.search(sample), BAIT.search(sample)
+    quiet = QUIET.search(sample)
     if net:
         reasons.append("scarica qualcosa da internet")
-    if run:
+    if run or (net and quiet):
         reasons.append("esegue codice nascosto o scaricato")
     if bait:
         reasons.append("contiene una finta verifica «non sono un robot»")
@@ -73,7 +78,7 @@ def assess(text: str) -> tuple[bool, list[str]]:
     # A web address alone is not enough: «curl https://…» in a script of yours is normal. It takes code that runs
     # (or a program downloaded to be run), a fake «I am not a robot», or a program that runs what it downloads.
     name = launcher.group(1).split(".")[0].lower()
-    dangerous = bool(run or bait or (net and name in RUNS_FROM_WEB))
+    dangerous = bool(run or bait or (net and (quiet or name in RUNS_FROM_WEB)))
     return dangerous, reasons if dangerous else []
 
 
@@ -265,14 +270,19 @@ class CommandSentinel:
                 if not parent or parent.name().lower() not in LAUNCH_PARENTS:
                     continue
                 command = " ".join(proc.cmdline())
+                try:  # who opened the command window: the program to look for when it is a false alarm
+                    grand = parent.parent()
+                    opener = grand.name() if grand else ""
+                except psutil.Error:
+                    opener = ""
             except psutil.Error:
                 continue
             dangerous, reasons = assess(command)
             if dangerous and normalize(command) not in self.allowed:
                 self._kill(proc)
-                log.warning("stopped a ClickFix command started by %s: %s (%s)", parent.name(), shorten(command, 300),
-                            "; ".join(reasons))
-                self.on_stop(command, reasons, parent.name())
+                log.warning("stopped a ClickFix command started by %s (opened by %s): %s (%s)", parent.name(),
+                            opener or "?", shorten(command, 300), "; ".join(reasons))
+                self.on_stop(command, reasons, parent.name(), opener)
 
     @staticmethod
     def _kill(proc: psutil.Process) -> None:
