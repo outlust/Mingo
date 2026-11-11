@@ -119,6 +119,22 @@ Ogni push avvia la GitHub Action **Build** che, su Windows:
 
 In locale su Windows: `powershell -ExecutionPolicy Bypass -File packaging\build.ps1`.
 
+## Idee da realizzare (task del team)
+
+Spunta la casella quando un'idea è fatta e provata. Ognuno può aggiungerne.
+
+### Avvisi a comparsa (pop-up) su molte cose
+- [ ] **Sito non sicuro**: quando apri un sito sospetto (truffa, indirizzo che imita una banca o un negozio), un avviso di Mingo te lo dice prima che inserisci dati.
+- [ ] **Mail di phishing**: avviso quando una mail aperta sembra una truffa (mittente falso, link che non porta dove dice, urgenza sospetta, allegati pericolosi).
+- [ ] **Attività che fai spesso**: Mingo nota le cose che ripeti (es. ogni lunedì apri la stessa cartella o lo stesso file) e ti propone di farle lui o di ricordartele.
+- [ ] **Ricordarsi dei compiti detti a Mingo**: le cose che gli hai chiesto di ricordare («devo pagare la bolletta», «chiama Luca») tornano fuori con un avviso al momento giusto, anche se non hai fissato un'ora.
+- [ ] Regola comune per tutti gli avvisi: pochi e utili, sempre spegnibili dal menu, mai sopra quello che stai facendo nel momento sbagliato.
+
+### Personalizzazione del personaggio
+- [ ] Scegliere l'aspetto di Mingo (colori, stile, espressioni).
+- [ ] Scegliere nome e voce con cui risponde.
+- [ ] Scegliere il carattere delle risposte (più breve, più scherzoso, più formale).
+
 ## Da fare / da verificare
 
 - **Modello IA**: di default `Qwen3-1.7B` quantizzato Q4_K_M (~1,1 GB, licenza Apache 2.0) scaricato da Hugging Face. L'indirizzo è in `mingo/config.py` e va verificato al primo test reale (dall'ambiente di sviluppo non era raggiungibile), aggiungendo anche il codice `sha256` del file.
