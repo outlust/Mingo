@@ -56,6 +56,27 @@ check("frozen programs", fixit.frozen_programs)
 check("mic privacy", lambda: fixit.privacy_blocked("microphone"))
 check("monitors", fixit.monitor_count)
 check("windows off screen brought back", fixit.windows_off_screen)
+
+
+def maximized_is_not_full_screen():
+    """A maximized window (Notepad) is not a game or a video: the island must still open over it."""
+    import subprocess
+
+    from mingo import winsys
+
+    p = subprocess.Popen(["cmd", "/c", "start", "/max", "notepad.exe"])
+    time.sleep(3)
+    try:
+        front = winsys.fullscreen_in_front()
+    finally:
+        subprocess.run(["taskkill", "/f", "/im", "notepad.exe"], capture_output=True)
+    p.wait(5)
+    if front:
+        raise AssertionError("a maximized Notepad was taken for full screen")
+    return front
+
+
+check("maximized window is not full screen", maximized_is_not_full_screen)
 check("sound balance centred", fixit.center_balance)  # None on a machine without a sound card
 
 
