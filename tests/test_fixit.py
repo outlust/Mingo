@@ -286,3 +286,37 @@ def test_the_simplest_way_of_saying_it(said, problem):
 def test_short_commands(said, action):
     got = router.route(said)
     assert got is not None and got.name == "pc_do" and got.args["action"] == action, (said, got)
+
+
+@pytest.mark.parametrize("said, problem", [  # the team's list «Problemi del PC e soluzioni»
+    ("il pc si accende ma lo schermo resta nero", "black_screen"), ("il monitor dice nessun segnale", "black_screen"),
+    ("la pagina web è diventata gigante", "browser_zoom"), ("la finestra del programma è fuori dallo schermo", "offscreen_window"),
+    ("ho staccato il secondo monitor e adesso word non si vede più", "offscreen_window"),
+    ("sono sparite le icone dal desktop", "desktop_icons"), ("il sito mostra la pagina vecchia", "browser_cache"),
+    ("non riesco a disinstallare un programma", "uninstall_blocked"), ("la barra delle applicazioni è bloccata", "taskbar"),
+    ("il menu start non si apre", "start_menu"), ("chrome non compila più le password salvate", "browser_passwords"),
+    ("i pdf si aprono con il programma sbagliato", "wrong_app"), ("non riesco a rinominare il file perché è in uso", "file_in_use"),
+    ("i siti danno errore connessione non privata", "time"), ("quando scrivo le lettere si cancellano", "overwrite_mode"),
+    ("il pc ci mette tanto ad avviarsi", "boot_slow"), ("non riesco ad aprire un file rar", "archive"),
+    ("compaiono pop-up che dicono che ho un virus", "browser_popups"), ("lo schermo sfarfalla", "graphics_glitch"),
+    ("non riesco a svuotare il cestino", "recycle_bin"), ("word è in inglese", "app_language"),
+    ("internet va solo su firefox ma non su chrome", "browser_only"), ("sento solo da una cuffia", "audio_balance"),
+    ("non riesco a espellere la chiavetta", "usb_eject"), ("windows non accetta la mia password", "login_password"),
+    ("chrome dice err_name_not_resolved", "internet"), ("discord si apre ma è tutto bianco", "blank_window"),
+    ("il percorso è troppo lungo e non cancella la cartella", "long_path"), ("la tastiera wireless non scrive", "wireless_input"),
+])
+def test_the_teams_list_of_problems(said, problem):
+    got = router.route(said)
+    assert got is not None and got.name == "fix_pc" and got.args["problem"] == problem, (said, got)
+
+
+def test_guides_answer_with_their_button(windows, monkeypatch):
+    out = Assistant().do_fix_pc("offscreen_window")
+    assert "Alt+Spazio" in out["text"] and out["blocks"][0]["buttons"][0]["action"] == "fix_offscreen"
+    out = Assistant().do_fix_pc("boot_slow")
+    assert out["blocks"][0]["buttons"][0]["args"] == {"page": "startup"}
+
+
+def test_off_screen_windows_brought_back(windows, monkeypatch):
+    monkeypatch.setattr(fixit, "windows_off_screen", lambda: 2)
+    assert "2 finestre" in Assistant().act_fix_offscreen()["text"]
