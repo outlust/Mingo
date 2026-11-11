@@ -408,6 +408,75 @@ CASES_C = [
     ("buonasera", "greeting"),
 ]
 
+# A fourth set: the problems of the team's list («Problemi del PC e soluzioni»), said in ways not used to write
+# the rules (--set d)
+CASES_D = [
+    ("ho staccato il secondo monitor e adesso word non si vede più", "fix_pc:offscreen_window"),
+    ("spotify è aperto ma la finestra non si vede", "fix_pc:offscreen_window"),
+    ("la finestra di excel è finita fuori dal monitor", "fix_pc:offscreen_window"),
+    ("dal desktop sono scomparse tutte le icone", "fix_pc:desktop_icons"),
+    ("il desktop è vuoto", "fix_pc:desktop_icons"),
+    ("la barra in basso non risponde più", "fix_pc:taskbar"),
+    ("la taskbar è congelata", "fix_pc:taskbar"),
+    ("premo start e non succede niente", "fix_pc:start_menu"),
+    ("la ricerca di windows non trova niente", "fix_pc:start_menu"),
+    ("la pagina di google è diventata enorme", "fix_pc:browser_zoom"),
+    ("su chrome è tutto minuscolo", "fix_pc:browser_zoom"),
+    ("il sito si vede senza immagini", "fix_pc:browser_cache"),
+    ("la pagina non si aggiorna, vedo ancora la versione vecchia", "fix_pc:browser_cache"),
+    ("su chrome internet non va ma su edge sì", "fix_pc:browser_only"),
+    ("internet funziona su firefox e non su chrome", "fix_pc:browser_only"),
+    ("sento la musica solo a sinistra", "fix_pc:audio_balance"),
+    ("nelle cuffie si sente da un solo lato", "fix_pc:audio_balance"),
+    ("windows non mi fa espellere la pennetta", "fix_pc:usb_eject"),
+    ("non riesco a rimuovere in sicurezza il disco esterno", "fix_pc:usb_eject"),
+    ("mi dice che il percorso è troppo lungo e non cancella la cartella", "fix_pc:long_path"),
+    ("teams si apre ma resta bianco", "fix_pc:blank_window"),
+    ("whatsapp si apre ma la finestra è tutta bianca", "fix_pc:blank_window"),
+    ("chrome dice che la connessione non è privata", "fix_pc:time"),
+    ("esce errore di certificato su tutti i siti", "fix_pc:time"),
+    ("chrome mi dà err_connection_reset", "fix_pc:internet"),
+    ("mi escono notifiche che il pc è infetto", "fix_pc:browser_popups"),
+    ("continuano ad arrivare pop up di pubblicità", "fix_pc:browser_popups"),
+    ("lo schermo lampeggia", "fix_pc:graphics_glitch"),
+    ("le finestre lasciano delle scie", "fix_pc:graphics_glitch"),
+    ("il computer è acceso ma il monitor non dà segnale", "fix_pc:black_screen"),
+    ("le ventole girano ma lo schermo resta nero", "fix_pc:black_screen"),
+    ("non mi fa disinstallare un programma, dice che è in uso", "fix_pc:uninstall_blocked"),
+    ("edge non mi ricorda più le password", "fix_pc:browser_passwords"),
+    ("le foto si aprono con paint invece che con foto", "fix_pc:wrong_app"),
+    ("i pdf si aprono nel browser", "fix_pc:wrong_app"),
+    ("non posso spostare il file perché è aperto in un altro programma", "fix_pc:file_in_use"),
+    ("quando scrivo in word si mangia le lettere dopo", "fix_pc:overwrite_mode"),
+    ("il computer ci mette una vita ad accendersi", "fix_pc:boot_slow"),
+    ("all'accensione si aprono tanti programmi", "fix_pc:boot_slow"),
+    ("il file zip non si apre, dice che è danneggiato", "fix_pc:archive"),
+    ("il cestino non si svuota", "fix_pc:recycle_bin"),
+    ("excel è in tedesco", "fix_pc:app_language"),
+    ("teams non è in italiano", "fix_pc:app_language"),
+    ("il pc non accetta il pin", "fix_pc:login_password"),
+    ("la tastiera senza fili non va", "fix_pc:wireless_input"),
+    ("il mouse bluetooth è morto", "fix_pc:bluetooth"),
+    ("barra delle applicazioni bloccata", "fix_pc:taskbar"),
+    ("start non va", "fix_pc:start_menu"),
+    # these stay what they were
+    ("svuota il cestino", "pc_do:empty_bin"),
+    ("ho svuotato il cestino per sbaglio", "!pc_do:empty_bin"),
+    ("come si svuota il cestino", "!pc_do:empty_bin"),
+    ("riavvia il computer", "pc_do:restart"),
+    ("il disco è pieno", "space"),
+    ("chiudi la finestra", "!pc_do:shutdown"),
+    ("la stampante non funziona", "fix_pc:printer"),
+    ("le cuffie non si sentono", "fix_pc:audio"),
+    ("lo schermo è girato", "fix_pc:display_rotated"),
+    ("lo schermo è sgranato", "fix_pc:display_resolution"),
+    ("chrome si è bloccato", "fix_pc:frozen_app"),
+    ("come cambio lo sfondo", "howto:wallpaper"),
+    ("come faccio uno screenshot", "howto:screenshot"),
+    ("apri il menu start", "!fix_pc:start_menu"),
+    ("cerca su internet come pulire la cache", "web_search"),
+]
+
 
 def judge(intent, want: str) -> str:
     """"ok", "wrong" (would do something else) or "none" (not understood)."""
@@ -434,7 +503,7 @@ def main() -> None:
     show = int(sys.argv[sys.argv.index("--show") + 1]) if "--show" in sys.argv else 3
     rng = random.Random(seed)
     which = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else "a"
-    cases = {"a": CASES, "b": CASES_B, "c": CASES_C}[which]
+    cases = {"a": CASES, "b": CASES_B, "c": CASES_C, "d": CASES_D}[which]
     clean = Counter()
     for text, want in cases:  # first as written, without the voice
         clean[judge(router.route(text), want)] += 1

@@ -423,7 +423,7 @@ def _route(text: str, original: str | None = None) -> Intent | None:
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
             or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
         return Intent("check_downloads")
-    if re.search(r"\b(spazio|disco (?:e |è )?(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
+    if re.search(r"\b(spazio|disco (?:c:? |c['’])?(?:(?:e|è) )*(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
             or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
         return Intent("space")
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)

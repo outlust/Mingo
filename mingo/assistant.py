@@ -21,7 +21,7 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, howto, organize, pcdo, review,
+from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, howto, organize, pcdo, pcguide, review,
                          security, study, system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
@@ -979,6 +979,8 @@ class Assistant:
         """«Non mi va internet», «le cuffie non si sentono»: Mingo looks, fixes what is safe to fix, and says the
         rest in a few plain steps, with the right Windows page one click away."""
         handler = getattr(self, f"_fix_{problem}", None)
+        if handler is None and problem in pcguide.IDS:
+            return self._from_guide(problem)
         if handler is None:
             return reply("Non conosco ancora questo problema: dimmi meglio cosa succede.", kind="warn")
         if not fixit.IS_WINDOWS:
@@ -988,6 +990,44 @@ class Assistant:
         except Exception:
             log.exception("IT check %s", problem)
             return reply("Non sono riuscito a controllare: ti apro le impostazioni giuste.", kind="warn")
+
+    def _from_guide(self, problem: str) -> dict:
+        """A problem of the team's list: the answer in plain steps, and the button that does it where Mingo can."""
+        answer, extra = pcguide.guide(problem)
+        buttons = []
+        if extra and "do" in extra:
+            label, action, confirm, args = extra["do"]
+            buttons.append(btn(label, action, args, style="primary", confirm=confirm))
+        elif extra and "settings" in extra:
+            buttons.append(self._settings_btn("Apri le impostazioni", extra["settings"]))
+        return reply(answer, {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
+
+    def act_fix_offscreen(self) -> dict:
+        moved = fixit.windows_off_screen()
+        if moved:
+            return reply(f"Fatto: ho riportato {'una finestra' if moved == 1 else f'{moved} finestre'} nello schermo.", kind="ok")
+        return reply("Non trovo finestre fuori dallo schermo. Se una non si vede, cliccala nella barra in basso e premi "
+                     "Alt+Spazio, poi M, e muovila con le frecce.", kind="info")
+
+    def act_restart_explorer(self) -> dict:
+        if fixit.restart_explorer():
+            return reply("Ho riavviato Esplora risorse: barra delle applicazioni, Start e desktop ripartono tra un attimo.",
+                         kind="ok")
+        return reply("Questo lo posso fare solo su Windows.", kind="warn")
+
+    def act_show_desktop_icons(self) -> dict:
+        if fixit.show_desktop_icons():
+            return reply("Fatto: le icone del desktop sono di nuovo visibili.", kind="ok")
+        return reply("Non ci sono riuscito: tasto destro sul desktop › Visualizza › «Mostra icone del desktop».", kind="warn")
+
+    def act_fix_balance(self) -> dict:
+        done = fixit.center_balance()
+        if done:
+            return reply("Fatto: destra e sinistra sono di nuovo allo stesso volume.", kind="ok")
+        if done is None:
+            return reply("Non trovo l'uscita audio. Se sono cuffie con il filo, staccale e riattaccale bene.", kind="warn")
+        return reply("Non sono riuscito a cambiarlo: Impostazioni › Audio › il tuo dispositivo › Bilanciamento.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
 
     @staticmethod
     def _checks(rows: list[tuple[bool | None, str]]) -> dict:
@@ -1315,7 +1355,9 @@ class Assistant:
 
     def _fix_time(self) -> dict:
         return reply("Nella pagina che ti apro attiva «Imposta ora automaticamente» e «Fuso orario automaticamente», "
-                     "poi premi «Sincronizza ora».", {"type": "buttons", "buttons": [self._settings_btn("Data e ora", "time")]})
+                     "poi premi «Sincronizza ora». Se i siti dicono «La connessione non è privata», è spesso proprio "
+                     "l'ora sbagliata: i certificati dei siti dipendono dalla data del PC.",
+                     {"type": "buttons", "buttons": [self._settings_btn("Data e ora", "time")]})
 
     def _fix_frozen_app(self) -> dict:
         stuck = fixit.frozen_programs()

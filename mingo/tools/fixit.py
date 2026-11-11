@@ -10,6 +10,7 @@ import logging
 import re
 import socket
 import subprocess
+import time
 import sys
 import unicodedata
 import urllib.request
@@ -121,7 +122,7 @@ _NOT_A_PROBLEM = re.compile(r"^(?:cerca|cercami|cercare|trova|trovami|apri|aprim
                             r"|\bsu\s+internet\b.*\b(?:ricett\w*|come\s+si\s+fa|cerca|notizie|prezzo)\b")
 
 
-PROBLEMS = list(dict.fromkeys(pid for pid, _, _ in _RULES))
+PROBLEMS = list(dict.fromkeys(pid for pid, _, _ in _RULES))  # the guides of pcguide are added below
 
 
 # the words that tell the problem: one wrong letter in them is forgiven («schremo», «bluetotoh»)
@@ -180,6 +181,9 @@ _SIMPLE_THINGS = {
     "updates": ["aggiornamenti", "aggiornamento", "windows update", "update"],
     "brightness": ["luminosita"],
     "time": ["ora", "orologio", "data", "orario"],
+    "start_menu": ["start", "menu start", "ricerca di windows", "barra di ricerca", "tasto start"],
+    "taskbar": ["barra delle applicazioni", "taskbar", "barra in basso", "barra di windows"],
+    "desktop_icons": ["icone del desktop", "icone sul desktop"],
     "frozen_app": ["google chrome", "chrome", "team", "word", "excel", "powerpoint", "teams", "zoom", "spotify", "programma", "app",
                    "applicazione", "esplora file", "browser", "edge", "firefox", "outlook", "discord", "whatsapp",
                    "gioco", "steam"],
@@ -240,12 +244,22 @@ def match(text: str) -> str | None:
         simple = _simple(attempt)
         if simple:
             return simple
+    from mingo.tools import pcguide
+
+    for attempt in ((fixed, n) if fixed != n else (n,)):
+        early = pcguide.match(attempt, before=True)  # «la finestra è fuori dallo schermo» is not the resolution
+        if early:
+            return early
     for attempt in ((fixed, n) if fixed != n else (n,)):
         for pid, subject, symptom in _COMPILED:
             if subject.search(attempt) and (symptom is None or symptom.search(attempt)):
                 if pid == "bluetooth" and re.search(r"\b(?:cuffi|auricolar|airpods|casse|cassa)\w*\b.*\bsent", attempt):
                     return "audio"  # «le cuffie bluetooth non si sentono»: the sound, not the pairing
                 return pid
+    for attempt in ((fixed, n) if fixed != n else (n,)):
+        late = pcguide.match(attempt, before=False)
+        if late:
+            return late
     return None
 
 
@@ -258,7 +272,8 @@ SETTINGS = {
     "bluetooth": "ms-settings:bluetooth", "printers": "ms-settings:printers", "language": "ms-settings:regionlanguage",
     "touchpad": "ms-settings:devices-touchpad", "mouse": "ms-settings:mousetouchpad", "update": "ms-settings:windowsupdate",
     "battery": "ms-settings:batterysaver", "power": "ms-settings:powersleep", "time": "ms-settings:dateandtime",
-    "troubleshoot": "ms-settings:troubleshoot", "adapters": "ms-settings:network-advancedsettings",
+    "troubleshoot": "ms-settings:troubleshoot", "default_apps": "ms-settings:defaultapps", "apps": "ms-settings:appsfeatures",
+    "startup": "ms-settings:startupapps", "spatial_sound": "ms-settings:sound", "adapters": "ms-settings:network-advancedsettings",
 }
 
 
@@ -895,3 +910,99 @@ def frozen_programs() -> list[str]:
 
     user32.EnumWindows(proc(each), 0)
     return sorted(found)
+
+
+def _guides() -> None:
+    from mingo.tools import pcguide
+
+    PROBLEMS.extend(g for g in pcguide.IDS if g not in PROBLEMS)
+
+
+_guides()
+
+
+# ---- what Mingo can fix by itself, from the team's list ----------------------------------------------------
+
+def windows_off_screen() -> int:
+    """Brings back to the main screen the windows that are on no screen (left where a second monitor was)."""
+    if not IS_WINDOWS:
+        return 0
+    from ctypes import wintypes
+
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.MonitorFromWindow.restype = ctypes.c_void_p
+    user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
+    moved = []
+    proc_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(hwnd, _):
+        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or user32.GetWindowTextLengthW(hwnd) == 0:
+            return True
+        if user32.GetWindow(hwnd, 4):  # owned windows (dialogs) follow their owner
+            return True
+        if not user32.MonitorFromWindow(hwnd, 0):  # MONITOR_DEFAULTTONULL: on no screen at all
+            moved.append(hwnd)
+        return True
+
+    user32.EnumWindows(proc_type(each), 0)
+    for i, hwnd in enumerate(moved):
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetWindowPos(hwnd, 0, 80 + 30 * i, 80 + 30 * i, 0, 0, 0x0001 | 0x0004)  # NOSIZE | NOZORDER
+        user32.SetForegroundWindow(hwnd)
+    return len(moved)
+
+
+def restart_explorer() -> bool:
+    """Restarts Esplora risorse (the taskbar, the Start menu, the desktop): open folders close, programs do not."""
+    if not IS_WINDOWS:
+        return False
+    _run(["taskkill", "/f", "/im", "explorer.exe"])
+    time.sleep(1.5)
+    if not any(p.info["name"] and p.info["name"].lower() == "explorer.exe" for p in __import__("psutil").process_iter(["name"])):
+        subprocess.Popen(["explorer.exe"], creationflags=NO_WINDOW)  # Windows restarts it by itself; if not, we do
+    return True
+
+
+def show_desktop_icons() -> bool:
+    """«Mostra icone del desktop» back on (it is a setting of Explorer): applied by restarting Explorer."""
+    if not IS_WINDOWS:
+        return False
+    import winreg
+
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", 0,
+                            winreg.KEY_READ | winreg.KEY_SET_VALUE) as k:
+            try:
+                hidden = int(winreg.QueryValueEx(k, "HideIcons")[0])
+            except OSError:
+                hidden = 0
+            if hidden:
+                winreg.SetValueEx(k, "HideIcons", 0, winreg.REG_DWORD, 0)
+    except OSError:
+        return False
+    return restart_explorer() if hidden else True
+
+
+def center_balance() -> bool | None:
+    """The sound back in the middle: every channel of the output in use at the same level. None: no sound device."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        audio = Audio()
+    except OSError:
+        return None
+    try:
+        vol = audio._volume(RENDER)
+        if not vol:
+            return None
+        count, level = ctypes.c_uint(), ctypes.c_float()
+        _com(vol, 5, ctypes.byref(count), argtypes=(ctypes.POINTER(ctypes.c_uint),))  # GetChannelCount
+        _com(vol, 9, ctypes.byref(level), argtypes=(ctypes.POINTER(ctypes.c_float),))  # GetMasterVolumeLevelScalar
+        ok = True
+        for ch in range(count.value):
+            ok &= _com(vol, 11, ch, ctypes.c_float(level.value), None,  # SetChannelVolumeLevelScalar
+                       argtypes=(ctypes.c_uint, ctypes.c_float, ctypes.c_void_p)) == 0
+        _release(vol)
+        return ok and count.value > 0
+    finally:
+        audio.close()

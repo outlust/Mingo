@@ -221,6 +221,8 @@ def match(text: str) -> str | None:
     n = _plain(text)
     if not (_QUESTION.search(n) or text.strip().endswith("?")):
         return None
+    if re.match(r"(?:cerca|cercami|googla|cercare)\s+(?:su\s+internet|online|sul\s+web|su\s+google|in\s+rete)\b", n):
+        return None  # «cerca su internet come pulire la cache»: a search on the web, asked as such
     if re.search(r"\bcome\s+(?:si\s+)?scrive\s+(?!.*\b(?:tastiera|simbolo|chiocciola)\b)|\bcome\s+stai\b|"
                  r"\bcome\s+si\s+dice\b|\bcome\s+si\s+chiama\b|\bdove\s+(?:ho\s+messo|ho\s+salvato|sono\s+(?:i|le)\s+mie|"
                  r"si\s+trova\s+(?:il|la|l|lo|i|gli|le|un|una)\s+(?!tasto))", n):
