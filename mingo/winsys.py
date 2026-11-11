@@ -231,7 +231,37 @@ def fullscreen_in_front() -> bool:
             return False
     except (AttributeError, OSError):
         return False
-    return state.value in (2, 3, 4)  # QUNS_BUSY, QUNS_RUNNING_D3D_FULL_SCREEN, QUNS_PRESENTATION_MODE
+    if state.value in (3, 4):  # QUNS_RUNNING_D3D_FULL_SCREEN (a game), QUNS_PRESENTATION_MODE
+        return True
+    if state.value != 2:
+        return False
+    # QUNS_BUSY is also what Windows says for a plain maximized window when the taskbar hides itself: it fills the
+    # screen too. Full screen for real is a window without a title bar (a video, F11, a slideshow) over the monitor.
+    return _borderless_over_monitor()
+
+
+def _borderless_over_monitor() -> bool:
+    user32 = _user32()
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return False
+    cls = ctypes.create_unicode_buffer(64)
+    user32.GetClassNameW(hwnd, cls, 64)
+    if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd"):  # the desktop itself
+        return False
+    user32.MonitorFromWindow.restype = ctypes.c_void_p
+    user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
+    user32.GetWindowLongW.restype = ctypes.c_long
+    style = user32.GetWindowLongW(hwnd, -16)  # GWL_STYLE
+    if style & 0x00C00000 == 0x00C00000:  # WS_CAPTION: a normal window with its title bar (maximized or not)
+        return False
+    rect = wintypes.RECT()
+    user32.GetWindowRect(hwnd, ctypes.byref(rect))
+    info = MONITORINFO()
+    info.cbSize = ctypes.sizeof(MONITORINFO)
+    user32.GetMonitorInfoW(user32.MonitorFromWindow(hwnd, 2), ctypes.byref(info))
+    m = info.rcMonitor
+    return rect.left <= m.left and rect.top <= m.top and rect.right >= m.right and rect.bottom >= m.bottom
 
 
 def cursor_position() -> tuple[int, int]:
