@@ -209,10 +209,12 @@ class Assistant:
         self.events.push({"type": "security_alert", "text": message})
         self.notify("Truffa bloccata", "Una pagina web ha provato a farti eseguire un comando pericoloso. L'ho bloccato.")
 
-    def _on_clickfix_command(self, command: str, reasons: list[str], parent: str = "") -> None:
+    def _on_clickfix_command(self, command: str, reasons: list[str], parent: str = "", opener: str = "") -> None:
         started = {"explorer.exe": "da Esegui (Win+R) o da Esplora file", "cmd.exe": "da una finestra del Prompt dei comandi",
                    "windowsterminal.exe": "dal Terminale", "openconsole.exe": "dal Terminale",
                    "conhost.exe": "da una finestra di comandi"}.get(parent.lower(), f"da {parent}" if parent else "")
+        if opener and opener.lower() not in ("explorer.exe", parent.lower()):
+            started += f" (aperta da {opener})"  # the program that opened the command window
         message = (f"Ho fermato un comando pericoloso avviato {started}: " + ", ".join(reasons)
                    + f". Il comando era: «{clickfix.shorten(command)}». Se te l'ha chiesto una pagina web («verifica di "
                    "non essere un robot»), era una truffa. Se invece l'hai lanciato tu e sai cos'è, puoi permetterlo.")
