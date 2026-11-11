@@ -55,6 +55,8 @@ check("usb drives", fixit.removable_drives)
 check("frozen programs", fixit.frozen_programs)
 check("mic privacy", lambda: fixit.privacy_blocked("microphone"))
 check("monitors", fixit.monitor_count)
+check("windows off screen brought back", fixit.windows_off_screen)
+check("sound balance centred", fixit.center_balance)  # None on a machine without a sound card
 
 
 def audio():
