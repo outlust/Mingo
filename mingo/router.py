@@ -116,8 +116,8 @@ def route_documents(raw: str, n: str) -> Intent | None:
                  r"\bappunti (in ordine|da studiare|per studiare)\b", n):
         return Intent("doc_work", {"mode": "outline"})
     if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}?(?: per favore)?", n) \
-            or re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
-                            rf"il mio testo|tutto)(?: per favore)?", n):
+            or re.fullmatch(r"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
+                            r"il mio testo|tutto)(?: per favore)?", n):
         return Intent("doc_work", {"mode": "correct"})
     return None
 
