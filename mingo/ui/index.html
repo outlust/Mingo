@@ -6,19 +6,15 @@
   <title>Mingo</title>
   <link rel="icon" href="/ui/mingo.png">
   <link rel="stylesheet" href="/ui/style.css">
-  <link rel="stylesheet" href="/ui/flamingo.css">
 </head>
-<body class="flamingo-app">
+<body>
   <div class="frame" id="frame">
-    <nav class="topbar" aria-label="Navigazione principale">
-      <a class="brand" id="home-link" href="#" aria-label="Mingo, nuova chat"><img src="/ui/mascot-3d.png" alt=""><span>mingo<span class="brand-period">.</span></span></a>
-      <span class="brand-caption">Il tuo amico del computer</span>
+    <nav class="topbar">
       <button class="ico-text" id="clear" type="button" title="Cancella la chat" aria-label="Cancella la chat" disabled>
         <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
       </button>
       <div class="drag pywebview-drag-region"></div>
       <div class="tools">
-        <a class="menu-link" id="menu-link" href="/menu">Esplora <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></a>
         <button class="ico" id="speak" type="button" title="Leggi le risposte ad alta voce" aria-label="Leggi le risposte ad alta voce" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave1" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="wave2" d="M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg>
         </button>
@@ -28,45 +24,14 @@
       </div>
     </nav>
 
-    <section class="card" aria-label="Chat con Mingo">
-      <aside class="mingo-world" aria-label="Il tuo assistente Mingo">
-        <div class="world-note"><span class="little-star">✳</span> Un amico, una mano in più.</div>
-        <div class="bird-stage">
-          <div class="mascot-scene" id="mascot-scene" role="img" aria-label="Mingo, la mascotte rosa con grandi occhi curiosi">
-            <img class="mascot-base" src="/ui/mascot-3d.png" alt="" width="1056" height="990">
-            <svg class="mascot-eyes" viewBox="0 0 1056 990" aria-hidden="true">
-              <defs>
-                <radialGradient id="eye-white" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#fffefa"/><stop offset=".7" stop-color="#f9f8f4"/><stop offset="1" stop-color="#d5c7c1"/></radialGradient>
-                <radialGradient id="pupil-black" cx="35%" cy="25%"><stop stop-color="#262727"/><stop offset=".65" stop-color="#090a0a"/><stop offset="1" stop-color="#020303"/></radialGradient>
-                <clipPath id="left-eye-clip"><ellipse cx="438" cy="359" rx="67" ry="83" transform="rotate(9 438 359)"/></clipPath>
-                <clipPath id="right-eye-clip"><ellipse cx="606" cy="359" rx="59" ry="83" transform="rotate(-5 606 359)"/></clipPath>
-              </defs>
-              <g clip-path="url(#left-eye-clip)">
-                <ellipse cx="438" cy="359" rx="67" ry="83" transform="rotate(9 438 359)" fill="url(#eye-white)"/>
-                <g class="eye-pupil"><ellipse cx="463" cy="363" rx="42" ry="52" fill="url(#pupil-black)"/><circle cx="449" cy="344" r="11" fill="white"/></g>
-                <path class="eye-lid" d="M350 265H520V456H350Z" fill="#ef5295"/>
-              </g>
-              <g clip-path="url(#right-eye-clip)">
-                <ellipse cx="606" cy="359" rx="59" ry="83" transform="rotate(-5 606 359)" fill="url(#eye-white)"/>
-                <g class="eye-pupil"><ellipse cx="606" cy="363" rx="42" ry="52" fill="url(#pupil-black)"/><circle cx="592" cy="341" r="11" fill="white"/></g>
-                <path class="eye-lid" d="M540 265H680V456H540Z" fill="#ef5295"/>
-              </g>
-            </svg>
-          </div>
-          <button class="bird-greet" id="bird-greet" type="button" aria-label="Saluta Mingo">Ehi, ciao! <span aria-hidden="true">♡</span></button>
-          <span class="spark spark-one" aria-hidden="true">✳</span><span class="spark spark-two" aria-hidden="true">✧</span>
-        </div>
-        <div class="world-copy"><h2>Una giornata<br>più leggera.</h2><p>Ai file, ai testi e alle piccole cose<br>ci pensiamo insieme.</p></div>
-        <div class="world-footer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m8 12 3 3 5-6"/></svg> Il tuo spazio, sul tuo computer.</div>
-      </aside>
+    <section class="card">
       <div class="avatar-col">
         <div class="avatar" id="avatar" title="Mingo">
-          <img id="mascot" src="/ui/mascot-3d.png" alt="Mingo">
+          <img id="mascot" src="/ui/mingo.webp" alt="Mingo">
         </div>
       </div>
 
       <div class="content">
-        <header class="chat-heading"><div><span class="chat-dot"></span> Facciamo spazio alle cose belle</div><span class="chat-context" id="chat-context">Insieme a Mingo</span></header>
         <div class="chip-row" id="status-row" hidden>
           <span class="model-chip"><i class="dot" id="dot"></i>Mingo</span>
           <span class="status" id="status"></span>
@@ -85,7 +50,7 @@
         </div>
 
         <form class="composer" id="composer" autocomplete="off">
-          <input id="input" type="text" placeholder="Dimmi, cosa facciamo oggi?" aria-label="Scrivi a Mingo">
+          <input id="input" type="text" placeholder="Chiedimi qualcosa…" aria-label="Scrivi a Mingo">
           <button type="button" class="round mic" id="mic" title="Parla con Mingo" aria-label="Parla con Mingo">
             <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
           </button>
@@ -93,7 +58,6 @@
             <svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
           </button>
         </form>
-        <p class="composer-hint">Scrivi come parleresti a un amico.<span>Invio per inviare ↵</span></p>
       </div>
     </section>
   </div>
@@ -110,6 +74,5 @@
 
   <script src="/ui/icons.js"></script>
   <script src="/ui/app.js"></script>
-  <script src="/ui/mascot.js"></script>
 </body>
 </html>

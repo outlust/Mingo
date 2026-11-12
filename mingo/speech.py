@@ -7,7 +7,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from mingo.config import IS_WINDOWS, IS_MACOS, data_dir
+from mingo.config import IS_WINDOWS, data_dir
 from mingo.engine import LOW_PRIORITY, NO_WINDOW, Download, find_binary
 
 PIPER_VOICE = {
@@ -101,8 +101,7 @@ class Speaker:
     def __init__(self):
         self._synth = None
         self._lock = threading.Lock()
-        self.available = IS_WINDOWS or IS_MACOS
-        self._mac_proc = None
+        self.available = IS_WINDOWS
         self.natural = NaturalVoice()
 
     def _ensure(self):
@@ -131,19 +130,6 @@ class Speaker:
         text = speakable(text)
         if not text:
             return False
-        if IS_MACOS:
-            with self._lock:
-                if self._mac_proc and self._mac_proc.poll() is None:
-                    self._mac_proc.terminate()
-                try:
-                    self._mac_proc = subprocess.Popen(["/usr/bin/say"], stdin=subprocess.PIPE,
-                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True)
-                    self._mac_proc.stdin.write(text)
-                    self._mac_proc.stdin.close()
-                    return True
-                except OSError:
-                    log.exception("macOS speech unavailable")
-                    return False
         if self.natural.ready():
             return self.natural.say(text)
         with self._lock:
@@ -161,9 +147,6 @@ class Speaker:
     def stop(self) -> None:
         self.natural.stop()
         with self._lock:
-            if self._mac_proc and self._mac_proc.poll() is None:
-                self._mac_proc.terminate()
-                self._mac_proc = None
             if self._synth is not None:
                 try:
                     self._synth.SpeakAsyncCancelAll()
