@@ -13,7 +13,7 @@ import psutil
 from mingo import winsys
 from mingo.assistant import Assistant
 from mingo.background import Background
-from mingo.config import HOTKEY_LABEL, IS_MACOS, data_dir
+from mingo.config import HOTKEY_LABEL, data_dir
 from mingo.server import MingoServer
 
 INSTANCE_FILE = "instance.json"
@@ -83,9 +83,6 @@ def main() -> None:
         else:
             _run_desktop(assistant, server, show_at_start=not background_start)
     finally:
-        server.stop()
-        assistant.speaker.stop()
-        assistant.reminders.stop()
         assistant.llm.stop()
         assistant.whisper.stop()
         if assistant.guard:
@@ -125,10 +122,6 @@ def _install_crash_logging() -> None:
 
 
 def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool) -> None:
-    if IS_MACOS:
-        from mingo.macos import run_desktop
-        run_desktop(assistant, server)
-        return
     try:
         import webview
     except ImportError:

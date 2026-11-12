@@ -36,13 +36,9 @@ function closeMenu() {
   api("/api/menu", { op: "hide" }).catch(() => {});
 }
 
-async function openBar(opts) {
-  try {
-    const result = await api("/api/bar", { op: "show", ...opts });
-    if (result.shell) { closeMenu(); return; }
-    sessionStorage.setItem("mingo-pending", JSON.stringify(opts));
-    location.href = "/?t=" + encodeURIComponent(TOKEN);
-  } catch { $("menu-status").textContent = "Connessione interrotta. Riprova."; }
+function openBar(opts) {
+  closeMenu();
+  api("/api/bar", { op: "show", ...opts }).catch(() => {});
 }
 
 // Dictation and correction act on the program the user was working in: Mingo gives it the keyboard back first.
@@ -114,19 +110,18 @@ async function render() {
   try { home = await api("/api/home"); } catch { /* ignore */ }
   const quick = home.tasks.filter((t) => !t.text.endsWith(" ")).slice(0, 5);
   const news = home.news || [];
-  const mac = home.platform === "macos";
   showStatus(home);
 
   $("menu-items").replaceChildren(...[
-    item("chat", "Apri la chat", () => openBar({}), { key: mac ? "" : "Ctrl+Alt+M" }),
+    item("chat", "Apri la chat", () => openBar({}), { key: "Ctrl+Alt+M" }),
     item("mic", "Parla con Mingo", () => openBar({ listen: true })),
     home.live
       ? item("dictate", "Ferma la trascrizione", () => { closeMenu(); api("/api/action", { action: "live_stop", args: {} }).catch(() => {}); }, { danger: true })
       : item("dictate", "Trascrivi dal vivo", () => openBar({ command: "trascrivi dal vivo" })),
     // the document you were working on: Mingo asks in the chat «Vuoi modificare …?» before touching it
-    !mac ? item("pen", "Correggi il file aperto", () => openBar({ run: { action: "doc_pick", args: { mode: "correct" } } })) : null,
-    !mac ? item("outline", "Correggi e schematizza", () => openBar({ run: { action: "doc_pick", args: { mode: "outline" } } })) : null,
-    mac ? null : home.live_fix
+    item("pen", "Correggi il file aperto", () => openBar({ run: { action: "doc_pick", args: { mode: "correct" } } })),
+    item("outline", "Correggi e schematizza", () => openBar({ run: { action: "doc_pick", args: { mode: "outline" } } })),
+    home.live_fix
       ? item("live", "Ferma la correzione live", () => { closeMenu(); api("/api/action", { action: "doc_live_stop", args: {} }).catch(() => {}); }, { danger: true })
       : item("live", "Correzione live", () => openBar({ run: { action: "doc_pick", args: { mode: "live" } } })),
     // news stay folded in one line (with how many there are), so the menu always fits on the screen
@@ -141,7 +136,7 @@ async function render() {
     el("div", { class: "menu-sep" }),
     item("undo", "Annulla l'ultima cosa fatta", () => openBar({ command: "annulla" })),
     item("settings", "Impostazioni", renderSettings),
-    item("help", "Come funziona", () => openBar(mac ? { command: "aiuto" } : { tutorial: true })),
+    item("help", "Come funziona", () => openBar({ tutorial: true })),
     item("power", "Esci da Mingo", () => { closeMenu(); api("/api/quit", {}).catch(() => {}); }, { danger: true }),
   ].filter(Boolean));
   fit();
@@ -201,7 +196,7 @@ function googleRow(g) {
 function showSettings(data, status) {
   page = "settings";
   clearTimeout(googleTimer);
-  const switches = el("ul", { class: "settings" }, data.items.filter((it) => it.supported !== false).map((it) => {
+  const switches = el("ul", { class: "settings" }, data.items.map((it) => {
     const sw = el("button", {
       class: "switch", type: "button", role: "switch", "aria-checked": String(it.value), "aria-label": it.label,
       disabled: it.disabled ? "" : null,
@@ -258,5 +253,5 @@ document.addEventListener("keydown", (e) => {
   if (page === "settings") render();
   else closeMenu();
 });
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) $("menu-mascot").src = "/ui/mascot-3d.png";
+if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) $("menu-mascot").src = "/ui/mingo.png";
 render();

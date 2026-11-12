@@ -1,6 +1,6 @@
 # Mingo
 
-**Il tuo amico del computer.** Un assistente IA locale per Windows, con una prima versione desktop per macOS Monterey: niente abbonamenti, niente account, nessun dato personale mandato su internet.
+**Il tuo amico del computer.** Un assistente IA che gira tutto sul tuo PC Windows: niente abbonamenti, niente account, nessun dato personale mandato su internet.
 
 Pensato per chi usa il PC tutti i giorni per lavoro ma non è un esperto: fa al posto tuo i lavoretti noiosi che ti fanno perdere tempo.
 
@@ -146,38 +146,3 @@ Spunta la casella quando un'idea è fatta e provata. Ognuno può aggiungerne.
 - Icona nell'area di notifica e avvio automatico con Windows (per la sorveglianza dei download anche a finestra chiusa).
 - Benchmark su un PC reale da 8 GB: tempi di risposta e RAM di picco.
 - Fine-tuning del modello sui comandi italiani di Mingo (vedi le note di progetto).
-
-
-## macOS Monterey (12) — versione desktop di sviluppo
-
-Avvio verificato su macOS **12.7.6 Intel**, con Python 3.15.2 e il backend Cocoa/WKWebView di pywebview 6.2.1.
-La finestra Mac è ridimensionabile e rimane aperta quando passi a un'altra applicazione.
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m mingo --no-model
-```
-
-Dopo aver preparato l'ambiente puoi fare doppio clic su **Avvia Mingo.command**.
-Il launcher disattiva i download automatici all'avvio; il pulsante di download nell'app resta disponibile.
-Non è un installer autonomo: richiede questa cartella e il suo ambiente `.venv`.
-
-Funzioni portate su Mac: chat e comandi locali, gestione dei file con annullamento,
-apertura documenti e visualizzazione nel Finder, memoria, menu/impostazioni,
-lettura delle risposte con la voce di sistema (`say`). Le attività periodiche seguono le impostazioni.
-Il tema rosa usa la mascotte originale 3D, con sguardo interattivo e battiti delle palpebre;
-rispetta «Riduci movimento» e sospende il movimento nelle pagine nascoste.
-
-I dati Mac sono in `~/Library/Application Support/Mingo`; la memoria è in `~/Documents/Mingo`.
-Il riconoscimento vocale e l'IA richiedono rispettivamente `whisper-server` e `llama-server`
-compatibili con Monterey, oltre ai modelli: non sono inclusi nel launcher e non sono stati
-validati in questa configurazione. La lettura delle risposte usa invece la voce già presente su macOS.
-
-Non ancora portati: isola flottante, scorciatoie globali, dettatura/correzione dentro altre app,
-controlli Windows Defender/ClickFix, automazioni Word tramite COM e installer Mac firmato.
-Le azioni esclusivamente Windows non devono essere considerate equivalenti su Mac.
-La compatibilità Apple Silicon deve essere verificata su un Mac dedicato.
-
-Dipendenze native: [pywebview su macOS](https://pywebview.flowrl.com/guide/installation)
-e [piattaforme supportate da PyObjC](https://pyobjc.readthedocs.io/en/latest/supported-platforms.html).
