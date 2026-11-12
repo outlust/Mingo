@@ -1,7 +1,6 @@
 import pytest
 import json
 from mingo.assistant import Assistant
-from mingo.tools import review
 
 
 def test_windows_search_query_is_safe_and_only_on_windows(monkeypatch, tmp_path):
@@ -79,7 +78,7 @@ def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypat
     monkeypatch.setattr(a.index, "search", lambda q, priority=None: [a._file_row(bill)])
     monkeypatch.setattr(a, "act_open_location", lambda path: opened.append(path) or {"text": "ok"})
     monkeypatch.setattr(a.speaker, "say", lambda text: said.append(text) or True)
-    out = a.voice_turn()
+    a.voice_turn()
     assert opened == [str(bill)] and a.last_files == [str(bill)]  # the folder opened, «aprilo» still works
     assert said and said[0].startswith("Trovato «bolletta luce marzo.pdf»") and "ti ho aperto la cartella" in said[0]
     assert a.island_view()["text"] == said[0] and a.voice_state == ""
