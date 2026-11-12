@@ -71,6 +71,8 @@ function fitWindow() {
 function setBusy(delta) {
   state.busy = Math.max(0, state.busy + delta);
   $("avatar").classList.toggle("busy", state.busy > 0 || state.listening);
+  document.body.classList.toggle("mingo-thinking", state.busy > 0);
+  $("chat-context").textContent = state.listening ? "Ti ascolto…" : state.busy > 0 ? "Ci penso io…" : "Insieme a Mingo";
 }
 
 function hideBar() {
@@ -304,10 +306,27 @@ function liveEnded() {
 
 function showEmptyChat() {
   $("clear").disabled = true;
-  chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" }));  // clean: just where to write
+  document.body.classList.remove("has-conversation");
+  const suggestions = [
+    ["search", "Troviamo quel file", "Anche se non ricordi il nome", "trova "],
+    ["pen", "Diamo forma alle parole", "Correggi e migliora un testo", "correggi un testo"],
+    ["gauge", "Un PC più leggero", "Scopri cosa lo rallenta", "il pc è lento"],
+    ["help", "Partiamo da qualcosa", "Tutte le cose che posso fare", "aiuto"],
+  ];
+  chat.replaceChildren(el("div", { class: "welcome", "data-empty": "1" },
+    el("span", { class: "welcome-kicker", text: "Meno cose da fare. Più tempo per te." }),
+    el("h1", { text: "Ciao, sono Mingo." }),
+    el("p", { class: "welcome-intro", text: "Una mano con i file, un pensiero da scrivere, una cosa da ricordare. Da dove iniziamo?" }),
+    el("div", { class: "suggestions" }, suggestions.map(([icon, title, desc, prompt]) =>
+      el("button", { class: "suggestion", type: "button", onclick: () => prompt.endsWith(" ") ? prefill(prompt) : send(prompt) },
+        el("span", { class: "suggestion-icon" }, mingoIcon(icon)),
+        el("span", {}, el("strong", { text: title }), el("small", { text: desc })), mingoIcon("arrow")))),
+    el("div", { class: "try-line" }, el("span", { text: "Oppure prova:" }),
+      el("button", { type: "button", text: "Quanto fa il 22% di 350?", onclick: () => send("Quanto fa il 22% di 350?") }))));
 }
 
 function clearEmpty() {
+  document.body.classList.add("has-conversation");
   const empty = chat.querySelector("[data-empty]");
   if (empty) empty.remove();
   $("clear").disabled = false;
@@ -642,11 +661,31 @@ window.addEventListener("blur", () => {
 window.addEventListener("resize", fitWindow);
 
 (async function init() {
-  if (REDUCED_MOTION) $("mascot").src = "/ui/mingo.png";
+  $("mascot").src = "/ui/mascot-3d.png";
   showEmptyChat();
   refreshSpeak();
   refreshStatus();
   pollEvents();
   fitWindow();
   input.focus();
+  const pending = sessionStorage.getItem("mingo-pending");
+  if (pending) {
+    sessionStorage.removeItem("mingo-pending");
+    try { window.mingo.onShow(JSON.parse(pending)); } catch { /* discard malformed navigation */ }
+  }
 })();
+
+// Keep navigation available in the browser preview as well as in the desktop shell.
+$("menu-link").href = "/menu?t=" + encodeURIComponent(TOKEN);
+$("home-link").addEventListener("click", (event) => { event.preventDefault(); clearChat(); });
+$("close").hidden = !window.pywebview;
+window.addEventListener("pywebviewready", () => { $("close").hidden = false; });
+let greetingTimer;
+$("bird-greet").addEventListener("click", () => {
+  clearTimeout(greetingTimer);
+  document.body.classList.remove("mingo-wave");
+  void document.body.offsetWidth;
+  document.body.classList.add("mingo-wave");
+  $("bird-greet").textContent = "Felice di vederti! ♡";
+  greetingTimer = setTimeout(() => { document.body.classList.remove("mingo-wave"); $("bird-greet").textContent = "Ehi, ciao! ♡"; }, 1800);
+});
