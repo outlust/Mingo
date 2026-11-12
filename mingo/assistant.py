@@ -17,13 +17,13 @@ from mingo.actions import ActionLog
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
-from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
+from mingo.config import IS_WINDOWS, IS_MACOS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
 from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, howto, organize, pcdo, pcguide, review,
                          security, study, system, winsearch, writing)
-from mingo import speech
+from mingo import speech, platforms
 from mingo.speech import Speaker
 from mingo.voice import Recorder, Whisper, voice_message
 
@@ -273,6 +273,10 @@ class Assistant:
                       "value": s.ai_correction})
         items.append({"key": "island_autohide", "label": "Nascondi l'isola: compare portando il mouse in alto",
                       "value": s.island_autohide})
+        if IS_MACOS:
+            for item in items:
+                if item["key"] in {"clickfix_guard", "island_autohide", "autostart"}:
+                    item.update(supported=False, disabled=True)
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status(),
                 "performance": self.performance_view()}
 
@@ -401,6 +405,7 @@ class Assistant:
         news = self.news.recent()
         in_news = {b["args"].get("id") for n in news for b in n.get("buttons", []) if b.get("action") == "undo"}
         return {
+            "platform": "macos" if IS_MACOS else "windows" if IS_WINDOWS else "linux",
             "tasks": QUICK_TASKS + ([{"icon": "cloud", "label": "Carica su Drive", "hint": "nella cartella Mingo del tuo Drive", "text": "carica su drive "}] if self.google.connected else []),
             "news": news,
             "actions": [a for a in self.log.recent(4) if not a["undone"] and a["id"] not in in_news][:3],
@@ -1563,7 +1568,7 @@ class Assistant:
     def _do_open_folder(self, folder: str) -> dict:
         path = user_folders().get(folder)
         if path and path.exists():
-            os.startfile(str(path))
+            platforms.open_path(path)
             return reply(f"Apro {folder}.", kind="ok") | {"silent": True}
         return reply(f"Non trovo la cartella {folder}.", kind="warn")
 
@@ -2404,21 +2409,16 @@ class Assistant:
         p = Path(path)
         if not p.exists():
             return reply("Questo file non esiste più.", kind="warn")
-        if IS_WINDOWS:
-            if p.is_dir():
-                subprocess.Popen(["explorer.exe", str(p)])
-            else:
-                subprocess.Popen(["explorer.exe", "/select,", str(p)])
+        platforms.open_path(p, reveal=True)
         return reply(f"Ho aperto la cartella di «{p.name}».", kind="ok") | {"silent": True}
 
     def act_open_file(self, path: str) -> dict:
         p = Path(path)
-        if p.suffix.lower() in security.RISKY_EXT | security.MACRO_EXT:
+        if p.suffix.lower() in security.RISKY_EXT | security.MACRO_EXT | platforms.MAC_EXECUTABLE_EXT:
             raise PermissionError("Questo è un programma: per sicurezza non lo avvio io. Usa «Mostra» per vederlo nella cartella.")
         if not p.exists():
             return reply("Questo file non esiste più.", kind="warn")
-        if IS_WINDOWS:
-            os.startfile(str(p))
+        platforms.open_path(p)
         return reply(f"Ho aperto «{p.name}».", kind="ok") | {"silent": True}
 
     def act_open_vault(self) -> dict:
