@@ -22,6 +22,7 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
+from mingo.pacchetti.periferiche import windows as periferiche
 from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, review,
                          security, study, system, winsearch, writing)
 from mingo import speech
@@ -1208,62 +1209,21 @@ class Assistant:
                                                      btn("Luminosità 40%", "fix_brightness", {"percent": 40}),
                                                      self._settings_btn("Luce notturna", "night_light")]})
 
+    # the things plugged into the PC are in the periferiche package
     def _fix_bluetooth(self) -> dict:
-        running = fixit.service_running("bthserv")
-        if running is False:
-            return reply("Il servizio Bluetooth di Windows è fermo: riavvia il PC (o accendilo da Servizi). Poi accendi il "
-                         "Bluetooth nella pagina che ti apro.",
-                         {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth")]}, kind="warn")
-        return reply("Per collegare un dispositivo Bluetooth: 1) mettilo in modalità accoppiamento (di solito tieni "
-                     "premuto il tasto finché la luce lampeggia); 2) nella pagina che ti apro scegli «Aggiungi "
-                     "dispositivo»; 3) se era già collegato e non va, «Rimuovi» e ricollegalo.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Apri Bluetooth", "bluetooth")]})
+        return periferiche.risolvi_bluetooth(self)
 
     def _fix_printer(self) -> dict:
-        if fixit.service_running("spooler") is False:
-            return reply("Il servizio di stampa di Windows è fermo: riavvia il PC e riprova.", kind="warn")
-        found = fixit.printers()
-        if not found:
-            return reply("Il PC non ha nessuna stampante installata. Accendila, collegala (cavo o stessa rete Wi-Fi) "
-                         "e aggiungila nella pagina che ti apro.",
-                         {"type": "buttons", "buttons": [self._settings_btn("Stampanti", "printers")]}, kind="warn")
-        rows, buttons = [], []
-        for p in found:
-            stuck = p.get("errors") or 0
-            state = "offline" if p.get("offline") else (f"{p.get('jobs')} in coda" if p.get("jobs") else "pronta")
-            rows.append((not p.get("offline") and not stuck, f"{p['name']}{' (predefinita)' if p.get('default') else ''}: {state}"))
-            if p.get("jobs"):
-                buttons.append(btn(f"Svuota la coda di {p['name']}", "fix_print_queue", {"name": p["name"]}, style="primary"))
-        buttons.append(self._settings_btn("Stampanti", "printers"))
-        if any(p.get("offline") for p in found):
-            text = "La stampante risulta offline: accendila e controlla che sia sulla stessa rete Wi-Fi del PC (o il cavo)."
-        elif buttons[:-1]:
-            text = "Ci sono stampe bloccate in coda: svuotala e riprova a stampare."
-        else:
-            text = "La stampante risulta pronta. Controlla carta e inchiostro, e che nel programma sia scelta lei."
-        return reply(text, self._checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn" if rows and not all(r[0] for r in rows) else "info")
+        return periferiche.risolvi_printer(self)
 
     def _fix_keyboard(self) -> dict:
-        return reply("Se la tastiera scrive lettere o simboli sbagliati, quasi sempre è cambiata la lingua: premi "
-                     "Win+Spazio (o Alt+Shift) e scegli «Italiano». Se escono numeri al posto delle lettere, premi "
-                     "Bloc Num (o Fn+Bloc Num). La chiocciola sulla tastiera italiana è AltGr+ò.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Lingua e tastiera", "language")]})
+        return periferiche.risolvi_keyboard(self)
 
     def _fix_mouse(self) -> dict:
-        return reply("Se il touchpad non va, spesso è stato spento: premi il tasto con il touchpad (o Fn+F-qualcosa) "
-                     "oppure accendilo nella pagina che ti apro. Per un mouse senza fili: cambia la pila e riattacca "
-                     "la chiavetta USB.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Touchpad", "touchpad"),
-                                                     self._settings_btn("Mouse", "mouse")]})
+        return periferiche.risolvi_mouse(self)
 
     def _fix_usb(self) -> dict:
-        drives = fixit.removable_drives()
-        if drives:
-            return reply("Windows la vede: è " + ", ".join(drives) + ". La apro?",
-                         {"type": "buttons", "buttons": [btn(f"Apri {d}", "open_location", {"path": d}, style="primary")
-                                                         for d in drives[:3]]}, kind="ok")
-        return reply("Windows non vede nessuna chiavetta o disco esterno. Prova un'altra porta USB (meglio dietro al PC "
-                     "fisso), un altro cavo, e se è un disco grande che abbia la sua alimentazione accesa.", kind="warn")
+        return periferiche.risolvi_usb(self)
 
     def _fix_updates(self) -> dict:
         return reply("Gli aggiornamenti bloccati di solito ripartono così: 1) riavvia il PC; 2) nella pagina che ti apro "
@@ -1404,21 +1364,11 @@ class Assistant:
         return reply("Windows non mi lascia spegnere il Wi-Fi: fallo dall'icona della rete in basso a destra.",
                      {"type": "buttons", "buttons": [self._settings_btn("Wi-Fi", "wifi")]}, kind="warn")
 
-    def _bluetooth(self, on: bool) -> dict:
-        done = fixit.set_radio("bluetooth", on)
-        if done is None:
-            return reply("Non trovo il Bluetooth su questo PC: forse non ce l'ha, o è spento il suo servizio.",
-                         {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth")]}, kind="warn")
-        if done:
-            return reply("Ho acceso il Bluetooth." if on else "Ho spento il Bluetooth.", kind="ok")
-        return reply(f"Windows non mi lascia {'accendere' if on else 'spegnere'} il Bluetooth: fallo nella pagina qui sotto.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth")]}, kind="warn")
-
     def _do_bluetooth_on(self) -> dict:
-        return self._bluetooth(True)
+        return periferiche.bluetooth(self, True)
 
     def _do_bluetooth_off(self) -> dict:
-        return self._bluetooth(False)
+        return periferiche.bluetooth(self, False)
 
     def _do_lock(self) -> dict:
         threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
@@ -1539,9 +1489,7 @@ class Assistant:
                      {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]}, kind="warn")
 
     def act_fix_print_queue(self, name: str) -> dict:
-        if fixit.clear_print_queue(name):
-            return reply(f"Coda di {name} svuotata: riprova a stampare.", kind="ok")
-        return reply("Non sono riuscito a svuotarla: riavvia il PC e la stampante.", kind="warn")
+        return periferiche.act_fix_print_queue(self, name)
 
     def do_pc_security(self) -> dict:
         """Is this PC protected? What Windows' own Security Center says, in plain words."""
