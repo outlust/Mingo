@@ -29,14 +29,17 @@ RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "it
 
 
 def do_remember_place(core, name: str, path: str) -> dict:
-    folder = core.resolve_folder(path) if path in user_folders() else Path(os.path.expandvars(os.path.expanduser(path)))
+    label, _, rest = path.partition("\\")  # «Documenti\Bollette» from the router: a sub-folder of Documenti
+    folders = user_folders()
+    folder = folders[label] / rest if label in folders else Path(os.path.expandvars(os.path.expanduser(path)))
     home = home_dir()
     if folder.parent == folder or folder == home or folder in home.parents:
         # a whole disk or the whole home would become «personal»: duplicates and tidying would touch programs
         return reply(f"{folder} è troppo grande: dimmi una cartella più precisa, per esempio Documenti\\Bollette.",
                      kind="warn")
-    parts = [p.lower() for p in folder.parts]
-    if "appdata" in parts or parts[1:2] in (["windows"], ["program files"], ["program files (x86)"], ["programdata"]):
+    inside = folder.relative_to(home) if folder.is_relative_to(home) else folder  # tests keep the home in AppData\Temp
+    top = folder.parts[1].lower() if len(folder.parts) > 1 else ""
+    if any(p.lower() == "appdata" for p in inside.parts) or top in ("windows", "program files", "program files (x86)", "programdata"):
         # programs live there: duplicates, tidying and quarantine would move their files
         return reply(f"{folder} è una cartella di Windows o dei programmi: dimmi una cartella tua, per esempio "
                      "Documenti\\Bollette.", kind="warn")

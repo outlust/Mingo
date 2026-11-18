@@ -180,3 +180,15 @@ def test_a_whole_disk_the_home_or_programs_folders_are_not_remembered_places(iso
         out = a.handler("remember_place")(name="foto", path=str(folder))
         assert out["kind"] == "warn", folder
     assert a.memory.places() == {}
+
+
+def test_a_remembered_place_keeps_its_sub_folder():
+    from mingo.core.assistant import Assistant
+    from mingo.understanding.router import route
+    a = Assistant()
+    for said, sub in (("ricordati che le bollette sono in Documenti\Bollette", "Bollette"),
+                      ("ricordati che le foto del mare sono nella cartella immagini/mare 2020", "mare 2020")):
+        intent = route(said)
+        a.handler("remember_place")(**intent.args)
+        label = intent.args["path"].split("\\")[0]
+        assert user_folders()[label] / sub in a.memory.places().values(), said
