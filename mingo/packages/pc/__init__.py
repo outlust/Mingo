@@ -1,39 +1,20 @@
-"""PC e Windows: aggiornamenti, batteria, ora sbagliata, programmi bloccati, barra, Start, icone del desktop,
-accensione lenta, password di Windows, programmi che non si disinstallano o in un'altra lingua. Leggi README.md."""
-from mingo.understanding.problems import _BROKEN
-
+"""PC e Windows: ora sbagliata, programmi bloccati, accensione lenta, password di Windows, programmi che non si
+disinstallano o in un'altra lingua. Leggi README.md."""
 from . import windows
-from .windows import act_show_desktop_icons  # noqa: F401  the «Mostra le icone» button of the desktop_icons guide
 
 NAME = "pc"
 TITLE = "PC e Windows"
-EXAMPLES = ["gli aggiornamenti sono bloccati", "la batteria si scarica subito", "l'ora del pc è sbagliata",
-            "word si è bloccato", "la barra delle applicazioni è bloccata"]
+EXAMPLES = ["l'ora del pc è sbagliata", "word si è bloccato", "il pc ci mette tanto ad accendersi",
+            "windows non accetta la password", "word è in inglese"]
 SETTINGS = {}
 JOBS = {}
 TOOLS = {}
 USES = []
 FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
-_RESTART = "Riavvio Esplora risorse: le cartelle aperte si chiudono."
-
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
-# fixit._RULES and pcguide.GUIDES, moved as they were.
+# fixit._RULES and pcguide.GUIDES, moved as they were. Updates, battery and the desktop are packages of their own.
 PROBLEMS = [
-    {"id": "updates",
-     "about": r"\b(?:aggiornament\w*|windows\s+update|update|aggiorn\w*\s+(?:il\s+)?(?:windows|pc|computer|sistema))\b|"
-              r"\bwindows\b.*\baggiorn\w*|\b(?:pc|computer|portatile)\b.*\bnon\s+si\s+aggiorn\w*",
-     "broken": _BROKEN + r"|bloccat\w*|fallit\w*|infinit\w*|non\s+finisce|si\s+ferma|ferm\w*|percentuale|riavvi\w*|come\s+si|"
-               r"come\s+aggiorn\w*|aggiorn\w*",
-     "examples": ["gli aggiornamenti sono bloccati", "windows update non funziona", "il pc non si aggiorna"],
-     "fix": windows.fix_updates},
-    {"id": "battery",
-     "about": r"\b(?:batteria|caricabatteri\w*|alimentatore|portatile|laptop|pc|computer|in\s+carica)\b",
-     "broken": r"\b(?:si\s+scarica\w*|scarica\s+subito|dura\s+(?:solo\s+)?(?:poco|pochissimo|un\s+ora|mezz\s+ora|\d+\s+(?:minuti|ore))|"
-               r"non\s+(?:si\s+)?carica(?:re|no)?\b(?!\s+(?:le|i|nessun\w*|il|la|niente|siti|pagin\w*|video|youtube))|non\s+tiene|"
-               r"finisce\s+subito|si\s+consuma\w*|consuma\s+(?:troppo|tanto|subito)|non\s+sale|ferma\s+al|resta\s+al|in\s+carica\s+ma|non\s+arriva\s+(?:mai\s+)?(?:al|a)\b)",
-     "examples": ["la batteria si scarica subito", "il portatile non si carica", "la batteria resta al 80"],
-     "fix": windows.fix_battery},
     {"id": "time",
      "about": r"\b(?:ora|ore|orario|orologio|data|giorno)\b",
      "broken": r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa|vecchi[ao]|"
@@ -49,33 +30,6 @@ PROBLEMS = [
                r"fermo|non\s+si\s+chiude|non\s+si\s+chiudono|appes\w*)\b",
      "examples": ["word si è bloccato", "chrome non risponde", "il programma è impallato"],
      "fix": windows.fix_frozen_app},
-    {"id": "taskbar",
-     "about": r"\bbarra\s+(?:delle\s+applicazioni|di\s+windows|in\s+basso|degli\s+strumenti\s+in\s+basso)\b|\btaskbar\b|"
-              r"\bicone\s+(?:fantasma|vicino\s+all\s+orologio)\b|\borologio\b.*\bicone\b|\barea\s+di\s+notifica\b",
-     "broken": r"bloccat\w*|congelat\w*|non\s+(?:risponde|funziona|va|si\s+apre|si\s+clicca)|fantasma|residu\w*|"
-               r"non\s+spariscono|impallat\w*|freez\w*",
-     "examples": ["la barra delle applicazioni è bloccata", "la taskbar non risponde", "la barra in basso non funziona"],
-     "guide": "La barra delle applicazioni si sblocca riavviando Esplora risorse: lo faccio io qui sotto (le finestre di "
-              "Esplora file aperte si chiudono, i programmi no). A mano: Ctrl+Maiusc+Esc › Esplora risorse › Riavvia.",
-     "button": ("Riavvia la barra", "restart_explorer", _RESTART, {}),
-     "first": True},
-    {"id": "start_menu",
-     "about": r"\bstart\b|\bmenu\s+start\b|\bricerca\s+di\s+windows\b|\bbarra\s+di\s+ricerca\b|\bcerca\s+di\s+windows\b",
-     "broken": r"non\s+(?:si\s+apre|risponde|funziona|va|trova\s+niente|esce|compare|succede\s+niente)|bloccat\w*|non\s+parte",
-     "examples": ["il menu start non si apre", "la ricerca di windows non trova niente", "start non risponde"],
-     "guide": "Il menu Start e la ricerca ripartono riavviando Esplora risorse: lo faccio io qui sotto. Se non basta, "
-              "riavvia il PC.",
-     "button": ("Riavvia Start e ricerca", "restart_explorer", _RESTART, {}),
-     "first": True},
-    {"id": "desktop_icons",
-     "about": r"\b(?:icone|icona|collegamenti|collegamento)\b.*\b(?:desktop|scrivania)\b|"
-              r"\b(?:desktop|scrivania)\b.*\b(?:icone|collegamenti)\b|\b(?:desktop|scrivania)\s+(?:e\s+)?(?:tutto\s+)?vuot\w*",
-     "broken": r"sparit\w*|non\s+(?:si\s+)?ved\w*|vuot\w*|non\s+ci\s+sono|scompars\w*|non\s+(?:le\s+)?trovo",
-     "examples": ["le icone del desktop sono sparite", "il desktop è vuoto", "non vedo più le icone sul desktop"],
-     "guide": "Le icone del desktop si nascondono con un clic: tasto destro sul desktop › Visualizza › «Mostra icone del "
-              "desktop». Le rimetto io qui sotto.",
-     "button": ("Mostra le icone", "show_desktop_icons", None, {}),
-     "first": True},
     {"id": "uninstall_blocked",
      "about": r"\b(?:disinstall\w*|rimuover\w*\s+(?:un\s+|il\s+)?programma|togliere\s+(?:un\s+|il\s+)?programma|"
               r"cancellare\s+(?:un\s+|il\s+)?programma)\b",

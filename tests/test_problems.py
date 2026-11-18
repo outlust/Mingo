@@ -125,19 +125,50 @@ def test_the_pc_package_switched_off(monkeypatch):
 
     monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
     monkeypatch.setattr(windows, "frozen_programs", lambda: [])
-    monkeypatch.setattr(windows, "show_desktop_icons", lambda: True)
     monkeypatch.setattr("mingo.tools.fixit.restart_explorer", lambda: True)
     a = Assistant()
     assert "nessun programma risulta bloccato" in a.handle("word si è bloccato")["text"]
-    assert "Windows Update" in str(a.handle("gli aggiornamenti sono bloccati"))
-    assert "Esplora risorse" in a.handle("la barra delle applicazioni è bloccata")["text"]
-    assert a.act("show_desktop_icons", {})["kind"] == "ok"
+    assert "Data e ora" in str(a.handle("l'ora del pc è sbagliata"))
     a.settings.packages["pc"] = False
     off = "Questo è nel pacchetto PC e Windows, spento: accendilo da Impostazioni → Pacchetti"
-    for said in ("gli aggiornamenti sono bloccati", "la batteria si scarica subito", "l'ora del pc è sbagliata",
-                 "word si è bloccato", "la barra delle applicazioni è bloccata", "il menu start non si apre",
-                 "le icone del desktop sono sparite", "non riesco a disinstallare un programma",
+    for said in ("l'ora del pc è sbagliata", "word si è bloccato", "non riesco a disinstallare un programma",
                  "il pc ci mette tanto ad accendersi", "word è in inglese", "windows non accetta la password"):
+        assert a.handle(said)["text"] == off, said
+    # the moved problems are in their own packages: still on
+    assert "Windows Update" in str(a.handle("gli aggiornamenti sono bloccati"))
+    assert "Esplora risorse" in a.handle("la barra delle applicazioni è bloccata")["text"]
+
+
+def test_the_updates_package_switched_off():
+    a = Assistant()
+    assert "Windows Update" in str(a.handle("gli aggiornamenti sono bloccati"))
+    a.settings.packages["updates"] = False
+    off = "Questo è nel pacchetto Aggiornamenti, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("gli aggiornamenti sono bloccati", "windows update non funziona", "il pc non si aggiorna"):
+        assert a.handle(said)["text"] == off, said
+
+
+def test_the_battery_package_switched_off():
+    a = Assistant()
+    assert "Risparmio batteria" in a.handle("la batteria si scarica subito")["text"]
+    a.settings.packages["battery"] = False
+    off = "Questo è nel pacchetto Batteria, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("la batteria si scarica subito", "il portatile non si carica", "la batteria resta al 80"):
+        assert a.handle(said)["text"] == off, said
+
+
+def test_the_desktop_package_switched_off(monkeypatch):
+    from mingo.packages.desktop import windows
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr(windows, "show_desktop_icons", lambda: True)
+    monkeypatch.setattr("mingo.tools.fixit.restart_explorer", lambda: True)  # never the real Explorer
+    a = Assistant()
+    assert "Esplora risorse" in a.handle("la barra delle applicazioni è bloccata")["text"]
+    assert a.act("show_desktop_icons", {})["kind"] == "ok"
+    a.settings.packages["desktop"] = False
+    off = "Questo è nel pacchetto Personalizzazione, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("la barra delle applicazioni è bloccata", "il menu start non si apre", "le icone del desktop sono sparite"):
         assert a.handle(said)["text"] == off, said
     assert a.act("show_desktop_icons", {})["text"] == off
     # the file_in_use guide (not in this package) keeps its «Riavvia Esplora risorse» button working

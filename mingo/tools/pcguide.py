@@ -15,8 +15,8 @@ GUIDES = [
     # internet package (mingo/packages/internet)
     # audio_balance: in the audio_video package (mingo/packages/audio_video)
     # offscreen_window, blank_window, graphics_glitch, black_screen: in the screen package (mingo/packages/screen)
-    # taskbar, start_menu, desktop_icons, uninstall_blocked, boot_slow, app_language, login_password: in the pc package
-    # (mingo/packages/pc)
+    # taskbar, start_menu, desktop_icons: in the desktop package (mingo/packages/desktop)
+    # uninstall_blocked, boot_slow, app_language, login_password: in the pc package (mingo/packages/pc)
     ("long_path", r"\b(?:file|cartella|cartelle|percorso|nome)\b",
      r"percorso\s+(?:e\s+)?troppo\s+lung\w*|nome\s+(?:del\s+file\s+|della\s+cartella\s+)?(?:e\s+)?troppo\s+lung\w*|"
      r"troppo\s+lung\w*\s+per",
