@@ -494,9 +494,9 @@ def rule_howto_fallback(raw, n, said, original):
 # "core" stays in Mingo's core, the others are the packages they will move to (docs/piani/pacchetti.md, section 13).
 RULES = [
     ("core", rule_undo),
-    ("core", rule_greeting),
-    ("core", rule_thanks),
-    ("core", rule_how_are_you),
+    ("conversation", rule_greeting),
+    ("conversation", rule_thanks),
+    ("conversation", rule_how_are_you),
     ("everyday", everyday.rule_create_file),
     ("pc_help", rule_lesson),
     ("pc_help", rule_pc_do),
@@ -505,7 +505,7 @@ RULES = [
     ("core", rule_spell),
     ("documents", rule_documents),
     ("study", rule_study),
-    ("core", rule_help),
+    ("conversation", rule_help),
     ("everyday", everyday.rule_everyday),
     ("phone", rule_send_to_phone),
     ("phone", rule_drive_upload),

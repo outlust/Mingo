@@ -1,6 +1,6 @@
 # Inventario delle funzioni di Mingo: cosa è già in un pacchetto e cosa no
 
-Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security` e `memory`.
+Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security`, `memory` e `conversation`.
 
 ## In numeri
 
@@ -8,7 +8,7 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | --- | --- | --- | --- |
 | Problemi del PC (controlli e guide) | **44 su 44** | 0 | le 5 guide sui file sono in `files` |
 | Azioni sul PC (`pcdo`) | **16 su 31** | 15 | 5 restano nel nucleo apposta (spegni, riavvia, sospendi, blocca, annulla spegnimento) |
-| Richieste (`do_`) | **27** (everyday 14, files 6, security 3, memory 4) | 24 | ~12 sono del nucleo per scelta |
+| Richieste (`do_`) | **32** (everyday 14, files 6, security 3, memory 4, conversation 5) | 19 | ~8 sono del nucleo per scelta |
 | Pulsanti (`act_`) | **34** | 30 | |
 | Guide «come si fa» (`howto`) | 0 su 65 | 65 | un solo file, va diviso per area |
 | Lavori automatici (`job_`) | 3 su 5 | 2 | `health_watch` (→ pc) e `drive_bridge` (→ phone) |
@@ -29,6 +29,7 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | **files** · File e cartelle | trova un file, «dov'è», «aprilo» / «il secondo», i pulsanti «Apri» e «Mostra», riordino delle cartelle, doppioni, spazio sul disco; guide: percorso lungo, file in uso, zip/rar, cestino, programma sbagliato; lavori automatici: elenco dei file, riordino di Download, ricerca dei doppioni; «Metti da parte i vecchi installer» |
 | **security** · Sicurezza | link sospetti, file scaricati, «il PC è protetto?», «Mettilo da parte», Windows Defender; guardie: sorveglianza dei download e blocco ClickFix (con «Era mio, permettilo» e «ripristina») |
 | **memory** · Memoria | ricordati di… (fatti, link, posti), «cosa sai di…» (anche per significato con l'IA), «Apri la memoria», «Salva come nota»; il magazzino `core/memory.py` resta nel nucleo |
+| **conversation** · Conversazione | ciao, grazie, «come stai?», «aiuto» / «cosa sai fare?», la chiacchiera libera con l'IA |
 
 ## Ancora nel nucleo, e dove andrebbe
 
@@ -46,7 +47,7 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 
 Restano qui perché servono a tutto il resto:
 
-- **Chat:** chat, saluti, aiuto, grazie.
+- **Chat:** il pulsante `chat` (manda una frase a Mingo, lo usano «Fallo tu» e «Interrogami»), «Non ho capito» con gli esempi `HELP_EXAMPLES` (in `core/answer.py`).
 - **Comandi di base:** annulla, «Intendi…?».
 - **Motori:** il motore dei problemi (`do_fix_pc`) e quello delle azioni (`do_pc_do`).
 - **Azioni rischiose,** con la loro conferma: spegni, riavvia, sospendi, blocca, svuota cestino.

@@ -237,3 +237,27 @@ def test_the_memory_package_switched_off():
         assert a.handle(said)["text"] == off, said
     for action, args in (("open_vault", {}), ("save_note", {"title": "x", "text": "y"})):
         assert a.act(action, args)["text"] == off, action
+
+
+def test_the_conversation_package_switched_off():
+    import json
+
+    a = Assistant()
+    assert a.handle("ciao")["text"].startswith("Ciao!")
+    a.settings.packages["conversation"] = False
+    off = "Questo è nel pacchetto Conversazione, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("ciao", "cosa sai fare?", "grazie mille", "come stai?"):
+        assert a.handle(said)["text"] == off, said
+    assert a.handle("zxqv blorp")["text"].startswith("Non ho capito bene")  # the core still says it did not understand
+    assert a.act("chat", {"text": "ciao"})["text"] == off  # buttons that send a sentence are the core's
+
+    class Brain:  # the AI picks «just talk»
+        def status(self):
+            return {"state": "ready"}
+
+        def chat(self, system, user, schema=None, **kw):
+            return json.dumps({"intent": "chat", "arg": ""}) if schema else "Garibaldi era un generale."
+    a.llm = Brain()
+    assert a.handle("chi era garibaldi")["text"] == off
+    a.settings.packages["conversation"] = True
+    assert a.handle("chi era garibaldi")["text"] == "Garibaldi era un generale."

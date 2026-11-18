@@ -17,7 +17,7 @@ from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.core.actions import ActionLog
-from mingo.core.answer import btn, checks, reply, say_date, settings_btn, together, undo_block
+from mingo.core.answer import HELP_EXAMPLES, btn, checks, reply, settings_btn, together, undo_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -50,33 +50,6 @@ QUICK_TASKS = [
     {"icon": "shield", "label": "Controlla i download", "hint": "file sospetti e virus", "text": "controlla i download"},
 ]
 
-HELP_EXAMPLES = [
-    "Trovami il pdf del contratto",
-    "Metti in ordine la cartella Download",
-    "Trova i file doppi",
-    "Libera spazio sul disco",
-    "Il PC è lento",
-    "Correggi il file relazione.docx",
-    "Questo sito è sicuro? poste-ita1iane.com",
-    "Cerca su internet orari farmacia di turno",
-    "Ricorda che le fatture sono in C:\\Lavoro\\Fatture",
-    "Controlla i download",
-    "Che tempo fa domani?",
-    "Ricordami tra 10 minuti di togliere la pasta",
-    "Quanti giorni mancano a Natale?",
-    "Quanto fa il 22% di 350?",
-]
-
-CHAT_LIVE = (
-    "Oggi è {today}, sono le {now}.{city} Se ti chiedono notizie recenti, prezzi, risultati sportivi o altre cose "
-    "che cambiano e non le sai, dillo e suggerisci di scrivere «cerca su internet» seguito dalla domanda."
-)
-CHAT_SYSTEM = (
-    "Sei Mingo, un amico esperto di computer che aiuta persone non tecniche su Windows. "
-    "Rispondi in un italiano corretto, semplice e naturale, con frasi complete, in massimo 5 frasi, senza termini "
-    "tecnici. "
-    "Non inventare informazioni: se non sai una cosa dillo. Non dire mai di aver fatto azioni sul PC. /no_think"
-)
 
 
 # The island's microphone listens until you press it again: a pause to think never cuts what you say (measured in
@@ -416,7 +389,7 @@ class Assistant:
             if not handler:
                 off = packages.switched_off(self, f"do_{intent.name}")
                 return reply(off, kind="warn") if off else self._not_understood(text)
-            return handler(**intent.args) if intent.name != "chat" else self.do_chat(text)
+            return handler(**intent.args) if intent.name != "chat" else handler(text)
         except EngineUnavailable as exc:
             return self._llm_missing(str(exc))
         except PermissionError as exc:
@@ -494,10 +467,6 @@ class Assistant:
 
     # ---- intents ------------------------------------------------------------
 
-    def do_greeting(self) -> dict:
-        return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
-                     {"type": "chips", "items": HELP_EXAMPLES[:6]})
-
     def do_type_here(self, text: str) -> dict:
         """«Scrivimi Chanel»: the word goes where you were writing (Word, the browser, a chat), not into Mingo."""
         word = text.strip().strip(" .!?«»\"'")
@@ -528,19 +497,6 @@ class Assistant:
         return reply(f"Si scrive «{word}»: {letters}.",
                      {"type": "buttons", "buttons": [btn("Scrivilo dove stavo scrivendo", "type_here", {"text": word},
                                                          style="primary")]})
-
-    def do_thanks(self) -> dict:
-        return reply("Di niente! Se ti serve altro, sono qui.")
-
-    def do_how_are_you(self) -> dict:
-        return reply("Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?",
-                     {"type": "chips", "items": HELP_EXAMPLES[:4]})
-
-    def do_help(self) -> dict:
-        return reply(
-            "Ecco cosa so fare. Tutto resta sul tuo PC: niente abbonamenti, niente dati mandati in giro.",
-            {"type": "list", "items": [{"title": t, "chip": t} for t in HELP_EXAMPLES]},
-        )
 
     def do_undo_last(self) -> dict:
         for item in self.log.recent(10):
@@ -781,17 +737,6 @@ class Assistant:
         if fixit.open_settings(page):
             return reply("Ti ho aperto la pagina giusta.", kind="ok") | {"silent": True}
         return reply("Questa pagina si apre solo su Windows.", kind="warn")
-
-    def do_chat(self, text: str) -> dict:
-        now = datetime.now()
-        live = CHAT_LIVE.format(today=say_date(now.date(), now.date()) + f" {now.year}",
-                                now=f"{now.hour}:{now.minute:02d}",
-                                city=f" L'utente abita a {self.settings.city}." if self.settings.city else "")
-        short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "
-                 "dillo nella seconda frase in poche parole.") if self.voice_mode else ""
-        answer = self.llm.chat(CHAT_SYSTEM.replace(" /no_think", " ") + live + short + " /no_think", text,
-                               max_tokens=160 if self.voice_mode else 400, temperature=0.4)
-        return reply(answer)
 
     # ---- lessons, meetings, oral exams -----------------------------------------------
 
