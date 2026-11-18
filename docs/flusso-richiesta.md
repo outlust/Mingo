@@ -67,9 +67,9 @@ Fuori dal router: comandi di dettatura («a capo», «virgola», «fine dettatur
 | --- | --- |
 | `Assistant._llm_route` | scegliere l'azione (fallback) |
 | `Assistant.do_chat` | risposta libera (160 token a voce, 400 in chat) |
-| `Assistant._fill_info` | riempire «scrivicelo tu» in un file nuovo |
+| `quotidiano._fill_info` | riempire «scrivicelo tu» in un file nuovo |
 | `Assistant._recall_by_meaning` | ricordi per significato, se la ricerca per parole fallisce |
-| `Assistant.do_read_page` | riassunto di una pagina web |
+| `quotidiano.do_read_page` | riassunto di una pagina web |
 | `organize._ask_ai` | classificare i file che le parole chiave non riconoscono |
 | `writing.rewrite` | riscrivere testo, Ctrl+Alt+C |
 | `review.py` | correzione e schemi con IA (solo se `ai_correction` è attivo) |

@@ -1,1 +1,278 @@
-"""Quotidiano: the everyday package (time, weather, reminders, new files, the web). Being moved here."""
+"""Quotidiano: ora, date, meteo, promemoria, calcoli, file nuovi e il web. Leggi README.md."""
+import re
+from datetime import date, datetime
+
+from mingo.answer import btn, reply, url_block
+from mingo.config import user_folders
+from mingo.intent import Intent
+from mingo.tools import browser, security
+
+from . import compose, everyday
+
+NAME = "quotidiano"
+TITLE = "Quotidiano"
+EXAMPLES = ["che ore sono", "che tempo fa domani a Milano", "ricordami tra 10 minuti di togliere la pasta",
+            "quanto fa il 20% di 350", "crea un file sul desktop chiamato spesa e dentro scrivi latte e pane"]
+SETTINGS = {}  # the city is a text, not a yes/no: it stays in Settings.city
+JOBS = {}
+USES = []
+
+
+def temperature(core, city: str) -> int | None:
+    """The temperature now in a city, in °C; None when the forecast cannot be read (no internet, unknown city)."""
+    try:
+        return round(state(core)["weather"].forecast(city)["current"]["temperature_2m"])
+    except (everyday.WeatherError, KeyError, TypeError, ValueError):
+        return None
+
+
+TOOLS = {"meteo": temperature}
+
+
+def state(core) -> dict:
+    """This package's things in core.state: the weather cache and the reminders, made the first time they serve."""
+    if NAME not in core.state:
+        core.state[NAME] = {"weather": everyday.Weather(),
+                            "reminders": everyday.Reminders(lambda text, late: _on_reminder(core, text, late))}
+    return core.state[NAME]
+
+
+def start(core) -> None:
+    """When Mingo starts: the reminders begin to ring (also those due while Mingo was off)."""
+    state(core)["reminders"].start()
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_create_file(raw, n, said, original):
+    # «crea un file sul desktop chiamato test e dentro scrivi …» (before the rest: the text may say anything)
+    # the words to write are taken as said («scrivi dentro dentro la scatola…» is not a repeat)
+    made = (original and original != said and compose.parse_create(original)) or compose.parse_create(said) \
+        or compose.parse_create(raw)
+    if made and (made["content"] or made["name"] != "Nota di Mingo"):
+        return Intent("create_file", made)
+
+
+def rule_everyday(raw, n, said, original):
+    """Time, dates, weather, timers, sums: questions from everyday life, not about the PC."""
+    if re.match(r"(?:mingo,?\s+)?(trova|trovami|cerca|cercami|apri|aprimi|dove)\b", n):
+        return None  # "trova la foto della pioggia" is a file search
+    if re.search(r"\b(quali|che|quanti) (promemoria|timer|sveglie)\b|\bi miei promemoria\b", n):
+        return Intent("reminders_list")
+    if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
+        return Intent("reminders_cancel")
+    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
+            and everyday.parse_reminder(raw):
+        return Intent("reminder", {"text": raw})
+    m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
+    if m:
+        return Intent("set_city", {"city": (m.group(1) or m.group(2)).strip(" .!?")})
+    if re.search(r"\b(meteo|che tempo|tempo fara|tempo fa oggi|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
+                 r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di))\b", n):
+        return Intent("weather", {"text": raw})
+    if re.search(r"\bfara (domani|oggi|stasera|dopodomani|nel weekend|questo weekend)\b", n) and everyday.find_city(raw):
+        return Intent("weather", {"text": raw})  # "(che) tempo farà domani a Milano", even if "tempo" was misheard
+    if re.search(r"\bche or[ae]\b.*\b(sono|e|è)\b|\bche ora\b|\bl['’ ]?ora esatta\b|\b(?:dimmi|mi dici|sai) l['’ ]?ora\b", n) \
+            or re.fullmatch(r"(?:l['’ ]?)?or[ae]\s*\??|orario\s*\??", n):  # «ore?», «ora?»
+        return Intent("time")
+    if re.search(r"\b(quanti giorni|quante settimane|quanto) manca(no)?\b", n) and everyday.find_date(raw, date.today()):
+        return Intent("countdown", {"text": raw})
+    if re.search(r"\b(che giorno|che data|in che giorno|giorno della settimana|di che giorno|che settimana|"
+                 r"(?:che giorno|quando) cade)\b", n) or re.fullmatch(r"(?:giorno|data|data di oggi|oggi che giorno)\s*\??", n):
+        return Intent("date", {"text": raw})
+    if re.search(r"\b(quanto fa|quanto fanno|calcola|calcolami|radice quadrata)\b|\d\s*(%|per ?cento)\s*(di|su)\b|"
+                 r"^\s*\d[\d.,]*\s*(\+|-|\*|x|per|diviso|piu|meno)\s*\d", n) and everyday.calculate(raw):
+        return Intent("calc", {"text": raw})
+    if re.search(r"\b(converti|quanti|quante|quanto|in)\b", n) and everyday.convert(raw):
+        return Intent("convert", {"text": raw})
+    return None
+
+
+def rule_url_open(raw, n, said, original):
+    from mingo.router import _url  # inside: router imports this package
+
+    url = _url(raw)
+    if url:
+        if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
+            return Intent("read_page", {"url": url})
+        if re.search(r"\b(apri|vai|portami|visita)", n):
+            return Intent("open_site", {"url": url})
+
+
+def rule_web_search(raw, n, said, original):
+    m = re.search(r"\b(?:cerca|cercami|trova|trovami)\s+(?:su internet|online|sul web|in rete|su google|in internet)\s+(.+)", raw, re.I) \
+        or re.search(r"\b(?:cerca|cercami)\s+(.+?)\s+(?:su internet|online|sul web|in rete|su google)\s*$", raw, re.I) \
+        or re.match(r"(?:google|googla)\s+(.+)", raw, re.I)
+    if m:
+        return Intent("web_search", {"query": m.group(1).strip(" ?.")})
+
+
+# ---- everyday life -------------------------------------------------------------
+
+def do_time(core) -> dict:
+    return reply(everyday.answer_time())
+
+
+def do_date(core, text: str) -> dict:
+    return reply(everyday.answer_date(text))
+
+
+def do_countdown(core, text: str) -> dict:
+    return reply(everyday.answer_countdown(text))
+
+
+def do_calc(core, text: str) -> dict:
+    return reply(everyday.calculate(text) or "Non ho capito il calcolo: prova «quanto fa 12 per 7» o «il 20% di 350».")
+
+
+def do_convert(core, text: str) -> dict:
+    return reply(everyday.convert(text) or "Non ho capito la conversione: prova «10 miglia in km» o «37 gradi in fahrenheit».")
+
+
+def do_set_city(core, city: str) -> dict:
+    core.settings.city = city[:60]
+    core.settings.save()
+    return reply(f"Fatto, mi ricordo che abiti a {core.settings.city}: ora chiedimi pure il meteo.", kind="ok")
+
+
+def do_weather(core, text: str) -> dict:
+    city = everyday.find_city(text) or core.settings.city
+    if not city:
+        return reply("Per il meteo mi serve la città. Dimmi dove abiti, per esempio «abito a Bologna», e me lo ricordo. "
+                     "Oppure chiedi «che tempo fa a Milano».")
+    try:
+        data = state(core)["weather"].forecast(city)
+    except everyday.WeatherError as exc:
+        return reply(str(exc), kind="warn")
+    return reply(everyday.describe_weather(data, text, datetime.now().date()))
+
+
+def do_reminder(core, text: str) -> dict:
+    parsed = everyday.parse_reminder(text)
+    if not parsed:
+        return reply("Non ho capito quando: prova «ricordami tra 10 minuti di …», «timer di 5 minuti» o «alle 15 ricordami …».")
+    due, what = parsed
+    item = state(core)["reminders"].add(due, what)
+    minutes = max(1, round((due - datetime.now()).total_seconds() / 60))
+    when = f"alle {due.hour}:{due.minute:02d}"
+    if due.date() != datetime.now().date():
+        when = f"{everyday.say_date(due.date(), datetime.now().date())} {when}"
+    left = f"tra {minutes} minuti" if minutes < 120 else f"tra circa {round(minutes / 60)} ore"
+    text = (f"Ok, {when} ({left}) ti ricordo: {what}." if what
+            else f"Timer partito: suono {when} ({left}).")
+    return reply(text, {"type": "buttons", "buttons": [btn("Annulla", "reminder_cancel", {"id": item["id"]})]}, kind="ok")
+
+
+def do_reminders_list(core) -> dict:
+    items = state(core)["reminders"].pending()
+    if not items:
+        return reply("Non hai promemoria né timer attivi.")
+    today = datetime.now().date()
+    rows = []
+    for i in items:
+        due = datetime.fromtimestamp(i["due"])
+        day = "" if due.date() == today else everyday.say_date(due.date(), today) + " "
+        rows.append({"title": i["text"] or "Timer", "subtitle": f"{day}alle {due.hour}:{due.minute:02d}",
+                     "buttons": [btn("Annulla", "reminder_cancel", {"id": i["id"]})]})
+    return reply(f"Hai {len(items)} promemoria attivi:", {"type": "list", "items": rows})
+
+
+def do_reminders_cancel(core) -> dict:
+    n = state(core)["reminders"].cancel_all()
+    return reply("Non c'era niente da annullare." if not n else f"Fatto: ho annullato {n} promemoria e timer.", kind="ok")
+
+
+def act_reminder_cancel(core, id: str) -> dict:
+    ok = state(core)["reminders"].cancel(id)
+    return reply("Annullato." if ok else "Questo promemoria non c'è più.", kind="ok" if ok else "info")
+
+
+def _on_reminder(core, text: str, late: bool) -> None:
+    title = "Promemoria" if text else "Timer finito"
+    body = (text[0].upper() + text[1:]) if text else "Il tempo è scaduto."
+    if late:
+        body += " (mentre Mingo era spento)"
+    core.notify(title, body)
+    core.events.push({"type": "reminder", "text": f"{title}: {body}"})
+    if core.settings.speak_replies:
+        core.speaker.say(f"{title}. {body}")
+
+
+# ---- a new file with your words ------------------------------------------------
+
+def _fill_info(core, content: str):
+    """What Mingo puts where you asked it to ("la temperatura scrivicela tu"): (end of your sentence, whole one)."""
+    now = datetime.now()
+
+    def info(topic: str, sentence: str):
+        if topic == "weather":
+            city = compose.city_in(content) or core.settings.city
+            meteo = core.tool("meteo")  # None when the package offering it is off: then the sentence stays as said
+            t = meteo(core, city) if city and meteo else None
+            if t is None:
+                return None
+            return f"di {t} °C", f"A {city} ci sono {t} °C"
+        if topic == "time":
+            return f"le {now.hour}:{now.minute:02d}", f"Sono le {now.hour}:{now.minute:02d}"
+        if topic == "date":
+            day = everyday.say_date(now.date(), now.date()).replace("oggi, ", "")
+            return f"{day} {now.year}", f"Oggi è {day} {now.year}"
+        if core.llm.status()["state"] in ("ready", "running"):  # anything else: a short answer of the AI
+            answer = core.llm.chat("Rispondi in poche parole, solo l'informazione chiesta, senza commenti. /no_think",
+                                   sentence, max_tokens=60, temperature=0.2).strip()
+            return (answer, answer) if answer else None
+        return None
+    return info
+
+
+def do_create_file(core, name: str, ext: str = ".txt", folder: str = "Desktop", content: str = "") -> dict:
+    """«Crea un file sul desktop chiamato test e dentro scrivi …»: your words as dictated, what you asked Mingo
+    to add filled in."""
+    folder = folder if folder in user_folders() else "Desktop"
+    place = user_folders()[folder]
+    place.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r'[<>:"/\\|?*]', "", name).strip(" .") or "Nota di Mingo"
+    path, n = place / f"{safe}{ext}", 2
+    while path.exists():  # never over a file you already have
+        path, n = place / f"{safe} ({n}){ext}", n + 1
+    text, filled = compose.fill(content, _fill_info(core, content)) if content else ("", [])
+    path.write_text(text + ("\n" if text else ""), encoding="utf-8")
+    added = f" Ho aggiunto io: {'; '.join(filled)}." if filled else ""
+    preview = {"type": "list", "items": [{"title": text[:300] or "(vuoto)", "subtitle": str(path)}]}
+    return reply(f"Ho creato «{path.name}» in {folder}.{added}", preview,
+                 {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
+                                                 btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
+
+
+# ---- the web --------------------------------------------------------------------
+
+def do_web_search(core, query: str) -> dict:
+    engine = browser.engine_for(core.settings.search_engine)
+    browser.open_in_browser(browser.search_url(query, engine))
+    return reply(f"Ho cercato «{query}» su {browser.ENGINES[engine][0]}, nel tuo browser.", kind="ok")
+
+
+def do_open_site(core, url: str) -> dict:
+    verdict = security.check_url(url)
+    if verdict["level"] == "pericolo":
+        return reply("Mi sono fermato: questo sito sembra una truffa.", url_block(verdict),
+                     {"type": "buttons", "buttons": [btn("Aprilo lo stesso", "open_url", {"url": url, "force": True}, style="danger",
+                                                         confirm="Sei sicuro? Non inserire password o dati della carta.")]}, kind="error")
+    browser.open_in_browser(browser.normalize_url(url))
+    extra = url_block(verdict) if verdict["level"] == "attenzione" else None
+    return reply(f"Ho aperto {verdict['host']}.", extra, kind="ok" if not extra else "warn")
+
+
+def do_read_page(core, url: str) -> dict:
+    from mingo.tools import writing  # inside: it loads the AI's modules, which router.py does not need
+
+    verdict = security.check_url(url)
+    if verdict["level"] == "pericolo":
+        return reply("Non apro questa pagina: sembra una truffa.", url_block(verdict), kind="error")
+    title, text = browser.fetch_text(browser.normalize_url(url))
+    if len(text) < 200:
+        return reply("Non riesco a leggere il contenuto di questa pagina (forse richiede di accedere o usa troppi effetti).", kind="warn")
+    summary = core.llm.chat(writing.PROMPTS["riassumi"] + " /no_think", text[:9000], max_tokens=500)
+    return reply(f"**{title or verdict['host']}** in breve:\n\n{summary}",
+                 {"type": "buttons", "buttons": [btn("Apri la pagina", "open_url", {"url": url}),
+                                                 btn("Salva il riassunto", "save_note", {"title": title or verdict["host"], "text": summary + f"\n\nFonte: {url}"})]})

@@ -142,9 +142,10 @@ def test_long_answers_said_short_and_read_whole(monkeypatch):
 
 def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
     from mingo.config import user_folders
+    from mingo.pacchetti import quotidiano
 
     a = Assistant()
-    monkeypatch.setattr(a.weather, "forecast", lambda city: {"current": {"temperature_2m": 14.4}, "place": city})
+    monkeypatch.setattr(quotidiano.state(a)["weather"], "forecast", lambda city: {"current": {"temperature_2m": 14.4}, "place": city})
     said = ("Crea un file sul desktop chiamato test in formato txt e all'interno del file scrivi oggi è il 31 del 10 "
             "2026, sono le 14:21. Questo è il mio primo test con Mingo. Sono a Verona. E la temperatura è, non lo so "
             "Mingo, scrivicela tu.")
@@ -157,6 +158,18 @@ def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
     assert (user_folders()["Desktop"] / "test (2).txt").read_text(encoding="utf-8") == "ciao\n"
     a.handle("creami una nota nei documenti di nome idee.md con scritto comprare il latte")
     assert (user_folders()["Documenti"] / "idee.md").read_text(encoding="utf-8") == "comprare il latte\n"
+
+
+def test_a_new_file_is_made_also_without_the_weather_tool(monkeypatch):
+    # create-file asks the weather with core.tool("meteo"): when no package offers it, the file is made all the same
+    from mingo.config import user_folders
+
+    a = Assistant()
+    asked = []
+    monkeypatch.setattr(a, "tool", lambda name: asked.append(name))  # None: the package offering it is off
+    out = a.handle("crea un file sul desktop chiamato prova e dentro scrivi sono a Verona e la temperatura è, scrivicela tu")
+    assert out["kind"] == "ok" and asked == ["meteo"]
+    assert (user_folders()["Desktop"] / "prova.txt").read_text(encoding="utf-8") == "sono a Verona e la temperatura è.\n"
 
 
 def test_create_a_file_when_the_recogniser_mishears_it():

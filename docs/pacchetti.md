@@ -33,7 +33,7 @@ ALL = [meteo_prova]
 
 ## Funzioni
 
-- `rule_*(raw, n, said)`: una regola del router, restituisce un `Intent` oppure `None`. L'ordine non lo decide il pacchetto ma la lista `RULES` in `router.py`.
+- `rule_*(raw, n, said, original)`: una regola del router, restituisce un `Intent` oppure `None`. L'ordine non lo decide il pacchetto ma la lista `RULES` in `router.py`.
 - `do_<intent>(core, **args)`: il gestore di un intent. Restituisce la risposta come i `do_` di `assistant.py`.
 - `act_<nome>(core, **args)`: un pulsante.
 - `job_<nome>(core)`: un lavoro di `JOBS`.
@@ -56,6 +56,8 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 
 ## Esempio minimo da copiare
 
+Un pacchetto vero, con README completo: [mingo/pacchetti/quotidiano](../mingo/pacchetti/quotidiano/README.md).
+
 ```python
 """Meteo di prova: dice che tempo fa. Leggi README.md."""
 from mingo.intent import Intent
@@ -69,7 +71,7 @@ TOOLS = {"meteo": lambda city: f"A {city} c'è il sole."}
 USES = []
 
 
-def rule_weather(raw, n, said):          # «che tempo fa»
+def rule_weather(raw, n, said, original):          # «che tempo fa»
     if "tempo fa" in n:
         return Intent("weather_demo")
 

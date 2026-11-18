@@ -22,7 +22,7 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, compose, docfix, everyday, files, fixit, howto, organize, pcdo, pcguide, review,
+from mingo.tools import (browser, clickfix, docfix, everyday, files, fixit, howto, organize, pcdo, pcguide, review,
                          security, study, system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
@@ -142,8 +142,6 @@ class Assistant:
         self.llm = self._new_llm()
         self.whisper = self._new_whisper()
         self._voice_upgrading = False
-        self.weather = everyday.Weather()
-        self.reminders = everyday.Reminders(lambda text, late: self._on_reminder(text, late))
         self.recorder = Recorder()
         self.dictation = Dictation(self.recorder, lambda: self.whisper, winsys.type_text, winsys.backspace,
                                    self._on_dictation_change)
@@ -179,7 +177,9 @@ class Assistant:
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
         self.set_download_guard(self.settings.job("download_guard"))
         self.set_clickfix_guard(self.settings.job("clickfix_guard"))
-        self.reminders.start()
+        for p in pacchetti.on(self):
+            if hasattr(p, "start"):
+                p.start(self)
 
     def set_clickfix_guard(self, enabled: bool) -> None:
         if enabled and not self.clipboard_guard:
@@ -593,50 +593,6 @@ class Assistant:
                      {"type": "buttons", "buttons": [btn("Scrivilo dove stavo scrivendo", "type_here", {"text": word},
                                                          style="primary")]})
 
-    def _fill_info(self, content: str):
-        """What Mingo puts where you asked it to ("la temperatura scrivicela tu"): (end of your sentence, whole one)."""
-        now = datetime.now()
-
-        def info(topic: str, sentence: str):
-            if topic == "weather":
-                city = compose.city_in(content) or self.settings.city
-                if not city:
-                    return None
-                try:
-                    t = round(self.weather.forecast(city)["current"]["temperature_2m"])
-                except (everyday.WeatherError, KeyError, TypeError, ValueError):
-                    return None
-                return f"di {t} °C", f"A {city} ci sono {t} °C"
-            if topic == "time":
-                return f"le {now.hour}:{now.minute:02d}", f"Sono le {now.hour}:{now.minute:02d}"
-            if topic == "date":
-                day = everyday.say_date(now.date(), now.date()).replace("oggi, ", "")
-                return f"{day} {now.year}", f"Oggi è {day} {now.year}"
-            if self.llm.status()["state"] in ("ready", "running"):  # anything else: a short answer of the AI
-                answer = self.llm.chat("Rispondi in poche parole, solo l'informazione chiesta, senza commenti. /no_think",
-                                       sentence, max_tokens=60, temperature=0.2).strip()
-                return (answer, answer) if answer else None
-            return None
-        return info
-
-    def do_create_file(self, name: str, ext: str = ".txt", folder: str = "Desktop", content: str = "") -> dict:
-        """«Crea un file sul desktop chiamato test e dentro scrivi …»: your words as dictated, what you asked Mingo
-        to add filled in."""
-        folder = folder if folder in user_folders() else "Desktop"
-        place = user_folders()[folder]
-        place.mkdir(parents=True, exist_ok=True)
-        safe = re.sub(r'[<>:"/\\|?*]', "", name).strip(" .") or "Nota di Mingo"
-        path, n = place / f"{safe}{ext}", 2
-        while path.exists():  # never over a file you already have
-            path, n = place / f"{safe} ({n}){ext}", n + 1
-        text, filled = compose.fill(content, self._fill_info(content)) if content else ("", [])
-        path.write_text(text + ("\n" if text else ""), encoding="utf-8")
-        added = f" Ho aggiunto io: {'; '.join(filled)}." if filled else ""
-        preview = {"type": "list", "items": [{"title": text[:300] or "(vuoto)", "subtitle": str(path)}]}
-        return reply(f"Ho creato «{path.name}» in {folder}.{added}", preview,
-                     {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
-                                                     btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
-
     def do_thanks(self) -> dict:
         return reply("Di niente! Se ti serve altro, sono qui.")
 
@@ -915,38 +871,11 @@ class Assistant:
                          {"type": "editor", "mode": mode})
         return self.act_write(text, mode)
 
-    def do_web_search(self, query: str) -> dict:
-        engine = browser.engine_for(self.settings.search_engine)
-        browser.open_in_browser(browser.search_url(query, engine))
-        return reply(f"Ho cercato «{query}» su {browser.ENGINES[engine][0]}, nel tuo browser.", kind="ok")
-
-    def do_open_site(self, url: str) -> dict:
-        verdict = security.check_url(url)
-        if verdict["level"] == "pericolo":
-            return reply("Mi sono fermato: questo sito sembra una truffa.", url_block(verdict),
-                         {"type": "buttons", "buttons": [btn("Aprilo lo stesso", "open_url", {"url": url, "force": True}, style="danger",
-                                                             confirm="Sei sicuro? Non inserire password o dati della carta.")]}, kind="error")
-        browser.open_in_browser(browser.normalize_url(url))
-        extra = url_block(verdict) if verdict["level"] == "attenzione" else None
-        return reply(f"Ho aperto {verdict['host']}.", extra, kind="ok" if not extra else "warn")
-
     def do_check_url(self, url: str) -> dict:
         verdict = security.check_url(url)
         buttons = [btn("Apri il sito", "open_url", {"url": url}, style="primary")] if verdict["level"] == "sicuro" else []
         return reply("Ecco cosa ne penso di questo indirizzo:", url_block(verdict),
                      {"type": "buttons", "buttons": buttons} if buttons else None)
-
-    def do_read_page(self, url: str) -> dict:
-        verdict = security.check_url(url)
-        if verdict["level"] == "pericolo":
-            return reply("Non apro questa pagina: sembra una truffa.", url_block(verdict), kind="error")
-        title, text = browser.fetch_text(browser.normalize_url(url))
-        if len(text) < 200:
-            return reply("Non riesco a leggere il contenuto di questa pagina (forse richiede di accedere o usa troppi effetti).", kind="warn")
-        summary = self.llm.chat(writing.PROMPTS["riassumi"] + " /no_think", text[:9000], max_tokens=500)
-        return reply(f"**{title or verdict['host']}** in breve:\n\n{summary}",
-                     {"type": "buttons", "buttons": [btn("Apri la pagina", "open_url", {"url": url}),
-                                                     btn("Salva il riassunto", "save_note", {"title": title or verdict["host"], "text": summary + f"\n\nFonte: {url}"})]})
 
     def do_check_downloads(self) -> dict:
         folder = user_folders()["Download"]
@@ -1647,71 +1576,6 @@ class Assistant:
                                max_tokens=160 if self.voice_mode else 400, temperature=0.4)
         return reply(answer)
 
-    # ---- everyday life ------------------------------------------------------
-
-    def do_time(self) -> dict:
-        return reply(everyday.answer_time())
-
-    def do_date(self, text: str) -> dict:
-        return reply(everyday.answer_date(text))
-
-    def do_countdown(self, text: str) -> dict:
-        return reply(everyday.answer_countdown(text))
-
-    def do_calc(self, text: str) -> dict:
-        return reply(everyday.calculate(text) or "Non ho capito il calcolo: prova «quanto fa 12 per 7» o «il 20% di 350».")
-
-    def do_convert(self, text: str) -> dict:
-        return reply(everyday.convert(text) or "Non ho capito la conversione: prova «10 miglia in km» o «37 gradi in fahrenheit».")
-
-    def do_set_city(self, city: str) -> dict:
-        self.settings.city = city[:60]
-        self.settings.save()
-        return reply(f"Fatto, mi ricordo che abiti a {self.settings.city}: ora chiedimi pure il meteo.", kind="ok")
-
-    def do_weather(self, text: str) -> dict:
-        city = everyday.find_city(text) or self.settings.city
-        if not city:
-            return reply("Per il meteo mi serve la città. Dimmi dove abiti, per esempio «abito a Bologna», e me lo ricordo. "
-                         "Oppure chiedi «che tempo fa a Milano».")
-        try:
-            data = self.weather.forecast(city)
-        except everyday.WeatherError as exc:
-            return reply(str(exc), kind="warn")
-        return reply(everyday.describe_weather(data, text, datetime.now().date()))
-
-    def do_reminder(self, text: str) -> dict:
-        parsed = everyday.parse_reminder(text)
-        if not parsed:
-            return reply("Non ho capito quando: prova «ricordami tra 10 minuti di …», «timer di 5 minuti» o «alle 15 ricordami …».")
-        due, what = parsed
-        item = self.reminders.add(due, what)
-        minutes = max(1, round((due - datetime.now()).total_seconds() / 60))
-        when = f"alle {due.hour}:{due.minute:02d}"
-        if due.date() != datetime.now().date():
-            when = f"{everyday.say_date(due.date(), datetime.now().date())} {when}"
-        left = f"tra {minutes} minuti" if minutes < 120 else f"tra circa {round(minutes / 60)} ore"
-        text = (f"Ok, {when} ({left}) ti ricordo: {what}." if what
-                else f"Timer partito: suono {when} ({left}).")
-        return reply(text, {"type": "buttons", "buttons": [btn("Annulla", "reminder_cancel", {"id": item["id"]})]}, kind="ok")
-
-    def do_reminders_list(self) -> dict:
-        items = self.reminders.pending()
-        if not items:
-            return reply("Non hai promemoria né timer attivi.")
-        today = datetime.now().date()
-        rows = []
-        for i in items:
-            due = datetime.fromtimestamp(i["due"])
-            day = "" if due.date() == today else everyday.say_date(due.date(), today) + " "
-            rows.append({"title": i["text"] or "Timer", "subtitle": f"{day}alle {due.hour}:{due.minute:02d}",
-                         "buttons": [btn("Annulla", "reminder_cancel", {"id": i["id"]})]})
-        return reply(f"Hai {len(items)} promemoria attivi:", {"type": "list", "items": rows})
-
-    def do_reminders_cancel(self) -> dict:
-        n = self.reminders.cancel_all()
-        return reply("Non c'era niente da annullare." if not n else f"Fatto: ho annullato {n} promemoria e timer.", kind="ok")
-
     # ---- lessons, meetings, oral exams -----------------------------------------------
 
     def live_status(self) -> dict | None:
@@ -2361,20 +2225,6 @@ class Assistant:
 
     def act_doc_live_stop(self) -> dict:
         return self.do_doc_live_stop()
-
-    def act_reminder_cancel(self, id: str) -> dict:
-        ok = self.reminders.cancel(id)
-        return reply("Annullato." if ok else "Questo promemoria non c'è più.", kind="ok" if ok else "info")
-
-    def _on_reminder(self, text: str, late: bool) -> None:
-        title = "Promemoria" if text else "Timer finito"
-        body = (text[0].upper() + text[1:]) if text else "Il tempo è scaduto."
-        if late:
-            body += " (mentre Mingo era spento)"
-        self.notify(title, body)
-        self.events.push({"type": "reminder", "text": f"{title}: {body}"})
-        if self.settings.speak_replies:
-            self.speaker.say(f"{title}. {body}")
 
     # ---- button actions -----------------------------------------------------
 

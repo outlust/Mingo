@@ -2,8 +2,10 @@
 The contract a package must follow is in docs/pacchetti.md."""
 import functools
 
+from mingo.pacchetti import quotidiano
+
 # Written by hand, one line per package (from mingo.pacchetti import quotidiano): PyInstaller sees plain imports.
-ALL = []
+ALL = [quotidiano]
 
 
 def on(core) -> list:
