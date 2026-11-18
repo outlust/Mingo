@@ -207,8 +207,7 @@ def _fill_info(core, content: str):
     def info(topic: str, sentence: str):
         if topic == "weather":
             city = compose.city_in(content) or core.settings.city
-            meteo = core.tool("meteo")  # None when the package offering it is off: then the sentence stays as said
-            t = meteo(core, city) if city and meteo else None
+            t = temperature(core, city) if city else None  # same package: a direct call, core.tool is for other packages
             if t is None:
                 return None
             return f"di {t} °C", f"A {city} ci sono {t} °C"
