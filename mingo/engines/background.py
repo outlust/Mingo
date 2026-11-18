@@ -15,10 +15,9 @@ log = logging.getLogger(__name__)
 HOUR = 3600
 DAY = 24 * HOUR
 
-# the core's jobs; the packages' ones are in their JOBS (index_refresh, tidy_downloads, duplicate_scan: files)
+# the core's jobs; the packages' ones are in their JOBS (index_refresh, tidy_downloads, duplicate_scan: files; drive_bridge: phone)
 JOBS = {
     "health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"},
-    "drive_bridge": {"every": 60, "heavy": False, "setting": None},
 }
 
 
@@ -141,18 +140,6 @@ class Background:
         return False
 
     # ---- jobs -----------------------------------------------------------------
-
-    def job_drive_bridge(self) -> None:
-        if not self.assistant.google.connected:
-            return
-        from mingo.cloud.google import NotConnected
-
-        try:
-            self.assistant.bridge.poll()
-        except NotConnected:
-            self.assistant.news.add("cloud", "Il collegamento con Google Drive è scaduto: ricollegalo dalle impostazioni.",
-                                    [{"label": "Ricollega", "action": "google_connect", "args": {}, "style": "primary"}],
-                                    key="drive_expired")
 
     def job_health_watch(self) -> None:
         report = system.performance_report(include_temp=False)

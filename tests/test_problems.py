@@ -239,6 +239,16 @@ def test_the_memory_package_switched_off():
         assert a.act(action, args)["text"] == off, action
 
 
+def test_the_phone_package_switched_off():
+    a = Assistant()
+    a.settings.packages["phone"] = False
+    off = "Questo è nel pacchetto Telefono, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("carica su drive il contratto", "manda al telefono: comprare il latte"):
+        assert a.handle(said)["text"] == off, said
+    for action, args in (("drive_upload", {"path": "x"}), ("google_connect", {}), ("google_disconnect", {})):
+        assert a.act(action, args)["text"] == off, action
+
+
 def test_the_conversation_package_switched_off():
     import json
 
