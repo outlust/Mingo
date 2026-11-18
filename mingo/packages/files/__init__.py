@@ -20,7 +20,6 @@ JOBS = {"index_refresh": {"every": 6 * 3600, "heavy": True, "setting": None},
         "duplicate_scan": {"every": 7 * 24 * 3600, "heavy": True, "setting": "duplicate_scan"}}
 TOOLS = {}
 USES = []
-FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
 # The known problems about files, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The
 # regexes and the answers moved as they were from the old pcguide; the examples are new.

@@ -14,7 +14,6 @@ SETTINGS = {}
 JOBS = {}
 TOOLS = {}
 USES = []
-FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
 _RESTART = "Riavvio Esplora risorse: le cartelle aperte si chiudono."
 

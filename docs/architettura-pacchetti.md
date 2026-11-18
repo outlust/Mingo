@@ -66,10 +66,11 @@ Campi della carta d'identità, uguali per tutti:
 | `EXAMPLES` | 3-5 frasi per il menu e l'aiuto |
 | `SETTINGS`, `JOBS` | interruttori sì/no e lavori periodici (anche vuoti) |
 | `TOOLS`, `USES` | strumenti offerti agli altri pacchetti, strumenti usati dagli altri (anche vuoti) |
-| `FOR_AI` | le scelte che il modello può fare in questo pacchetto (sezione 7) |
 | `PROBLEMS` | solo pacchetti problema: l'elenco dei problemi noti (sezione 5) |
 | `rule_*`, `do_*`, `act_*`, `job_*` | regole, gestori, pulsanti, lavori: soprattutto nei pacchetti extra |
 | `start(core)`, `stop(core)` | facoltativi: preparare lo stato, avviare e fermare guardie |
+
+Il campo `FOR_AI` (le scelte che il modello può fare nel pacchetto, sezione 8) arriverà con il catalogo per il modello: oggi nessun pacchetto lo ha.
 
 ## 5. Un pacchetto problema
 
@@ -238,7 +239,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | `JOBS` dei pacchetti eseguiti da `engines/background.py` | c'è (solo a pacchetto acceso) |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |
-| `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
+| `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | Guide «come si fa» nei `HOWTO` dei pacchetti (65, in 10 pacchetti); il motore `tools/howto.py` tiene l'ordine unico `howto.ORDER`, `do_howto` dice quando il pacchetto è spento | c'è |
 | Azioni sul PC negli `ACTIONS` dei pacchetti (31, in 8 pacchetti) con i loro `act_<azione>`; il motore `tools/pcdo.py` tiene `match`, l'ordine unico `pcdo.ORDER` e gli attrezzi di Windows; `do_pc_do` chiede `act_<azione>` al pacchetto. «Il PC è lento», «chiudi…» e il lavoro `health_watch` sono del pacchetto `pc` (con `core.throttled`) | c'è; in `assistant.py` resta solo la macchina |

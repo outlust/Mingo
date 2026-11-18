@@ -15,7 +15,6 @@ SETTINGS = {"health_watch": "Avvisami se il PC è in difficoltà"}
 JOBS = {"health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"}}
 TOOLS = {}
 USES = []
-FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
 # as they were from the old fixit and pcguide. Updates, battery and the desktop are packages of their own.

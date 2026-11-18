@@ -60,7 +60,7 @@ Dentro il motore l'ordine è quello di `problems.ORDER`: `wireless_input` e `usb
 
 ## Uso dell'IA
 
-Niente IA. `FOR_AI = {}`: il catalogo per il modello arriva più avanti. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` (che nomina bluetooth, stampante, tastiera, mouse, chiavetta USB) e `intent_from_llm` passa il problema a `problems.match`.
+Niente IA. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` (che nomina bluetooth, stampante, tastiera, mouse, chiavetta USB) e `intent_from_llm` passa il problema a `problems.match`.
 
 ## Strumenti offerti
 
