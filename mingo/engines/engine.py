@@ -10,6 +10,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import psutil
+
 from mingo.core.config import IS_WINDOWS, bundled_dir, data_dir
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -36,6 +38,18 @@ def find_binary(name: str, subdir: str = "") -> Path | None:
             return candidate
     found = shutil.which(name)
     return Path(found) if found else None
+
+
+def stop_leftovers() -> None:
+    """Engines left running by a Mingo that crashed or was closed from Task Manager hold 1-2 GB until reboot."""
+    folders = [bundled_dir() / "bin", data_dir() / "bin"]
+    for p in psutil.process_iter(["name", "exe"]):
+        name, exe = (p.info["name"] or "").lower(), p.info["exe"]
+        if name.removesuffix(".exe") in ("llama-server", "whisper-server") and exe                 and any(Path(exe).is_relative_to(f) for f in folders):  # only Mingo's own, never the user's
+            try:
+                p.terminate()
+            except psutil.Error:
+                pass
 
 
 class Download:
