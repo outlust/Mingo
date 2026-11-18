@@ -3,6 +3,7 @@ import pytest
 
 from mingo import router
 from mingo.assistant import Assistant
+from mingo.pacchetti.periferiche import windows as periferiche
 from mingo.tools import fixit
 
 HELD_OUT = [  # said differently from packaging/fixit_corpus.py
@@ -226,13 +227,13 @@ def test_frozen_programs_offered_to_close(windows, monkeypatch):
 def test_every_problem_has_an_answer(windows, monkeypatch):
     """Whatever the PC says, each problem ends in words and, where useful, a button (never an error)."""
     FakeNet(monkeypatch, internet=False)
-    for name in ("screens", "printers",
-                 "removable_drives", "frozen_programs", "service_running", "privacy_blocked", "monitor_count"):
+    for name in ("screens", "frozen_programs", "privacy_blocked", "monitor_count"):
         monkeypatch.setattr(fixit, name, lambda *a, **k: None)
+    monkeypatch.setattr(periferiche, "service_running", lambda name: None)
     monkeypatch.setattr(fixit, "Audio", FakeAudio)
     monkeypatch.setattr(fixit, "screens", lambda: [])
-    monkeypatch.setattr(fixit, "printers", lambda: [])
-    monkeypatch.setattr(fixit, "removable_drives", lambda: [])
+    monkeypatch.setattr(periferiche, "printers", lambda: [])
+    monkeypatch.setattr(periferiche, "removable_drives", lambda: [])
     monkeypatch.setattr(fixit, "frozen_programs", lambda: [])
     monkeypatch.setattr(fixit, "monitor_count", lambda: 1)
     monkeypatch.setattr("time.sleep", lambda s: None)

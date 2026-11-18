@@ -677,50 +677,10 @@ def set_brightness(percent: int) -> bool:
     return "ok" in out
 
 
-# ---- printers, drives, frozen programs, services ------------------------------------------------------------
+# ---- frozen programs ----------------------------------------------------------------------------------------
 
-def printers() -> list[dict]:
-    """[{"name", "default", "offline", "jobs", "errors"}]."""
-    if not IS_WINDOWS:
-        return []
-    import json
-
-    out = _ps("Get-CimInstance Win32_Printer | ForEach-Object { $j = @(Get-PrintJob -PrinterName $_.Name -ErrorAction "
-              "SilentlyContinue); [pscustomobject]@{name=$_.Name; default=$_.Default; offline=$_.WorkOffline; "
-              "jobs=$j.Count; errors=@($j | Where-Object { $_.JobStatus -match 'Error|Blocked|Paused' }).Count} } "
-              "| ConvertTo-Json -Compress")
-    try:
-        data = json.loads(out or "[]")
-    except ValueError:
-        return []
-    data = data if isinstance(data, list) else [data]
-    skip = re.compile(r"microsoft print to pdf|xps|onenote|fax", re.I)
-    return [p for p in data if isinstance(p, dict) and not skip.search(p.get("name", ""))]
-
-
-def clear_print_queue(name: str) -> bool:
-    if not IS_WINDOWS:
-        return False
-    safe = name.replace("'", "''")
-    return "ok" in _ps(f"Get-PrintJob -PrinterName '{safe}' | Remove-PrintJob; 'ok'")
-
-
-def service_running(name: str) -> bool | None:
-    if not IS_WINDOWS:
-        return None
-    out = _run(["sc", "query", name])
-    if not out:
-        return None
-    return "RUNNING" in out
-
-
-def removable_drives() -> list[str]:
-    import psutil
-
-    try:
-        return [p.mountpoint for p in psutil.disk_partitions(all=False) if "removable" in (p.opts or "")]
-    except OSError:
-        return []
+# moved to the periferiche package; the old names stay for packaging/fixit_check.py
+from mingo.pacchetti.periferiche.windows import clear_print_queue, printers, removable_drives, service_running  # noqa: E402,F401
 
 
 def frozen_programs() -> list[str]:
