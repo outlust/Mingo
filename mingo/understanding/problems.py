@@ -3,7 +3,7 @@ and says how it is answered. See docs/architettura-pacchetti.md, sections 5 and 
 
 Every problem is an entry with the same keys: id, about and broken (the two regexes), examples, and either
 fix(core) (Mingo looks and fixes) or guide (the steps by hand) with button or settings. They come from the
-problem packages (their PROBLEMS) and, until they move there, from fixit._RULES and pcguide.GUIDES (_legacy).
+problem packages (their PROBLEMS) and, until they move there, from pcguide.GUIDES (_legacy).
 """
 import functools
 import re
@@ -168,20 +168,14 @@ ORDER = [
 
 # the problems not moved to a package yet, as entries
 def _legacy() -> list[dict]:
-    from mingo.tools import fixit, pcguide
+    from mingo.tools import pcguide
 
-    out = {}
-    for pid, subject, symptom in fixit._RULES:
-        if pid in out:  # «second_monitor» is said in two ways, checked one after the other
-            out[pid]["also"].append((subject, symptom))
-        else:  # fix is still the Assistant's _fix_<id> method
-            out[pid] = dict(id=pid, about=subject, broken=symptom, also=[],
-                            fix=lambda core, pid=pid: getattr(core, f"_fix_{pid}")())
+    out = []
     for gid, subject, symptom, answer, extra, before in pcguide.GUIDES:
         extra = extra or {}
-        out[gid] = dict(id=gid, about=subject, broken=symptom, guide=answer, button=extra.get("do"),
-                        settings=extra.get("settings"), first=before, same_as=pcguide.SAME_AS.get(gid, gid))
-    return list(out.values())
+        out.append(dict(id=gid, about=subject, broken=symptom, guide=answer, button=extra.get("do"),
+                        settings=extra.get("settings"), first=before))
+    return out
 
 
 

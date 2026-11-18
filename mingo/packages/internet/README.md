@@ -14,7 +14,7 @@ Accende e spegne il Wi-Fi quando lo chiedi.
 |---|---|---|
 | «non mi va internet», «il wifi non si collega», «sono connesso?» | `internet` | `fix`: Wi-Fi, schede, rete, cavo, router, DNS, linea |
 | «chrome dice err name not resolved», «dns probe finished» | `dns_error` | come `internet` (`same_as`): il controllo svuota la memoria DNS |
-| «i siti danno errore connessione non privata» | `cert_error` | come `time` (`same_as`): il controllo dell'ora, che è ancora nel nucleo |
+| «i siti danno errore connessione non privata» | `cert_error` | come `time` (`same_as`): il controllo dell'ora, che è nel pacchetto `pc` |
 | «la pagina web è diventata gigante» | `browser_zoom` | `guide` (Ctrl+0) |
 | «il sito mostra la pagina vecchia» | `browser_cache` | `guide` (Ctrl+F5) |
 | «internet va su edge ma non su chrome» | `browser_only` | `guide` (VPN, estensioni, cookie) |
@@ -95,7 +95,7 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
-- `cert_error` risponde con il controllo dell'ora (`time`), che è ancora nel nucleo: con il pacchetto spento risponde lo stesso.
+- `cert_error` risponde con il controllo dell'ora (`time`), che è nel pacchetto `pc`: con internet spento risponde lo stesso, con `pc` spento dice che è spento.
 - Le righe `wifi_on`/`wifi_off` di `pcdo.RULES`, i modi semplici di dire internet in `problems._SIMPLE_THINGS` e le guide «come faccio» (`howto`: `wifi_on`, `connect_wifi`, `wifi_password`) sono ancora nel nucleo: si spostano quando `pcdo.py`, `howto.py` e il motore vengono divisi per area.
 - `pcguide.SAME_AS` tiene ancora `cert_error` e `dns_error`, solo perché `fixit.PROBLEMS` (i problemi che l'IA può nominare) li lasci fuori.
 - `fixit.set_radio` resta nel nucleo perché lo usano internet (Wi-Fi) e devices (Bluetooth).

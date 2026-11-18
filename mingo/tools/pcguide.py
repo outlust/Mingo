@@ -4,7 +4,6 @@ do the fix itself, the answer has a button for it (act_fix_offscreen, act_restar
 
 The rules read the request as fixit._plain writes it: lower case, no accents, apostrophes as spaces.
 """
-import re
 
 # (id, what it is about, how it is broken (None: the first part says it all), answer, extra, before)
 # extra: {"settings": page} for a Windows page, {"do": (label, action, confirm)} for something Mingo does.
@@ -48,24 +47,6 @@ GUIDES = [
      "comandi come amministratore e scrivi  rd /s /q C:\\$Recycle.Bin  poi Invio (Windows lo ricrea pulito).",
      None, False),
 ]
-_COMPILED = [(gid, re.compile(subject), re.compile(symptom) if symptom else None, before)
-             for gid, subject, symptom, _, _, before in GUIDES]
 # problems that the older checks answer better: the certificate is the PC's date, the DNS error is internet (both are
 # in the internet package now, with same_as: kept here so fixit.PROBLEMS leaves them out)
 SAME_AS = {"cert_error": "time", "dns_error": "internet"}
-IDS = [gid for gid, *_ in GUIDES if gid not in SAME_AS]
-
-
-def match(n: str, before: bool) -> str | None:
-    """The problem for a request written as fixit._plain writes it; before: the ones checked before the old rules."""
-    for gid, subject, symptom, first in _COMPILED:
-        if first == before and subject.search(n) and (symptom is None or symptom.search(n)):
-            return SAME_AS.get(gid, gid)
-    return None
-
-
-def guide(gid: str) -> tuple[str, dict | None]:
-    for g, _, _, answer, extra, _ in GUIDES:
-        if g == gid:
-            return answer, extra
-    raise KeyError(gid)

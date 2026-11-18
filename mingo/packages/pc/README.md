@@ -29,7 +29,7 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 | Frase | Dove deve finire |
 |---|---|
-| «spegni il pc», «riavvia», «metti in sospensione», «blocca il pc» | `pc_do` del nucleo (`shutdown`, `restart`, `sleep`, `lock`), con la sua conferma |
+| «spegni il pc», «riavvia il pc», «metti in sospensione», «blocca il pc» | `pc_do` del nucleo (`shutdown`, `restart`, `sleep`, `lock`), con la sua conferma |
 | «quanta batteria ho?» | `pc_do` `battery_level`, non il problema `battery` |
 | «chiudi word» | chiudere un programma (`close_program`), non `frozen_app` |
 | «come aggiorno windows», «come disinstallo un programma», «come cambio la password» | `howto` (`update`, `uninstall`, `change_password`): `rule_lesson` viene prima del motore |
