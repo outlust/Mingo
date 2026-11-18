@@ -268,7 +268,7 @@ def set_brightness(percent: int) -> bool:
     """Laptop screens (an external monitor has its own buttons)."""
     if not fixit.IS_WINDOWS:
         return False
-    out = fixit._ps("$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop; "
+    out = fixit.ps("$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop; "
                     f"Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{{Timeout=1; Brightness={int(percent)}}} "
                     "| Out-Null; 'ok'")
     return "ok" in out

@@ -67,7 +67,7 @@ Nessuno (`TOOLS = {}`).
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `checks`, `reply`, `settings_btn`), `fixit.IS_WINDOWS`, `fixit.NO_WINDOW` e `fixit._ps` (PowerShell, per la luminosità).
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `checks`, `reply`, `settings_btn`), `fixit.IS_WINDOWS`, `fixit.NO_WINDOW` e `fixit.ps` (PowerShell, per la luminosità).
 
 ## Impostazioni e lavori automatici
 

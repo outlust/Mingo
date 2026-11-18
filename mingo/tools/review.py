@@ -11,7 +11,7 @@ import re
 import unicodedata
 
 from mingo.tools import italian
-from mingo.tools.finder import _distance  # moved to finder: re-exported for old importers
+from mingo.tools.finder import distance
 
 # Measured with packaging/brain_bench.py: when the model writes the corrected text first it copies the wrong
 # sentence and only then notices the error (3 of 10 right); listing the wrong concepts first, with two examples,
@@ -258,13 +258,13 @@ def _word_ok(old: str, new: str, at_start: bool, trusted: set) -> bool:
         return False  # "l'inglese" stays "l'inglese", not "inglese"
     lo, ln = lo.split("'")[-1], ln.split("'")[-1]
     if italian._hunspell():  # LibreOffice's dictionary: a word it knows is right, the AI may not swap it
-        return not italian.known(lo) and _distance(_plain(old), _plain(new)) <= 2 and italian.known(ln)
+        return not italian.known(lo) and distance(_plain(old), _plain(new)) <= 2 and italian.known(ln)
     words = italian._words()
     if not words:
         return difflib.SequenceMatcher(None, lo, ln).ratio() >= 0.8
     if words[lo] > COMMON:
         return False  # a right word is not swapped for another ("fotografia" -> "foto", "sbronza" -> "sbronzo")
-    return _distance(_plain(old), _plain(new)) <= 2 and (ln in words or not ln.isalpha())
+    return distance(_plain(old), _plain(new)) <= 2 and (ln in words or not ln.isalpha())
 
 
 def guard(before: str, after: str, trusted: set = frozenset()) -> str:

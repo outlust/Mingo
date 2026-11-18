@@ -107,7 +107,7 @@ flowchart LR
     K -- non si può sistemare --> G
 ```
 
-1. **Capisci.** Il motore prova i problemi di tutti i pacchetti problema accesi, con la correzione dei refusi e le parole comuni del «non funziona» (oggi in `fixit._BROKEN`, `_simple`, `_fix_typos`), sempre nello stesso ordine.
+1. **Capisci.** Il motore prova i problemi di tutti i pacchetti problema accesi, con la correzione dei refusi e le parole comuni del «non funziona» (oggi in `problems.BROKEN`, `_simple`, `_fix_typos`), sempre nello stesso ordine.
 2. **Controlla** e 3. **Sistema.** Il motore chiama `fix(core)`: guarda il PC, sistema se è sicuro (chiedendo prima se `ask_first`), risponde con cosa ha fatto.
 4. **Spiega.** Se non c'è `fix`, o non si può sistemare, mostra la `guide` con il pulsante.
 

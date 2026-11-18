@@ -170,7 +170,7 @@ def network_state() -> dict:
                 (apipa if a.address.startswith("169.254.") else up).append(name)
     wifi = {}
     if fixit.IS_WINDOWS:
-        out = fixit._run(["netsh", "wlan", "show", "interfaces"])
+        out = fixit.run(["netsh", "wlan", "show", "interfaces"])
         ssid = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.M)
         signal = re.search(r"(\d{1,3})\s*%", out)
         if ssid:
@@ -182,7 +182,7 @@ def gateways() -> list[str]:
     """The routers the PC can send to (its default gateways): none means it is not on any network."""
     if not fixit.IS_WINDOWS:
         return []
-    out, found = fixit._run(["ipconfig"]).splitlines(), []
+    out, found = fixit.run(["ipconfig"]).splitlines(), []
     for i, line in enumerate(out):
         if "gateway" not in line.lower():
             continue
@@ -198,7 +198,7 @@ def wifi_details() -> dict:
     """What Windows says about the Wi-Fi: {"present", "radio_on", "hardware_off", "connected", "ssid", "signal"}."""
     if not fixit.IS_WINDOWS:
         return {"present": False}
-    out = fixit._run(["netsh", "wlan", "show", "interfaces"])
+    out = fixit.run(["netsh", "wlan", "show", "interfaces"])
     if not re.search(r"^\s*(?:Name|Nome)\s*:", out, re.M):
         return {"present": False}  # no Wi-Fi card, or the WLAN service is off
     low = out.lower()
@@ -231,13 +231,13 @@ def known_networks_in_range() -> list[str]:
     """Wi-Fi networks this PC has used before and can see now (it can join them without a password)."""
     if not fixit.IS_WINDOWS:
         return []
-    profiles = set(re.findall(r"^\s+[^:\n]*(?:Profile|Profilo)[^:\n]*:\s*(.+?)\s*$", fixit._run(["netsh", "wlan", "show", "profiles"]), re.M))
-    visible = re.findall(r"^SSID\s+\d+\s*:\s*(.+?)\s*$", fixit._run(["netsh", "wlan", "show", "networks"]), re.M)
+    profiles = set(re.findall(r"^\s+[^:\n]*(?:Profile|Profilo)[^:\n]*:\s*(.+?)\s*$", fixit.run(["netsh", "wlan", "show", "profiles"]), re.M))
+    visible = re.findall(r"^SSID\s+\d+\s*:\s*(.+?)\s*$", fixit.run(["netsh", "wlan", "show", "networks"]), re.M)
     return [s for s in visible if s in profiles]
 
 
 def connect_wifi(name: str) -> bool:
-    return fixit.IS_WINDOWS and bool(fixit._run(["netsh", "wlan", "connect", f"name={name}"]))
+    return fixit.IS_WINDOWS and bool(fixit.run(["netsh", "wlan", "connect", f"name={name}"]))
 
 
 def wait_for_network(seconds: float = 12.0) -> bool:
@@ -258,7 +258,7 @@ def adapters() -> list[dict]:
         return []
     import json
 
-    out = fixit._ps("Get-NetAdapter -Physical | Select-Object Name,Status,PhysicalMediaType,InterfaceDescription | "
+    out = fixit.ps("Get-NetAdapter -Physical | Select-Object Name,Status,PhysicalMediaType,InterfaceDescription | "
               "ConvertTo-Json -Compress")
     try:
         rows = json.loads(out) if out.strip() else []
@@ -280,10 +280,10 @@ def enable_adapter(name: str) -> bool:
     if not fixit.IS_WINDOWS or not re.fullmatch(r"[\w\- .()#]+", name):
         return False
     cmd = f"Enable-NetAdapter -Name '{name}' -Confirm:$false"
-    fixit._ps(cmd)
+    fixit.ps(cmd)
     if any(a["name"] == name and a["status"] != "Disabled" for a in adapters()):
         return True
-    fixit._ps(f"Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-Command',\"{cmd}\"",
+    fixit.ps(f"Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-Command',\"{cmd}\"",
         timeout=90)
     return any(a["name"] == name and a["status"] != "Disabled" for a in adapters())
 
@@ -333,9 +333,9 @@ def internet_works(timeout: float = 4.0) -> bool:
 
 
 def flush_dns() -> bool:
-    return fixit.IS_WINDOWS and bool(fixit._run(["ipconfig", "/flushdns"]))
+    return fixit.IS_WINDOWS and bool(fixit.run(["ipconfig", "/flushdns"]))
 
 
 def renew_address() -> None:
     if fixit.IS_WINDOWS:
-        fixit._run(["ipconfig", "/renew"], timeout=30)
+        fixit.run(["ipconfig", "/renew"], timeout=30)

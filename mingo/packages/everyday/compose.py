@@ -76,7 +76,7 @@ def _plain(s: str) -> str:
 
 def _misheard_create(text: str) -> str | None:
     """The rest of «Prea un file chiamato …» (the recogniser got «crea» wrong), None if it is something else."""
-    from mingo.tools.finder import _distance
+    from mingo.tools.finder import distance
 
     m = _LOOSE_HEAD.match(text.strip())
     if not m or not _NEW_FILE_HINTS.search(m.group("rest")):
@@ -85,18 +85,18 @@ def _misheard_create(text: str) -> str | None:
     if verb in ("che e", "che ha", "chi ha"):  # «che ha un file chiamato bollette?» is a question, unless it says what to write
         if not _BODY.search(m.group("rest")):
             return None
-    elif min(_distance(verb, v) for v in ("crea", "creami", "creare")) > 2:
+    elif min(distance(verb, v) for v in ("crea", "creami", "creare")) > 2:
         return None
-    if min(_distance(thing, t) for t in ("file", "documento", "nota")) > 1:
+    if min(distance(thing, t) for t in ("file", "documento", "nota")) > 1:
         return None
     return m.group("rest")
 
 
 def _close_to_write(word: str) -> bool:
-    from mingo.tools.finder import _distance
+    from mingo.tools.finder import distance
 
     word = _plain(word)
-    return len(word) >= 4 and min(_distance(word, w) for w in ("scrivi", "scrivici", "scrivere")) <= 2
+    return len(word) >= 4 and min(distance(word, w) for w in ("scrivi", "scrivici", "scrivere")) <= 2
 
 
 _NOT_A_NAME = {"nuovo", "nuova", "vuoto", "vuota", "di", "per", "con", "che", "sul", "sulla", "nel", "nella", "nei", "in",

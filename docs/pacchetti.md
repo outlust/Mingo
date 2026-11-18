@@ -40,7 +40,7 @@ PROBLEMS = [
     {"id": "printer",                                   # va messo anche in problems.ORDER, al suo posto
      "group": "Stampante",                               # il gruppo dentro il pacchetto (facoltativo)
      "about": r"\bstampant\w*",                      # di cosa parla la frase
-     "broken": problems._BROKEN,                    # cosa non va (None: basta about)
+     "broken": problems.BROKEN,                    # cosa non va (None: basta about)
      "examples": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
      "fix": windows.fix_printer,             # fix(core): guarda, sistema, risponde
      "related": ["internet"]},                # controllati anche loro, in cascata (facoltativo)

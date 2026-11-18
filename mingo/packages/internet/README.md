@@ -68,7 +68,7 @@ Nessuno (`TOOLS = {}`).
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`checks`, `reply`, `settings_btn`), `fixit.set_radio` (lo usa anche devices per il Bluetooth), `fixit._run`, `fixit._ps`, `fixit.IS_WINDOWS`, `fixit.NO_WINDOW`.
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`checks`, `reply`, `settings_btn`), `fixit.set_radio` (lo usa anche devices per il Bluetooth), `fixit.run`, `fixit.ps`, `fixit.IS_WINDOWS`, `fixit.NO_WINDOW`.
 
 ## Impostazioni e lavori automatici
 

@@ -68,7 +68,7 @@ Nessuno (`TOOLS = {}`).
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `reply`), `fixit.set_radio`, `fixit._ps`, `fixit._run` e i metodi `core._settings_btn` e `core._checks`.
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `reply`), `fixit.set_radio`, `fixit.ps`, `fixit.run` e i metodi `core._settings_btn` e `core._checks`.
 
 ## Impostazioni e lavori automatici
 

@@ -1,6 +1,6 @@
 """Periferiche: stampante, tastiera, mouse, chiavetta USB e Bluetooth. Leggi README.md."""
 from mingo.core.answer import btn, reply
-from mingo.understanding.problems import _BROKEN
+from mingo.understanding.problems import BROKEN
 
 from . import windows
 from .windows import act_fix_print_queue  # noqa: F401  the «Svuota la coda» button of the printer check
@@ -26,14 +26,14 @@ PROBLEMS = [
      "related": ["audio"]},  # headphones that «do not connect» may be paired but muted
     {"id": "printer", "group": "Stampante",
      "about": r"\b(?:stampant\w*|stampa\w*|stampo|stamparl\w*|coda\s+di\s+stampa)\b",
-     "broken": _BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore",
+     "broken": BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore",
      "examples": ["la stampante non stampa", "la stampante è collegata ma non stampa niente", "problema stampante"],
      "fix": windows.fix_printer,
      "related": ["internet"]},  # a network printer needs the network
     {"id": "keyboard", "group": "Tastiera e mouse",
      "about": r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
                 r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
-     "broken": _BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|"
+     "broken": BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|"
                     r"impazzit\w*|in\s+inglese|in\s+americano|in\s+un\s+altra\s+lingua|layout|"
                     r"esce\s+(?:un\s+)?(?:altr\w*|sbagliat\w*)|altro\s+simbolo|(?:tutto\s+)?in\s+maiuscolo|"
                     r"tutto\s+maiuscolo|riesco\s+a\s+(?:fare|scrivere|trovare)|come\s+(?:si\s+)?(?:fa|scrive)|"
@@ -43,14 +43,14 @@ PROBLEMS = [
      "related": ["bluetooth"]},
     {"id": "mouse", "group": "Tastiera e mouse",
      "about": r"\b(?:mouse|touchpad|touch\s+pad|trackpad|cursore|puntatore|freccina|freccetta|tappetino)\b",
-     "broken": _BROKEN + r"|scatt\w*|sparit\w*|impazzit\w*|fermo|non\s+si\s+muove|da\s+solo|trema",
+     "broken": BROKEN + r"|scatt\w*|sparit\w*|impazzit\w*|fermo|non\s+si\s+muove|da\s+solo|trema",
      "examples": ["la freccia del mouse è sparita", "mouse morto", "il touchpad non funziona"],
      "fix": windows.fix_mouse,
      "related": ["bluetooth"]},
     {"id": "usb", "group": "Chiavetta USB",
      "about": r"\b(?:chiavetta|chiavette|pennetta|pendrive|pen\s+drive|chiave\s+usb|usb|hard\s+disk\s+esterno|"
                 r"disco\s+esterno|ssd\s+esterno|scheda\s+sd|micro\s+sd|sd\s+card|memoria\s+esterna)\b",
-     "broken": _BROKEN + r"|vede|legge|compare|appare|non\s+viene\s+(?:vist|lett|rilevat|riconosciut|trovat)\w*",
+     "broken": BROKEN + r"|vede|legge|compare|appare|non\s+viene\s+(?:vist|lett|rilevat|riconosciut|trovat)\w*",
      "examples": ["il pc non vede l'hard disk esterno", "chiavetta ko", "la chiavetta non si vede"],
      "fix": windows.fix_usb},
     # the keyboard only: «il mouse wireless non va» is answered by the mouse check, the pairing by the Bluetooth one

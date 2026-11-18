@@ -6,6 +6,17 @@ from urllib.parse import quote_plus
 
 MAX_BYTES = 3 * 1024 * 1024
 
+URL_RE = re.compile(
+    r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
+    re.I,
+)
+
+
+def find_url(text: str) -> str | None:
+    """The web address in a request («controlla www.poste.it, è sicuro?» -> «www.poste.it»), or None."""
+    m = URL_RE.search(text)
+    return m.group(0).rstrip(".,;)") if m else None
+
 
 # the search engine of each browser: Mingo searches the way your own browser does
 ENGINES = {

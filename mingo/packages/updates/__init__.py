@@ -1,5 +1,5 @@
 """Aggiornamenti: Windows Update bloccato o che non parte. Leggi README.md."""
-from mingo.understanding.problems import _BROKEN
+from mingo.understanding.problems import BROKEN
 
 from . import windows
 
@@ -17,7 +17,7 @@ PROBLEMS = [
     {"id": "updates",
      "about": r"\b(?:aggiornament\w*|windows\s+update|update|aggiorn\w*\s+(?:il\s+)?(?:windows|pc|computer|sistema))\b|"
               r"\bwindows\b.*\baggiorn\w*|\b(?:pc|computer|portatile)\b.*\bnon\s+si\s+aggiorn\w*",
-     "broken": _BROKEN + r"|bloccat\w*|fallit\w*|infinit\w*|non\s+finisce|si\s+ferma|ferm\w*|percentuale|riavvi\w*|come\s+si|"
+     "broken": BROKEN + r"|bloccat\w*|fallit\w*|infinit\w*|non\s+finisce|si\s+ferma|ferm\w*|percentuale|riavvi\w*|come\s+si|"
                r"come\s+aggiorn\w*|aggiorn\w*",
      "examples": ["gli aggiornamenti sono bloccati", "windows update non funziona", "il pc non si aggiorna"],
      "fix": windows.fix_updates},

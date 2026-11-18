@@ -44,7 +44,7 @@ Nessuno (`TOOLS = {}`).
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`reply`, `settings_btn`) e `problems._BROKEN`.
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`reply`, `settings_btn`) e `problems.BROKEN`.
 
 ## Impostazioni e lavori automatici
 

@@ -19,7 +19,7 @@ def _plain(text: str) -> str:
 # ---- what the problem is ---------------------------------------------------------------------------------
 
 # something does not work, said in the ways people say it
-_BROKEN = (r"(?:non\s+(?:(?:mi|ci|si|me|gli|le|lo|la|ne|piu|proprio|riesco\s+a|riesco\s+ad|riesce\s+a|vuole|viene|vengono|"
+BROKEN = (r"(?:non\s+(?:(?:mi|ci|si|me|gli|le|lo|la|ne|piu|proprio|riesco\s+a|riesco\s+ad|riesce\s+a|vuole|viene|vengono|"
            r"riesco\s+piu\s+a)\s+)*"
            r"(?:va|vanno|funzion\w*|parte|partono|sent\w*|vede|vedo|vedono|vedi|carica\w*|stamp\w*|rispond\w*|legge|"
            r"riconosc\w*|rilev\w*|trov\w*|colleg\w*|conn\w*|accend\w*|apr\w*|esc\w*|prend\w*|accoppi\w*|abbin\w*|"

@@ -3,11 +3,8 @@ import re
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
 from mingo.packages import everyday
+from mingo.tools.browser import URL_RE, find_url
 
-URL_RE = re.compile(
-    r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
-    re.I,
-)
 PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
 
 FOLDER_WORDS = {
@@ -163,9 +160,9 @@ def polite(text: str) -> str:
 
 
 def _edits(a: str, b: str) -> int:
-    from mingo.tools.finder import _distance
+    from mingo.tools.finder import distance
 
-    return _distance(a, b)
+    return distance(a, b)
 
 
 def _italian_word(word: str) -> bool:
@@ -249,11 +246,6 @@ def route(text: str) -> Intent | None:
 
 # Rules: each gets the request cleaned (raw), normalized (n), as said (said) and as it came (original),
 # and returns an Intent or None. RULES below says their order.
-
-def _url(raw):
-    url_m = URL_RE.search(raw)
-    return url_m.group(0).rstrip(".,;)") if url_m else None
-
 
 def rule_undo(raw, n, said, original):
     if re.fullmatch(r"(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)", n):
@@ -357,7 +349,7 @@ def rule_remember_place(raw, n, said, original):
 
 
 def rule_remember_link(raw, n, said, original):
-    url = _url(raw)
+    url = find_url(raw)
     if url and re.match(r"(?:mingo,?\s+)?(ricorda|salva)(?:ti)?\s+(il |questo )?(sito|link|indirizzo)", n):
         name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
         name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
@@ -388,13 +380,13 @@ def rule_where_is(raw, n, said, original):
 
 
 def rule_url_check(raw, n, said, original):
-    url = _url(raw)
+    url = find_url(raw)
     if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
         return Intent("check_url", {"url": url})
 
 
 def rule_url_any(raw, n, said, original):
-    url = _url(raw)
+    url = find_url(raw)
     if url:
         return Intent("check_url", {"url": url})
 

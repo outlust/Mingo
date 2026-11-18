@@ -89,9 +89,7 @@ def rule_everyday(raw, n, said, original):
 
 
 def rule_url_open(raw, n, said, original):
-    from mingo.understanding.router import _url  # inside: router imports this package
-
-    url = _url(raw)
+    url = browser.find_url(raw)
     if url:
         if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
             return Intent("read_page", {"url": url})
