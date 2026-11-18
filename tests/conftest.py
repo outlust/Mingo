@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 
@@ -31,3 +33,66 @@ def loudness_only(monkeypatch, request):
 
 def pytest_configure(config):
     config.addinivalue_line("markers", "silero: uses the real voice detector (Silero VAD)")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def no_real_windows():
+    """On Windows the tests would press real buttons (start dictation, download a model, run the PC checks):
+    every mingo module behaves as on Linux and processes, files to open and DLL calls are faked."""
+    if sys.platform != "win32":
+        yield
+        return
+    import ctypes
+    import importlib
+    import os
+    import pkgutil
+    import subprocess
+
+    import psutil
+
+    import mingo
+
+    for info in pkgutil.walk_packages(mingo.__path__, "mingo."):
+        if not info.name.startswith(("mingo.app", "mingo.__main__")):
+            try:
+                importlib.import_module(info.name)
+            except Exception:
+                pass  # needs something missing: what uses it fails on its own
+    with pytest.MonkeyPatch.context() as mp:
+        for name, mod in list(sys.modules.items()):
+            if name.startswith("mingo") and mod is not None and hasattr(mod, "IS_WINDOWS"):
+                mp.setattr(mod, "IS_WINDOWS", False)
+        real_popen = subprocess.Popen
+        # the engine tests start their own small Python servers: those are real, nothing else is
+        mp.setattr(subprocess, "Popen", lambda args, *a, **k: real_popen(args, *a, **k) if args[0] == sys.executable else _FakeProc())
+        mp.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a[0] if a else k.get("args"), 0, "", ""))
+        for attr in ("call", "check_call"):
+            mp.setattr(subprocess, attr, lambda *a, **k: 0)
+        mp.setattr(subprocess, "check_output", lambda *a, **k: "" if k.get("text") or k.get("encoding") else b"")
+        mp.setattr(os, "startfile", lambda *a, **k: None)
+        for attr in ("windll", "oledll", "WinDLL", "OleDLL"):
+            mp.setattr(ctypes, attr, _FakeDll(), raising=False)
+        for attr in ("kill", "terminate", "suspend", "resume"):
+            mp.setattr(psutil.Process, attr, lambda self, *a: None)
+        yield
+
+
+class _FakeProc:
+    returncode = 0
+    pid = 0
+    stdin = stdout = stderr = None
+
+    def poll(self): return 0
+    def wait(self, *a, **k): return 0
+    def communicate(self, *a, **k): return ("", "")
+    def kill(self): pass
+    def terminate(self): pass
+    def __enter__(self): return self
+    def __exit__(self, *a): return False
+
+
+class _FakeDll:
+    """Any function at any depth (ctypes.windll.user32.X): returns 0."""
+    def __getattr__(self, attr): return _FakeDll()
+    def __getitem__(self, attr): return _FakeDll()
+    def __call__(self, *a, **k): return 0

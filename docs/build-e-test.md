@@ -19,7 +19,7 @@
 
 | Script | Cosa misura | Uso |
 | --- | --- | --- |
-| `tests/` | pytest | `python -m pytest -q` |
+| `tests/` | pytest, anche su Windows: lì `tests/conftest.py` fa comportare Mingo come su Linux (`IS_WINDOWS` falso, processi, `os.startfile` e DLL finti), così nessun test preme pulsanti veri | `python -m pytest -q` |
 | `packaging/brain_bench.py` | Modelli GGUF: avvio, token/s, RAM del processo, 14 casi di concetti, errori comuni (`BENCH_SPELL=1`) | `python packaging/brain_bench.py <llama-server> <model.gguf>...` |
 | `packaging/intent_bench.py` | Router (e LLM); richiamo della memoria per significato (x/12) | `python packaging/intent_bench.py [llama-server model.gguf]` |
 | `packaging/*_corpus.py` | Frasi sintetiche: intent 10k, voice 100k, heldout 300k, simple 300k, fixit 50k, skills 50k, create 50k. Stampano «SBAGLIATA» e «non capita» | `python packaging/<x>.py [n] [--show N] [--seed S]` |
