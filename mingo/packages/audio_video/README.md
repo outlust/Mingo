@@ -57,7 +57,7 @@ Volume e musica li trova il motore `pcdo.match` (regola `rule_pc_do` del nucleo)
 
 ## Uso dell'IA
 
-Niente IA. `FOR_AI = {}`: il catalogo per il modello arriva più avanti. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` e `intent_from_llm` passa il problema a `problems.match`; il classificatore piccolo può proporre `pc_do:volume_*` e `pc_do:mute` (`volume_set` solo con il numero detto).
+Niente IA. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` e `intent_from_llm` passa il problema a `problems.match`; il classificatore piccolo può proporre `pc_do:volume_*` e `pc_do:mute` (`volume_set` solo con il numero detto).
 
 ## Strumenti offerti
 

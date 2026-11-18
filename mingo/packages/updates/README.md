@@ -36,7 +36,7 @@ Dentro il motore `updates` è tra i controlli, dopo `usb` e prima di `battery` (
 
 ## Uso dell'IA
 
-Niente IA. `FOR_AI = {}`: il catalogo per il modello arriva più avanti. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` e `intent_from_llm` passa il problema a `problems.match`.
+Niente IA. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` e `intent_from_llm` passa il problema a `problems.match`.
 
 ## Strumenti offerti
 

@@ -14,7 +14,6 @@ SETTINGS = {}
 JOBS = {}
 TOOLS = {}
 USES = []
-FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
 # as they were from the old fixit and pcguide.
