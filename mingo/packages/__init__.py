@@ -2,10 +2,10 @@
 The contract a package must follow is in docs/pacchetti.md."""
 import functools
 
-from mingo.packages import audio_video, battery, desktop, devices, everyday, internet, pc, screen, updates
+from mingo.packages import audio_video, battery, desktop, devices, everyday, files, internet, pc, screen, updates
 
 # Written by hand, one line per package (from mingo.packages import everyday): PyInstaller sees plain imports.
-ALL = [everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc]
+ALL = [everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files]
 
 
 def on(core) -> list:

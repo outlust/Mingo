@@ -193,3 +193,20 @@ def test_related_problems_are_checked_in_cascade(monkeypatch):
     assert labels == ["Impostazioni audio", "Bluetooth"]  # each button once
     a.settings.packages["devices"] = False  # the Bluetooth check is in a package switched off: only the sound
     assert a.do_fix_pc("audio")["text"] == "Fatto: l'audio era muto."
+
+
+def test_the_files_package_switched_off(tmp_path):
+    a = Assistant()
+    assert "Windows ha un limite" in a.handle("il percorso è troppo lungo")["text"]
+    assert a.handle("trova i file doppi")["kind"] == "ok"  # nothing to find in the test folders
+    a.settings.packages["files"] = False
+    off = "Questo è nel pacchetto File e cartelle, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("trovami il pdf del contratto", "dove ho messo le bollette", "metti in ordine la cartella download",
+                 "trova i file doppi", "libera spazio sul disco", "il percorso è troppo lungo", "il cestino non si svuota",
+                 "il file è in uso e non si cancella", "il rar non si apre", "il pdf si apre con il browser"):
+        assert a.handle(said)["text"] == off, said
+    for action, args in (("open_location", {"path": str(tmp_path)}), ("open_file", {"path": str(tmp_path / "a.txt")}),
+                         ("organize_apply", {"plan": "x"}), ("dup_apply", {"plan": "x"})):  # never opens Explorer here
+        assert a.act(action, args)["text"] == off, action
+    a.last_files = [str(tmp_path / "a.txt")]
+    assert a.handle("aprilo")["text"] == off

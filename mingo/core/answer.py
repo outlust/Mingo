@@ -43,6 +43,13 @@ def together(answers: list[dict]) -> dict:
     return reply("\n\n".join(a["text"] for a in answers if a["text"]), *blocks, kind=kind)
 
 
+def undo_block(action_id: int | None) -> dict | None:
+    """The «Annulla» button of something Mingo did (core.log)."""
+    if not action_id:
+        return None
+    return {"type": "buttons", "buttons": [btn("Annulla", "undo", {"id": action_id})]}
+
+
 def url_block(verdict: dict) -> dict:
     titles = {"sicuro": "Sembra a posto", "attenzione": "Attenzione", "pericolo": "Pericolo: probabile truffa"}
     return {"type": "verdict", "level": verdict["level"], "title": f"{titles[verdict['level']]} · {verdict['host']}",

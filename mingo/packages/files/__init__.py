@@ -1,0 +1,346 @@
+"""File e cartelle: trova e apre i file, mette in ordine le cartelle, toglie i doppioni e libera spazio. Leggi README.md."""
+import os
+import re
+import subprocess
+import time
+from pathlib import Path
+
+from mingo.core.answer import btn, reply, undo_block
+from mingo.core.config import IS_WINDOWS, user_folders
+from mingo.tools import docfix, files, organize, security, system, winsearch
+
+NAME = "files"
+TITLE = "File e cartelle"
+EXAMPLES = ["trovami il pdf del contratto", "metti in ordine la cartella Download", "trova i file doppi",
+            "libera spazio sul disco", "il percorso è troppo lungo"]
+SETTINGS = {}  # «Metti in ordine Download ogni giorno», «Cerca file doppi ogni settimana»: still in the core's SETTING_LABELS
+# "setting": the yes/no in Settings.jobs that switches the job off (None: always on)
+JOBS = {"index_refresh": {"every": 6 * 3600, "heavy": True, "setting": None},
+        "tidy_downloads": {"every": 24 * 3600, "heavy": True, "setting": "tidy_downloads"},
+        "duplicate_scan": {"every": 7 * 24 * 3600, "heavy": True, "setting": "duplicate_scan"}}
+TOOLS = {}
+USES = []
+FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
+
+# The known problems about files, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The
+# regexes and the answers are the ones of pcguide.GUIDES, moved as they were; the examples are new.
+PROBLEMS = [
+    {"id": "long_path", "group": "Copiare, spostare, cancellare",
+     "about": r"\b(?:file|cartella|cartelle|percorso|nome)\b",
+     "broken": r"percorso\s+(?:e\s+)?troppo\s+lung\w*|nome\s+(?:del\s+file\s+|della\s+cartella\s+)?(?:e\s+)?troppo\s+lung\w*|"
+               r"troppo\s+lung\w*\s+per",
+     "examples": ["il percorso è troppo lungo", "il nome del file è troppo lungo", "non copia la cartella: percorso troppo lungo"],
+     "guide": "Windows ha un limite alla lunghezza dei percorsi. Sposta la cartella più esterna direttamente in C:\\ (così il "
+              "percorso si accorcia), poi cancellala o rinominala da lì.",
+     "first": True},
+    {"id": "wrong_app", "group": "Aprire i file",
+     "about": r"\b(?:si\s+apr\w*|apr\w*|parte|partono)\b",
+     "broken": r"programma\s+sbagliat\w*|app\s+sbagliat\w*|con\s+(?:il\s+)?browser|nel\s+browser|con\s+(?:un\s+)?altro\s+programma|"
+               r"con\s+(?:edge|chrome|firefox|paint|il\s+blocco\s+note)\b",
+     "examples": ["il pdf si apre con il browser", "le foto si aprono con il programma sbagliato", "il file si apre con paint"],
+     "guide": "Tasto destro sul file › Apri con › Scegli un'altra app › scegli il programma e spunta «Usa sempre questa "
+              "app». Per tutti i tipi di file insieme: Impostazioni › App › App predefinite.",
+     "settings": "default_apps",
+     "first": False},
+    {"id": "file_in_use", "group": "Copiare, spostare, cancellare",
+     "about": r"\b(?:file|cartella|documento|pdf)\b",
+     "broken": r"in\s+uso|aperto\s+in\s+un\s+altro|azione\s+non\s+(?:completata|puo)|"
+               r"non\s+(?:riesco\s+a|si\s+(?:puo|lascia|riesce\s+a))\s+(?:rinomin|spost|cancell|elimin)\w*",
+     "examples": ["il file è in uso e non si cancella", "il documento è aperto in un altro programma",
+                  "la cartella non si lascia rinominare"],
+     "guide": "Windows lo tiene «aperto»: chiudi l'anteprima in Esplora file (il riquadro a destra), chiudi il programma o "
+              "la scheda del browser in cui l'avevi aperto, poi riprova. Se non basta, riavvio io Esplora risorse.",
+     "button": ("Riavvia Esplora risorse", "restart_explorer", "Riavvio Esplora risorse: le cartelle aperte si chiudono.", {}),
+     "first": False},
+    {"id": "archive", "group": "Aprire i file",
+     "about": r"\b(?:zip|rar|7z|archivio|archivi|file\s+compress\w*)\b",
+     "broken": r"non\s+(?:riesco\s+ad?\s+)?apr\w*|non\s+si\s+apr\w*|danneggiat\w*|formato\s+sconosciuto|errore|non\s+va|"
+               r"non\s+si\s+estra\w*",
+     "examples": ["non riesco ad aprire il file zip", "il rar non si apre", "l'archivio è danneggiato"],
+     "guide": "Windows 11 aggiornato apre zip, rar e 7z da solo (tasto destro › Estrai tutto). Su Windows 10 serve un "
+              "programma gratuito come 7-Zip. Se dà «archivio danneggiato», riscaricalo: il download si era interrotto.",
+     "first": False},
+    {"id": "recycle_bin", "group": "Cestino",
+     "about": r"\bcestino\b",
+     "broken": r"non\s+(?:si\s+)?(?:riesco\s+a\s+)?svuot\w*|non\s+si\s+svuota|errore|file\s+fantasma|non\s+trov\w*|"
+               r"non\s+(?:si\s+)?cancell\w*|non\s+va",
+     "examples": ["il cestino non si svuota", "non riesco a svuotare il cestino", "il cestino dà errore"],
+     "guide": "Prova a dirmi «svuota il cestino». Se Windows dà ancora errore, il cestino è rovinato: apri il Prompt dei "
+              "comandi come amministratore e scrivi  rd /s /q C:\\$Recycle.Bin  poi Invio (Windows lo ricrea pulito).",
+     "first": False},
+]
+
+
+def _short_folder(folder: str) -> str:
+    """«C:\\Users\\Ada\\Documents\\Bollette» -> «Documenti, Bollette»: how a folder is said aloud."""
+    home = str(Path.home())
+    rest = folder[len(home):].strip("\\/") if folder.lower().startswith(home.lower()) else folder
+    names = {"documents": "Documenti", "downloads": "Download", "desktop": "Desktop", "pictures": "Immagini",
+             "music": "Musica", "videos": "Video"}
+    parts = [names.get(p.lower(), p) for p in re.split(r"[\\/]", rest) if p]
+    return ", ".join(parts[-3:]) or folder
+
+
+def _folder_names(paths: list[Path]) -> str:
+    """«Download», «Desktop» e «Documenti»"""
+    names = [f"«{organize.friendly_path(p)}»" for p in paths]
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " e " + names[-1]
+
+
+# ---- finding and opening files ----------------------------------------------------------
+
+def do_find_file(core, query: str) -> dict:
+    place = core.memory.find_place(query)
+    priority = [place[1]] if place else []
+    priority += [p for p in core.memory.places().values() if p not in priority]
+    results = core.index.search(query, priority=priority)
+    if not results:  # no name matches: what is written inside, from the index Windows already keeps
+        inside = winsearch.search(query, core.roots())
+        if inside:
+            return reply(f"Nessun nome corrisponde, ma {len(inside)} file parlano di «{query}» al loro interno:",
+                         file_list(core, [file_row(p) for p in inside]))
+    if not results and core.index.building:
+        return reply("Sto ancora imparando dove sono i tuoi file (succede solo la prima volta). Riprova tra un minuto.")
+    if not results:
+        return reply(
+            f"Non ho trovato file che corrispondono a «{query}». Prova con un'altra parola del nome, "
+            "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».", kind="warn")
+    if core.voice_mode:  # said aloud: open where the best one is, and say it in a few words
+        top = results[0]
+        file_list(core, results)  # «aprilo», «la seconda» keep working
+        act_open_location(core, top["path"])
+        others = f" Ne ho trovati altri {len(results) - 1}: li vedi nella chat." if len(results) > 1 else ""
+        return reply(f"Trovato «{top['name']}» in {_short_folder(top['folder'])}: ti ho aperto la cartella.{others}",
+                     file_list(core, results), kind="ok")
+    return reply(f"Ho trovato {len(results)} file:", file_list(core, results))
+
+
+def file_row(p: Path) -> dict:
+    st = p.stat()
+    return {"path": str(p), "name": p.name, "folder": str(p.parent), "size": files.human_size(st.st_size),
+            "modified": time.strftime("%d/%m/%Y", time.localtime(st.st_mtime))}
+
+
+def file_list(core, results: list[dict]) -> dict:
+    core.last_files = [r["path"] for r in results]  # "aprilo", "apri il secondo": what was just shown
+    items = []
+    for r in results:
+        buttons = [btn("Mostra", "open_location", {"path": r["path"]})]
+        if Path(r["path"]).suffix.lower() not in security.RISKY_EXT:
+            buttons.insert(0, btn("Apri", "open_file", {"path": r["path"]}, style="primary"))
+        if Path(r["path"]).suffix.lower() in docfix.SUPPORTED:
+            buttons.append(btn("Correggi", "correct_file", {"path": r["path"]}))
+        if core.google.connected:
+            buttons.append(btn("Drive", "drive_upload", {"path": r["path"]}))
+        items.append({"title": r["name"], "subtitle": f"{r['folder']} · {r['size']} · {r['modified']}", "buttons": buttons})
+    return {"type": "list", "items": items}
+
+
+def do_where_is(core, query: str) -> dict:
+    place = core.memory.find_place(query)
+    if place:
+        name, path = place
+        return reply(f"Mi avevi detto che «{name}» sono qui: {path}",
+                     {"type": "buttons", "buttons": [btn("Apri la cartella", "open_location", {"path": str(path)}, style="primary")]})
+    return do_find_file(core, query)
+
+
+def do_open_shown(core, n: int = 1, where: bool = False) -> dict:
+    """«Aprilo», «apri il secondo», «fammi vedere dov'è»: a file of the last answer (the core's route_followup)."""
+    if not 1 <= n <= len(core.last_files):
+        return reply(f"Ti ho mostrato {len(core.last_files)} file: quale apro?", kind="warn")
+    path = core.last_files[n - 1]
+    return act_open_location(core, path) if where else act_open_file(core, path)
+
+
+def act_open_location(core, path: str, **_) -> dict:
+    p = Path(path)
+    if not p.exists():
+        return reply("Questo file non esiste più.", kind="warn")
+    if IS_WINDOWS:
+        if p.is_dir():
+            subprocess.Popen(["explorer.exe", str(p)])
+        else:
+            subprocess.Popen(["explorer.exe", "/select,", str(p)])
+    return reply(f"Ho aperto la cartella di «{p.name}».", kind="ok") | {"silent": True}
+
+
+def act_open_file(core, path: str) -> dict:
+    p = Path(path)
+    if p.suffix.lower() in security.RISKY_EXT | security.MACRO_EXT:
+        raise PermissionError("Questo è un programma: per sicurezza non lo avvio io. Usa «Mostra» per vederlo nella cartella.")
+    if not p.exists():
+        return reply("Questo file non esiste più.", kind="warn")
+    if IS_WINDOWS:
+        os.startfile(str(p))
+    return reply(f"Ho aperto «{p.name}».", kind="ok") | {"silent": True}
+
+
+# ---- tidying, copies and space --------------------------------------------------------------
+
+def do_duplicates(core, folder: str | None = None) -> dict:
+    roots = [core.resolve_folder(folder)] if folder else core.roots()
+    groups = files.find_duplicates(roots)
+    if not groups:
+        where = folder or "nelle tue cartelle"
+        return reply(f"Nessun file doppio trovato {('in ' + where) if folder else where}.", kind="ok")
+    to_move = [f["path"] for g in groups for f in g if not f["keep"]]
+    wasted = sum(g[0]["bytes"] * (len(g) - 1) for g in groups)
+    pid = core.make_plan("duplicates", paths=to_move)
+    items = []
+    for g in groups[:25]:
+        keep = next(f for f in g if f["keep"])
+        others = [f for f in g if not f["keep"]]
+        items.append({
+            "title": f"{keep['name']} · {keep['size']}",
+            "subtitle": f"Tengo: {keep['folder']}\nCopie da togliere: " + "; ".join(o["folder"] for o in others)
+            if others else "File molto grande, confrontato solo in parte: decidi tu quale tenere.",
+        })
+    return reply(
+        f"Ho trovato {len(groups)} file con copie identiche: liberando le copie recuperi {files.human_size(wasted)}. "
+        "Tengo l'originale (quello più vecchio e fuori da Download) e metto le copie da parte: "
+        "puoi annullare in qualsiasi momento.",
+        {"type": "list", "items": items},
+        {"type": "buttons", "buttons": [btn(f"Togli {len(to_move)} copie", "dup_apply", {"plan": pid}, style="primary")]},
+    )
+
+
+def act_dup_apply(core, plan: str) -> dict:
+    data = core.take_plan(plan, "duplicates")
+    return core.quarantine([Path(p) for p in data["paths"]], "Ho tolto i file doppi")
+
+
+def do_organize(core, folder: str = "Download", folders: list[str] | None = None) -> dict:
+    paths = [core.resolve_folder(f) for f in (folders or [folder])]
+    paths = list(dict.fromkeys(paths))
+    roots = core.roots()
+    if not all(files.is_allowed(p, roots) for p in paths):
+        return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
+    desktop = user_folders()["Desktop"]
+    llm = core.llm_if_ready()
+    deadline, ai_left = time.time() + 90, 25  # shared by all the folders
+    plan = {"items": [], "left": [], "installers": 0}
+    per_folder = []
+    for path in paths:
+        part = organize.plan_by_topic(path, memory=core.memory, llm=llm, ai_budget=ai_left,
+                                      time_budget=max(5.0, deadline - time.time()), group_in_place=path == desktop)
+        ai_left = max(0, ai_left - part["ai_calls"])
+        for key in ("items", "left"):
+            plan[key] += part[key]
+        plan["installers"] += part["installers"]
+        per_folder.append((path, len(part["items"])))
+    where = _folder_names(paths)
+    notes = []
+    left, inst = len(plan["left"]), plan["installers"]
+    if left:
+        notes.append("1 file lo lascio dov'è perché non sono sicuro di cosa sia." if left == 1 else
+                     f"{left} file li lascio dove sono perché non sono sicuro di cosa siano.")
+    if inst:
+        notes.append(("C'è 1 programma di installazione" if inst == 1 else f"Ci sono {inst} programmi di installazione")
+                     + ": se vuoi li metto da parte con «Libera spazio».")
+    if not plan["items"]:
+        return reply(f"In {where} non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
+    pid = core.make_plan("organize", folders=[str(p) for p in paths], items=plan["items"])
+    rows = organize.summarize(plan)
+    if len(paths) > 1:
+        counts = ", ".join(f"{organize.friendly_path(p)} {n}" for p, n in per_folder if n)
+        how = f"divisi per argomento ({counts})"
+        if desktop in paths:
+            how += ". Quelli del desktop li raggruppo in cartelle sul desktop stesso"
+    elif paths[0] == desktop:
+        how = "li raggruppo in cartelle sul desktop stesso, divisi per argomento"
+    else:
+        how = "divisi per argomento"
+    return reply(
+        f"Ecco come metterei in ordine {where}: {len(plan['items'])} file, {how}. "
+        "Collegamenti e programmi restano dove sono. Non cancello niente e puoi annullare. " + " ".join(notes),
+        {"type": "list", "items": [{
+            "icon": "folder",
+            "title": f"{r['label']} · {r['count']} file",
+            "subtitle": f"→ {r['dest']}\n" + ", ".join(r["examples"]) + (" …" if r["count"] > 3 else "")
+                        + (f"\n(riconosciuti con l'IA: {r['ai']})" if r["ai"] else ""),
+        } for r in rows]},
+        {"type": "buttons", "buttons": [btn("Metti in ordine", "organize_apply", {"plan": pid}, style="primary")]},
+    )
+
+
+def act_organize_apply(core, plan: str) -> dict:
+    data = core.take_plan(plan, "organize")
+    folders = [Path(f) for f in data["folders"]]
+    roots = core.roots()
+    if not all(files.is_allowed(f, roots) for f in folders):
+        raise PermissionError("Questa cartella non la tocco.")
+    items = [i for i in data["items"] if files.is_allowed(Path(i["dest"]), roots)]
+    where = _folder_names(folders)
+    summary = f"Ho messo in ordine {where}: {len(items)} file divisi per argomento"
+    action_id, moved = files.apply_plan(core.log, folders, items, summary)
+    core.reindex_moves(action_id)
+    return reply(f"Fatto! Ho sistemato {moved} file di {where} per argomento.", undo_block(action_id), kind="ok")
+
+
+def do_space(core) -> dict:
+    report = files.folder_report(core.roots())
+    perf = system.performance_report()
+    blocks = [{"type": "stats", "items": [
+        {"label": "Spazio libero", "value": f"{perf['disk_free']} su {perf['disk_total']}",
+         "level": "alta" if perf["disk_free_percent"] < 10 else "media" if perf["disk_free_percent"] < 20 else "ok"},
+        {"label": "File temporanei", "value": perf["temp"], "level": "ok"},
+    ] + [{"label": f["name"], "value": f["size"], "level": "ok"} for f in report["folders"][:4]]}]
+    if report["old_installers"]:
+        total = sum(f["bytes"] for f in report["old_installers"])
+        pid = core.make_plan("quarantine", paths=[f["path"] for f in report["old_installers"]], reason="Vecchi file di installazione")
+        blocks.append({"type": "list", "title": f"Programmi di installazione vecchi ({files.human_size(total)})",
+                       "items": [{"title": f["name"], "subtitle": f"{f['folder']} · {f['size']}"} for f in report["old_installers"][:8]]})
+        blocks.append({"type": "buttons", "buttons": [btn("Metti da parte i vecchi installer", "quarantine_apply", {"plan": pid}, style="primary")]})
+    if report["big_files"]:
+        blocks.append({"type": "list", "title": "I file più grandi",
+                       "items": [{"title": f["name"], "subtitle": f"{f['folder']} · {f['size']}",
+                                  "buttons": [btn("Mostra", "open_location", {"path": f["path"]})]} for f in report["big_files"]]})
+    blocks.append({"type": "buttons", "buttons": [
+        btn("Trova i file doppi", "chat", {"text": "trova i file doppi"}),
+        btn("Apri Pulizia disco di Windows", "open_tool", {"tool": "cleanup"}),
+    ]})
+    return reply("Ecco dove se ne va lo spazio:", *blocks)
+
+
+# ---- jobs (JOBS; run by the core's engines/background.py) ------------------------------------
+
+def job_index_refresh(core) -> None:
+    if core.index.is_stale(max_age=5 * 3600):
+        core.index.build()
+
+
+def job_tidy_downloads(core) -> None:
+    folder = user_folders()["Download"]
+    if not folder.exists():
+        return
+    days = core.settings.tidy_after_days
+    plan = organize.plan_by_topic(folder, memory=core.memory, llm=core.llm_if_ready(),
+                                  min_age_seconds=days * 24 * 3600, ai_budget=10, time_budget=60)
+    roots = core.roots()
+    items = [i for i in plan["items"] if files.is_allowed(Path(i["dest"]), roots)]
+    if not items:
+        return
+    summary = f"Ho messo in ordine {len(items)} file vecchi di Download"
+    action_id, moved = files.apply_plan(core.log, [folder], items, summary)
+    if not moved:
+        return
+    core.reindex_moves(action_id)
+    topics = ", ".join(r["label"] for r in organize.summarize({"items": items})[:4])
+    core.news.add(
+        "tidy", f"{summary} (più vecchi di {days} giorni), per argomento: {topics}.",
+        [{"label": "Annulla", "action": "undo", "args": {"id": action_id}, "style": "ghost"},
+         {"label": "Apri Download", "action": "open_location", "args": {"path": str(folder)}, "style": "ghost"}],
+    )
+    core.notify("Download in ordine", f"{summary}. Se vuoi, puoi annullare da Mingo.")
+
+
+def job_duplicate_scan(core) -> None:
+    groups = files.find_duplicates(core.roots(), time_budget=120)
+    copies = sum(len(g) - 1 for g in groups)
+    wasted = sum(g[0]["bytes"] * (len(g) - 1) for g in groups)
+    if copies < 3 and wasted < 50 * 1024**2:
+        return
+    text = f"Ho trovato {copies} copie di file identici: togliendole recuperi {files.human_size(wasted)}."
+    core.news.add("copy", text, [{"label": "Vedi e sistema", "action": "chat", "args": {"text": "trova i file doppi"}, "style": "primary"}], key="duplicates")
+    core.notify("File doppi", text)

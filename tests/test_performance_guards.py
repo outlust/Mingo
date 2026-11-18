@@ -33,7 +33,7 @@ def test_organize_and_undo_update_index_without_rescan(monkeypatch):
     assistant.index.build()
     monkeypatch.setattr(assistant.index, "build", lambda: (_ for _ in ()).throw(AssertionError("full rescan")))
 
-    reply = assistant.do_organize("Download")
+    reply = assistant.handler("organize")("Download")
     plan_id = reply["blocks"][-1]["buttons"][0]["args"]["plan"]
     result = assistant.act("organize_apply", {"plan": plan_id})
     assert assistant.index.search("bolletta")[0]["folder"] == str(user_folders()["Documenti"] / "Bollette")

@@ -1,17 +1,17 @@
 # Inventario delle funzioni di Mingo: cosa è già in un pacchetto e cosa no
 
-Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`.
+Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento del pacchetto `files`.
 
 ## In numeri
 
 | Cosa | In un pacchetto | Ancora nel nucleo | Note |
 | --- | --- | --- | --- |
-| Problemi del PC (controlli e guide) | **39 su 44** | 5 | i 5 rimasti sono sui file |
+| Problemi del PC (controlli e guide) | **44 su 44** | 0 | le 5 guide sui file sono in `files` |
 | Azioni sul PC (`pcdo`) | **16 su 31** | 15 | 5 restano nel nucleo apposta (spegni, riavvia, sospendi, blocca, annulla spegnimento) |
-| Richieste (`do_`) | **14** (tutte di everyday) | 37 | ~12 sono del nucleo per scelta |
-| Pulsanti (`act_`) | **25** | 41 | |
+| Richieste (`do_`) | **20** (everyday 14, files 6) | 31 | ~12 sono del nucleo per scelta |
+| Pulsanti (`act_`) | **29** | 37 | |
 | Guide «come si fa» (`howto`) | 0 su 65 | 65 | un solo file, va diviso per area |
-| Lavori automatici (`job_`) | 0 su 5 | 5 | |
+| Lavori automatici (`job_`) | 3 su 5 | 2 | `health_watch` (→ pc) e `drive_bridge` (→ phone) |
 
 ## Già nei pacchetti
 
@@ -26,14 +26,12 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | **updates** · Aggiornamenti | Windows Update |
 | **battery** · Batteria | batteria che non carica o dura poco |
 | **pc** · PC e Windows | ora sbagliata, programma bloccato, avvio lento, disinstallare, lingua di un programma, password di Windows |
+| **files** · File e cartelle | trova un file, «dov'è», «aprilo» / «il secondo», i pulsanti «Apri» e «Mostra», riordino delle cartelle, doppioni, spazio sul disco; guide: percorso lungo, file in uso, zip/rar, cestino, programma sbagliato; lavori automatici: elenco dei file, riordino di Download, ricerca dei doppioni |
 
 ## Ancora nel nucleo, e dove andrebbe
 
 | Funzione | Dove è oggi | Pacchetto previsto |
 | --- | --- | --- |
-| Trova un file, «dov'è», apri il file mostrato | `do_find_file`, `do_where_is`, `do_open_shown`, `act_open_file`, `act_open_location` | nucleo (deciso: «non trovo il file» resta nel nucleo) |
-| Riordina cartelle, doppioni, spazio sul disco | `do_organize`, `do_duplicates`, `do_space`, `act_organize_apply`, `act_dup_apply`, `job_tidy_downloads`, `job_duplicate_scan`, `job_index_refresh` | **files** |
-| Guide sui file: percorso lungo, file in uso, zip/rar, cestino, programma sbagliato | `pcguide.GUIDES` | **files** |
 | Link e file sospetti, protezione del PC, quarantena, Defender, ClickFix | `do_check_url`, `do_check_downloads`, `do_pc_security`, `act_quarantine_*`, `act_defender_scan`, `act_clickfix_allow` | **security** |
 | Correggi il documento, schema, correzione mentre scrivi | `do_doc_work`, `do_doc_live_stop`, `do_correct_file`, `act_doc_*`, `act_correct_*`, `act_apply_file_fix`, `tools/office.py`, `textdocs.py`, `docfix.py` | **documents** |
 | Scrivi un testo, scrivi qui, come si scrive, dettatura | `do_write`, `do_type_here`, `do_spell`, `act_write`, `act_type_here`, `act_dictation_toggle`, `audio/dictation.py` | **documents** |
@@ -59,8 +57,7 @@ Restano qui perché servono a tutto il resto:
 ## Cosa manca, in ordine di grandezza
 
 1. **documents**: è il più grande. Comprende `office.py` (~22 KB), `textdocs.py`, `docfix.py`, la dettatura e una decina di handler.
-2. **files**: riordino, doppioni, spazio, 5 guide e 3 lavori automatici.
-3. **security**: 3 richieste, 5 pulsanti e la sorveglianza dei download.
-4. **study**: trascrizione dal vivo, quiz e riassunti.
-5. **phone**: ponte Drive e Google.
-6. **howto** e le azioni `pcdo` rimaste: vanno divise tra i pacchetti esistenti.
+2. **security**: 3 richieste, 5 pulsanti e la sorveglianza dei download.
+3. **study**: trascrizione dal vivo, quiz e riassunti.
+4. **phone**: ponte Drive e Google.
+5. **howto** e le azioni `pcdo` rimaste: vanno divise tra i pacchetti esistenti.

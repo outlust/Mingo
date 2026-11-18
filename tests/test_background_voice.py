@@ -26,6 +26,7 @@ def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
     _aged(downloads / "appena_scaricato.pdf", 1)
     notes = []
     assistant = Assistant()
+    assistant.notify = lambda title, text: notes.append((title, text))  # the files package's job tells through core.notify
     bg = Background(assistant, notify=lambda title, text: notes.append((title, text)), start_delay=0)
 
     bg.run("tidy_downloads")
@@ -52,6 +53,8 @@ def test_due_jobs_respect_settings_and_schedule():
     bg.last_run["health_watch"] = time.time()
     assert "health_watch" not in bg.due()
     assert "index_refresh" in bg.due()
+    assistant.settings.packages["files"] = False  # its jobs stop with the files package
+    assert "index_refresh" not in bg.due()
 
 
 def test_news_keeps_one_item_per_key(tmp_path):
