@@ -86,7 +86,10 @@ RULES = [
     ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
     ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b"),
     ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
-    ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by|a\s+dormire)\b|"
+    ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by)\b|"
+              # «a dormire» only with the PC named, or alone: «metti a dormire il bambino» is not the PC
+              r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+a\s+dormire\b|"
+              r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
               r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b"),
     ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+)?cestino\b"),
     ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|\b(?:riduci|minimizza)\s+tutt[eio]\b"),
@@ -139,12 +142,16 @@ def match(text: str) -> dict | None:
     n = re.sub(r"(?:\s+(?:per\s+favore|perfavore|grazie|subito|adesso|ti\s+prego|dai))+$", "", n)
     # «non spegnere il PC», «non alzare il volume», «lascia stare»: never the action. Only «non spegnere/riavviare
     # più» asks for something: to cancel a shutdown already set.
-    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti)\s+)?(?:spegnere|riavviare)\b", n):
+    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti)\s+)?(?:spegnere|riavviare)\b"
+                r"(?!.*\b(?:wifi|wi\s+fi|bluetooth|luce|schermo|monitor|tv|televisione)\b)", n):
         return {"action": "shutdown_cancel"}
     if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti|piu)\s+)*\w+(?:are|ere|ire)(?:lo|la|li|le|mi|ci)?\b|"
                 r"(?:lascia|lasciamo)\s+(?:stare|perdere)|non\s+serve|non\s+c\s+e\s+bisogno", n):
         return None
-    if not n or re.search(r"^come\b|\bin\s+(?:che|quale)\s+modo\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|non\s+(?:va|funziona|sento|riesco)|"
+    # «la televisione ha detto spegni il computer», «dove si svuota il cestino», «quale tasto blocca il PC»:
+    # someone else's words or a question, never the action
+    if not n or re.search(r"^come\b|^dove\b|\b(?:quale|che|qual\s+e\s+il)\s+tasto\b|\b(?:ha|hanno|aveva)\s+detto\b|\b(?:dice|diceva)\b|"
+                          r"\bin\s+(?:che|quale)\s+modo\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|non\s+(?:va|funziona|sento|riesco)|"
                           r"insegn\w*|spieg\w*|c\s+e\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|scorciatoia|aiutami\s+a)\b", n):
         return None  # a question or a problem: not a command
     for action, rx in _COMPILED:
