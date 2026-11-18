@@ -14,6 +14,7 @@ from mingo import machine, office, pacchetti, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
+from mingo.answer import btn, reply, url_block
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -76,10 +77,6 @@ CHAT_SYSTEM = (
 )
 
 
-def btn(label: str, action: str, args: dict | None = None, style: str = "ghost", confirm: str | None = None) -> dict:
-    return {"label": label, "action": action, "args": args or {}, "style": style, "confirm": confirm}
-
-
 # The island's microphone listens until you press it again: a pause to think never cuts what you say (measured in
 # packaging/voice_scenarios.py: any automatic end cut long requests). Only safety nets: nobody talks for 15 s,
 # a minute of silence after you spoke (you forgot it on), 3 minutes in all.
@@ -101,10 +98,6 @@ def spoken(text: str) -> str:
     text = re.sub(r"[*_#`•→]", " ", text.split("\n")[0])
     sentences = re.split(r"(?<=[.!?])\s+", text.strip())
     return " ".join(sentences[:2]).strip()
-
-
-def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
-    return {"text": text, "blocks": [b for b in blocks if b], "kind": kind}
 
 
 def _lesson_title(text: str) -> str:
@@ -730,7 +723,7 @@ class Assistant:
     def do_remember_link(self, name: str, url: str) -> dict:
         verdict = security.check_url(url)
         if verdict["level"] == "pericolo":
-            return reply("Non salvo questo link: sembra un sito truffa.", self._url_block(verdict), kind="error")
+            return reply("Non salvo questo link: sembra un sito truffa.", url_block(verdict), kind="error")
         self.memory.remember_link(name, browser.normalize_url(url))
         return reply(f"Salvato il link «{name}».", kind="ok")
 
@@ -930,28 +923,23 @@ class Assistant:
     def do_open_site(self, url: str) -> dict:
         verdict = security.check_url(url)
         if verdict["level"] == "pericolo":
-            return reply("Mi sono fermato: questo sito sembra una truffa.", self._url_block(verdict),
+            return reply("Mi sono fermato: questo sito sembra una truffa.", url_block(verdict),
                          {"type": "buttons", "buttons": [btn("Aprilo lo stesso", "open_url", {"url": url, "force": True}, style="danger",
                                                              confirm="Sei sicuro? Non inserire password o dati della carta.")]}, kind="error")
         browser.open_in_browser(browser.normalize_url(url))
-        extra = self._url_block(verdict) if verdict["level"] == "attenzione" else None
+        extra = url_block(verdict) if verdict["level"] == "attenzione" else None
         return reply(f"Ho aperto {verdict['host']}.", extra, kind="ok" if not extra else "warn")
 
     def do_check_url(self, url: str) -> dict:
         verdict = security.check_url(url)
         buttons = [btn("Apri il sito", "open_url", {"url": url}, style="primary")] if verdict["level"] == "sicuro" else []
-        return reply("Ecco cosa ne penso di questo indirizzo:", self._url_block(verdict),
+        return reply("Ecco cosa ne penso di questo indirizzo:", url_block(verdict),
                      {"type": "buttons", "buttons": buttons} if buttons else None)
-
-    def _url_block(self, verdict: dict) -> dict:
-        titles = {"sicuro": "Sembra a posto", "attenzione": "Attenzione", "pericolo": "Pericolo: probabile truffa"}
-        return {"type": "verdict", "level": verdict["level"], "title": f"{titles[verdict['level']]} · {verdict['host']}",
-                "reasons": verdict["reasons"]}
 
     def do_read_page(self, url: str) -> dict:
         verdict = security.check_url(url)
         if verdict["level"] == "pericolo":
-            return reply("Non apro questa pagina: sembra una truffa.", self._url_block(verdict), kind="error")
+            return reply("Non apro questa pagina: sembra una truffa.", url_block(verdict), kind="error")
         title, text = browser.fetch_text(browser.normalize_url(url))
         if len(text) < 200:
             return reply("Non riesco a leggere il contenuto di questa pagina (forse richiede di accedere o usa troppi effetti).", kind="warn")
