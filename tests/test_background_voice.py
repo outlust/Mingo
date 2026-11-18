@@ -92,7 +92,7 @@ def test_download_actions_show_live_progress(monkeypatch):
     assert assistant.act("download_voice", {})["blocks"] == [{"type": "progress", "engine": "voice"}]
     assert assistant.act("download_model", {})["blocks"] == [{"type": "progress", "engine": "llm"}]
     assistant.llm.download.state["active"] = True
-    assert assistant._llm_missing("missing")["blocks"] == [{"type": "progress", "engine": "llm"}]
+    assert assistant.llm_missing("missing")["blocks"] == [{"type": "progress", "engine": "llm"}]
 
 
 def test_wav_and_level_helpers():

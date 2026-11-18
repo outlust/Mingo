@@ -261,3 +261,19 @@ def test_the_conversation_package_switched_off():
     assert a.handle("chi era garibaldi")["text"] == off
     a.settings.packages["conversation"] = True
     assert a.handle("chi era garibaldi")["text"] == "Garibaldi era un generale."
+
+
+def test_the_documents_package_switched_off():
+    a = Assistant()
+    assert a.handle("come si scrive Chanel?")["text"].startswith("Si scrive «Chanel»")
+    a.settings.packages["documents"] = False
+    off = "Questo è nel pacchetto Documenti, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("come si scrive Chanel?", "scrivimi Chanel", "correggi il file relazione", "correggi il documento che ho aperto",
+                 "sistemami gli appunti", "correggi questo testo: ieri sono andatto al mare", "ferma la correzione", "correzione live"):
+        assert a.handle(said)["text"] == off, said
+    for action, args in (("doc_pick", {"mode": "correct"}), ("doc_run", {"mode": "correct", "hwnd": 1, "title": "x"}),
+                         ("doc_live_stop", {}), ("correct_file", {"path": "x"}), ("apply_file_fix", {"plan": "x"}),
+                         ("write", {"text": "x"}), ("type_here", {"text": "x"}), ("dictation_toggle", {}),
+                         ("correct_selection", {})):
+        assert a.act(action, args)["text"] == off, action  # also the Ctrl+Alt+D and Ctrl+Alt+C shortcuts
+    assert a.act("copy_text", {"text": "x"})["text"] != off  # «Copia» stays in the core

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from mingo.core.assistant import Assistant
 from mingo.core.config import user_folders
+from mingo.packages import documents
 from mingo.understanding.router import route
 from mingo.tools import docfix
 
@@ -91,7 +92,7 @@ def test_correct_file_flow_preview_apply_undo(monkeypatch):
     os.utime(doc, (past, past))
     a = Assistant()
     monkeypatch.setattr(a.llm, "ensure_running", lambda: None)
-    monkeypatch.setattr(a, "_fix", lambda text: (fake_correct(text), []) if fake_correct(text) != text else None)
+    monkeypatch.setattr(documents, "fix", lambda core, text: (fake_correct(text), []) if fake_correct(text) != text else None)
     a.index.build()
 
     preview = a.handle("correggi il file relazione")

@@ -62,7 +62,7 @@ Le cinque guide le prova il motore dei problemi (`rule_fix_pc`, in alto): `long_
 - `do_find_file`, `do_where_is`, `do_open_shown`, `do_organize`, `do_duplicates`, `do_space`.
 - `act_open_file`, `act_open_location`: i pulsanti «Apri» e «Mostra». Li usano anche il nucleo (screenshot, lezioni, documenti corretti), il pacchetto `memory` («Apri la memoria», le note salvate), i pacchetti `devices` (chiavetta) e il ponte del telefono: spento questo pacchetto, quei pulsanti dicono che è spento.
 - `act_organize_apply` («Metti in ordine»), `act_dup_apply` («Togli N copie») e `act_quarantine_apply` («Metti da parte i vecchi installer» in «Libera spazio»; era del nucleo fino al pacchetto `security`): passano dalla quarantena del nucleo `core.quarantine`.
-- Pulsanti del nucleo che mostra: `open_tool` (Pulizia disco), `undo`, `restart_explorer`, `fix_settings`, `correct_file` e `drive_upload` (accanto a ogni file trovato).
+- Pulsanti del nucleo che mostra: `open_tool` (Pulizia disco), `undo`, `restart_explorer`, `fix_settings` e `drive_upload` (accanto a ogni file trovato); `correct_file` («Correggi») è del pacchetto `documents`: spento, il pulsante lo dice.
 - `file_row(path)` e `file_list(core, righe)` fanno l'elenco dei file con i pulsanti e lo ricordano in `core.last_files`.
 
 ## Uso dell'IA
