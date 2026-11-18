@@ -25,6 +25,24 @@ def checks(rows: list[tuple[bool | None, str]]) -> dict:
     return {"type": "list", "items": [{"title": f"{mark[ok]} {text}"} for ok, text in rows]}
 
 
+def together(answers: list[dict]) -> dict:
+    """Several checks in one answer: all their texts and blocks, each button once, the worst kind wins."""
+    if len(answers) == 1:
+        return answers[0]
+    blocks, seen = [], set()
+    for a in answers:
+        for b in a["blocks"]:
+            if b.get("type") == "buttons":
+                b = {**b, "buttons": [x for x in b["buttons"] if x["label"] not in seen]}
+                seen.update(x["label"] for x in b["buttons"])
+                if not b["buttons"]:
+                    continue
+            blocks.append(b)
+    kinds = {a["kind"] for a in answers}
+    kind = next((k for k in ("error", "warn", "ok") if k in kinds), "info")
+    return reply("\n\n".join(a["text"] for a in answers if a["text"]), *blocks, kind=kind)
+
+
 def url_block(verdict: dict) -> dict:
     titles = {"sicuro": "Sembra a posto", "attenzione": "Attenzione", "pericolo": "Pericolo: probabile truffa"}
     return {"type": "verdict", "level": verdict["level"], "title": f"{titles[verdict['level']]} · {verdict['host']}",

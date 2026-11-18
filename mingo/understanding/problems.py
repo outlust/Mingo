@@ -175,13 +175,17 @@ def _legacy() -> list[dict]:
         if pid in out:  # «second_monitor» is said in two ways, checked one after the other
             out[pid]["also"].append((subject, symptom))
         else:  # fix is still the Assistant's _fix_<id> method
-            out[pid] = dict(id=pid, about=subject, broken=symptom, also=[],
+            out[pid] = dict(id=pid, about=subject, broken=symptom, also=[], related=_RELATED.get(pid, []),
                             fix=lambda core, pid=pid: getattr(core, f"_fix_{pid}")())
     for gid, subject, symptom, answer, extra, before in pcguide.GUIDES:
         extra = extra or {}
         out[gid] = dict(id=gid, about=subject, broken=symptom, guide=answer, button=extra.get("do"),
                         settings=extra.get("settings"), first=before, same_as=pcguide.SAME_AS.get(gid, gid))
     return list(out.values())
+
+
+# the problems checked too, in cascade, for the ones not moved to a package yet (a package writes "related")
+_RELATED = dict(audio=["bluetooth"], mic=["bluetooth"])
 
 
 # every known problem: the packages' PROBLEMS, then the ones not moved yet

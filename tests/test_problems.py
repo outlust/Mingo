@@ -50,3 +50,23 @@ def test_a_problem_of_a_package_switched_off(monkeypatch):
     off = "Questo è nel pacchetto Periferiche, spento: accendilo da Impostazioni → Pacchetti"
     for said in ("la stampante non stampa", "non riesco a espellere la chiavetta", "accendi il bluetooth"):
         assert a.handle(said)["text"] == off, said
+
+
+def test_related_problems_are_checked_in_cascade(monkeypatch):
+    """«non mi si collegano le cuffie»: the sound and the Bluetooth, both checked, in one answer."""
+    from mingo.core.answer import btn, reply
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr(Assistant, "_fix_audio", lambda self: reply(
+        "Fatto: l'audio era muto.", {"type": "buttons", "buttons": [btn("Impostazioni audio", "fix_settings")]}, kind="ok"))
+    monkeypatch.setitem(problems.entry("bluetooth"), "fix", lambda core: reply(
+        "Le cuffie non risultano collegate.", {"type": "buttons", "buttons": [
+            btn("Impostazioni audio", "fix_settings"), btn("Bluetooth", "fix_settings")]}, kind="warn"))
+    a = Assistant()
+    assert a.handle("non mi si collegano le cuffie")["text"]  # the rules send it to the audio check
+    out = a.do_fix_pc("audio")
+    assert "muto" in out["text"] and "non risultano collegate" in out["text"] and out["kind"] == "warn"
+    labels = [b["label"] for blk in out["blocks"] for b in blk["buttons"]]
+    assert labels == ["Impostazioni audio", "Bluetooth"]  # each button once
+    a.settings.packages["devices"] = False  # the Bluetooth check is in a package switched off: only the sound
+    assert a.do_fix_pc("audio")["text"] == "Fatto: l'audio era muto."

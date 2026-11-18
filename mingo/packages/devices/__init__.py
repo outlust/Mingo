@@ -21,12 +21,14 @@ PROBLEMS = [
      "about": r"\b(?:bluetooth|blutooth|bluetoot|blue\s+tooth|bluethoot|bluetuth)\b",
      "broken": None,
      "examples": ["le cuffie bluetooth non si accoppiano", "il bluetooth non funziona", "il bluetotoh non trova niente"],
-     "fix": windows.fix_bluetooth},
+     "fix": windows.fix_bluetooth,
+     "related": ["audio"]},  # headphones that «do not connect» may be paired but muted
     {"id": "printer",
      "about": r"\b(?:stampant\w*|stampa\w*|stampo|stamparl\w*|coda\s+di\s+stampa)\b",
      "broken": _BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore",
      "examples": ["la stampante non stampa", "la stampante è collegata ma non stampa niente", "problema stampante"],
-     "fix": windows.fix_printer},
+     "fix": windows.fix_printer,
+     "related": ["internet"]},  # a network printer needs the network
     {"id": "keyboard",
      "about": r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
                 r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
@@ -36,12 +38,14 @@ PROBLEMS = [
                     r"tutto\s+maiuscolo|riesco\s+a\s+(?:fare|scrivere|trovare)|come\s+(?:si\s+)?(?:fa|scrive)|"
                     r"dove\s+(?:e|si\s+trova)",
      "examples": ["non riesco a fare la chiocciola", "tastiera rotta", "la tastiera scrive lettere sbagliate"],
-     "fix": windows.fix_keyboard},
+     "fix": windows.fix_keyboard,
+     "related": ["bluetooth"]},
     {"id": "mouse",
      "about": r"\b(?:mouse|touchpad|touch\s+pad|trackpad|cursore|puntatore|freccina|freccetta|tappetino)\b",
      "broken": _BROKEN + r"|scatt\w*|sparit\w*|impazzit\w*|fermo|non\s+si\s+muove|da\s+solo|trema",
      "examples": ["la freccia del mouse è sparita", "mouse morto", "il touchpad non funziona"],
-     "fix": windows.fix_mouse},
+     "fix": windows.fix_mouse,
+     "related": ["bluetooth"]},
     {"id": "usb",
      "about": r"\b(?:chiavetta|chiavette|pennetta|pendrive|pen\s+drive|chiave\s+usb|usb|hard\s+disk\s+esterno|"
                 r"disco\s+esterno|ssd\s+esterno|scheda\s+sd|micro\s+sd|sd\s+card|memoria\s+esterna)\b",
