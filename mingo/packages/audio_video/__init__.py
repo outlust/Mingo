@@ -95,3 +95,12 @@ def act_media_next(core) -> dict:
 def act_media_prev(core) -> dict:
     pcdo.media("prev")
     return reply("Precedente.", kind="ok")
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("share_screen", r"condivid\w*\s+(?:lo\s+)?schermo|mostrare\s+lo\s+schermo\s+in\s+(?:chiamata|videochiamata)",
+     "In Teams, Zoom o Meet c'è il pulsante «Condividi» (un riquadro con la freccia): scegli lo schermo o la finestra.", None),
+]

@@ -12,6 +12,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
+Guide «come si fa» (`HOWTO`, 11): `wifi_on`, `reopen_tab`, `connect_wifi`, `wifi_password`, `default_browser`, `browser_history`, `incognito`, `bookmark`, `zoom_page`, `clear_cache`, `attachment`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -100,6 +102,6 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - `cert_error` risponde con il controllo dell'ora (`time`), che è nel pacchetto `pc`: con internet spento risponde lo stesso, con `pc` spento dice che è spento.
-- Le righe `wifi_on`/`wifi_off` di `pcdo.RULES`, i modi semplici di dire internet in `problems._SIMPLE_THINGS` e le guide «come faccio» (`howto`: `wifi_on`, `connect_wifi`, `wifi_password`) sono ancora nel nucleo: si spostano quando `pcdo.py`, `howto.py` e il motore vengono divisi per area.
+- Le righe `wifi_on`/`wifi_off` di `pcdo.RULES` e i modi semplici di dire internet in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando `pcdo.py` e il motore vengono divisi per area.
 - `pcguide.SAME_AS` tiene ancora `cert_error` e `dns_error`, solo perché `fixit.PROBLEMS` (i problemi che l'IA può nominare) li lasci fuori.
 - `fixit.set_radio` resta nel nucleo perché lo usano internet (Wi-Fi) e devices (Bluetooth).

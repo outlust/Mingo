@@ -54,6 +54,23 @@ PROBLEMS = [
 - `group`: un nome breve in italiano per chi usa Mingo («Stampante», «Browser», «Start»). Serve solo a ordinare il README («Cosa fa» elenca i problemi per gruppo) e, più avanti, la pagina delle impostazioni: il motore lo ignora. In un pacchetto o ce l'hanno **tutte** le voci o nessuna (`tests/test_packages.py`); un pacchetto con una sola area non ne ha bisogno.
 - L'ordine fra tutti i problemi è uno solo, `problems.ORDER`. I dettagli sono nella sezione 5 di [architettura-pacchetti.md](architettura-pacchetti.md).
 
+## `HOWTO` (facoltativo)
+
+Le guide «come si fa» dell'area: «come faccio uno screenshot?», «come zippo una cartella?». Le trova e le risponde il nucleo (`mingo/tools/howto.py` e `do_howto`): il pacchetto dà solo i dati.
+
+```python
+HOWTO = [
+    ("zip",                                              # va messo anche in howto.ORDER, al suo posto
+     r"\bzip\w*|comprim\w*",                              # di cosa parla la domanda
+     "Tasto destro sulla cartella › «Comprimi in» › «File ZIP».",   # la risposta
+     None),                                              # oppure {"do": "frase per Mingo"} (pulsante «Fallo tu») o {"settings": "ms-settings:..."}
+]
+```
+
+- L'ordine fra tutte le guide è uno solo, `howto.ORDER`: vince la prima che corrisponde, le più precise prima.
+- A pacchetto spento la domanda si riconosce lo stesso e Mingo risponde che il pacchetto è spento.
+- `heard.py` legge le parole delle guide come prima (da `HOWTO`, anche se sono in `__init__.py`).
+
 ## Funzioni
 
 - `rule_*(raw, n, said, original)`: una regola del router, restituisce un `Intent` oppure `None`. L'ordine non lo decide il pacchetto ma la lista `RULES` in `router.py`.

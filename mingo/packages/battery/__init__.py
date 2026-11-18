@@ -20,3 +20,14 @@ PROBLEMS = [
      "examples": ["la batteria si scarica subito", "il portatile non si carica", "la batteria resta al 80"],
      "fix": windows.fix_battery},
 ]
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("sleep_settings", r"(?:non\s+(?:si\s+)?spenga|si\s+spegne\s+(?:lo\s+schermo|da\s+solo)|sospensione\s+automatica|"
+                       r"tempo\s+(?:dello\s+)?schermo|schermo\s+si\s+spegne)",
+     "Impostazioni › Sistema › Alimentazione › «Schermo e sospensione»: scegli dopo quanto si spegne lo schermo e "
+     "quando va in sospensione.", {"settings": "ms-settings:powersleep"}),
+]

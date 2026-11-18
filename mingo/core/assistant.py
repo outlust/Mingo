@@ -675,6 +675,9 @@ class Assistant:
 
     def do_howto(self, topic: str) -> dict:
         """«Come faccio uno screenshot?»: the steps from the guide, and, when Mingo can, the offer to do it."""
+        off = packages.switched_off(self, topic)  # the guide is in a package: «come zippo» with files off
+        if off:
+            return reply(off, kind="warn")
         text, extra = howto.answer(topic)
         buttons = []
         if extra and extra.get("do"):

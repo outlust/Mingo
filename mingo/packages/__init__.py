@@ -25,9 +25,12 @@ def find(core, name: str):
 
 
 def switched_off(core, name: str) -> str | None:
-    """The message for a function or a problem (its id) that exists only in a package switched off; None otherwise."""
+    """The message for a function, a problem or a «come si fa» guide (its id) that exists only in a package switched
+    off; None otherwise."""
     for p in ALL:
-        if p not in on(core) and ((name.startswith(("do_", "act_", "job_")) and hasattr(p, name)) or any(e["id"] == name for e in getattr(p, "PROBLEMS", []))):
+        if p not in on(core) and ((name.startswith(("do_", "act_", "job_")) and hasattr(p, name))
+                                  or any(e["id"] == name for e in getattr(p, "PROBLEMS", []))
+                                  or any(g[0] == name for g in getattr(p, "HOWTO", []))):
             return f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti"
     return None
 

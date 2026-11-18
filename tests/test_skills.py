@@ -49,9 +49,22 @@ def test_details_are_understood():
 
 def test_every_guide_answer_is_there():
     a = Assistant()
-    for gid, *_ in howto.GUIDE:
+    for gid in howto.ORDER:
         out = a.do_howto(gid)
         assert out["text"].strip(), gid
+
+
+def test_every_guide_is_in_one_package_and_says_when_it_is_off():
+    from mingo import packages
+
+    owners = [(g[0], p) for p in packages.ALL for g in getattr(p, "HOWTO", [])]
+    assert sorted(g for g, _ in owners) == sorted(howto.ORDER)  # each guide once, and the order knows them all
+    a = Assistant()
+    for gid, p in owners:
+        a.settings.packages = {p.NAME: False}
+        assert a.do_howto(gid)["text"] == f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti", gid
+    a.settings.packages = {}
+    assert "Win+Maiusc+S" in a.handle("come faccio uno screenshot?")["text"]
 
 
 def test_what_cannot_be_undone_is_asked(monkeypatch):

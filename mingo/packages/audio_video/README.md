@@ -13,6 +13,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
+Guide «come si fa» (`HOWTO`, 1): `share_screen`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -97,6 +99,6 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore (e a `pcdo`) e Mingo risponde che il pacchetto è spento.
-- Le righe di volume e musica di `pcdo.RULES` (con `pcdo.media`), i modi semplici di dire audio, microfono e webcam in `problems._SIMPLE_THINGS`, il caso «cuffie bluetooth che non si sentono» in `problems.match` e le guide «come faccio» (`howto`, per esempio `pair_bluetooth`) sono ancora nel nucleo: si spostano quando `pcdo.py`, `howto.py` e il motore vengono divisi per area.
+- Le righe di volume e musica di `pcdo.RULES` (con `pcdo.media`), i modi semplici di dire audio, microfono e webcam in `problems._SIMPLE_THINGS` e il caso «cuffie bluetooth che non si sentono» in `problems.match` sono ancora nel nucleo: si spostano quando `pcdo.py` e il motore vengono divisi per area. La guida `pair_bluetooth` è del pacchetto [devices](../devices/README.md).
 - Le pagine di Windows (`sound`, `mic_privacy`, `cam_privacy`) restano in `fixit.SETTINGS`, che è di tutti.
 - La webcam non si controlla davvero: si guarda solo il permesso, il resto sono passi a mano.

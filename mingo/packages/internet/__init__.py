@@ -105,3 +105,37 @@ def act_wifi_on(core) -> dict:
 
 def act_wifi_off(core) -> dict:
     return windows.wifi_off(core)
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("wifi_on", r"\b(?:accend\w*|attiv\w*|riaccend\w*|riattiv\w*)\b.*\b(?:wifi|wi\s+fi|wireless)\b",
+     "Clicca l'icona della rete in basso a destra (vicino all'orologio) e premi «Wi-Fi»; poi scegli la tua rete. "
+     "Su alcuni portatili c'è anche un tasto con l'antenna (spesso Fn + F2, F5 o F12). Oppure dimmi «accendi il Wi-Fi».",
+     {"do": "accendi il wifi"}),
+    ("reopen_tab", r"(?:riapr\w*|recuper\w*|riavere)\s+(?:una\s+|la\s+)?scheda|scheda\s+chiusa|chiuso\s+(?:una\s+)?scheda",
+     "Ctrl+Maiusc+T riapre l'ultima scheda chiusa (anche più volte).", None),
+    ("connect_wifi", r"collegar\w*\s+(?:a\s+|al\s+)?(?:wi\s*fi|wifi|rete)|connett\w*\s+(?:a\s+|al\s+)?(?:wi\s*fi|wifi|rete)",
+     "Clicca l'icona della rete vicino all'orologio, scegli il tuo Wi-Fi, «Connetti» e scrivi la password.",
+     {"settings": "ms-settings:network-wifi"}),
+    ("wifi_password", r"password\s+(?:del\s+)?(?:wi\s*fi|wifi)|chiave\s+(?:del\s+)?(?:wi\s*fi|wifi)",
+     "Su Windows 11: Impostazioni › Rete e Internet › Wi-Fi › proprietà della tua rete › «Visualizza» accanto alla "
+     "chiave di sicurezza Wi-Fi. È scritta anche sotto il router.", {"settings": "ms-settings:network-wifi"}),
+    ("default_browser", r"browser\s+predefinit\w*|predefinit\w*.*(?:chrome|edge|firefox|brave|browser)",
+     "Impostazioni › App › App predefinite › scegli il browser › «Imposta come predefinito».",
+     {"settings": "ms-settings:defaultapps"}),
+    ("browser_history", r"cronologia",
+     "Nel browser Ctrl+H apre la cronologia; Ctrl+Maiusc+Canc la cancella (scegli il periodo).", None),
+    ("incognito", r"incognito|navigazione\s+(?:anonima|privata|in\s+privato)|in\s+privato",
+     "Ctrl+Maiusc+N in Chrome, Edge e Brave; Ctrl+Maiusc+P in Firefox.", None),
+    ("bookmark", r"preferit\w*|segnalibr\w*|salvare\s+(?:un\s+)?sito",
+     "Ctrl+D salva la pagina tra i preferiti; Ctrl+Maiusc+O li mostra tutti.", None),
+    ("zoom_page", r"zoom\w*\s+(?:della\s+)?pagina|ingrandire\s+(?:la\s+)?pagina|pagina\s+(?:piu\s+)?grande|rimpicciolire\s+la\s+pagina",
+     "Ctrl e + ingrandisce, Ctrl e − rimpicciolisce, Ctrl+0 torna normale.", None),
+    ("clear_cache", r"cache|cookie|dati\s+di\s+navigazione",
+     "Nel browser Ctrl+Maiusc+Canc › scegli «Dall'inizio» › spunta cookie e immagini nella cache › «Cancella».", None),
+    ("attachment", r"allegat\w*|allegare|mandare\s+(?:un\s+)?file\s+(?:per|via)\s+(?:mail|email)",
+     "Nella nuova email premi la graffetta (Allega) e scegli il file, oppure trascinalo dentro il messaggio.", None),
+]

@@ -14,6 +14,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È il primo **pacchetto problema**: non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. È l'esempio da copiare per gli altri pacchetti problema; il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
+Guide «come si fa» (`HOWTO`, 6): `usb_copy`, `print`, `eject`, `pair_bluetooth`, `add_printer`, `scan`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -97,7 +99,7 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
-- Le guide «come faccio» su stampa, chiavetta e Bluetooth (`howto`: `print`, `add_printer`, `scan`, `usb_copy`, `eject`, `pair_bluetooth`) e le righe `bluetooth_on`/`bluetooth_off` di `pcdo.RULES` sono ancora nel nucleo: si spostano quando `howto.py` e `pcdo.py` vengono divisi per area.
+- Le righe `bluetooth_on`/`bluetooth_off` di `pcdo.RULES` sono ancora nel nucleo: si spostano quando `pcdo.py` viene diviso per area.
 - `fix_*` usa ancora i metodi privati del nucleo `_settings_btn` e `_checks`.
 - `fixit.printers`, `clear_print_queue`, `service_running`, `removable_drives` sono alias di una riga verso `windows.py` (per `packaging/fixit_check.py`): si tolgono nella pulizia finale.
 - Nessuna azione «espelli la chiavetta»: c'è solo la guida.

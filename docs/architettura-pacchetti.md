@@ -238,6 +238,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
+| Guide «come si fa» nei `HOWTO` dei pacchetti (65, in 10 pacchetti); il motore `tools/howto.py` tiene l'ordine unico `howto.ORDER`, `do_howto` dice quando il pacchetto è spento | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
 | Pacchetto `study` (trascrizione di lezioni e riunioni, riassunto, interrogazione, «cosa vuol dire») con README | c'è; stato in `core.state["study"]`, il nucleo legge `live` per il microfono e l'isola e chiede `do_quiz_answer` a ogni frase; il motore `audio/live.py` resta nel nucleo come la dettatura; i comandi all'IA di `tools/study.py` sono ora in `__init__.py` del pacchetto |
