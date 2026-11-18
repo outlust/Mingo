@@ -41,12 +41,14 @@ PROBLEMS = [
      "about": r"\bstampant\w*",                      # di cosa parla la frase
      "broken": problems._BROKEN,                    # cosa non va (None: basta about)
      "examples": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
-     "fix": windows.fix_printer},             # fix(core): guarda, sistema, risponde
+     "fix": windows.fix_printer,             # fix(core): guarda, sistema, risponde
+     "related": ["internet"]},                # controllati anche loro, in cascata (facoltativo)
 ]
 ```
 
 - Ogni voce ha `fix(core)` **oppure** `guide` (i passi a mano) con, se serve, `button` = `(etichetta, azione, conferma, argomenti)` o `settings` = la pagina di Windows.
 - `"first": True` la prova prima degli altri problemi, `"first": False` dopo (come `before` in `pcguide.GUIDES`).
+- `related`: i problemi vicini che possono essere la causa vera, o una causa in più. Mingo controlla prima il problema, poi i vicini in ordine, e dà **una sola risposta** con tutto quello che ha guardato e sistemato (`answer.together`): «le cuffie non si collegano» guarda l'audio **e** il Bluetooth. Si eseguono solo i vicini con `fix` (non le guide) e si saltano quelli di un pacchetto spento.
 - Almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
 - L'ordine fra tutti i problemi è uno solo, `problems.ORDER`. I dettagli sono nella sezione 5 di [architettura-pacchetti.md](architettura-pacchetti.md).
 

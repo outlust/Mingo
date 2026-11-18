@@ -18,7 +18,7 @@ from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.core.actions import ActionLog
-from mingo.core.answer import btn, checks, reply, say_date, settings_btn, url_block
+from mingo.core.answer import btn, checks, reply, say_date, settings_btn, together, url_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -944,11 +944,18 @@ class Assistant:
             return self._from_guide(entry)
         if not fixit.IS_WINDOWS:
             return reply("Posso controllarlo solo su Windows.", kind="warn")
-        try:
-            return entry["fix"](self)
-        except Exception:
-            log.exception("IT check %s", problem)
-            return reply("Non sono riuscito a controllare: ti apro le impostazioni giuste.", kind="warn")
+        # its own check, then its related ones in cascade, in one answer: «le cuffie non si collegano» may be the
+        # Bluetooth, the sound, or both. Related guides are not run, only checks; a package off is skipped.
+        related = [problems.entry(r) for r in entry.get("related", []) if r != entry["id"]]
+        answers = []
+        for e in [entry] + [r for r in related if r and r.get("fix") and not packages.switched_off(self, r["id"])]:
+            try:
+                answers.append(e["fix"](self))
+            except Exception:
+                log.exception("IT check %s", e["id"])
+                if e is entry:
+                    answers.append(reply("Non sono riuscito a controllare: ti apro le impostazioni giuste.", kind="warn"))
+        return together(answers)
 
     def _from_guide(self, entry: dict) -> dict:
         """A problem with only a guide: the answer in plain steps, and the button that does it where Mingo can."""
