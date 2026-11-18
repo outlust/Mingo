@@ -1,8 +1,8 @@
 """The core's problem engine: finds which PC problem a request is about («non mi va internet», «audio rotto»)
 and says how it is answered. See docs/architettura-pacchetti.md, sections 5 and 9.
 
-Every problem is an entry with the same keys: id, di_cosa and cosa_non_va (the two regexes), esempi, and either
-risolvi(core) (Mingo looks and fixes) or guida (the steps by hand) with pulsante or impostazioni. They come from the
+Every problem is an entry with the same keys: id, about and broken (the two regexes), examples, and either
+fix(core) (Mingo looks and fixes) or guide (the steps by hand) with button or settings. They come from the
 problem packages (their PROBLEMS) and, until they move there, from fixit._RULES and pcguide.GUIDES (_legacy).
 """
 import functools
@@ -148,7 +148,7 @@ def _simple(n: str) -> str | None:
 
 
 # The order the problems are tried in, after the simplest ways of saying them (_simple): the first one that fits
-# wins. In it, prima=True problems go before the others and prima=False after them (pcguide's before flag).
+# wins. In it, first=True problems go before the others and first=False after them (pcguide's before flag).
 ORDER = [
     # the team's guides checked first: «la finestra è fuori dallo schermo» is not the resolution
     "wireless_input", "offscreen_window", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
@@ -173,38 +173,38 @@ def _legacy() -> list[dict]:
     out = {}
     for pid, subject, symptom in fixit._RULES:
         if pid in out:  # «second_monitor» is said in two ways, checked one after the other
-            out[pid]["anche"].append((subject, symptom))
-        else:  # risolvi is still the Assistant's _fix_<id> method
-            out[pid] = dict(id=pid, di_cosa=subject, cosa_non_va=symptom, anche=[],
-                            risolvi=lambda core, pid=pid: getattr(core, f"_fix_{pid}")())
+            out[pid]["also"].append((subject, symptom))
+        else:  # fix is still the Assistant's _fix_<id> method
+            out[pid] = dict(id=pid, about=subject, broken=symptom, also=[],
+                            fix=lambda core, pid=pid: getattr(core, f"_fix_{pid}")())
     for gid, subject, symptom, answer, extra, before in pcguide.GUIDES:
         extra = extra or {}
-        out[gid] = dict(id=gid, di_cosa=subject, cosa_non_va=symptom, guida=answer, pulsante=extra.get("do"),
-                        impostazioni=extra.get("settings"), prima=before, come=pcguide.SAME_AS.get(gid, gid))
+        out[gid] = dict(id=gid, about=subject, broken=symptom, guide=answer, button=extra.get("do"),
+                        settings=extra.get("settings"), first=before, same_as=pcguide.SAME_AS.get(gid, gid))
     return list(out.values())
 
 
 # every known problem: the packages' PROBLEMS, then the ones not moved yet
 @functools.cache
 def entries() -> list[dict]:
-    from mingo import pacchetti
+    from mingo import packages
 
-    return [e for p in pacchetti.ALL for e in getattr(p, "PROBLEMS", [])] + _legacy()
+    return [e for p in packages.ALL for e in getattr(p, "PROBLEMS", [])] + _legacy()
 
 
 def entry(pid: str) -> dict | None:
     return next((e for e in entries() if e["id"] == pid), None)
 
 
-# (id, prima, the (di_cosa, cosa_non_va) pairs compiled, the id it answers as) in ORDER
+# (id, first, the (about, broken) pairs compiled, the id it answers as) in ORDER
 @functools.cache
 def _checks() -> list[tuple]:
     out = []
     for pid in ORDER:
         e = entry(pid)
-        pairs = [(e["di_cosa"], e.get("cosa_non_va"))] + e.get("anche", [])
-        out.append((pid, e.get("prima"), [(re.compile(a), re.compile(b) if b else None) for a, b in pairs],
-                    e.get("come", pid)))
+        pairs = [(e["about"], e.get("broken"))] + e.get("also", [])
+        out.append((pid, e.get("first"), [(re.compile(a), re.compile(b) if b else None) for a, b in pairs],
+                    e.get("same_as", pid)))
     return out
 
 
@@ -226,7 +226,7 @@ def match(text: str) -> str | None:
         simple = _simple(attempt)
         if simple:
             return simple
-    for group in (True, None, False):  # prima=True first, then the ones without prima, then prima=False
+    for group in (True, None, False):  # first=True first, then the ones without first, then first=False
         for attempt in attempts:
             for pid, first, pairs, answer_as in _checks():
                 if first is not group or not any(a.search(attempt) and (b is None or b.search(attempt)) for a, b in pairs):

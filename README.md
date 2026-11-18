@@ -100,7 +100,7 @@ mingo/
 │   └── config.py               impostazioni e cartelle
 ├── understanding/
 │   ├── heard.py → router.py    capire: pulizia della voce, poi regole (istantanee, senza IA)
-│   ├── problemi.py             i problemi del PC: quale è e come si risolve
+│   ├── problems.py             i problemi del PC: quale è e come si risolve
 │   └── classifier.py           modello minuscolo per le frasi che le regole non capiscono
 ├── engines/
 │   ├── llm.py · engine.py      IA locale (llama.cpp), solo per ciò che le regole non capiscono
@@ -114,7 +114,7 @@ mingo/
 │   ├── tray.py · winsys.py     icona vicino all'orologio · chiamate a Windows (appunti, tasti)
 │   └── server.py               API locale su 127.0.0.1 con token segreto per sessione
 ├── cloud/                      Google Drive e ponte tra due IA
-├── pacchetti/                  parti facoltative (quotidiano, periferiche), vedi docs/pacchetti.md
+├── packages/                   parti facoltative (everyday, devices), vedi docs/pacchetti.md
 ├── tools/
 │   ├── fixit.py · pcguide.py   assistente IT: diagnosi e soluzioni
 │   ├── pcdo.py · howto.py      azioni sul PC · guide «come si fa»

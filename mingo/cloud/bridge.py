@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from mingo import pacchetti
+from mingo import packages
 from mingo.understanding import router
 from mingo.core.config import data_dir
 
@@ -147,7 +147,7 @@ class Bridge:
             return self._send_file(intent.args.get("query", ""))
         handler = self.assistant.handler(intent.name)
         if not handler:
-            return pacchetti.switched_off(self.assistant, f"do_{intent.name}") or "Questo da qui non lo so fare."
+            return packages.switched_off(self.assistant, f"do_{intent.name}") or "Questo da qui non lo so fare."
         return plain_text(handler(**intent.args))
 
     def _send_file(self, query: str) -> str:

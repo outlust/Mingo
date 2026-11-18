@@ -142,10 +142,10 @@ def test_long_answers_said_short_and_read_whole(monkeypatch):
 
 def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
     from mingo.core.config import user_folders
-    from mingo.pacchetti import quotidiano
+    from mingo.packages import everyday
 
     a = Assistant()
-    monkeypatch.setattr(quotidiano.state(a)["weather"], "forecast", lambda city: {"current": {"temperature_2m": 14.4}, "place": city})
+    monkeypatch.setattr(everyday.state(a)["weather"], "forecast", lambda city: {"current": {"temperature_2m": 14.4}, "place": city})
     said = ("Crea un file sul desktop chiamato test in formato txt e all'interno del file scrivi oggi è il 31 del 10 "
             "2026, sono le 14:21. Questo è il mio primo test con Mingo. Sono a Verona. E la temperatura è, non lo so "
             "Mingo, scrivicela tu.")
@@ -163,11 +163,11 @@ def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
 def test_a_new_file_is_made_also_without_the_weather(monkeypatch):
     # no weather (offline): the file is made all the same, with the sentence as said
     from mingo.core.config import user_folders
-    from mingo.pacchetti import quotidiano
+    from mingo.packages import everyday
 
     a = Assistant()
     asked = []
-    monkeypatch.setattr(quotidiano, "temperature", lambda core, city: asked.append(city))  # None: no weather
+    monkeypatch.setattr(everyday, "temperature", lambda core, city: asked.append(city))  # None: no weather
     out = a.handle("crea un file sul desktop chiamato prova e dentro scrivi sono a Verona e la temperatura è, scrivicela tu")
     assert out["kind"] == "ok" and asked == ["Verona"]
     assert (user_folders()["Desktop"] / "prova.txt").read_text(encoding="utf-8") == "sono a Verona e la temperatura è.\n"
@@ -266,5 +266,5 @@ def test_the_open_site_button_reaches_the_package(monkeypatch):
     a = Assistant()
     assert a.act("open_url", {"url": "www.wikipedia.org"})["kind"] in ("ok", "warn")
     assert opened
-    a.settings.packages["quotidiano"] = False
+    a.settings.packages["everyday"] = False
     assert "spento" in a.act("open_url", {"url": "www.wikipedia.org"})["text"]

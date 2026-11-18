@@ -1,4 +1,4 @@
-"""The things plugged into the PC, on Windows: printers, the Bluetooth radio, USB sticks. Each risolvi_<id>(core)
+"""The things plugged into the PC, on Windows: printers, the Bluetooth radio, USB sticks. Each fix_<id>(core)
 looks at the PC, fixes what is safe and answers; the helpers below are the Windows calls they use."""
 import json
 import re
@@ -9,7 +9,7 @@ from mingo.tools import fixit
 
 # ---- looking and fixing, one problem each (they were the Assistant's _fix_<id>) ---------------------------
 
-def risolvi_bluetooth(core) -> dict:
+def fix_bluetooth(core) -> dict:
     running = service_running("bthserv")
     if running is False:
         return reply("Il servizio Bluetooth di Windows è fermo: riavvia il PC (o accendilo da Servizi). Poi accendi il "
@@ -21,7 +21,7 @@ def risolvi_bluetooth(core) -> dict:
                  {"type": "buttons", "buttons": [settings_btn("Apri Bluetooth", "bluetooth")]})
 
 
-def risolvi_printer(core) -> dict:
+def fix_printer(core) -> dict:
     if service_running("spooler") is False:
         return reply("Il servizio di stampa di Windows è fermo: riavvia il PC e riprova.", kind="warn")
     found = printers()
@@ -46,14 +46,14 @@ def risolvi_printer(core) -> dict:
     return reply(text, checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn" if rows and not all(r[0] for r in rows) else "info")
 
 
-def risolvi_keyboard(core) -> dict:
+def fix_keyboard(core) -> dict:
     return reply("Se la tastiera scrive lettere o simboli sbagliati, quasi sempre è cambiata la lingua: premi "
                  "Win+Spazio (o Alt+Shift) e scegli «Italiano». Se escono numeri al posto delle lettere, premi "
                  "Bloc Num (o Fn+Bloc Num). La chiocciola sulla tastiera italiana è AltGr+ò.",
                  {"type": "buttons", "buttons": [settings_btn("Lingua e tastiera", "language")]})
 
 
-def risolvi_mouse(core) -> dict:
+def fix_mouse(core) -> dict:
     return reply("Se il touchpad non va, spesso è stato spento: premi il tasto con il touchpad (o Fn+F-qualcosa) "
                  "oppure accendilo nella pagina che ti apro. Per un mouse senza fili: cambia la pila e riattacca "
                  "la chiavetta USB.",
@@ -61,7 +61,7 @@ def risolvi_mouse(core) -> dict:
                                                  settings_btn("Mouse", "mouse")]})
 
 
-def risolvi_usb(core) -> dict:
+def fix_usb(core) -> dict:
     drives = removable_drives()
     if drives:
         return reply("Windows la vede: è " + ", ".join(drives) + ". La apro?",

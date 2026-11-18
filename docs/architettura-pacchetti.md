@@ -14,20 +14,20 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | --- | --- | --- |
 | `internet` | rete e browser | «non va internet», Wi-Fi, un sito non si apre, pagine giganti |
 | `audio_video` | sentire, parlare, vedersi | «non sento», microfono, webcam in chiamata, volume |
-| `schermo` | quello che si vede | schermo girato o nero, secondo monitor, luminosità, finestra sparita |
-| `periferiche` | cose collegate al PC | stampante, tastiera, mouse, chiavetta, Bluetooth |
+| `screen` | quello che si vede | schermo girato o nero, secondo monitor, luminosità, finestra sparita |
+| `devices` | cose collegate al PC | stampante, tastiera, mouse, chiavetta, Bluetooth |
 | `pc` | Windows e velocità | PC lento, programma bloccato, aggiornamenti, ora, Start, spegni/riavvia |
-| `file` | i propri file | riordino, doppioni, disco pieno, zip, cestino |
-| `sicurezza` | truffe e pericoli | siti truffa, download sospetti, ClickFix |
+| `files` | i propri file | riordino, doppioni, disco pieno, zip, cestino |
+| `security` | truffe e pericoli | siti truffa, download sospetti, ClickFix |
 
 **Pacchetti extra**: aiutano, ma non risolvono un problema.
 
 | Pacchetto | Cosa fa |
 | --- | --- |
-| `quotidiano` | ora, date, meteo, timer, calcoli, crea un file, web (**già fatto**) |
-| `documenti` | correggere testi e documenti, correzione mentre scrivi, schemi |
-| `studio` | trascrivere lezioni, riassunti, interrogazioni |
-| `telefono` | Google Drive e ponte con il telefono |
+| `everyday` | ora, date, meteo, timer, calcoli, crea un file, web (**già fatto**) |
+| `documents` | correggere testi e documenti, correzione mentre scrivi, schemi |
+| `study` | trascrivere lezioni, riassunti, interrogazioni |
+| `phone` | Google Drive e ponte con il telefono |
 
 Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come «ho un problema con …», è un'area; se l'area esiste già, il problema è **una voce** in quel pacchetto, non un pacchetto nuovo.
 
@@ -36,7 +36,7 @@ Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come �
 - Finestre (isola, chat, menu), server, impostazioni, voce e dettatura.
 - Pulizia della frase (`heard.py`), regole di base (saluti, aiuto, annulla, «aprilo»), ricerca dei file, memoria, registro Annulla.
 - **La lista unica delle regole** `router.RULES`: l'ordine in cui si prova a capire una frase, per tutti i pacchetti.
-- **Il motore dei problemi** (nuovo, `mingo/understanding/problemi.py`): un solo codice che, per tutti i pacchetti problema, trova il problema nella frase ed esegue i quattro passi.
+- **Il motore dei problemi** (nuovo, `mingo/understanding/problems.py`): un solo codice che, per tutti i pacchetti problema, trova il problema nella frase ed esegue i quattro passi.
 - **Il catalogo per il modello** (nuovo): l'elenco delle cose che il modello può scegliere, costruito dai pacchetti accesi.
 - Il motore IA (facoltativo) e, in futuro, il classificatore minuscolo ([piani/modelli-specifici.md](piani/modelli-specifici.md)).
 - Gli attrezzi comuni: `files`, `finder`, `italian`, `textract`, `ocr`, `security`, `browser`, `writing`, `system`, `winsys`.
@@ -44,7 +44,7 @@ Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come �
 ## 4. Com'è fatto un pacchetto
 
 ```
-mingo/pacchetti/<nome>/
+mingo/packages/<nome>/
   __init__.py   carta d'identità + (pacchetti problema) l'elenco PROBLEMS + regole/gestori
   windows.py    le chiamate al PC: guardare com'è e sistemare (solo se servono)
   README.md     la documentazione, con titoli obbligatori
@@ -73,51 +73,51 @@ Ogni problema è una voce con le stesse chiavi. Esempio semplificato (le regex v
 ```python
 PROBLEMS = [
     {"id": "printer",
-     "di_cosa": r"\bstampant\w*|\bstampa(?:re)?\b",       # di cosa parla la frase
-     "cosa_non_va": BROKEN,                              # cosa non va (BROKEN = le parole comuni del nucleo)
-     "esempi": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
-     "risolvi": windows.risolvi_stampante,               # guarda, sistema se si può, risponde
-     "chiedi_prima": False},                             # True se la riparazione può dare fastidio
+     "about": r"\bstampant\w*|\bstampa(?:re)?\b",       # di cosa parla la frase
+     "broken": BROKEN,                              # cosa non va (BROKEN = le parole comuni del nucleo)
+     "examples": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
+     "fix": windows.fix_printer,               # guarda, sistema se si può, risponde
+     "ask_first": False},                             # True se la riparazione può dare fastidio
     {"id": "usb_eject",                                  # un problema con la sola guida (da pcguide.GUIDES)
-     "di_cosa": r"\bchiavett\w*|\busb\b",
-     "cosa_non_va": r"togli\w*|rimuov\w*|espell\w*",
-     "esempi": ["come tolgo la chiavetta"],
-     "guida": "1) Clicca la freccia in basso a destra; 2) l'icona della chiavetta; 3) «Espelli».",
-     "pulsante": ("Espelli la chiavetta", "pc_do", None, {"action": "eject"})},
+     "about": r"\bchiavett\w*|\busb\b",
+     "broken": r"togli\w*|rimuov\w*|espell\w*",
+     "examples": ["come tolgo la chiavetta"],
+     "guide": "1) Clicca la freccia in basso a destra; 2) l'icona della chiavetta; 3) «Espelli».",
+     "button": ("Espelli la chiavetta", "pc_do", None, {"action": "eject"})},
 ]
 ```
 
-Ogni problema ha **o** `risolvi` (Mingo guarda e sistema) **o** `guida` (solo i passi a mano, con un pulsante se Mingo può farlo).
+Ogni problema ha **o** `fix` (Mingo guarda e sistema) **o** `guide` (solo i passi a mano, con un pulsante se Mingo può farlo).
 
 ### I quattro passi, fatti dal motore del nucleo
 
 ```mermaid
 flowchart LR
-    F[Frase] --> C["1 Capisci<br/>di_cosa + cosa_non_va<br/>di tutti i pacchetti"]
-    C --> R{"ha risolvi?"}
-    R -- sì --> K["2 Controlla<br/>3 Sistema<br/>(risolvi)"]
-    R -- no --> G["4 Spiega<br/>guida + pulsante"]
+    F[Frase] --> C["1 Capisci<br/>about + broken<br/>di tutti i pacchetti"]
+    C --> R{"ha fix?"}
+    R -- sì --> K["2 Controlla<br/>3 Sistema<br/>(fix)"]
+    R -- no --> G["4 Spiega<br/>guide + button"]
     K -- non si può sistemare --> G
 ```
 
 1. **Capisci.** Il motore prova i problemi di tutti i pacchetti problema accesi, con la correzione dei refusi e le parole comuni del «non funziona» (oggi in `fixit._BROKEN`, `_simple`, `_fix_typos`), sempre nello stesso ordine.
-2. **Controlla** e 3. **Sistema.** Il motore chiama `risolvi(core)`: guarda il PC, sistema se è sicuro (chiedendo prima se `chiedi_prima`), risponde con cosa ha fatto.
-4. **Spiega.** Se non c'è `risolvi`, o non si può sistemare, mostra la `guida` con il pulsante.
+2. **Controlla** e 3. **Sistema.** Il motore chiama `fix(core)`: guarda il PC, sistema se è sicuro (chiedendo prima se `ask_first`), risponde con cosa ha fatto.
+4. **Spiega.** Se non c'è `fix`, o non si può sistemare, mostra la `guide` con il pulsante.
 
 Il pacchetto **non scrive** la logica dei quattro passi: la scrive una volta sola il nucleo. Il pacchetto dà solo i dati e le chiamate al PC.
 
-All'inizio `risolvi` è il metodo `_fix_<id>` di oggi spostato così com'è: fa controllo, riparazione e risposta insieme. Separarlo in funzioni più piccole si fa dopo, un problema alla volta, solo dove serve.
+All'inizio `fix` è il metodo `_fix_<id>` di oggi spostato così com'è: fa controllo, riparazione e risposta insieme. Separarlo in funzioni più piccole si fa dopo, un problema alla volta, solo dove serve.
 
 ### Aggiungere un problema noto
 
 1. Scegli l'area (il pacchetto). Se il problema non sta in nessuna area, se ne parla prima di creare un pacchetto.
-2. Aggiungi una voce in `PROBLEMS`, con almeno 3 `esempi`.
-3. Se Mingo può sistemarlo, scrivi `risolvi` in `windows.py`; altrimenti basta la `guida`.
+2. Aggiungi una voce in `PROBLEMS`, con almeno 3 `examples`.
+3. Se Mingo può sistemarlo, scrivi `fix` in `windows.py`; altrimenti basta la `guide`.
 4. Lancia i test: ogni esempio deve portare al suo problema, e la fotografia delle frasi non deve cambiare per le altre.
 
 ## 6. Un pacchetto extra
 
-Funziona come `quotidiano` oggi: regole `rule_*` (messe in ordine nella lista `router.RULES`), gestori `do_*`, pulsanti `act_*`, lavori `job_*`. Vedi il suo [README](../mingo/pacchetti/quotidiano/README.md): è l'esempio da copiare.
+Funziona come `everyday` oggi: regole `rule_*` (messe in ordine nella lista `router.RULES`), gestori `do_*`, pulsanti `act_*`, lavori `job_*`. Vedi il suo [README](../mingo/packages/everyday/README.md): è l'esempio da copiare.
 
 ## 7. Collegamenti tra pacchetti
 
@@ -162,38 +162,40 @@ flowchart LR
 
 ## 10. I test che obbligano la forma
 
-- `tests/test_pacchetti.py`: campi obbligatori, nomi unici e bloccati, nessun import tra pacchetti, ogni `USES` esiste, README con tutti i titoli.
-- `tests/test_problemi.py` (nuovo): per ogni pacchetto problema, ogni voce ha `risolvi` o `guida`, almeno 3 `esempi`, e ogni esempio porta al suo problema.
+- `tests/test_packages.py`: campi obbligatori, nomi unici e bloccati, nessun import tra pacchetti, ogni `USES` esiste, README con tutti i titoli.
+- `tests/test_problems.py` (nuovo): per ogni pacchetto problema, ogni voce ha `fix` o `guide`, almeno 3 `examples`, e ogni esempio porta al suo problema.
 - Le fotografie di router, vocabolario di `heard` e catalogo per il modello.
 
 ## 11. L'albero
 
 ```
 mingo/
-  app.py  server.py  shell.py  island_native.py  tray.py  ui/        finestre e server
-  voice.py  speech.py  heard.py  dictation.py                        voce
-  router.py          RULES: l'ordine di tutte le regole
-  problemi.py        NUOVO: il motore dei quattro passi + il confronto unico delle frasi
-  assistant.py       handle, act, memoria, ricerca file, Annulla
-  intent.py  answer.py  config.py  memory.py  actions.py  background.py
-  engine.py  llm.py  machine.py  winsys.py
-  tools/             attrezzi comuni: files finder winsearch italian textract ocr
-                     security browser writing system
-  pacchetti/
+  app.py  __main__.py                                     avvio
+  core/          assistant.py (handle, act, memoria, ricerca file, Annulla)
+                 answer.py  intent.py  config.py  memory.py  actions.py
+  understanding/ router.py (RULES: l'ordine di tutte le regole)  heard.py  classifier.py
+                 problems.py (il motore dei quattro passi + il confronto unico delle frasi)
+  engines/       engine.py  llm.py  machine.py  background.py
+  audio/         voice.py  speech.py  dictation.py  live.py
+  desktop/       server.py  shell.py  island_native.py  tray.py  winsys.py
+  ui/                                                     finestre
+  tools/         attrezzi comuni: files finder winsearch italian textract ocr
+                 security browser writing system office textdocs
+  packages/
     __init__.py      ALL, on, find, tool, switched_off + catalogo per il modello
     internet/        __init__.py  windows.py  README.md
     audio_video/     __init__.py  windows.py  README.md
-    schermo/         __init__.py  windows.py  README.md
-    periferiche/     __init__.py  windows.py  README.md
+    screen/          __init__.py  windows.py  README.md
+    devices/         __init__.py  windows.py  README.md   (fatto)
     pc/              __init__.py  windows.py  README.md
-    file/            __init__.py  organize.py  README.md
-    sicurezza/       __init__.py  clickfix.py  README.md
-    quotidiano/      __init__.py  everyday.py  compose.py  README.md   (fatto)
-    documenti/       __init__.py  office.py  textdocs.py  review.py  docfix.py  README.md
-    studio/          __init__.py  live.py  study.py  README.md
-    telefono/        __init__.py  bridge.py  google.py  secret_store.py  README.md
+    files/           __init__.py  organize.py  README.md
+    security/        __init__.py  clickfix.py  README.md
+    everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
+    documents/       __init__.py  office.py  textdocs.py  review.py  docfix.py  README.md
+    study/           __init__.py  live.py  study.py  README.md
+    phone/           __init__.py  bridge.py  google.py  secret_store.py  README.md
 tests/
-  test_pacchetti.py  test_problemi.py  test_snapshot_*.py  test_<area>.py …
+  test_packages.py  test_problems.py  test_snapshot_*.py  test_<area>.py …
 docs/
   architettura-pacchetti.md   questo file
   pacchetti.md                il contratto breve per gli studenti
@@ -205,24 +207,24 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 
 | Pezzo | Stato |
 | --- | --- |
-| `mingo/pacchetti/__init__.py` con `ALL`, `on`, `find`, `tool`, `switched_off` | c'è |
-| `router.RULES` con il pacchetto di ogni regola | c'è (le regole di `fixit` sono ancora segnate `aiuto_pc`) |
-| Pacchetto `quotidiano` con README | c'è |
-| Primo pacchetto problema `periferiche` con `PROBLEMS` e README | c'è |
-| `test_pacchetti.py`, fotografie di router e `heard` | ci sono |
+| `mingo/packages/__init__.py` con `ALL`, `on`, `find`, `tool`, `switched_off` | c'è |
+| `router.RULES` con il pacchetto di ogni regola | c'è (le regole di `fixit` sono ancora segnate `pc_help`) |
+| Pacchetto `everyday` con README | c'è |
+| Primo pacchetto problema `devices` con `PROBLEMS` e README | c'è |
+| `test_packages.py`, fotografie di router e `heard` | ci sono |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
-| Motore dei problemi `mingo/understanding/problemi.py` | c'è |
+| Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
-| `test_problemi.py` | c'è |
+| `test_problems.py` | c'è |
 | Gli altri 9 pacchetti | mancano |
 
 ## 13. Ordine di lavoro
 
-1. Sistemare i punti lasciati dalla revisione del primo giro (ponte del telefono che non passa da `pacchetti.find`, la chat che usa `everyday` dal vecchio indirizzo, i trucchi in `heard.py`).
-2. **Motore dei problemi** in `mingo/understanding/problemi.py`: sposta il confronto comune di `fixit.match` così com'è, con la stessa fotografia.
-3. **Primo pacchetto problema piccolo**, `periferiche` (stampante, tastiera, mouse, chiavetta, Bluetooth): prova la forma `PROBLEMS`.
-4. Gli altri pacchetti problema uno per volta: `schermo`, `audio_video`, `internet`, `pc`.
-5. I pacchetti `file`, `sicurezza`, `documenti`, `studio`, `telefono`.
+1. Sistemare i punti lasciati dalla revisione del primo giro (ponte del telefono che non passa da `packages.find`, la chat che usa `everyday` dal vecchio indirizzo, i trucchi in `heard.py`).
+2. **Motore dei problemi** in `mingo/understanding/problems.py`: sposta il confronto comune di `fixit.match` così com'è, con la stessa fotografia.
+3. **Primo pacchetto problema piccolo**, `devices` (stampante, tastiera, mouse, chiavetta, Bluetooth): prova la forma `PROBLEMS`.
+4. Gli altri pacchetti problema uno per volta: `screen`, `audio_video`, `internet`, `pc`.
+5. I pacchetti `files`, `security`, `documents`, `study`, `phone`.
 6. **Catalogo per il modello** da `FOR_AI`, con la sua fotografia; via `LLM_INTENTS` scritto a mano.
 7. Pulizia: via `fixit.py`, `pcguide.py`, `pcdo.py`, `howto.py` e gli alias; documenti aggiornati.
 

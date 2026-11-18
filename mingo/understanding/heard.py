@@ -245,20 +245,20 @@ def _vocab() -> set[str]:
     if not _VOCAB:
         import types
 
-        from mingo import pacchetti
-        from mingo.understanding import problemi, router
+        from mingo import packages
+        from mingo.understanding import problems, router
         from mingo.tools import fixit, howto, pcdo
 
         # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files
-        # (quotidiano: everyday, compose); not a package's __init__ nor its windows.py: their answers' texts are not
+        # (everyday: everyday, compose); not a package's __init__ nor its windows.py: their answers' texts are not
         # words people say. Of a package's PROBLEMS, the regexes of the checks (they were fixit's); the guides' words
         # were never read (pcguide is not in this list).
-        modules = [router, problemi, fixit, pcdo, howto]
-        problems = []
-        for p in pacchetti.ALL:
+        modules = [router, problems, fixit, pcdo, howto]
+        pairs = []
+        for p in packages.ALL:
             files = [m for m in vars(p).values() if isinstance(m, types.ModuleType)]
             modules += [m for m in files if m.__name__.startswith(p.__name__ + ".") and not m.__name__.endswith(".windows")]
-            problems += [(e["di_cosa"], e["cosa_non_va"]) for e in getattr(p, "PROBLEMS", []) if "risolvi" in e]
+            pairs += [(e["about"], e["broken"]) for e in getattr(p, "PROBLEMS", []) if "fix" in e]
 
         def strings(code):
             for c in code.co_consts:
@@ -282,7 +282,7 @@ def _vocab() -> set[str]:
                     yield from walk(k, depth + 1)
                     yield from walk(v, depth + 1)
 
-        values = list(walk(problems))
+        values = list(walk(pairs))
         for module in modules:
             for key, value in vars(module).items():
                 # Python's own names (__file__, __builtins__...) and functions imported from elsewhere are not words said

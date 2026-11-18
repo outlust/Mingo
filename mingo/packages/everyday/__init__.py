@@ -9,7 +9,7 @@ from mingo.tools import browser, security
 
 from . import compose, everyday
 
-NAME = "quotidiano"
+NAME = "everyday"
 TITLE = "Quotidiano"
 EXAMPLES = ["che ore sono", "che tempo fa domani a Milano", "ricordami tra 10 minuti di togliere la pasta",
             "quanto fa il 20% di 350", "crea un file sul desktop chiamato spesa e dentro scrivi latte e pane"]

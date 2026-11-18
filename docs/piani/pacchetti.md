@@ -25,7 +25,7 @@ Mingo è «il tuo amico del computer». È pensato per chi usa Windows ogni gior
 
 ## 2. Nucleo: cosa resta
 
-**Il nucleo resta dove è oggi, in `mingo/*.py`.** Non lo spostiamo in `mingo/core/`, perché si romperebbero circa 20 import nei test, i corpora e lo spec di PyInstaller senza guadagnare niente. In pratica, «nucleo» vuol dire tutto quello che non sta in `mingo/pacchetti/`.
+**Il nucleo resta dove è oggi, in `mingo/*.py`.** Non lo spostiamo in `mingo/core/`, perché si romperebbero circa 20 import nei test, i corpora e lo spec di PyInstaller senza guadagnare niente. In pratica, «nucleo» vuol dire tutto quello che non sta in `mingo/packages/`.
 
 | File | Ruolo |
 |---|---|
@@ -48,7 +48,7 @@ Alla fine `assistant.py` dovrebbe scendere da circa 2650 righe a circa 800.
 ### File obbligatori
 
 ```
-mingo/pacchetti/<nome>/
+mingo/packages/<nome>/
   __init__.py   # la «carta d'identità» e le funzioni pubbliche: è l'unico file che il nucleo legge
   README.md     # la documentazione, con lo schema della sezione 7
   ...           # i moduli che c'erano già (fixit.py, pcdo.py...): spostati, NON riscritti
@@ -189,10 +189,10 @@ Il primo caso reale è `_fill_info` di crea_file (`assistant.py:~600-622`), che 
 
 ## 5. Come il nucleo carica e accende i pacchetti
 
-**Elenco scritto a mano** in `mingo/pacchetti/__init__.py`, con import normali. PyInstaller li vede da solo, quindi non serve `importlib` né la lettura della cartella:
+**Elenco scritto a mano** in `mingo/packages/__init__.py`, con import normali. PyInstaller li vede da solo, quindi non serve `importlib` né la lettura della cartella:
 
 ```python
-from mingo.pacchetti import quotidiano, crea_file, aiuto_pc   # una riga per pacchetto
+from mingo.packages import quotidiano, crea_file, aiuto_pc   # una riga per pacchetto
 ALL = [quotidiano, crea_file, aiuto_pc]
 
 def on(core):
@@ -283,7 +283,7 @@ mingo/
     sicurezza/           __init__.py  clickfix.py  README.md
     telefono_cloud/      __init__.py  (cloud/ spostato)  README.md
 tests/                   (resta piatta, senza sottocartelle: pytest non confonde i nomi)
-  test_pacchetti.py      (il contratto, controllato su tutti i pacchetti)
+  test_packages.py      (il contratto, controllato su tutti i pacchetti)
   test_ordine_regole.py  (fotografia del router: circa 2000 frasi → intent)
   test_fixit.py  test_everyday.py ...   (nomi di oggi; i nuovi si chiamano test_<pacchetto>_<cosa>.py)
 packaging/               (corpora e check restano qui: li usano i workflow CI)
@@ -295,7 +295,7 @@ docs/
 
 ## 7. Schema della documentazione di ogni pacchetto
 
-Ogni pacchetto ha il suo `README.md` dentro la propria cartella, così codice e documentazione si spostano insieme. Chi cambia il codice aggiorna il README nello stesso commit. Titoli obbligatori (li controlla `test_pacchetti.py`):
+Ogni pacchetto ha il suo `README.md` dentro la propria cartella, così codice e documentazione si spostano insieme. Chi cambia il codice aggiorna il README nello stesso commit. Titoli obbligatori (li controlla `test_packages.py`):
 
 ```
 # <Titolo del pacchetto>
@@ -365,10 +365,10 @@ gh pr create --base main      # Marco fa il merge quando la CI è verde
 
 **Controlli CI**, usando i workflow che ci sono già:
 1. pytest su Ubuntu, come oggi;
-2. `test_pacchetti.py`, che controlla:
+2. `test_packages.py`, che controlla:
    - i campi obbligatori e i `NAME` unici;
    - nessun `do_`/`act_` doppio, né tra pacchetti né con `Assistant`;
-   - nessun `from mingo.pacchetti.<altro>` dentro un pacchetto;
+   - nessun `from mingo.packages.<altro>` dentro un pacchetto;
    - ogni nome in `USES` esiste;
    - ogni pacchetto si importa su Linux;
    - il README ha tutti i titoli;
@@ -397,7 +397,7 @@ Ogni passo è una PR. Dopo ognuno Mingo funziona e i test sono verdi.
    - `intent.py` (con il re-export da `router.py`);
    - `pacchetti/__init__.py` con `ALL = []`;
    - `core.tool`, `core.state`, la riga di fallback in `handle` e `act`;
-   - `test_pacchetti.py`, `docs/pacchetti.md`, il pacchetto `_esempio`.
+   - `test_packages.py`, `docs/pacchetti.md`, il pacchetto `_esempio`.
 
    Nessun comportamento cambia.
 2. **`_route` diventa la lista `RULES`**, ancora con le funzioni di oggi. Questo passo si fa **da solo**: è il più delicato. La fotografia e i corpora devono dare numeri identici.
@@ -410,9 +410,9 @@ Ogni passo è una PR. Dopo ognuno Mingo funziona e i test sono verdi.
 
    In `mingo/tools/everyday.py` resta per ora un alias di una riga, così le `monkeypatch` e i corpora continuano a funzionare:
    ```python
-   import sys; from mingo.pacchetti.quotidiano import everyday; sys.modules[__name__] = everyday  # alias temporaneo
+   import sys; from mingo.packages.everyday import everyday; sys.modules[__name__] = everyday  # alias temporaneo
    ```
-   Un test controlla che `mingo.tools.everyday is mingo.pacchetti.quotidiano.everyday`.
+   Un test controlla che `mingo.tools.everyday is mingo.packages.everyday.everyday`.
 4. **`crea_file`:** è la prima prova vera della sezione 4, perché usa `core.tool("meteo")`. Si controlla anche che con quotidiano spento continui a funzionare. In questo passo `_distance` sale in `tools/testo.py`.
 5. **I piccoli secondari, uno per PR:** `web`, `sicurezza`, `dettatura`, `telefono_cloud`. `studio` è il primo con `NEEDS = {"ai"}`: serve a provare che sul piano da 4 GB si spegne da solo.
 6. **`documenti`:** è grande ma ha molti test, quindi è un buon banco di prova per le `monkeypatch`.
@@ -531,7 +531,7 @@ Ho confrontato le tre proposte e ho ricontrollato sul codice i fatti su cui si b
 
 | Punto | Decisione | Perché (una riga) |
 |---|---|---|
-| D1 Nomi | Le cartelle sono in italiano dentro `mingo/pacchetti/`: `aiuto_pc`, `riordino`, `quotidiano`, `documenti`, `studio`, `sicurezza`, `telefono`. Campi, funzioni, intent e commit restano in inglese. I moduli dentro la cartella tengono il nome di oggi (`quotidiano/everyday.py`). I `NAME` si fissano al passo 1 e un test li blocca, perché sono chiavi di `settings.json`: rinominarli riaccenderebbe un pacchetto spento. | Tutto in inglese avrebbe perso: chi apre il progetto è uno studente italiano, che cerca «quotidiano» e non «everyday». Con i moduli che tengono il nome, grep trova lo stesso il codice. |
+| D1 Nomi | Le cartelle sono in italiano dentro `mingo/packages/`: `aiuto_pc`, `riordino`, `quotidiano`, `documenti`, `studio`, `sicurezza`, `telefono`. Campi, funzioni, intent e commit restano in inglese. I moduli dentro la cartella tengono il nome di oggi (`quotidiano/everyday.py`). I `NAME` si fissano al passo 1 e un test li blocca, perché sono chiavi di `settings.json`: rinominarli riaccenderebbe un pacchetto spento. | Tutto in inglese avrebbe perso: chi apre il progetto è uno studente italiano, che cerca «quotidiano» e non «everyday». Con i moduli che tengono il nome, grep trova lo stesso il codice. |
 | D2 Ricerca file | Resta nel nucleo, con `files.py`, `finder.py` e `winsearch.py`. Restano nel nucleo anche gli attrezzi usati da più parti: `system.py`, `security.py`, `browser.py`, `writing.py`. `organize.TOPICS` e `review._distance` salgono in `finder.py`. Non si crea `testo.py`. | `finder.py:109` importa `organize.TOPICS`, `router.py:209` e `compose.py:79` importano `review._distance`, `background.py:10` importa `files`, `organize` e `system`. Con `testo.py` ci sarebbe stato un file in più senza un motivo. |
 | D3 Ordine regole | Una sola lista `RULES` in `router.py`, letta dall'alto in basso: vince la prima regola che risponde. Nessun numero dentro i pacchetti. | Con i numeri l'ordine sarebbe sparso in 7 cartelle e potrebbero esserci pareggi. Oggi l'ordine è la catena di `_route` più il ripiego `howto` dentro `route()`. |
 | D4 Acceso/spento | Vale **al riavvio** e il menu lo dice («vale dal prossimo avvio»). Le regole di un pacchetto spento **girano lo stesso**. `handle`/`act` rispondono «Questo è nel pacchetto X, spento: accendilo da Impostazioni → Pacchetti». Di quel pacchetto non partono `start`, `JOBS` e guardie. Il prompt IA (`LLM_INTENTS`/`LLM_SYSTEM`) resta un testo fisso. Gli interruttori interni ai pacchetti (le guardie) restano a caldo, come oggi in `set_setting`. | «Subito» avrebbe perso: bisognerebbe ricostruire a caldo regole, prompt e lavori, ed è proprio lì che nascono i bug. Saltare le regole dei pacchetti spenti farebbe finire le loro frasi su `find_file`, che è l'ultima regola. |
@@ -548,13 +548,13 @@ Ho confrontato le tre proposte e ho ricontrollato sul codice i fatti su cui si b
 
 | Cartella | Titolo | File di oggi che ci vanno | NEEDS | Ordine di migrazione |
 |---|---|---|---|---|
-| `mingo/pacchetti/quotidiano` | Quotidiano | `tools/everyday.py`, `tools/compose.py`. Da `assistant.py`: `do_time/date/countdown/calc/convert/set_city/weather/reminder/reminders_list/reminders_cancel`, `act_reminder_cancel`, `_on_reminder`, `do_create_file`, `_fill_info`, `do_web_search`, `do_open_site`, `do_read_page`. Lo stato `weather` e `reminders` va in `start(core)`. Regole: crea (prima in `RULES`), `route_everyday`, `web_search`, apri/leggi URL | — (campo tolto; in pratica serve internet per il meteo) | 1° |
-| `mingo/pacchetti/sicurezza` | Sicurezza | `tools/clickfix.py` (solo guardie e controlli). Da `assistant.py`: `set_download_guard`, `set_clickfix_guard` (diventano `start`/`stop`), `_on_clickfix_*`, `_on_download_alert`, `act_clickfix_allow`, `act_restore_clipboard`, `act_defender_scan`, `do_pc_security`, `do_check_downloads`, `do_check_url`. Regole: `check_url` (anche l'URL senza altre parole), `pc_security`, `check_downloads`. Correzioni 2 e 3 | — (Windows) | 2° |
-| `mingo/pacchetti/telefono` | Telefono e Drive | `cloud/bridge.py` (con `REMOTE_INTENTS` fisso, come oggi), `cloud/google.py`, `cloud/secret_store.py`. Da `assistant.py`: la creazione di Google e Drive in `__init__` (va in `start`), `do_drive_upload`, `act_drive_upload`, `do_send_to_phone`, `act_google_connect`, `act_google_disconnect`. Il lavoro `drive_bridge`. Regole: `send_to_phone`, `drive_upload`. Aggancio `file_buttons` (pulsante «Drive»). Correzioni 1 e 5 | — (internet, account Google) | 3° |
-| `mingo/pacchetti/studio` | Studio | `live.py`, `tools/study.py`. Da `assistant.py`: `do_live_start`, `act_live_start`, `_on_live_end`, `do_live_stop`, `act_live_stop`, `do_live_summary`, `do_quiz_start`, `_quiz_answer` (diventa `quiz_answer`), `do_explain`. Regola `route_study` | — | 4° |
-| `mingo/pacchetti/documenti` | Documenti | `office.py`, `textdocs.py`, `tools/review.py` (senza `_distance`), `tools/docfix.py`. Da `assistant.py`: `do_doc_work`, `act_doc_pick`, `act_doc_run`, `do_doc_live_stop`, `act_doc_live_stop`, `do_correct_file`, `act_correct_file`, `act_apply_file_fix`, `do_write`, `act_write`, `act_correct_selection`, `act_save_note`. Regole: `route_documents`, `correct_file`, modi di `write`. Aggancio `file_buttons` (pulsante «Correggi»). Filtro di `windows-check.yml` | — (Windows) | 5° |
-| `mingo/pacchetti/riordino` | Riordino | `tools/organize.py` (senza `TOPICS`). Da `assistant.py`: `do_organize`, `do_duplicates`, `do_space`, `act_organize_apply`, `act_dup_apply`, `act_quarantine_apply`. Da `background.py`: i lavori `tidy_downloads` e `duplicate_scan`. Regole: `duplicates`, `organize`, `space` | — | 6° |
-| `mingo/pacchetti/aiuto_pc` | Aiuto PC | `tools/fixit.py`, `tools/pcdo.py`, `tools/pcguide.py`, `tools/howto.py`. Da `assistant.py`: `do_fix_pc` con tutti i `_fix_*` e gli `act_fix_*` collegati, `do_pc_do` con tutti i `_do_*`, `act_power`, `act_empty_bin`, `act_pc_do`, `do_howto`, `do_performance`, `do_close_program`, `act_close_program`. Da `background.py`: il lavoro `health_watch`. Regole: lezione, `pc_do`, `fix` (in alto), `performance`, `close_program`, il ripiego `howto` (in fondo) | — (Windows) | 7°, in un momento concordato |
+| `mingo/packages/everyday` | Quotidiano | `tools/everyday.py`, `tools/compose.py`. Da `assistant.py`: `do_time/date/countdown/calc/convert/set_city/weather/reminder/reminders_list/reminders_cancel`, `act_reminder_cancel`, `_on_reminder`, `do_create_file`, `_fill_info`, `do_web_search`, `do_open_site`, `do_read_page`. Lo stato `weather` e `reminders` va in `start(core)`. Regole: crea (prima in `RULES`), `route_everyday`, `web_search`, apri/leggi URL | — (campo tolto; in pratica serve internet per il meteo) | 1° |
+| `mingo/packages/sicurezza` | Sicurezza | `tools/clickfix.py` (solo guardie e controlli). Da `assistant.py`: `set_download_guard`, `set_clickfix_guard` (diventano `start`/`stop`), `_on_clickfix_*`, `_on_download_alert`, `act_clickfix_allow`, `act_restore_clipboard`, `act_defender_scan`, `do_pc_security`, `do_check_downloads`, `do_check_url`. Regole: `check_url` (anche l'URL senza altre parole), `pc_security`, `check_downloads`. Correzioni 2 e 3 | — (Windows) | 2° |
+| `mingo/packages/telefono` | Telefono e Drive | `cloud/bridge.py` (con `REMOTE_INTENTS` fisso, come oggi), `cloud/google.py`, `cloud/secret_store.py`. Da `assistant.py`: la creazione di Google e Drive in `__init__` (va in `start`), `do_drive_upload`, `act_drive_upload`, `do_send_to_phone`, `act_google_connect`, `act_google_disconnect`. Il lavoro `drive_bridge`. Regole: `send_to_phone`, `drive_upload`. Aggancio `file_buttons` (pulsante «Drive»). Correzioni 1 e 5 | — (internet, account Google) | 3° |
+| `mingo/packages/studio` | Studio | `live.py`, `tools/study.py`. Da `assistant.py`: `do_live_start`, `act_live_start`, `_on_live_end`, `do_live_stop`, `act_live_stop`, `do_live_summary`, `do_quiz_start`, `_quiz_answer` (diventa `quiz_answer`), `do_explain`. Regola `route_study` | — | 4° |
+| `mingo/packages/documenti` | Documenti | `office.py`, `textdocs.py`, `tools/review.py` (senza `_distance`), `tools/docfix.py`. Da `assistant.py`: `do_doc_work`, `act_doc_pick`, `act_doc_run`, `do_doc_live_stop`, `act_doc_live_stop`, `do_correct_file`, `act_correct_file`, `act_apply_file_fix`, `do_write`, `act_write`, `act_correct_selection`, `act_save_note`. Regole: `route_documents`, `correct_file`, modi di `write`. Aggancio `file_buttons` (pulsante «Correggi»). Filtro di `windows-check.yml` | — (Windows) | 5° |
+| `mingo/packages/riordino` | Riordino | `tools/organize.py` (senza `TOPICS`). Da `assistant.py`: `do_organize`, `do_duplicates`, `do_space`, `act_organize_apply`, `act_dup_apply`, `act_quarantine_apply`. Da `background.py`: i lavori `tidy_downloads` e `duplicate_scan`. Regole: `duplicates`, `organize`, `space` | — | 6° |
+| `mingo/packages/aiuto_pc` | Aiuto PC | `tools/fixit.py`, `tools/pcdo.py`, `tools/pcguide.py`, `tools/howto.py`. Da `assistant.py`: `do_fix_pc` con tutti i `_fix_*` e gli `act_fix_*` collegati, `do_pc_do` con tutti i `_do_*`, `act_power`, `act_empty_bin`, `act_pc_do`, `do_howto`, `do_performance`, `do_close_program`, `act_close_program`. Da `background.py`: il lavoro `health_watch`. Regole: lezione, `pc_do`, `fix` (in alto), `performance`, `close_program`, il ripiego `howto` (in fondo) | — (Windows) | 7°, in un momento concordato |
 
 ### Resta nel nucleo
 
@@ -565,8 +565,8 @@ Ho confrontato le tre proposte e ho ricontrollato sul codice i fatti su cui si b
 - `assistant.py`: `handle` (con il quiz e `route_followup`), `act`, `set_setting`, `home`, `start_background`, Annulla, memoria, `do_find_file`, `do_where_is`, `do_open_shown`, `_file_list` (che chiede `file_buttons` ai pacchetti), `do_chat`, `act_open_*`, `act_quarantine_file`, `act_dismiss_news`, `act_download_model`, `act_download_voice`, saluti e aiuto.
 - Servizi: `config.py` (+ `Settings.packages`, dove una chiave che manca vale «acceso»), `memory.py`, `actions.py`, `background.py` (scheduler, `News`, `index_refresh`), `engine.py`, `llm.py`, `machine.py`, `winsys.py` (+ `_dlls`, `read_clipboard`, `write_clipboard` presi da `clickfix`).
 - Attrezzi comuni: `tools/files.py`, `tools/finder.py` (+ `TOPICS`, + `_distance`), `tools/winsearch.py`, `tools/italian.py`, `hunspell/`, `omofoni.json.gz`, `tools/textract.py`, `tools/ocr.py`, `tools/security.py`, `tools/browser.py`, `tools/writing.py`, `tools/system.py`.
-- `mingo/pacchetti/__init__.py`: `ALL` scritto a mano, `on(core)` e `find(core, nome)`.
-- Test: `test_pacchetti.py` e le tre fotografie (router, vocabolario di `heard`, impronta di `LLM_SYSTEM`).
+- `mingo/packages/__init__.py`: `ALL` scritto a mano, `on(core)` e `find(core, nome)`.
+- Test: `test_packages.py` e le tre fotografie (router, vocabolario di `heard`, impronta di `LLM_SYSTEM`).
 
 ### Ordine di lavoro del refactor
 
@@ -577,11 +577,11 @@ Ogni passo è una PR verso `main`, con i test verdi. Un commit sposta **oppure**
    2. `refactor/00-autore`: un controllo in CI che fallisce se un commit della PR ha un autore diverso da Marchy02 o Pietro.
    3. `fix/06-annulla`, `fix/07-salvataggi`, `fix/08-riordino-interrotto`, `fix/09-doppioni-grandi`, `fix/10-quiz-try`, `fix/11-word-live`, `fix/12-file-live`: una PR per correzione, ognuna con il suo test.
    4. `refactor/00-rete`: la fotografia di circa 2000 frasi → intent, presa dai corpora e con anche i casi di follow-up. Poi la fotografia del vocabolario di `heard._vocab()`, l'impronta del testo di `LLM_SYSTEM` e la RAM all'avvio. In locale si lanciano i corpora completi e si annotano conteggi e tempi.
-1. **`refactor/01-scheletro`:** `intent.py`, `pacchetti/__init__.py` con `ALL = []`, `on`, `find`, la riga di ripiego in `handle` e `act` con il messaggio «pacchetto spento», `core.state`, `Settings.packages`, `test_pacchetti.py` e `docs/pacchetti.md`. Il quiz passa da `packages.find` con un ripiego sul metodo di oggi.
+1. **`refactor/01-scheletro`:** `intent.py`, `pacchetti/__init__.py` con `ALL = []`, `on`, `find`, la riga di ripiego in `handle` e `act` con il messaggio «pacchetto spento», `core.state`, `Settings.packages`, `test_packages.py` e `docs/pacchetti.md`. Il quiz passa da `packages.find` con un ripiego sul metodo di oggi.
 2. **`refactor/02-attrezzi`:** solo spostamenti, con un re-export di una riga dal posto vecchio. Le funzioni degli appunti vanno da `clickfix` a `winsys`, `TOPICS` va in `finder`, `_distance` va in `finder`.
 3. **`refactor/03-rules`:** `_route` diventa `RULES` con le funzioni di oggi, in una PR da sola. Le tre fotografie e i conteggi dei corpora devono restare identici.
 4. **Pietro, ramo `dev-pietro`:** PR (a) per la piattaforma macOS nel nucleo, poi PR (b) per l'aspetto della chat e la mascotte.
-5. **`pacchetto/quotidiano`:** everyday, compose e web. `router.py:6` smette di importare `everyday`. `heard._vocab` e `heard.py:29` leggono i nuovi percorsi: è l'unica eccezione ammessa, scritta in `test_pacchetti.py`. In `tools/` resta l'alias di una riga. Il README di questo pacchetto fa da esempio da copiare.
+5. **`pacchetto/quotidiano`:** everyday, compose e web. `router.py:6` smette di importare `everyday`. `heard._vocab` e `heard.py:29` leggono i nuovi percorsi: è l'unica eccezione ammessa, scritta in `test_packages.py`. In `tools/` resta l'alias di una riga. Il README di questo pacchetto fa da esempio da copiare.
 6. **`pacchetto/sicurezza`:** le guardie passano in `start`/`stop`. Le correzioni 2 e 3 vanno in commit separati, dopo lo spostamento.
 7. **`pacchetto/telefono`:** sparisce `cloud/` e nasce l'aggancio `file_buttons`. Correzioni 1 e 5.
 8. **`pacchetto/studio`.**

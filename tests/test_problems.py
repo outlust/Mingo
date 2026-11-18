@@ -1,29 +1,29 @@
-"""The problem engine (mingo/understanding/problemi.py): every problem has one entry in the one ORDER, an answer, and examples
+"""The problem engine (mingo/understanding/problems.py): every problem has one entry in the one ORDER, an answer, and examples
 that lead to it. See docs/architettura-pacchetti.md, section 10."""
-from mingo import pacchetti
-from mingo.understanding import problemi
+from mingo import packages
+from mingo.understanding import problems
 from mingo.core.assistant import Assistant
 
 
 def test_order_and_entries_are_the_same_problems():
-    ids = [e["id"] for e in problemi.entries()]
+    ids = [e["id"] for e in problems.entries()]
     assert len(ids) == len(set(ids)), "a problem with two entries"
-    assert len(problemi.ORDER) == len(set(problemi.ORDER)), "a problem twice in ORDER"
-    assert set(ids) == set(problemi.ORDER)
+    assert len(problems.ORDER) == len(set(problems.ORDER)), "a problem twice in ORDER"
+    assert set(ids) == set(problems.ORDER)
 
 
 def test_every_problem_is_answered():
-    for e in problemi.entries():
-        answered_by = problemi.entry(e.get("come", e["id"]))  # cert_error is answered by the time check
-        assert answered_by.get("risolvi") or answered_by.get("guida"), e["id"]
+    for e in problems.entries():
+        answered_by = problems.entry(e.get("same_as", e["id"]))  # cert_error is answered by the time check
+        assert answered_by.get("fix") or answered_by.get("guide"), e["id"]
 
 
 def test_package_problems_have_examples_that_lead_to_them():
-    for p in pacchetti.ALL:
+    for p in packages.ALL:
         for e in getattr(p, "PROBLEMS", []):
-            assert len(e["esempi"]) >= 3, e["id"]
-            for example in e["esempi"]:
-                assert problemi.match(example) == e["id"], (p.NAME, example)
+            assert len(e["examples"]) >= 3, e["id"]
+            for example in e["examples"]:
+                assert problems.match(example) == e["id"], (p.NAME, example)
 
 
 def test_a_guide_and_a_check_answer_through_the_engine(monkeypatch):
@@ -36,7 +36,7 @@ def test_a_guide_and_a_check_answer_through_the_engine(monkeypatch):
 
 
 def test_a_problem_of_a_package_switched_off(monkeypatch):
-    from mingo.pacchetti.periferiche import windows
+    from mingo.packages.devices import windows
 
     monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
     monkeypatch.setattr("mingo.tools.pcdo.IS_WINDOWS", True)
@@ -46,7 +46,7 @@ def test_a_problem_of_a_package_switched_off(monkeypatch):
     a = Assistant()
     assert "stampante" in a.handle("la stampante non stampa")["text"].lower()
     assert a.handle("accendi il bluetooth")["text"] == "bluetooth True"
-    a.settings.packages["periferiche"] = False
+    a.settings.packages["devices"] = False
     off = "Questo è nel pacchetto Periferiche, spento: accendilo da Impostazioni → Pacchetti"
     for said in ("la stampante non stampa", "non riesco a espellere la chiavetta", "accendi il bluetooth"):
         assert a.handle(said)["text"] == off, said

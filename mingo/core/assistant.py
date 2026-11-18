@@ -10,10 +10,10 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo.understanding import classifier, problemi, router
+from mingo.understanding import classifier, problems, router
 from mingo.engines import machine
 from mingo.tools import office, textdocs
-from mingo import pacchetti
+from mingo import packages
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
@@ -181,7 +181,7 @@ class Assistant:
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
         self.set_download_guard(self.settings.job("download_guard"))
         self.set_clickfix_guard(self.settings.job("clickfix_guard"))
-        for p in pacchetti.on(self):
+        for p in packages.on(self):
             if hasattr(p, "start"):
                 p.start(self)
 
@@ -509,7 +509,7 @@ class Assistant:
                 return self._not_understood(text)
             handler = self.handler(intent.name)
             if not handler:
-                off = pacchetti.switched_off(self, f"do_{intent.name}")
+                off = packages.switched_off(self, f"do_{intent.name}")
                 return reply(off, kind="warn") if off else self._not_understood(text)
             return handler(**intent.args) if intent.name != "chat" else self.do_chat(text)
         except EngineUnavailable as exc:
@@ -522,7 +522,7 @@ class Assistant:
 
     def handler(self, name: str):
         """do_<name> of the core or of a package that is on; None if there is none (or its package is off)."""
-        return getattr(self, f"do_{name}", None) or pacchetti.find(self, f"do_{name}")
+        return getattr(self, f"do_{name}", None) or packages.find(self, f"do_{name}")
 
     def _llm_route(self, text: str) -> router.Intent | None:
         if self.llm.status()["state"] not in ("ready", "running"):
@@ -556,7 +556,7 @@ class Assistant:
         intent = classifier.to_intent(label)
         handler = intent and self.handler(intent.name)
         if not handler:
-            off = intent and pacchetti.switched_off(self, f"do_{intent.name}")
+            off = intent and packages.switched_off(self, f"do_{intent.name}")
             return reply(off or "Questo da qui non lo so fare.", kind="warn")
         return handler(**intent.args)
 
@@ -933,19 +933,19 @@ class Assistant:
     def do_fix_pc(self, problem: str) -> dict:
         """«Non mi va internet», «le cuffie non si sentono»: Mingo looks, fixes what is safe to fix, and says the
         rest in a few plain steps, with the right Windows page one click away."""
-        entry = problemi.entry(problem)
-        entry = entry and problemi.entry(entry.get("come", problem))  # cert_error is answered by the time check
+        entry = problems.entry(problem)
+        entry = entry and problems.entry(entry.get("same_as", problem))  # cert_error is answered by the time check
         if entry is None:
             return reply("Non conosco ancora questo problema: dimmi meglio cosa succede.", kind="warn")
-        off = pacchetti.switched_off(self, entry["id"])
+        off = packages.switched_off(self, entry["id"])
         if off:
             return reply(off, kind="warn")
-        if entry.get("guida"):
+        if entry.get("guide"):
             return self._from_guide(entry)
         if not fixit.IS_WINDOWS:
             return reply("Posso controllarlo solo su Windows.", kind="warn")
         try:
-            return entry["risolvi"](self)
+            return entry["fix"](self)
         except Exception:
             log.exception("IT check %s", problem)
             return reply("Non sono riuscito a controllare: ti apro le impostazioni giuste.", kind="warn")
@@ -953,12 +953,12 @@ class Assistant:
     def _from_guide(self, entry: dict) -> dict:
         """A problem with only a guide: the answer in plain steps, and the button that does it where Mingo can."""
         buttons = []
-        if entry.get("pulsante"):
-            label, action, confirm, args = entry["pulsante"]
+        if entry.get("button"):
+            label, action, confirm, args = entry["button"]
             buttons.append(btn(label, action, args, style="primary", confirm=confirm))
-        elif entry.get("impostazioni"):
-            buttons.append(settings_btn("Apri le impostazioni", entry["impostazioni"]))
-        return reply(entry["guida"], {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
+        elif entry.get("settings"):
+            buttons.append(settings_btn("Apri le impostazioni", entry["settings"]))
+        return reply(entry["guide"], {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
 
     def act_fix_offscreen(self) -> dict:
         moved = fixit.windows_off_screen()
@@ -1272,9 +1272,9 @@ class Assistant:
         """«Alza il volume», «fammi uno screenshot», «blocca il PC»: done at once; what cannot be undone is asked."""
         if not pcdo.IS_WINDOWS and action not in ("battery_level", "ip_address", "pc_info"):
             return reply("Questo lo posso fare solo su Windows.", kind="warn")
-        handler = getattr(self, f"_do_{action}", None) or pacchetti.find(self, f"act_{action}")  # «accendi il Bluetooth»
+        handler = getattr(self, f"_do_{action}", None) or packages.find(self, f"act_{action}")  # «accendi il Bluetooth»
         if handler is None:
-            return reply(pacchetti.switched_off(self, f"act_{action}") or "Non so ancora farlo.", kind="warn")
+            return reply(packages.switched_off(self, f"act_{action}") or "Non so ancora farlo.", kind="warn")
         try:
             return handler(**detail)
         except Exception:
@@ -2184,9 +2184,9 @@ class Assistant:
     # ---- button actions -----------------------------------------------------
 
     def act(self, name: str, args: dict) -> dict:
-        handler = getattr(self, f"act_{name}", None) or pacchetti.find(self, f"act_{name}")
+        handler = getattr(self, f"act_{name}", None) or packages.find(self, f"act_{name}")
         if not handler:
-            off = pacchetti.switched_off(self, f"act_{name}")
+            off = packages.switched_off(self, f"act_{name}")
             return reply(off, kind="warn") if off else reply("Azione sconosciuta.", kind="error")
         try:
             return handler(**args)
@@ -2200,7 +2200,7 @@ class Assistant:
 
     def tool(self, name: str):
         """A tool of another package, or None when that package is off."""
-        return pacchetti.tool(self, name)
+        return packages.tool(self, name)
 
     def act_chat(self, text: str) -> dict:
         return self.handle(text)
@@ -2242,8 +2242,8 @@ class Assistant:
         if force:
             browser.open_in_browser(browser.normalize_url(url))
             return reply("Ok, l'ho aperto. Non inserire password o dati della carta.", kind="warn")
-        handler = pacchetti.find(self, "do_open_site")  # lives in the quotidiano package
-        return handler(url) if handler else reply(pacchetti.switched_off(self, "do_open_site"), kind="warn")
+        handler = packages.find(self, "do_open_site")  # lives in the everyday package
+        return handler(url) if handler else reply(packages.switched_off(self, "do_open_site"), kind="warn")
 
     def act_organize_apply(self, plan: str) -> dict:
         data = self._take_plan(plan, "organize")

@@ -3,7 +3,7 @@ import pytest
 
 from mingo.understanding import router
 from mingo.core.assistant import Assistant
-from mingo.pacchetti.periferiche import windows as periferiche
+from mingo.packages.devices import windows as devices
 from mingo.tools import fixit
 
 HELD_OUT = [  # said differently from packaging/fixit_corpus.py
@@ -229,11 +229,11 @@ def test_every_problem_has_an_answer(windows, monkeypatch):
     FakeNet(monkeypatch, internet=False)
     for name in ("screens", "frozen_programs", "privacy_blocked", "monitor_count"):
         monkeypatch.setattr(fixit, name, lambda *a, **k: None)
-    monkeypatch.setattr(periferiche, "service_running", lambda name: None)
+    monkeypatch.setattr(devices, "service_running", lambda name: None)
     monkeypatch.setattr(fixit, "Audio", FakeAudio)
     monkeypatch.setattr(fixit, "screens", lambda: [])
-    monkeypatch.setattr(periferiche, "printers", lambda: [])
-    monkeypatch.setattr(periferiche, "removable_drives", lambda: [])
+    monkeypatch.setattr(devices, "printers", lambda: [])
+    monkeypatch.setattr(devices, "removable_drives", lambda: [])
     monkeypatch.setattr(fixit, "frozen_programs", lambda: [])
     monkeypatch.setattr(fixit, "monitor_count", lambda: 1)
     monkeypatch.setattr("time.sleep", lambda s: None)
