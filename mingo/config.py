@@ -212,5 +212,8 @@ class Settings:
 def write_safely(path: Path, text: str) -> None:
     """A power cut while writing leaves the old file, never an empty one."""
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(text, encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())  # on disk before the swap, or a power cut can still leave it empty
     os.replace(tmp, path)

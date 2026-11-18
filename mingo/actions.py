@@ -152,7 +152,7 @@ class Batch:
         shutil.move(str(src), str(dst))
         self.ops.append({"op": "move", "src": str(src), "dst": str(dst)})
         # Saved at the first move and every 50: if Mingo or the PC stops halfway, the moves done can be undone.
-        if self.id is None or len(self.ops) % 50 == 0:
+        if self.id is None or sum(op["op"] == "move" for op in self.ops) % 50 == 0:
             self.id = self.log._store(self.id, self.kind, self.summary, self.ops)
         return dst
 
