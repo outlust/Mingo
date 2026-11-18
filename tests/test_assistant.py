@@ -160,15 +160,16 @@ def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
     assert (user_folders()["Documenti"] / "idee.md").read_text(encoding="utf-8") == "comprare il latte\n"
 
 
-def test_a_new_file_is_made_also_without_the_weather_tool(monkeypatch):
-    # create-file asks the weather with core.tool("meteo"): when no package offers it, the file is made all the same
+def test_a_new_file_is_made_also_without_the_weather(monkeypatch):
+    # no weather (offline): the file is made all the same, with the sentence as said
     from mingo.config import user_folders
+    from mingo.pacchetti import quotidiano
 
     a = Assistant()
     asked = []
-    monkeypatch.setattr(a, "tool", lambda name: asked.append(name))  # None: the package offering it is off
+    monkeypatch.setattr(quotidiano, "temperature", lambda core, city: asked.append(city))  # None: no weather
     out = a.handle("crea un file sul desktop chiamato prova e dentro scrivi sono a Verona e la temperatura è, scrivicela tu")
-    assert out["kind"] == "ok" and asked == ["meteo"]
+    assert out["kind"] == "ok" and asked == ["Verona"]
     assert (user_folders()["Desktop"] / "prova.txt").read_text(encoding="utf-8") == "sono a Verona e la temperatura è.\n"
 
 
@@ -255,3 +256,14 @@ def test_live_correction_does_not_rewrite_files_of_editors_that_save_only_with_c
     monkeypatch.setattr(textdocs, "find_open_file", lambda title, program, by_name: note)
     assert a.act_doc_pick("live")["kind"] == "warn"  # VS Code keeps unsaved text: nothing live
     assert "Lavoro direttamente sul file" not in a.act_doc_pick("correct")["text"]
+
+
+def test_the_open_site_button_reaches_the_package(monkeypatch):
+    from mingo.tools import browser
+    opened = []
+    monkeypatch.setattr(browser, "open_in_browser", opened.append)
+    a = Assistant()
+    assert a.act("open_url", {"url": "www.wikipedia.org"})["kind"] in ("ok", "warn")
+    assert opened
+    a.settings.packages["quotidiano"] = False
+    assert "spento" in a.act("open_url", {"url": "www.wikipedia.org"})["text"]
