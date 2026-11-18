@@ -1,4 +1,7 @@
 """Batteria: si scarica subito, non si carica, resta ferma a una percentuale. Leggi README.md."""
+from mingo.core.answer import reply
+from mingo.tools import pcdo
+
 from . import windows
 
 NAME = "battery"
@@ -31,3 +34,23 @@ HOWTO = [
      "Impostazioni › Sistema › Alimentazione › «Schermo e sospensione»: scegli dopo quanto si spegne lo schermo e "
      "quando va in sospensione.", {"settings": "ms-settings:powersleep"}),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("battery_level", r"^(?:la\s+)?batteria$|\b(?:quanta|che|quanto)\b.*\bbatteria\b|\bbatteria\b.*\b(?:quanto|percentuale|livello|carica\s+e)\b|"
+                      r"\b(?:percentuale|livello)\s+(?:della\s+)?batteria\b"),
+]
+
+
+def act_battery_level(core) -> dict:
+    # «quanta batteria ho?»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>)
+    b = pcdo.battery()
+    if not b:
+        return reply("Questo PC non ha una batteria (è collegato alla corrente).")
+    text = f"Batteria al {b['percent']}%" + (", in carica." if b["plugged"] else ".")
+    if b["minutes"] and not b["plugged"]:
+        h, m = divmod(b["minutes"], 60)
+        text += f" Dura ancora circa {f'{h} ore e ' if h else ''}{m} minuti."
+    return reply(text, kind="warn" if b["percent"] < 20 and not b["plugged"] else "info")

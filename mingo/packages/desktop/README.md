@@ -14,6 +14,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 Guide «come si fa» (`HOWTO`, 14): `screenshot`, `copy_paste`, `select_all`, `undo`, `wallpaper`, `switch_windows`, `emoji`, `clipboard`, `keyboard_language`, `special_chars`, `night_light`, `text_size`, `dark_mode`, `do_not_disturb`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 5): `screenshot`, `light_mode`, `dark_mode`, `show_desktop`, `open_app`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |
@@ -34,11 +36,12 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore `taskbar`, `start_menu`, `desktop_icons` sono tra le prime guide (`"first": True`, `problems.ORDER`): «la barra delle applicazioni è bloccata» non è un programma bloccato. Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «start non va», «taskbar ko»).
 
 ## Intent e pulsanti
 
+- Le azioni `act_screenshot` (con i pulsanti «Apri», «Mostra» e «Solo una parte»), `act_dark_mode`, `act_light_mode`, `act_show_desktop`, `act_open_app`: erano gli `_do_<azione>` di `assistant.py`, stesso codice con `core` al posto di `self`.
 - Nessun `do_`: le frasi arrivano come `fix_pc` (gestito da `Assistant.do_fix_pc`, che mostra la `guide` con il pulsante).
 - `act_show_desktop_icons` (in `windows.py`): il pulsante della guida `desktop_icons` (era di `assistant.py`, poi del pacchetto `pc`). Usa `show_desktop_icons`, che era in `fixit.py`.
 - Pulsante del nucleo che mostra: `restart_explorer` (barra e Start; lo usa anche la guida `file_in_use`, che non è di questo pacchetto).
@@ -88,5 +91,5 @@ Ultima misura (2026-11-18, separato dal pacchetto `pc`): `fixit_corpus` e `inten
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - Chi aveva spento il pacchetto `pc` prima della divisione ritrova questi problemi accesi: è un pacchetto nuovo, acceso di serie.
 - `act_restart_explorer` e `fixit.restart_explorer` restano nel nucleo: li usa anche la guida `file_in_use`. Spento il pacchetto, quel pulsante continua a funzionare.
-- `show_desktop` («mostra il desktop») resta in `pcdo` del nucleo.
+- Screenshot, tema e app usano gli attrezzi comuni di `mingo/tools/pcdo.py` (`screenshot`, `set_theme`, `open_app`, l'elenco `APPS`): il pacchetto dà la regola e la risposta. «Apri Word» funziona solo con i programmi di `pcdo.APPS`.
 - Sfondo e colori Mingo non li cambia da solo: sono solo guide «come faccio» (`wallpaper`, `dark_mode`) in `HOWTO`.

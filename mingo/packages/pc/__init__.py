@@ -1,5 +1,10 @@
 """PC e Windows: ora sbagliata, programmi bloccati, accensione lenta, password di Windows, programmi che non si
 disinstallano o in un'altra lingua. Leggi README.md."""
+import threading
+
+from mingo.core.answer import btn, reply
+from mingo.tools import pcdo, system
+
 from . import windows
 
 NAME = "pc"
@@ -7,7 +12,7 @@ TITLE = "PC e Windows"
 EXAMPLES = ["l'ora del pc è sbagliata", "word si è bloccato", "il pc ci mette tanto ad accendersi",
             "windows non accetta la password", "word è in inglese"]
 SETTINGS = {}
-JOBS = {}
+JOBS = {"health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"}}
 TOOLS = {}
 USES = []
 FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
@@ -110,3 +115,167 @@ HOWTO = [
     ("schedule_shutdown", r"spegn\w*\s+(?:da\s+solo|automaticamente|a\s+un\s+orario|tra|alle)|programmare\s+lo\s+spegnimento",
      "Dimmi «spegni il PC tra un'ora» (o «alle 23») e lo programmo io; «annulla lo spegnimento» per fermarlo.", None),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("lock", r"\b(?:blocca|bloccami)\s+(?:il\s+|lo\s+)?(?:pc|computer|schermo|portatile)\b|\bblocco\s+schermo\b"),
+    ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
+    ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b"),
+    ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
+    ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by)\b|"
+              # «a dormire» only with the PC named, or alone: «metti a dormire il bambino» is not the PC
+              r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+a\s+dormire\b|"
+              r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
+              r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b"),
+    ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+)?cestino\b"),
+    ("pc_info", r"\b(?:che|quale|quanta|quanto|quali)\b.*\b(?:ram|memoria|processore|cpu|scheda\s+video|windows|sistema\s+operativo|"
+                r"versione\s+di\s+windows|modello\s+del\s+pc)\b.*\b(?:ho|ha|c\s+e|monta|il\s+(?:mio\s+)?pc)\b|"
+                r"\b(?:che|quale)\s+(?:pc|computer|portatile)\s+ho\b|\bcaratteristiche\s+del\s+(?:mio\s+)?(?:pc|computer)\b"),
+]
+
+
+# ---- the actions (found by pcdo.match, done here: Assistant.do_pc_do asks for act_<action>). What cannot be
+# undone is only proposed, with a button to confirm (power, empty_bin_now).
+
+def act_pc_info(core) -> dict:
+    i = pcdo.pc_info()
+    return reply(f"{i['windows']}, processore {i['cpu']} ({i['cores']} core), {i['ram_gb']} GB di RAM.")
+
+
+def act_lock(core) -> dict:
+    threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
+    return reply("Blocco il PC.", kind="ok")
+
+
+def _when(minutes) -> str:
+    if not minutes:
+        return "adesso"
+    if minutes % 60 == 0:
+        hours = minutes // 60
+        return "tra un'ora" if hours == 1 else f"tra {hours} ore"
+    return f"tra {minutes} minuti"
+
+
+def act_shutdown(core, minutes=None) -> dict:
+    when = _when(minutes)
+    return reply(f"Spengo il PC {when}? Salva prima il lavoro aperto.",
+                 {"type": "buttons", "buttons": [btn(f"Spegni {when}", "power", {"what": "shutdown", "minutes": minutes or 0},
+                                                     style="danger")]}, kind="warn")
+
+
+def act_restart(core, minutes=None) -> dict:
+    when = _when(minutes)
+    return reply(f"Riavvio il PC {when}? Salva prima il lavoro aperto.",
+                 {"type": "buttons", "buttons": [btn(f"Riavvia {when}", "power", {"what": "restart", "minutes": minutes or 0},
+                                                     style="danger")]}, kind="warn")
+
+
+def act_shutdown_cancel(core) -> dict:
+    if pcdo.power("cancel", None):
+        return reply("Spegnimento annullato.", kind="ok")
+    return reply("Non c'era nessuno spegnimento programmato.")
+
+
+def act_sleep(core, minutes=None) -> dict:
+    return reply("Metto il PC in sospensione?",
+                 {"type": "buttons", "buttons": [btn("Sospendi", "power", {"what": "sleep"}, style="primary")]})
+
+
+def act_power(core, what: str, minutes: int = 0) -> dict:
+    if what == "sleep":
+        threading.Timer(1.0, pcdo.sleep_now).start()
+        return reply("Vado in sospensione.", kind="ok")
+    if pcdo.power(what, minutes):
+        verb = "Spengo" if what == "shutdown" else "Riavvio"
+        extra = " Se cambi idea dimmi «annulla lo spegnimento»." if minutes else ""
+        return reply(f"{verb} il PC {_when(minutes)}.{extra}", kind="ok")
+    return reply("Windows non me lo ha lasciato fare.", kind="warn")
+
+
+def act_empty_bin(core) -> dict:
+    return reply("Svuoto il Cestino? I file dentro spariranno per sempre.",
+                 {"type": "buttons", "buttons": [btn("Svuota il Cestino", "empty_bin_now", style="danger")]}, kind="warn")
+
+
+def act_empty_bin_now(core) -> dict:
+    # the button of act_empty_bin: act_empty_bin itself is the action «svuota il cestino», which only asks
+    if pcdo.empty_bin():
+        return reply("Cestino svuotato.", kind="ok")
+    return reply("Non sono riuscito a svuotarlo.", kind="warn")
+
+
+# ---- «il PC è lento», «chiudi Spotify» (rules in router.RULES, owner "pc") ---------------------------------
+
+def do_performance(core) -> dict:
+    perf = system.performance_report()
+    procs = system.heavy_processes()
+    level = lambda v, hi, mid: "alta" if v >= hi else "media" if v >= mid else "ok"
+    blocks = [
+        {"type": "stats", "items": [
+            {"label": "Memoria (RAM)", "value": f"{perf['ram_percent']}% usata", "level": level(perf["ram_percent"], 85, 70)},
+            {"label": "Processore", "value": f"{perf['cpu_percent']}%", "level": level(perf["cpu_percent"], 85, 60)},
+            {"label": "Disco libero", "value": perf["disk_free"], "level": "alta" if perf["disk_free_percent"] < 10 else "ok"},
+            {"label": "Acceso da", "value": f"{perf['uptime_days']:.0f} giorni", "level": "media" if perf["uptime_days"] > 7 else "ok"},
+        ]},
+        {"type": "tips", "items": perf["tips"]},
+        {"type": "list", "title": "Programmi che pesano di più adesso", "items": [
+            {"title": p["label"] + (f" ({p['count']} finestre/processi)" if p["count"] > 1 else ""),
+             "subtitle": f"Memoria {p['ram']} · Processore {p['cpu']}%",
+             "buttons": [btn("Chiudi", "close_program", {"name": p["name"]}, style="danger",
+                             confirm=f"Chiudo {p['label']}? Se hai lavoro non salvato, salvalo prima.")]}
+            for p in procs]},
+    ]
+    tools = [btn("Programmi all'avvio", "open_tool", {"tool": "startup"}), btn("Gestione attività", "open_tool", {"tool": "taskmgr"})]
+    blocks.append({"type": "buttons", "buttons": tools})
+    return reply("Ho dato un'occhiata al PC:", *blocks)
+
+
+def do_close_program(core, name: str) -> dict:
+    # «Chiudi Spotify»: closed at once, as its X would (the program itself asks to save what is not saved)
+    match = system.find_program(name)
+    if not match:
+        return reply(f"Non trovo nessun programma aperto che si chiama «{name}».", kind="warn")
+    try:
+        how = system.close_gracefully(match["name"])
+    except PermissionError as exc:
+        return reply(str(exc), kind="warn")
+    label = match["label"]
+    force = {"type": "buttons", "buttons": [btn(f"Chiudi {label} di forza", "close_program", {"name": match["name"]},
+                                                style="danger", confirm="Quello che non è salvato va perso. Procedo?")]}
+    if how == "closed":
+        return reply(f"Ho chiuso {label}.", kind="ok")
+    if how == "asking":
+        return reply(f"{label} ti sta chiedendo qualcosa prima di chiudersi (forse di salvare): rispondi lì.", force)
+    return reply(f"{label} non si chiude da solo: lavora senza finestre.", force, kind="warn")
+
+
+def act_close_program(core, name: str) -> dict:
+    closed, stubborn = system.close_program(name)
+    if not closed:
+        return reply("Il programma era già chiuso.")
+    if stubborn:
+        return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
+    return reply("Programma chiuso.", kind="ok")
+
+
+# ---- jobs (JOBS; run by the core's engines/background.py) ------------------------------------------------
+
+HOUR = 3600
+
+
+def job_health_watch(core) -> None:
+    report = system.performance_report(include_temp=False)
+    if report["disk_free_percent"] < 10 and not core.throttled("disk", 24 * HOUR):
+        text = f"Il disco è quasi pieno: restano {report['disk_free']}. Posso aiutarti a fare spazio."
+        core.news.add("disk", text, [{"label": "Libera spazio", "action": "chat", "args": {"text": "libera spazio"}, "style": "primary"}], key="disk")
+        core.notify("Disco quasi pieno", text)
+    state = core.state.setdefault(NAME, {})
+    state["ram_high"] = state.get("ram_high", 0) + 1 if report["ram_percent"] >= 90 else 0
+    if state["ram_high"] >= 2 and not core.throttled("ram", 2 * HOUR):
+        top = system.heavy_processes(limit=1)
+        who = f" {top[0]['label']} usa {top[0]['ram']}." if top else ""
+        text = f"Il PC è in affanno: la memoria è piena al {report['ram_percent']}%.{who}"
+        core.news.add("gauge", text, [{"label": "Vedi cosa pesa", "action": "chat", "args": {"text": "il pc è lento"}, "style": "primary"}], key="ram")
+        core.notify("PC in affanno", text + " Apri Mingo per vedere cosa chiudere.")

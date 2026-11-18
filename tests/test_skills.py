@@ -67,9 +67,50 @@ def test_every_guide_is_in_one_package_and_says_when_it_is_off():
     assert "Win+Maiusc+S" in a.handle("come faccio uno screenshot?")["text"]
 
 
+def test_every_action_is_in_one_package_and_says_when_it_is_off(monkeypatch):
+    from mingo import packages
+
+    owners = [(a, p) for p in packages.ALL for a, _ in getattr(p, "ACTIONS", [])]
+    assert sorted(a for a, _ in owners) == sorted(pcdo.ORDER)  # each action once, and the order knows them all
+    for action, p in owners:
+        assert hasattr(p, f"act_{action}"), action  # done by its own package
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    a = Assistant()
+    for action, p in owners:  # switched off: nothing is done, only the message
+        a.settings.packages = {p.NAME: False}
+        assert a.do_pc_do(action)["text"] == f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti", action
+    off = "Questo è nel pacchetto PC e Windows, spento: accendilo da Impostazioni → Pacchetti"
+    a.settings.packages = {"pc": False}
+    for said in ("il pc è lento", "chiudi spotify", "spegni il pc", "svuota il cestino"):
+        assert a.handle(said)["text"] == off, said
+    for button, args in (("power", {"what": "shutdown"}), ("empty_bin_now", {}), ("close_program", {"name": "x"})):
+        assert a.act(button, args)["text"] == off, button
+
+
+def test_the_health_watch_says_it_once(monkeypatch):
+    from mingo import packages
+    from mingo.tools import system
+
+    monkeypatch.setattr(system, "performance_report", lambda include_temp=True: {"disk_free_percent": 5, "disk_free": "2 GB",
+                                                                                  "ram_percent": 95})
+    monkeypatch.setattr(system, "heavy_processes", lambda limit=8: [])
+    a = Assistant()
+    said, stamps = [], {}
+    a.notify = lambda title, text: said.append(title)
+    a.throttled = lambda key, every: key in stamps or stamps.setdefault(key, True) is None
+    job = packages.find(a, "job_health_watch")
+    job()
+    job()
+    job()
+    assert said == ["Disco quasi pieno", "PC in affanno"]  # the memory only after two full checks in a row, each once
+    a.settings.packages = {"pc": False}
+    assert packages.find(a, "job_health_watch") is None
+
+
 def test_what_cannot_be_undone_is_asked(monkeypatch):
     monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
     a = Assistant()
     for action in ("shutdown", "restart", "empty_bin"):
         out = a.do_pc_do(action)
         assert out["blocks"][0]["buttons"][0]["style"] == "danger", action  # a button to confirm, nothing done yet
+    assert a.do_pc_do("empty_bin")["blocks"][0]["buttons"][0]["action"] == "empty_bin_now"  # the button empties it, not the request

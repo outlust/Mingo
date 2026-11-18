@@ -15,6 +15,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 Guide «come si fa» (`HOWTO`, 1): `share_screen`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 9): `volume_set`, `volume_up`, `volume_down`, `unmute`, `mute`, `media_pause`, `media_play`, `media_next`, `media_prev`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -41,9 +43,9 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore l'ordine è quello di `problems.ORDER`: `audio_balance` tra le guide provate prima (`"first": True`), `mic` e `webcam` per primi tra i controlli (i più specifici), `audio` quasi in fondo (è generico, solo `internet` viene dopo). Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «audio rotto», «microfono ko», «webcam?»), e «le cuffie bluetooth non si sentono» lo manda all'`audio` invece che al Bluetooth.
-Volume e musica li trova ancora `pcdo.match` (regola `rule_pc_do` del nucleo).
+Volume e musica li trova il motore `pcdo.match` (regola `rule_pc_do` del nucleo) dalle `ACTIONS` del pacchetto.
 
 ## Intent e pulsanti
 
@@ -99,6 +101,6 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore (e a `pcdo`) e Mingo risponde che il pacchetto è spento.
-- Le righe di volume e musica di `pcdo.RULES` (con `pcdo.media`), i modi semplici di dire audio, microfono e webcam in `problems._SIMPLE_THINGS` e il caso «cuffie bluetooth che non si sentono» in `problems.match` sono ancora nel nucleo: si spostano quando `pcdo.py` e il motore vengono divisi per area. La guida `pair_bluetooth` è del pacchetto [devices](../devices/README.md).
+- I modi semplici di dire audio, microfono e webcam in `problems._SIMPLE_THINGS` e il caso «cuffie bluetooth che non si sentono» in `problems.match` sono ancora nel nucleo: si spostano quando il motore viene diviso per area. I tasti multimediali (`pcdo.media`) sono un attrezzo comune del nucleo. La guida `pair_bluetooth` è del pacchetto [devices](../devices/README.md).
 - Le pagine di Windows (`sound`, `mic_privacy`, `cam_privacy`) restano in `fixit.SETTINGS`, che è di tutti.
 - La webcam non si controlla davvero: si guarda solo il permesso, il resto sono passi a mano.

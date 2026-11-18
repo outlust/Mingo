@@ -9,7 +9,7 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 | `fixit.py` | Riconosce un problema del PC, lo controlla e lo ripara se è sicuro (rete, Wi-Fi, modalità aereo, adattatori, audio, schermo…) | «non mi va internet» |
 | `pcguide.py` | Solo `SAME_AS`: le guide ai problemi scritte dal team sono ora nei `PROBLEMS` dei pacchetti | — |
 | `howto.py` | Il motore delle 65 risposte «come faccio…» scritte a mano: le risposte sono nei `HOWTO` dei pacchetti, l'ordine in cui si provano è `howto.ORDER` | «come faccio uno screenshot?» |
-| `pcdo.py` | Volume, screenshot, tema scuro, blocco, spegnimento, cestino, app, batteria; conferma ciò che non si annulla | «alza il volume» |
+| `pcdo.py` | Il motore delle azioni sul PC (`match`, l'ordine `ORDER`) e gli attrezzi di Windows per farle (screenshot, tema, blocco, spegnimento, cestino, app, batteria, IP); le azioni e le loro risposte sono negli `ACTIONS` e negli `act_` dei pacchetti, che chiedono conferma per ciò che non si annulla | «alza il volume» |
 | `everyday.py` | Ora, date, feste, conti alla rovescia, calcoli, conversioni, meteo (Open-Meteo), timer | «quanti giorni mancano a Natale?» |
 | `files.py` | Indice SQLite, cartelle consentite, doppioni, quarantena 30 giorni, piani con Annulla, report spazio | «trova i file doppi» |
 | `finder.py` | Ricerca a parole libere: plurali, refusi, sinonimi (luce → enel), mesi e anni | «la bolletta della luce di marzo» |

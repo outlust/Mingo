@@ -158,6 +158,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             log.exception("island unavailable: Mingo stays in the tray")
     server.island = island
     background = Background(assistant, notify=lambda t, m: None)
+    assistant.throttled = background.throttled  # the packages' jobs say a thing once in a while (pc: health_watch)
 
     def quit_app():
         background.stop()

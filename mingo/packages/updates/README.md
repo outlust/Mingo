@@ -25,7 +25,7 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. Il suo problema lo prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. Il suo problema lo prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore `updates` è tra i controlli, dopo `usb` e prima di `battery` (`problems.ORDER`). Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «aggiornamenti ko»).
 
 ## Intent e pulsanti

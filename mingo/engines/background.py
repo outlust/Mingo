@@ -8,17 +8,15 @@ import psutil
 
 from mingo import packages
 from mingo.core.config import data_dir
-from mingo.tools import system
 
 log = logging.getLogger(__name__)
 
 HOUR = 3600
 DAY = 24 * HOUR
 
-# the core's jobs; the packages' ones are in their JOBS (index_refresh, tidy_downloads, duplicate_scan: files; drive_bridge: phone)
-JOBS = {
-    "health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"},
-}
+# the core's jobs: none left; the packages' ones are in their JOBS (index_refresh, tidy_downloads, duplicate_scan: files;
+# drive_bridge: phone; health_watch: pc)
+JOBS = {}
 
 
 class News:
@@ -82,7 +80,6 @@ class Background:
             self.last_run: dict[str, float] = json.loads(self.state_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             self.last_run = {}
-        self._ram_high = 0
         self._stop = threading.Event()
 
     def start(self) -> None:
@@ -132,28 +129,10 @@ class Background:
         except OSError:
             pass
 
-    def _throttled(self, key: str, every: float) -> bool:
+    def throttled(self, key: str, every: float) -> bool:
+        """True if `key` was already said less than `every` seconds ago (core.throttled, for the packages' jobs)."""
         stamp = self.last_run.get(f"notify:{key}", 0)
         if time.time() - stamp < every:
             return True
         self.last_run[f"notify:{key}"] = time.time()
         return False
-
-    # ---- jobs -----------------------------------------------------------------
-
-    def job_health_watch(self) -> None:
-        report = system.performance_report(include_temp=False)
-        if report["disk_free_percent"] < 10 and not self._throttled("disk", DAY):
-            text = f"Il disco è quasi pieno: restano {report['disk_free']}. Posso aiutarti a fare spazio."
-            self.assistant.news.add("disk", text, [{"label": "Libera spazio", "action": "chat", "args": {"text": "libera spazio"}, "style": "primary"}], key="disk")
-            self.notify("Disco quasi pieno", text)
-        if report["ram_percent"] >= 90:
-            self._ram_high += 1
-        else:
-            self._ram_high = 0
-        if self._ram_high >= 2 and not self._throttled("ram", 2 * HOUR):
-            top = system.heavy_processes(limit=1)
-            who = f" {top[0]['label']} usa {top[0]['ram']}." if top else ""
-            text = f"Il PC è in affanno: la memoria è piena al {report['ram_percent']}%.{who}"
-            self.assistant.news.add("gauge", text, [{"label": "Vedi cosa pesa", "action": "chat", "args": {"text": "il pc è lento"}, "style": "primary"}], key="ram")
-            self.notify("PC in affanno", text + " Apri Mingo per vedere cosa chiudere.")

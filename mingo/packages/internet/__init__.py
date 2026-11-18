@@ -1,4 +1,6 @@
 """Internet: il Wi-Fi, la rete, il router e i problemi del browser. Leggi README.md."""
+from mingo.core.answer import reply
+from mingo.tools import pcdo
 from mingo.understanding.problems import _BROKEN
 
 from . import windows
@@ -139,3 +141,20 @@ HOWTO = [
     ("attachment", r"allegat\w*|allegare|mandare\s+(?:un\s+)?file\s+(?:per|via)\s+(?:mail|email)",
      "Nella nuova email premi la graffetta (Allega) e scegli il file, oppure trascinalo dentro il messaggio.", None),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("wifi_off", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:off|no)$|\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b"),
+    ("wifi_on", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b|"
+                r"\b(?:collegati|connettiti|ricollegati|riconnettiti|collegami|connettimi|ricollegami)\s+(?:a\s+|al\s+|alla\s+)?"
+                r"(?:wifi|wi\s+fi|rete|internet)\b"),
+    ("ip_address", r"^(?:il\s+)?(?:mio\s+)?ip$|\b(?:indirizzo\s+ip|il\s+mio\s+ip|qual\s+e\s+(?:il\s+)?(?:mio\s+)?ip)\b"),
+]
+
+
+def act_ip_address(core) -> dict:
+    # «qual è il mio ip»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>)
+    ip = pcdo.local_ip()
+    return reply(f"L'indirizzo del PC nella tua rete è {ip}." if ip else "Il PC non è collegato a nessuna rete.")

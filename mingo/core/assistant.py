@@ -107,6 +107,7 @@ class Assistant:
         self.index = files.FileIndex(self.roots)
         self.plans: dict[str, dict] = {}
         self.notify = lambda title, text: None
+        self.throttled = lambda key, every: False  # app.py gives the background's: remembered across restarts
         self.state: dict = {}  # each package keeps its own things here, under its NAME
 
     def start_background(self) -> None:
@@ -467,47 +468,6 @@ class Assistant:
     def llm_if_ready(self):
         return self.llm if self.llm.status()["state"] in ("ready", "running") else None
 
-    def do_performance(self) -> dict:
-        perf = system.performance_report()
-        procs = system.heavy_processes()
-        level = lambda v, hi, mid: "alta" if v >= hi else "media" if v >= mid else "ok"
-        blocks = [
-            {"type": "stats", "items": [
-                {"label": "Memoria (RAM)", "value": f"{perf['ram_percent']}% usata", "level": level(perf["ram_percent"], 85, 70)},
-                {"label": "Processore", "value": f"{perf['cpu_percent']}%", "level": level(perf["cpu_percent"], 85, 60)},
-                {"label": "Disco libero", "value": perf["disk_free"], "level": "alta" if perf["disk_free_percent"] < 10 else "ok"},
-                {"label": "Acceso da", "value": f"{perf['uptime_days']:.0f} giorni", "level": "media" if perf["uptime_days"] > 7 else "ok"},
-            ]},
-            {"type": "tips", "items": perf["tips"]},
-            {"type": "list", "title": "Programmi che pesano di più adesso", "items": [
-                {"title": p["label"] + (f" ({p['count']} finestre/processi)" if p["count"] > 1 else ""),
-                 "subtitle": f"Memoria {p['ram']} · Processore {p['cpu']}%",
-                 "buttons": [btn("Chiudi", "close_program", {"name": p["name"]}, style="danger",
-                                 confirm=f"Chiudo {p['label']}? Se hai lavoro non salvato, salvalo prima.")]}
-                for p in procs]},
-        ]
-        tools = [btn("Programmi all'avvio", "open_tool", {"tool": "startup"}), btn("Gestione attività", "open_tool", {"tool": "taskmgr"})]
-        blocks.append({"type": "buttons", "buttons": tools})
-        return reply("Ho dato un'occhiata al PC:", *blocks)
-
-    def do_close_program(self, name: str) -> dict:
-        """«Chiudi Spotify»: closed at once, as its X would (the program itself asks to save what is not saved)."""
-        match = system.find_program(name)
-        if not match:
-            return reply(f"Non trovo nessun programma aperto che si chiama «{name}».", kind="warn")
-        try:
-            how = system.close_gracefully(match["name"])
-        except PermissionError as exc:
-            return reply(str(exc), kind="warn")
-        label = match["label"]
-        force = {"type": "buttons", "buttons": [btn(f"Chiudi {label} di forza", "close_program", {"name": match["name"]},
-                                                    style="danger", confirm="Quello che non è salvato va perso. Procedo?")]}
-        if how == "closed":
-            return reply(f"Ho chiuso {label}.", kind="ok")
-        if how == "asking":
-            return reply(f"{label} ti sta chiedendo qualcosa prima di chiudersi (forse di salvare): rispondi lì.", force)
-        return reply(f"{label} non si chiude da solo: lavora senza finestre.", force, kind="warn")
-
     # ---- Mingo as an IT helper (mingo/tools/fixit.py) -----------------------------------------------------
 
     def do_fix_pc(self, problem: str) -> dict:
@@ -553,13 +513,14 @@ class Assistant:
                          kind="ok")
         return reply("Questo lo posso fare solo su Windows.", kind="warn")
 
-    # ---- doing things on the PC (mingo/tools/pcdo.py) and the how-to guide (mingo/tools/howto.py) ---------
+    # ---- doing things on the PC (the engine mingo/tools/pcdo.py, the actions in the packages' ACTIONS) and the
+    # how-to guide (the engine mingo/tools/howto.py, the guides in the packages' HOWTO) ---------
 
     def do_pc_do(self, action: str, **detail) -> dict:
         """«Alza il volume», «fammi uno screenshot», «blocca il PC»: done at once; what cannot be undone is asked."""
         if not pcdo.IS_WINDOWS and action not in ("battery_level", "ip_address", "pc_info"):
             return reply("Questo lo posso fare solo su Windows.", kind="warn")
-        handler = getattr(self, f"_do_{action}", None) or packages.find(self, f"act_{action}")  # «accendi il Bluetooth»
+        handler = packages.find(self, f"act_{action}")  # act_<action> of the package with the action in its ACTIONS
         if handler is None:
             return reply(packages.switched_off(self, f"act_{action}") or "Non so ancora farlo.", kind="warn")
         try:
@@ -568,110 +529,8 @@ class Assistant:
             log.exception("PC action %s", action)
             return reply("Non ci sono riuscito questa volta.", kind="warn")
 
-    def _do_screenshot(self) -> dict:
-        path = pcdo.screenshot(user_folders()["Immagini"] / "Screenshot")
-        return reply("Fatto: ho salvato lo screenshot in Immagini › Screenshot.",
-                     {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
-                                                     btn("Mostra", "open_location", {"path": str(path)}),
-                                                     btn("Solo una parte", "pc_do", {"action": "open_app", "app": "cattura"})]},
-                     kind="ok")
-
-    def _do_dark_mode(self) -> dict:
-        pcdo.set_theme(dark=True)
-        return reply("Modalità scura attivata.", kind="ok")
-
-    def _do_light_mode(self) -> dict:
-        pcdo.set_theme(dark=False)
-        return reply("Modalità chiara attivata.", kind="ok")
-
-    def _do_lock(self) -> dict:
-        threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
-        return reply("Blocco il PC.", kind="ok")
-
-    def _when(self, minutes) -> str:
-        if not minutes:
-            return "adesso"
-        if minutes % 60 == 0:
-            hours = minutes // 60
-            return "tra un'ora" if hours == 1 else f"tra {hours} ore"
-        return f"tra {minutes} minuti"
-
-    def _do_shutdown(self, minutes=None) -> dict:
-        when = self._when(minutes)
-        return reply(f"Spengo il PC {when}? Salva prima il lavoro aperto.",
-                     {"type": "buttons", "buttons": [btn(f"Spegni {when}", "power", {"what": "shutdown", "minutes": minutes or 0},
-                                                         style="danger")]}, kind="warn")
-
-    def _do_restart(self, minutes=None) -> dict:
-        when = self._when(minutes)
-        return reply(f"Riavvio il PC {when}? Salva prima il lavoro aperto.",
-                     {"type": "buttons", "buttons": [btn(f"Riavvia {when}", "power", {"what": "restart", "minutes": minutes or 0},
-                                                         style="danger")]}, kind="warn")
-
-    def _do_shutdown_cancel(self) -> dict:
-        if pcdo.power("cancel", None):
-            return reply("Spegnimento annullato.", kind="ok")
-        return reply("Non c'era nessuno spegnimento programmato.")
-
-    def _do_sleep(self, minutes=None) -> dict:
-        return reply("Metto il PC in sospensione?",
-                     {"type": "buttons", "buttons": [btn("Sospendi", "power", {"what": "sleep"}, style="primary")]})
-
-    def act_power(self, what: str, minutes: int = 0) -> dict:
-        if what == "sleep":
-            threading.Timer(1.0, pcdo.sleep_now).start()
-            return reply("Vado in sospensione.", kind="ok")
-        if pcdo.power(what, minutes):
-            verb = "Spengo" if what == "shutdown" else "Riavvio"
-            extra = " Se cambi idea dimmi «annulla lo spegnimento»." if minutes else ""
-            return reply(f"{verb} il PC {self._when(minutes)}.{extra}", kind="ok")
-        return reply("Windows non me lo ha lasciato fare.", kind="warn")
-
-    def _do_empty_bin(self) -> dict:
-        return reply("Svuoto il Cestino? I file dentro spariranno per sempre.",
-                     {"type": "buttons", "buttons": [btn("Svuota il Cestino", "empty_bin", style="danger")]}, kind="warn")
-
-    def act_empty_bin(self) -> dict:
-        if pcdo.empty_bin():
-            return reply("Cestino svuotato.", kind="ok")
-        return reply("Non sono riuscito a svuotarlo.", kind="warn")
-
-    def _do_show_desktop(self) -> dict:
-        pcdo.show_desktop()
-        return reply("Ecco il desktop.", kind="ok") | {"silent": True}
-
-    def _do_open_app(self, app: str) -> dict:
-        if pcdo.open_app(app):
-            return reply(f"Apro {app}.", kind="ok") | {"silent": True}
-        return reply(f"Non trovo «{app}» su questo PC.", kind="warn")
-
     def act_pc_do(self, action: str, **detail) -> dict:
         return self.do_pc_do(action, **detail)
-
-    def _do_open_folder(self, folder: str) -> dict:
-        path = user_folders().get(folder)
-        if path and path.exists():
-            os.startfile(str(path))
-            return reply(f"Apro {folder}.", kind="ok") | {"silent": True}
-        return reply(f"Non trovo la cartella {folder}.", kind="warn")
-
-    def _do_battery_level(self) -> dict:
-        b = pcdo.battery()
-        if not b:
-            return reply("Questo PC non ha una batteria (è collegato alla corrente).")
-        text = f"Batteria al {b['percent']}%" + (", in carica." if b["plugged"] else ".")
-        if b["minutes"] and not b["plugged"]:
-            h, m = divmod(b["minutes"], 60)
-            text += f" Dura ancora circa {f'{h} ore e ' if h else ''}{m} minuti."
-        return reply(text, kind="warn" if b["percent"] < 20 and not b["plugged"] else "info")
-
-    def _do_ip_address(self) -> dict:
-        ip = pcdo.local_ip()
-        return reply(f"L'indirizzo del PC nella tua rete è {ip}." if ip else "Il PC non è collegato a nessuna rete.")
-
-    def _do_pc_info(self) -> dict:
-        i = pcdo.pc_info()
-        return reply(f"{i['windows']}, processore {i['cpu']} ({i['cores']} core), {i['ram_gb']} GB di RAM.")
 
     def do_howto(self, topic: str) -> dict:
         """«Come faccio uno screenshot?»: the steps from the guide, and, when Mingo can, the offer to do it."""
@@ -858,14 +717,6 @@ class Assistant:
         if problems:
             text += " Alcuni non li ho potuti ripristinare: " + "; ".join(problems[:5])
         return reply(text, kind="ok" if not problems else "warn")
-
-    def act_close_program(self, name: str) -> dict:
-        closed, stubborn = system.close_program(name)
-        if not closed:
-            return reply("Il programma era già chiuso.")
-        if stubborn:
-            return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
-        return reply("Programma chiuso.", kind="ok")
 
     def act_download_model(self) -> dict:
         self.llm.download.start()

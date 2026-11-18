@@ -104,3 +104,28 @@ HOWTO = [
     ("share_screen", r"condivid\w*\s+(?:lo\s+)?schermo|mostrare\s+lo\s+schermo\s+in\s+(?:chiamata|videochiamata)",
      "In Teams, Zoom o Meet c'è il pulsante «Condividi» (un riquadro con la freccia): scegli lo schermo o la finestra.", None),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("volume_set", r"\b(?:volume|audio|suono)\b.*?\b(?:a|al|allo|sul|fino\s+a)\s+"
+                   r"(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|cento|massimo|meta)\b"),
+    ("volume_up", r"^(?:piu|ancora)\s+(?:volume|audio|forte)$|\b(?:alza(?:mi)?|aumenta|sali|piu\s+alto|piu\s+forte|volume\s+su|alzare)\b.*\b(?:volume|audio|suono|musica)\b|"
+                  r"\b(?:volume|audio)\s+(?:piu\s+)?(?:alto|su|forte)\b|^alza\b.*\b(?:troppo\s+(?:basso|piano)|non\s+sento)\b|"
+                  r"^(?:piu\s+forte|alza(?:lo)?|volume\s+piu\s+alto)$|^alza(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
+    ("volume_down", r"^meno\s+(?:volume|audio|forte)$|\b(?:abbassa(?:mi)?|diminuisci|riduci|piu\s+basso|piu\s+piano|volume\s+giu|abbassare)\b.*\b(?:volume|audio|suono|musica)\b|"
+                    r"\b(?:volume|audio)\s+(?:piu\s+)?(?:basso|giu|piano)\b|^abbassa\b.*\btroppo\s+(?:forte|alto)\b|"
+                    r"^(?:piu\s+piano|abbassa(?:lo)?|volume\s+piu\s+basso)$|^abbassa(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
+    ("unmute", r"\b(?:riattiva|rimetti|ridammi|accendi|togli\s+(?:il\s+)?muto)\b.*\b(?:audio|suono|volume)\b|\btogli\s+(?:il\s+)?muto\b"),
+    ("mute", r"^muto$|^(?:zitto|zitta|zitti|basta\s+audio|stai\s+zitto)$|\bazzera\s+(?:l\s+|il\s+)?(?:audio|volume|suono)\b|\btogli\s+(?:tutto\s+)?(?:il\s+)?volume\b|\b(?:metti\w*\s+(?:in\s+|il\s+)?muto|silenzia\w*|^silenzio|ammutolisci|togli\s+(?:l\s+)?audio|togli\s+(?:il\s+)?suono|spegni\s+(?:l\s+)?audio|"
+             r"azzera\s+il\s+volume)\b"),
+    ("media_pause", r"\b(?:metti\s+in\s+pausa|pausa)\b.*\b(?:musica|canzone|video|brano|spotify|youtube|film|podcast)\b|"
+                    r"\b(?:ferma|stoppa|fermami)\b.*\b(?:musica|canzone|video|brano|film|podcast)\b|"
+                    r"^(?:pausa|metti\s+(?:in\s+)?pausa|stop\s+musica)$"),
+    ("media_play", r"\b(?:riprendi|fai\s+ripartire|riparti|play|continua|rimetti|fai\s+partire)\b.*\b(?:musica|canzone|video|brano|spotify|film|podcast)\b|"
+                   r"^(?:play|riprendi)$"),
+    ("media_next", r"\b(?:prossima|successiva|salta|avanti|next|cambia)\b.*\b(?:canzone|brano|traccia|pezzo)\b|"
+                   r"\b(?:canzone|brano|traccia)\s+(?:successiv\w*|dopo|seguente)\b|^(?:salta|prossima)$"),
+    ("media_prev", r"\b(?:precedente|indietro|torna)\b.*\b(?:canzone|brano|traccia|pezzo)\b|\b(?:canzone|brano|traccia)\s+(?:precedente|prima)\b"),
+]

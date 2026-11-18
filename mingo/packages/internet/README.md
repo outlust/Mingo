@@ -14,6 +14,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 Guide «come si fa» (`HOWTO`, 11): `wifi_on`, `reopen_tab`, `connect_wifi`, `wifi_password`, `default_browser`, `browser_history`, `incognito`, `bookmark`, `zoom_page`, `clear_cache`, `attachment`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 3): `wifi_off`, `wifi_on`, `ip_address`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -45,12 +47,13 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore l'ordine è quello di `problems.ORDER`: `browser_zoom`, `browser_cache`, `browser_only`, `cert_error`, `dns_error`, `browser_popups` tra le guide provate prima (`"first": True`), `internet` per ultimo tra i controlli (è il più generico), `browser_passwords` tra le guide provate dopo (`"first": False`). Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «non va internet», «wifi ko», «sono connesso?»), che portano a `internet`.
-«accendi/spegni il wifi» lo trova ancora `pcdo.match` (regola `rule_pc_do` del nucleo).
+«accendi/spegni il wifi» e «qual è il mio ip» li trova il motore `pcdo.match` (regola `rule_pc_do` del nucleo) dalle `ACTIONS` del pacchetto.
 
 ## Intent e pulsanti
 
+- L'azione `act_ip_address` («qual è il mio ip»): era `_do_ip_address` di `assistant.py`.
 - Nessun `do_`: le frasi arrivano come `fix_pc` (gestito da `Assistant.do_fix_pc`, che chiama `fix(core)` o mostra la `guide`) e come `pc_do` (`Assistant.do_pc_do`, che per `wifi_on`/`wifi_off` chiede `act_wifi_on`/`act_wifi_off` a questo pacchetto).
 - In `windows.py`: `fix_internet(core)` e il suo passo `join_a_network(rows)` (erano `_fix_internet` e `_join_a_network` di `assistant.py`, stesso codice con `core` al posto di `self`), `wifi_on(core)` e `wifi_off(core)` (erano `_do_wifi_on`/`_do_wifi_off`) e gli attrezzi di Windows per la rete (`gateways`, `wifi_details`, `adapters`, `internet_works`, `flush_dns`…), che erano in `fixit.py`.
 - Nessun pulsante `act_` suo: le risposte mostrano solo `fix_settings` del nucleo (Wi-Fi, Modalità aereo, Schede di rete, Risoluzione problemi di rete).
@@ -102,6 +105,6 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - `cert_error` risponde con il controllo dell'ora (`time`), che è nel pacchetto `pc`: con internet spento risponde lo stesso, con `pc` spento dice che è spento.
-- Le righe `wifi_on`/`wifi_off` di `pcdo.RULES` e i modi semplici di dire internet in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando `pcdo.py` e il motore vengono divisi per area.
+- I modi semplici di dire internet in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando il motore viene diviso per area.
 - `pcguide.SAME_AS` tiene ancora `cert_error` e `dns_error`, solo perché `fixit.PROBLEMS` (i problemi che l'IA può nominare) li lasci fuori.
 - `fixit.set_radio` resta nel nucleo perché lo usano internet (Wi-Fi) e devices (Bluetooth).

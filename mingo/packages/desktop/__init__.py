@@ -1,4 +1,10 @@
 """Personalizzazione: barra delle applicazioni, menu Start e icone del desktop. Leggi README.md."""
+import re
+
+from mingo.core.answer import btn, reply
+from mingo.core.config import user_folders
+from mingo.tools import pcdo
+
 from .windows import act_show_desktop_icons  # noqa: F401  the «Mostra le icone» button of the desktop_icons guide
 
 NAME = "desktop"
@@ -89,3 +95,49 @@ HOWTO = [
      "Impostazioni › Sistema › Notifiche › «Non disturbare» (o clic sull'orologio › campanella). Lì spegni anche le "
      "notifiche di un'app.", {"settings": "ms-settings:notifications"}),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("screenshot", r"^foto\s+(?:allo\s+|dello\s+)?schermo$|\b(?:screenshot|screen\s+shot|screen|cattura\s+(?:lo\s+|dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|"
+                   r"istantanea\s+dello\s+schermo|schermata)\b"),
+    ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\btogli\s+(?:la\s+)?modalita\s+scura\b"),
+    ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
+    ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|\b(?:riduci|minimizza)\s+tutt[eio]\b"),
+    ("open_app", r"\b(?:apri|aprimi|avvia|lancia|fai\s+partire|accendi)\s+(?:il\s+|la\s+|lo\s+|l\s+|le\s+|gli\s+|i\s+|un\s+|una\s+)?"
+                 r"(" + "|".join(sorted(map(re.escape, pcdo.APPS), key=len, reverse=True)) + r")\b"
+                 r"(?!\s+(?:del|della|dello|dei|delle|degli|di|che|chiamat\w*|con|sul|sulla|nel|nella|per|in|da)\b)"),
+]
+
+
+# ---- the actions (found by pcdo.match, done here: Assistant.do_pc_do asks for act_<action>) ----------------
+
+def act_screenshot(core) -> dict:
+    path = pcdo.screenshot(user_folders()["Immagini"] / "Screenshot")
+    return reply("Fatto: ho salvato lo screenshot in Immagini › Screenshot.",
+                 {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
+                                                 btn("Mostra", "open_location", {"path": str(path)}),
+                                                 btn("Solo una parte", "pc_do", {"action": "open_app", "app": "cattura"})]},
+                 kind="ok")
+
+
+def act_dark_mode(core) -> dict:
+    pcdo.set_theme(dark=True)
+    return reply("Modalità scura attivata.", kind="ok")
+
+
+def act_light_mode(core) -> dict:
+    pcdo.set_theme(dark=False)
+    return reply("Modalità chiara attivata.", kind="ok")
+
+
+def act_show_desktop(core) -> dict:
+    pcdo.show_desktop()
+    return reply("Ecco il desktop.", kind="ok") | {"silent": True}
+
+
+def act_open_app(core, app: str) -> dict:
+    if pcdo.open_app(app):
+        return reply(f"Apro {app}.", kind="ok") | {"silent": True}
+    return reply(f"Non trovo «{app}» su questo PC.", kind="warn")

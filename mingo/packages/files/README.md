@@ -19,6 +19,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 Guide «come si fa» (`HOWTO`, 9): `unzip`, `zip`, `rename`, `empty_bin`, `recover_deleted`, `backup`, `open_with`, `extensions`, `hidden_files`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 1): `open_folder`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Intent / problema | Risposta |
@@ -61,8 +63,9 @@ Le cinque guide le prova il motore dei problemi (`rule_fix_pc`, in alto): `long_
 
 ## Intent e pulsanti
 
+- L'azione `act_open_folder` («apri i download», «la cartella documenti»): era `_do_open_folder` di `assistant.py`.
 - `do_find_file`, `do_where_is`, `do_open_shown`, `do_organize`, `do_duplicates`, `do_space`.
-- `act_open_file`, `act_open_location`: i pulsanti «Apri» e «Mostra». Li usano anche il nucleo (screenshot, lezioni, documenti corretti), il pacchetto `memory` («Apri la memoria», le note salvate), i pacchetti `devices` (chiavetta) e il ponte del telefono: spento questo pacchetto, quei pulsanti dicono che è spento.
+- `act_open_file`, `act_open_location`: i pulsanti «Apri» e «Mostra». Li usano anche il nucleo (lezioni, documenti corretti), il pacchetto `desktop` (screenshot), il pacchetto `memory` («Apri la memoria», le note salvate), i pacchetti `devices` (chiavetta) e il ponte del telefono: spento questo pacchetto, quei pulsanti dicono che è spento.
 - `act_organize_apply` («Metti in ordine»), `act_dup_apply` («Togli N copie») e `act_quarantine_apply` («Metti da parte i vecchi installer» in «Libera spazio»; era del nucleo fino al pacchetto `security`): passano dalla quarantena del nucleo `core.quarantine`.
 - Pulsanti del nucleo che mostra: `open_tool` (Pulizia disco), `undo`, `restart_explorer`, `fix_settings` e `drive_upload` (accanto a ogni file trovato); `correct_file` («Correggi») è del pacchetto `documents`: spento, il pulsante lo dice.
 - `file_row(path)` e `file_list(core, righe)` fanno l'elenco dei file con i pulsanti e lo ricordano in `core.last_files`.

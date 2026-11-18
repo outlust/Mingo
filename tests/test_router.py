@@ -86,7 +86,7 @@ def test_closing_a_program_by_its_name():
     try:
         assert route("chiudi lo sleep per favore").args == {"name": "sleep"}
         assert system.find_program("lo sleep")["name"] == "sleep"
-        out = Assistant().do_close_program("sleep")
+        out = Assistant().handler("close_program")("sleep")  # in the pc package
         assert out["text"].startswith("Ho chiuso") and not psutil.pid_exists(pid)
     finally:
         if psutil.pid_exists(pid):
