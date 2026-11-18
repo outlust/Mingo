@@ -616,3 +616,40 @@ L'arbitro aveva tolto `core.tool`, `TOOLS` e `USES` (sezione 4). Marco li ha chi
 - Un pacchetto non importa mai un altro pacchetto. Quello che serve a tanti sale nel nucleo; quello che appartiene a un pacchetto si espone con `TOOLS`.
 
 Contratto finale: `NAME`, `TITLE`, docstring, `EXAMPLES`, `SETTINGS`, `JOBS`, `TOOLS`, `USES`, `rule_*`, `do_*`, `act_*`, `job_*`, `start`/`stop` e `file_buttons(core, path)` facoltativi, `README.md`.
+
+---
+
+## 14. Nuovo taglio: un pacchetto per ogni area di problemi (2026-11-18)
+
+Decisione di Marco: **ogni pacchetto è un problema della persona** («non va internet»), non un tipo di funzione. Non troppo specifico, altrimenti i pacchetti diventano troppi. Sostituisce la tabella «Pacchetti definitivi» della sezione 13; il resto (scheletro, `RULES`, contratto, test) resta valido.
+
+### La forma di ogni pacchetto problema
+
+Ogni pacchetto problema risponde alle stesse quattro domande:
+
+1. **Capisci:** le frasi che lo riguardano (`rule_*`).
+2. **Controlla:** com'è la situazione vera sul PC.
+3. **Sistema:** la riparazione sicura, con conferma e Annulla, solo se si può fare senza rischi.
+4. **Spiega:** se non può sistemare, i passi semplici da fare a mano.
+
+Aggiungere un problema noto = aggiungere una voce al pacchetto della sua area. Le guide «come faccio…» (`howto.py`) e le azioni dirette (`pcdo.py`, per esempio «alza il volume») vanno nel pacchetto del loro argomento.
+
+### Pacchetti
+
+| Pacchetto | Area | Cosa ci va (dal codice di oggi) |
+| --- | --- | --- |
+| `internet` | rete e browser | internet, Wi-Fi, errori DNS e certificato, zoom/cache/pop-up/password del browser, «solo un sito non va» |
+| `audio_video` | sentire, parlare, vedersi | audio, microfono, webcam, bilanciamento, volume, musica |
+| `schermo` | quello che si vede | schermo girato o nero, risoluzione, secondo monitor, luminosità, finestra fuori schermo o bianca, tema scuro, screenshot |
+| `periferiche` | cose collegate al PC | stampante, tastiera, mouse (anche senza fili), chiavette USB e rimozione sicura, Bluetooth |
+| `pc` | Windows e velocità | PC lento, programma bloccato, chiudi programma, avvio lento, aggiornamenti, ora sbagliata, Start, barra, icone, accesso, lingua, disinstallare, batteria, spegni/riavvia/blocca |
+| `file` | i propri file | riordino, doppioni, disco pieno, file in uso, zip, cestino, percorsi troppo lunghi |
+| `sicurezza` | truffe e pericoli | siti truffa, download sospetti, ClickFix, antivirus |
+
+Pacchetti extra (aiutano, non risolvono problemi): `quotidiano` (fatto), `documenti`, `studio`, `telefono`.
+
+### Decisioni prese con questo taglio
+
+- **Ricerca dei file:** il motore (indice, `files.py`, `finder.py`, `winsearch.py`) resta nel nucleo, perché lo usano follow-up, ponte e riordino. Le frasi «non trovo il file», «dov'è…» restano per ora nel nucleo: si spostano in `file` solo se il ponte e `route_followup` passano da `pacchetti.find`.
+- **Ordine:** dentro `fixit.match` l'ordine dei controlli conta (`_simple`, guide prima, `_RULES`, guide dopo). Spezzando `fixit.py` per area, l'ordine resta nella lista unica `RULES` e la fotografia delle frasi deve restare identica.
+- **`aiuto_pc` non esiste più:** il suo contenuto si divide tra `internet`, `audio_video`, `schermo`, `periferiche`, `pc`.
