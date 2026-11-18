@@ -3,11 +3,11 @@ The contract a package must follow is in docs/pacchetti.md."""
 import functools
 
 from mingo.packages import (audio_video, battery, conversation, desktop, devices, documents, everyday, files, internet, memory, pc,
-                            screen, security, updates)
+                            screen, security, study, updates)
 
 # Written by hand, one line per package (from mingo.packages import everyday): PyInstaller sees plain imports.
 ALL = [everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation,
-       documents]
+       documents, study]
 
 
 def on(core) -> list:

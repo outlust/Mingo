@@ -23,7 +23,7 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 | `compose.py` | Crea un file con nome, cartella e testo dettato | «crea spesa.txt nei documenti» |
 | `review.py` | Correzione, modalità live, «schematizza» con **IA**; i concetti sbagliati vengono segnalati, mai cambiati | «correggi il file aperto» |
 | `writing.py` | Riscrittura con **IA** e diff HTML | «rendi più formale questo testo» |
-| `study.py` | Riassunti, domande, voti, spiegazioni con **IA**, a blocchi di ~3000 parole | «interrogami» |
+| `packages/study` (era `study.py`) | Riassunti, domande, voti, spiegazioni con **IA**, a blocchi di ~3000 parole | «interrogami» |
 | `browser.py` | Apre siti, motore del browser predefinito, scarica il testo di una pagina (max 3 MB) | «riassumi https://…» |
 | `ocr.py` | OCR di Windows (winrt), offline | scontrini durante il riordino |
 | `textract.py` | Prime righe dei documenti, anche con OCR | usato da riordino e ricerca |

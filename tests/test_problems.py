@@ -277,3 +277,18 @@ def test_the_documents_package_switched_off():
                          ("correct_selection", {})):
         assert a.act(action, args)["text"] == off, action  # also the Ctrl+Alt+D and Ctrl+Alt+C shortcuts
     assert a.act("copy_text", {"text": "x"})["text"] != off  # «Copia» stays in the core
+
+
+def test_the_study_package_switched_off():
+    a = Assistant()
+    assert a.handle("ferma la trascrizione")["text"] == "Non sto trascrivendo niente."
+    a.state["study"]["quiz"] = {"title": "t", "material": "m", "questions": ["Cos'è?"], "i": 0, "results": []}
+    a.settings.packages["study"] = False
+    off = "Questo è nel pacchetto Studio, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("trascrivi la lezione di storia", "ferma la trascrizione", "riassumi la lezione", "interrogami",
+                 "cosa vuol dire entropia?"):
+        assert a.handle(said)["text"] == off, said
+    for action, args in (("live_start", {"source": "mic", "title": "Lezione"}), ("live_stop", {})):
+        assert a.act(action, args)["text"] == off, action
+    assert a.handle("ciao")["text"].startswith("Ciao!")  # an oral exam left open does not take the chat
+    assert a.live_status() is None  # the core goes on without a transcription

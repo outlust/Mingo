@@ -204,7 +204,7 @@ mingo/
     conversation/    __init__.py  README.md                (fatto)
     documents/       __init__.py  README.md                (fatto)
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
-    study/           __init__.py  live.py  study.py  README.md
+    study/           __init__.py  README.md                (fatto; il motore audio/live.py resta nel nucleo)
     phone/           __init__.py  bridge.py  google.py  secret_store.py  README.md
 tests/
   test_packages.py  test_problems.py  test_snapshot_*.py  test_<area>.py …
@@ -240,7 +240,8 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
-| Gli altri 2 pacchetti (`study`, `phone`) | mancano |
+| Pacchetto `study` (trascrizione di lezioni e riunioni, riassunto, interrogazione, «cosa vuol dire») con README | c'è; stato in `core.state["study"]`, il nucleo legge `live` per il microfono e l'isola e chiede `do_quiz_answer` a ogni frase; il motore `audio/live.py` resta nel nucleo come la dettatura; i comandi all'IA di `tools/study.py` sono ora in `__init__.py` del pacchetto |
+| L'ultimo pacchetto (`phone`) | manca |
 
 ## 13. Ordine di lavoro
 
