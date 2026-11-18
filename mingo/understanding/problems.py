@@ -178,15 +178,14 @@ def entry(pid: str) -> dict | None:
     return next((e for e in entries() if e["id"] == pid), None)
 
 
-# (id, first, the (about, broken) pairs compiled, the id it answers as) in ORDER
+# (id, first, the (about, broken) pairs compiled) in ORDER
 @functools.cache
 def _checks() -> list[tuple]:
     out = []
     for pid in ORDER:
         e = entry(pid)
         pairs = [(e["about"], e.get("broken"))] + e.get("also", [])
-        out.append((pid, e.get("first"), [(re.compile(a), re.compile(b) if b else None) for a, b in pairs],
-                    e.get("same_as", pid)))
+        out.append((pid, e.get("first"), [(re.compile(a), re.compile(b) if b else None) for a, b in pairs]))
     return out
 
 
@@ -194,6 +193,7 @@ def match(text: str) -> str | None:
     """The PC problem in the request, or None: "internet", "audio", "mic", "webcam", "display_rotated",
     "display_resolution", "second_monitor", "brightness", "bluetooth", "printer", "keyboard", "mouse", "usb",
     "updates", "battery", "time", "frozen_app"."""
+    # its own id also when another answers it (same_as): do_fix_pc first checks that its package is on
     n = _plain(text)
     n = re.sub(r"^(?:ehi\s+|ok\s+|allora\s+|senti\s+|scusa\s+|mingo\s+|aiuto\s+|aiutami\s+|help\s+|dai\s+|per\s+favore\s+|"
                r"perfavore\s+|ti\s+prego\s+|puoi\s+|potresti\s+)+", "", n)
@@ -210,10 +210,10 @@ def match(text: str) -> str | None:
             return simple
     for group in (True, None, False):  # first=True first, then the ones without first, then first=False
         for attempt in attempts:
-            for pid, first, pairs, answer_as in _checks():
+            for pid, first, pairs in _checks():
                 if first is not group or not any(a.search(attempt) and (b is None or b.search(attempt)) for a, b in pairs):
                     continue
                 if pid == "bluetooth" and re.search(r"\b(?:cuffi|auricolar|airpods|casse|cassa)\w*\b.*\bsent", attempt):
                     return "audio"  # «le cuffie bluetooth non si sentono»: the sound, not the pairing
-                return answer_as
+                return pid
     return None

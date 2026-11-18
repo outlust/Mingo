@@ -481,7 +481,7 @@ class Assistant:
         entry = entry and problems.entry(entry.get("same_as", problem))  # cert_error is answered by the time check
         if entry is None:
             return reply("Non conosco ancora questo problema: dimmi meglio cosa succede.", kind="warn")
-        off = packages.switched_off(self, entry["id"])
+        off = packages.switched_off(self, problem) or packages.switched_off(self, entry["id"])
         if off:
             return reply(off, kind="warn")
         if entry.get("guide"):
