@@ -63,7 +63,9 @@ def test_the_internet_package_switched_off(monkeypatch):
     a = Assistant()
     assert a.handle("non mi va internet")["text"] == "internet ok"
     assert a.handle("chrome dice err name not resolved")["text"] == "internet ok"  # dns_error is answered as internet
-    assert a.handle("spegni il wifi")["text"] == "wifi spento"
+    asked = a.handle("spegni il wifi")  # only asks: the button switches it off
+    assert asked["blocks"][0]["buttons"][0]["action"] == "wifi_off_now"
+    assert a.act("wifi_off_now", {})["text"] == "wifi spento"
     assert "Ctrl+0" in a.handle("la pagina web è diventata gigante")["text"]
     a.settings.packages["internet"] = False
     off = "Questo è nel pacchetto Internet, spento: accendilo da Impostazioni → Pacchetti"

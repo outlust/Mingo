@@ -1,5 +1,5 @@
 """Internet: il Wi-Fi, la rete, il router e i problemi del browser. Leggi README.md."""
-from mingo.core.answer import reply
+from mingo.core.answer import btn, reply
 from mingo.tools import pcdo
 from mingo.understanding.problems import _BROKEN
 
@@ -106,6 +106,12 @@ def act_wifi_on(core) -> dict:
 
 
 def act_wifi_off(core) -> dict:
+    # only asks: «disattiva il wifi del telefono» or «il wifi no» also land here
+    return reply("Spengo il Wi-Fi del PC? Internet si stacca finché non lo riaccendi.",
+                 {"type": "buttons", "buttons": [btn("Spegni il Wi-Fi", "wifi_off_now", style="danger")]}, kind="warn")
+
+
+def act_wifi_off_now(core) -> dict:
     return windows.wifi_off(core)
 
 

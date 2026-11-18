@@ -110,7 +110,7 @@ def test_the_health_watch_says_it_once(monkeypatch):
 def test_what_cannot_be_undone_is_asked(monkeypatch):
     monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
     a = Assistant()
-    for action in ("shutdown", "restart", "empty_bin"):
+    for action in ("shutdown", "restart", "empty_bin", "wifi_off", "bluetooth_off"):
         out = a.do_pc_do(action)
         assert out["blocks"][0]["buttons"][0]["style"] == "danger", action  # a button to confirm, nothing done yet
     assert a.do_pc_do("empty_bin")["blocks"][0]["buttons"][0]["action"] == "empty_bin_now"  # the button empties it, not the request
