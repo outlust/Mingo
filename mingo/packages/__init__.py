@@ -1,5 +1,5 @@
-"""Packages: the optional parts of Mingo, each one switched on or off in Impostazioni → Pacchetti.
-The contract a package must follow is in docs/pacchetti.md."""
+"""Packages: the optional parts of Mingo, each one switched on or off in settings.json ("packages"; there is no
+page for it yet). The contract a package must follow is in docs/pacchetti.md."""
 import functools
 
 from mingo.packages import (audio_video, battery, conversation, desktop, devices, documents, everyday, files, internet, memory, pc,
@@ -31,7 +31,7 @@ def switched_off(core, name: str) -> str | None:
         if p not in on(core) and ((name.startswith(("do_", "act_", "job_")) and hasattr(p, name))
                                   or any(e["id"] == name for e in getattr(p, "PROBLEMS", []))
                                   or any(g[0] == name for g in getattr(p, "HOWTO", []))):
-            return f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti"
+            return f"Questo è nel pacchetto {p.TITLE}, spento"
     return None
 
 

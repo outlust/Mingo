@@ -1,6 +1,6 @@
 # Come si scrive un pacchetto
 
-Un pacchetto è una parte di Mingo che si può spegnere da Impostazioni → Pacchetti (vale dal prossimo avvio). Sta in `mingo/packages/<nome>/` ed è un normale modulo Python: niente classi base, decoratori o registri automatici. Com'è fatto Mingo a pacchetti, per intero: [architettura-pacchetti.md](architettura-pacchetti.md); la storia delle decisioni: [piani/pacchetti.md](piani/pacchetti.md).
+Un pacchetto è una parte di Mingo che si può spegnere (per ora solo a mano, in `settings.json` sotto `"packages"`: la pagina Impostazioni → Pacchetti non c'è ancora; vale dal prossimo avvio). Sta in `mingo/packages/<nome>/` ed è un normale modulo Python: niente classi base, decoratori o registri automatici. Com'è fatto Mingo a pacchetti, per intero: [architettura-pacchetti.md](architettura-pacchetti.md); la storia delle decisioni: [piani/pacchetti.md](piani/pacchetti.md).
 
 ## File
 
@@ -111,7 +111,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 3. Lo stato del pacchetto sta in `core.state[NAME]`, non in variabili globali.
 4. Mai spostare o cancellare file da soli: si passa da `core.log` e `files.apply_plan`, così tutto si può annullare.
 5. Gli import solo Windows (`ctypes.windll`, `win32com`, `winrt`, `webview`) vanno dentro le funzioni: la CI gira su Linux.
-6. Se il pacchetto è spento, Mingo risponde da solo «Questo è nel pacchetto X, spento: accendilo da Impostazioni → Pacchetti».
+6. Se il pacchetto è spento, Mingo risponde da solo «Questo è nel pacchetto X, spento».
 7. Niente metodi privati del nucleo (`core._qualcosa`): se serve, l'attrezzo va spostato in `mingo/core/answer.py` o nell'elenco qui sopra.
 8. `heard.py` impara le parole che la gente dice leggendo **tutte le stringhe** dei file del pacchetto, tranne `windows.py`. Le risposte e i comandi PowerShell vanno quindi in `windows.py`. Nei file letti si usano commenti invece di docstring. Se cambia una parola, `tests/test_snapshot_heard.py` fallisce: si rigenera con `python packaging/make_snapshot.py --heard` **nello stesso commit**.
 
