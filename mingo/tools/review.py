@@ -11,6 +11,7 @@ import re
 import unicodedata
 
 from mingo.tools import italian
+from mingo.tools.finder import _distance  # moved to finder: re-exported for old importers
 
 # Measured with packaging/brain_bench.py: when the model writes the corrected text first it copies the wrong
 # sentence and only then notices the error (3 of 10 right); listing the wrong concepts first, with two examples,
@@ -237,17 +238,6 @@ SAME_SOUND = {("a", "ha"), ("o", "ho"), ("anno", "hanno"), ("ai", "hai"), ("li",
 AGREEING = {"è", "sono", "ha", "hanno", "era", "erano", "sia", "siano", "fu", "furono", "ho", "abbiamo", "avete"}
 COMMON = 100  # a word seen more often than this in the word list is a real word, not a typo (it has "aqua" 72 times)
 _WORD = re.compile(r"[\wÀ-ÿ]+(?:['’][\wÀ-ÿ]+)?['’]?|[^\w\s]")
-
-
-def _distance(a: str, b: str) -> int:
-    """Letters added, dropped, changed or swapped to go from one word to the other."""
-    d = [[i + j if not i * j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
-    for i in range(1, len(a) + 1):
-        for j in range(1, len(b) + 1):
-            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
-            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
-                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
-    return d[-1][-1]
 
 
 def _word_ok(old: str, new: str, at_start: bool, trusted: set) -> bool:

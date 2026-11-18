@@ -16,7 +16,7 @@ from dataclasses import dataclass
 
 from mingo import winsys
 from mingo.engine import EngineUnavailable
-from mingo.tools import clickfix, review, writing
+from mingo.tools import review, writing
 
 log = logging.getLogger(__name__)
 
@@ -301,7 +301,7 @@ def in_word(target: Target, job):
 class OtherProgram:
     def __init__(self, target: Target):
         self.target = target
-        self.user32, self.kernel32 = clickfix._dlls()
+        self.user32, self.kernel32 = winsys._dlls()
         self.saved = None
 
     def _copy_all(self) -> str | None:
@@ -316,12 +316,12 @@ class OtherProgram:
             time.sleep(0.025)
         if self.user32.GetClipboardSequenceNumber() == seq:
             return None
-        text = clickfix.read_clipboard(self.user32, self.kernel32)
+        text = winsys.read_clipboard(self.user32, self.kernel32)
         return text.replace("\r\n", "\n") if text else text
 
     def read(self) -> str | None:
         """All the text, then the cursor goes back to the top: nothing stays selected while Mingo works."""
-        self.saved = clickfix.read_clipboard(self.user32, self.kernel32)
+        self.saved = winsys.read_clipboard(self.user32, self.kernel32)
         text = self._copy_all()
         winsys.press_ctrl("home")
         self.restore()
@@ -329,13 +329,13 @@ class OtherProgram:
 
     def write(self, original: str, new: str) -> bool:
         """Puts `new` in place of everything, only if the text is still `original` (you did not write meanwhile)."""
-        self.saved = clickfix.read_clipboard(self.user32, self.kernel32)
+        self.saved = winsys.read_clipboard(self.user32, self.kernel32)
         try:
             now = self._copy_all()
             if now is None or norm(now) != norm(original):
                 winsys.press_ctrl("home")
                 return False
-            clickfix.write_clipboard(self.user32, self.kernel32, new.replace("\n", "\r\n"))
+            winsys.write_clipboard(self.user32, self.kernel32, new.replace("\n", "\r\n"))
             winsys.press_ctrl("v")
             time.sleep(0.6)  # let the program paste before giving the clipboard back
             return True
@@ -344,7 +344,7 @@ class OtherProgram:
 
     def restore(self) -> None:
         if self.saved is not None:
-            clickfix.write_clipboard(self.user32, self.kernel32, self.saved)
+            winsys.write_clipboard(self.user32, self.kernel32, self.saved)
 
 
 # ---- the three jobs -----------------------------------------------------------------------------------

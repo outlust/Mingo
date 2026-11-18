@@ -200,7 +200,7 @@ def polite(text: str) -> str:
 
 
 def _edits(a: str, b: str) -> int:
-    from mingo.tools.review import _distance
+    from mingo.tools.finder import _distance
 
     return _distance(a, b)
 

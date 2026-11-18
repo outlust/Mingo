@@ -69,7 +69,66 @@ for _group in GROUPS:
 PLACES = {"download": "Download", "downloads": "Download", "scaricati": "Download", "desktop": "Desktop",
           "scrivania": "Desktop", "documenti": "Documenti"}
 RECENT = {"oggi": 1, "ieri": 2, "recente": 30, "recenti": 30, "ultimo": 30, "ultima": 30, "nuovo": 30, "settimana": 8}
+# Mingo's topic folders and the words that put a file in one (used by organize and by the search).
+TOPICS: dict[str, list[str]] = {
+    "Bollette": [
+        "bolletta", "bollette", "enel", "a2a", "hera", "iren", "acea", "edison", "plenitude", "sorgenia",
+        "servizio elettrico", "energia elettrica", "gas naturale", "fornitura", "codice pod", "codice pdr", "kwh", "smc",
+        "tim spa", "telecom", "vodafone", "windtre", "wind tre", "fastweb", "iliad", "servizio idrico", "canone rai",
+    ],
+    "Banca e pagamenti": [
+        "estratto conto", "conto corrente", "bonifico", "iban", "banca", "intesa sanpaolo", "unicredit",
+        "bper", "fineco", "bancoposta", "postepay", "paypal", "satispay", "carta di credito", "mutuo",
+        "prestito", "f24", "pagopa", "ricevuta di pagamento", "addebito", "rendiconto",
+    ],
+    "Lavoro": [
+        "curriculum", "cv", "busta paga", "cedolino", "contratto di lavoro", "assunzione", "dimissioni",
+        "preventivo", "offerta commerciale", "fattura elettronica", "partita iva", "riunione", "verbale",
+        "report", "colloquio", "progetto", "cliente", "fornitore",
+    ],
+    "Casa": [
+        "affitto", "locazione", "condominio", "amministratore", "rogito", "catasto", "imu", "tari",
+        "planimetria", "ristrutturazione", "manuale", "istruzioni", "elettrodomestico", "lavatrice",
+        "caldaia", "trasloco",
+    ],
+    "Auto e trasporti": [
+        "bollo auto", "bollo", "assicurazione auto", "rca", "libretto di circolazione", "patente",
+        "revisione", "tagliando", "multa", "contravvenzione", "carrozzeria", "officina", "telepass", "targa",
+    ],
+    "Salute": [
+        "referto", "ricetta medica", "ricetta", "analisi del sangue", "analisi", "esami", "visita",
+        "medico", "asl", "ospedale", "farmacia", "certificato medico", "tessera sanitaria", "vaccino",
+        "prenotazione cup", "fascicolo sanitario", "dentista",
+    ],
+    "Scuola e corsi": [
+        "tesi", "appunti", "lezione", "universita", "esame", "scuola", "compiti", "corso", "attestato",
+        "certificato di frequenza", "iscrizione", "libretto universitario", "slide", "dispensa",
+    ],
+    "Documenti personali": [
+        "carta d identita", "carta identita", "carta di identita", "passaporto", "codice fiscale", "spid", "isee",
+        "730", "modello 730", "certificazione unica", "cud", "permesso di soggiorno", "certificato di nascita",
+        "stato di famiglia", "residenza", "firma digitale", "anagrafe",
+    ],
+    "Acquisti e garanzie": [
+        "conferma d ordine", "ordine n", "amazon", "ebay", "zalando", "scontrino", "ricevuta", "garanzia",
+        "reso", "spedizione", "fattura di acquisto", "acquisto", "corriere",
+    ],
+    "Viaggi": [
+        "biglietto", "carta d imbarco", "boarding pass", "prenotazione", "booking", "airbnb", "hotel",
+        "volo", "ryanair", "easyjet", "ita airways", "trenitalia", "italo", "itinerario", "check in",
+    ],
+}
 
+
+def _distance(a: str, b: str) -> int:
+    """Letters added, dropped, changed or swapped to go from one word to the other."""
+    d = [[i + j if not i * j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[-1][-1]
 
 def tokens(text: str) -> list[str]:
     """'BollettaEnel_03-2024' -> ['bolletta', 'enel', '03', '2024']"""
@@ -106,8 +165,6 @@ def close(a: str, b: str) -> bool:
 @lru_cache(maxsize=1)
 def _topics() -> list[tuple[set[str], set[str]]]:
     """Mingo's topic folders (Bollette, Salute...) and their one-word keywords (enel, referto, imu...)."""
-    from mingo.tools.organize import TOPICS
-
     out = []
     for name, keywords in TOPICS.items():
         words = {k for k in (normalize(k) for k in keywords) if k.isalnum() and len(k) >= 3}

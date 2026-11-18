@@ -104,7 +104,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          python -c "from mingo.tools import clickfix as c; u, k = c._dlls(); assert c.write_clipboard(u, k, 'prova Mingo'); assert c.read_clipboard(u, k) == 'prova Mingo'; print('clipboard read/write ok, owner:', c.clipboard_owner_process(u) or '-')"
+          python -c "from mingo import winsys as w; from mingo.tools import clickfix as c; u, k = w._dlls(); assert w.write_clipboard(u, k, 'prova Mingo'); assert w.read_clipboard(u, k) == 'prova Mingo'; print('clipboard read/write ok, owner:', c.clipboard_owner_process(u) or '-')"
       - uses: actions/upload-artifact@v4
         with:
           name: MingoSetup
