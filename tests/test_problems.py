@@ -225,3 +225,15 @@ def test_the_security_package_switched_off(tmp_path):
         assert a.act(action, args)["text"] == off, action
     assert a.act("quarantine_apply", {"plan": "x"})["text"] != off  # the old installers' button is in the files package
     assert a.act("undo", {"id": 999})["kind"]  # «Annulla» goes on without the Download watch
+
+
+def test_the_memory_package_switched_off():
+    a = Assistant()
+    assert a.handle("ricordati che il commercialista si chiama Rossi")["kind"] == "ok"
+    a.settings.packages["memory"] = False
+    off = "Questo è nel pacchetto Memoria, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("ricordati che il commercialista si chiama Rossi", "cosa sai del commercialista?",
+                 "ricordati che le fatture sono in Documenti", "ricordati il link della banca www.bancaditalia.it"):
+        assert a.handle(said)["text"] == off, said
+    for action, args in (("open_vault", {}), ("save_note", {"title": "x", "text": "y"})):
+        assert a.act(action, args)["text"] == off, action

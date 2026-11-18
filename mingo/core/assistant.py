@@ -17,7 +17,7 @@ from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.core.actions import ActionLog
-from mingo.core.answer import btn, checks, reply, say_date, settings_btn, together, undo_block, url_block
+from mingo.core.answer import btn, checks, reply, say_date, settings_btn, together, undo_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -25,7 +25,7 @@ from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, da
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
-from mingo.tools import (browser, docfix, files, fixit, howto, pcdo, review, security, study, system, writing)
+from mingo.tools import (browser, docfix, files, fixit, howto, pcdo, review, study, system, writing)
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
 from mingo.audio.voice import Recorder, Whisper, voice_message
@@ -547,58 +547,6 @@ class Assistant:
             if item["undoable"]:
                 return self.act_undo(item["id"])
         return reply("Non c'è niente da annullare.")
-
-    def do_remember_place(self, name: str, path: str) -> dict:
-        folder = self.resolve_folder(path) if path in user_folders() else Path(os.path.expandvars(os.path.expanduser(path)))
-        self.memory.remember_place(name, folder)
-        note = "" if folder.exists() else " (attenzione: questa cartella ora non esiste)"
-        self.index.build_async()
-        return reply(f"Fatto! Mi ricorderò che «{name}» sono in {folder}{note}. Cercherò lì per primo.", kind="ok")
-
-    def do_remember_fact(self, fact: str) -> dict:
-        self.memory.remember_fact(fact)
-        return reply(f"Me lo segno: «{fact}».", {"type": "buttons", "buttons": [btn("Apri la memoria", "open_vault")]}, kind="ok")
-
-    def do_remember_link(self, name: str, url: str) -> dict:
-        verdict = security.check_url(url)
-        if verdict["level"] == "pericolo":
-            return reply("Non salvo questo link: sembra un sito truffa.", url_block(verdict), kind="error")
-        self.memory.remember_link(name, browser.normalize_url(url))
-        return reply(f"Salvato il link «{name}».", kind="ok")
-
-    RECALL_SYSTEM = ("Ti do una domanda e le cose che l'utente ti ha chiesto di ricordare, numerate. Quali righe "
-                     "rispondono alla domanda, anche con parole diverse (ragioniere = commercialista)? Rispondi solo con "
-                     "i numeri. Una riga va bene solo se risponde davvero a quella domanda (le chiavi non dicono dove hai "
-                     "parcheggiato): se nessuna risponde, lista vuota. /no_think")
-    RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "items": {"type": "integer"}}},
-                     "required": ["righe"]}
-
-    def _recall_by_meaning(self, query: str) -> list[tuple[str, str]]:
-        """The AI picks the remembered lines that answer, by meaning; the lines are shown as you wrote them."""
-        facts = self.memory.facts()
-        if not facts or self.llm.status()["state"] not in ("ready", "running"):
-            return []
-        numbered = "\n".join(f"{i}. {line}" for i, (_, line) in enumerate(facts, 1))
-        try:
-            raw = self.llm.chat(self.RECALL_SYSTEM, f"Domanda: {query}\n\nCose da ricordare:\n{numbered}",
-                                max_tokens=60, temperature=0, schema=self.RECALL_SCHEMA)
-            picked = [n for n in json.loads(raw).get("righe", []) if isinstance(n, int) and 1 <= n <= len(facts)]
-        except Exception:
-            log.exception("recall by meaning failed")
-            return []
-        return [facts[n - 1] for n in dict.fromkeys(picked)][:5]
-
-    def do_recall(self, query: str) -> dict:
-        hits = self.memory.recall(query) or self.memory.recall_loose(query) or self._recall_by_meaning(query)
-        place = self.memory.find_place(query)
-        if place:
-            hits.insert(0, ("Luoghi", f"{place[0]}: {place[1]}"))
-        link = self.memory.links().get(router.normalize(query))
-        if link:
-            hits.insert(0, ("Link", f"{query}: {link}"))
-        if not hits:
-            return reply(f"Non ho niente in memoria su «{query}».")
-        return reply("Ecco cosa ricordo:", {"type": "list", "items": [{"title": t, "subtitle": f"da {src}"} for src, t in hits]})
 
     def llm_if_ready(self):
         return self.llm if self.llm.status()["state"] in ("ready", "running") else None
@@ -1523,9 +1471,6 @@ class Assistant:
         self.news.dismiss(float(ts))
         return {"text": "", "blocks": [], "silent": True}
 
-    def act_open_vault(self) -> dict:
-        return self.act("open_location", {"path": str(self.memory.root)})  # the files package's button
-
     def act_open_tool(self, tool: str) -> dict:
         if system.open_windows_tool(tool):
             return reply("Fatto, l'ho aperto.", kind="ok") | {"silent": True}
@@ -1589,10 +1534,6 @@ class Assistant:
         return reply("Ecco qui:", block, {"type": "buttons", "buttons": [
             btn("Salva come nota", "save_note", {"title": text[:40], "text": result}),
         ]})
-
-    def act_save_note(self, title: str, text: str) -> dict:
-        path = self.memory.save_note(title, text)
-        return reply(f"Salvato in «{path.name}».", {"type": "buttons", "buttons": [btn("Mostra", "open_location", {"path": str(path)})]}, kind="ok")
 
     # ---- correcting a document in place ---------------------------------------------------
 

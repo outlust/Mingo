@@ -28,7 +28,7 @@ Protegge la persona dalle truffe e dai file pericolosi:
 |---|---|
 | «apri www.wikipedia.org», «riassumi questa pagina …» | `open_site` / `summarize_page` di `everyday` (`rule_url_open` sta tra `rule_url_check` e `rule_url_any`); anche lì il sito si controlla prima di aprirlo |
 | «metti in ordine la cartella download» | `organize` di `files` |
-| «ricordati il link della banca www.…» | `remember_link` del nucleo (la memoria): non salva un link che sembra una truffa |
+| «ricordati il link della banca www.…» | `remember_link` del pacchetto `memory`: non salva un link che sembra una truffa |
 | «la stampante non va», «non mi va internet» | i problemi di `devices` / `internet` (`rule_fix_pc`, in alto) |
 
 ## Regole e posizione in RULES
@@ -59,7 +59,7 @@ Nessuno: tutto con regole, elenchi e i controlli di Windows. Il ripiego IA del r
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.quarantine()`, `core.settings` (`jobs`, `clickfix_allowed`, `save()`), `core.news`, `core.events`, `core.notify`, `core.state`. Attrezzi comuni: `tools/security.py` (`check_url`, `check_file`, `pc_status`, `judge_status`, `defender_scan`, `DownloadGuard`). Resta in `mingo/tools/` perché lo usano anche `everyday` (aprire un sito), `files` (estensioni rischiose) e il nucleo (`remember_link`).
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.quarantine()`, `core.settings` (`jobs`, `clickfix_allowed`, `save()`), `core.news`, `core.events`, `core.notify`, `core.state`. Attrezzi comuni: `tools/security.py` (`check_url`, `check_file`, `pc_status`, `judge_status`, `defender_scan`, `DownloadGuard`). Resta in `mingo/tools/` perché lo usano anche `everyday` (aprire un sito), `files` (estensioni rischiose) e `memory` (`remember_link`).
 
 ## Impostazioni e lavori automatici
 

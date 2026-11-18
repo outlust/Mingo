@@ -1,6 +1,6 @@
 # Inventario delle funzioni di Mingo: cosa è già in un pacchetto e cosa no
 
-Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files` e `security`.
+Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security` e `memory`.
 
 ## In numeri
 
@@ -8,8 +8,8 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | --- | --- | --- | --- |
 | Problemi del PC (controlli e guide) | **44 su 44** | 0 | le 5 guide sui file sono in `files` |
 | Azioni sul PC (`pcdo`) | **16 su 31** | 15 | 5 restano nel nucleo apposta (spegni, riavvia, sospendi, blocca, annulla spegnimento) |
-| Richieste (`do_`) | **23** (everyday 14, files 6, security 3) | 28 | ~12 sono del nucleo per scelta |
-| Pulsanti (`act_`) | **32** | 32 | |
+| Richieste (`do_`) | **27** (everyday 14, files 6, security 3, memory 4) | 24 | ~12 sono del nucleo per scelta |
+| Pulsanti (`act_`) | **34** | 30 | |
 | Guide «come si fa» (`howto`) | 0 su 65 | 65 | un solo file, va diviso per area |
 | Lavori automatici (`job_`) | 3 su 5 | 2 | `health_watch` (→ pc) e `drive_bridge` (→ phone) |
 
@@ -28,6 +28,7 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | **pc** · PC e Windows | ora sbagliata, programma bloccato, avvio lento, disinstallare, lingua di un programma, password di Windows |
 | **files** · File e cartelle | trova un file, «dov'è», «aprilo» / «il secondo», i pulsanti «Apri» e «Mostra», riordino delle cartelle, doppioni, spazio sul disco; guide: percorso lungo, file in uso, zip/rar, cestino, programma sbagliato; lavori automatici: elenco dei file, riordino di Download, ricerca dei doppioni; «Metti da parte i vecchi installer» |
 | **security** · Sicurezza | link sospetti, file scaricati, «il PC è protetto?», «Mettilo da parte», Windows Defender; guardie: sorveglianza dei download e blocco ClickFix (con «Era mio, permettilo» e «ripristina») |
+| **memory** · Memoria | ricordati di… (fatti, link, posti), «cosa sai di…» (anche per significato con l'IA), «Apri la memoria», «Salva come nota»; il magazzino `core/memory.py` resta nel nucleo |
 
 ## Ancora nel nucleo, e dove andrebbe
 
@@ -37,7 +38,6 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | Scrivi un testo, scrivi qui, come si scrive, dettatura | `do_write`, `do_type_here`, `do_spell`, `act_write`, `act_type_here`, `act_dictation_toggle`, `audio/dictation.py` | **documents** |
 | Trascrizione delle lezioni, riassunto, interrogazione, spiegami | `do_live_start/stop/summary`, `do_quiz_start`, `do_explain`, `audio/live.py`, `tools/study.py` | **study** |
 | Comandi dal telefono, manda al telefono, carica su Drive, account Google | `do_send_to_phone`, `do_drive_upload`, `act_google_*`, `job_drive_bridge`, `cloud/` | **phone** |
-| Ricordati di… (fatti, link, posti) | `do_remember_fact/link/place`, `do_recall`, `act_save_note`, `act_open_vault` | da decidere: everyday o nucleo |
 | PC lento, chiudi un programma | `do_performance`, `do_close_program`, `act_close_program`, `job_health_watch` | **pc** |
 | Screenshot, tema chiaro/scuro, apri app o cartella, mostra il desktop, batteria %, IP, info del PC | `pcdo` + `Assistant._do_<azione>` | **desktop** / **pc** / **battery** |
 | Guide «come si fa» (65) | `tools/howto.py` | divise per area tra i pacchetti |

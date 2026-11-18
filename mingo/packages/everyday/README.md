@@ -34,7 +34,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 | «trova la foto della pioggia» | `find_file` (nucleo): `rule_everyday` si ferma se la frase comincia con trova, cerca, apri o dove |
 | «cerca il pdf della banca» | `find_file` (nucleo): senza «su internet» non è una ricerca sul web |
 | «questo sito è sicuro? poste-ita1iane.com» | `check_url` (sicurezza): `rule_url_check` viene prima di `rule_url_open` |
-| «ricordati che le fatture sono in Documenti» | `remember_place` (nucleo): «ricordati» senza un'ora non è un promemoria |
+| «ricordati che le fatture sono in Documenti» | `remember_place` (pacchetto `memory`): «ricordati» senza un'ora non è un promemoria |
 | «dove ho messo il contratto» | `where_is` (nucleo) |
 
 ## Regole e posizione in RULES
@@ -58,7 +58,7 @@ Le regole ricevono `(raw, n, said, original)`: la frase pulita, normalizzata, co
 - `do_web_search`, `do_open_site`, `do_read_page`
 - `act_reminder_cancel`: il pulsante «Annulla» sotto un promemoria, mostrato da `do_reminder` e `do_reminders_list`.
 
-Tutti ricevono il nucleo (`core`) come primo argomento. I pulsanti che il pacchetto mostra ma che sono del nucleo: `open_file` e `open_location` (file creato), `open_url` (sito), `save_note` (riassunto di una pagina).
+Tutti ricevono il nucleo (`core`) come primo argomento. I pulsanti che il pacchetto mostra ma che sono di altri: `open_file` e `open_location` (file creato, pacchetto `files`), `open_url` (sito, nucleo), `save_note` (riassunto di una pagina, pacchetto `memory`).
 
 ## Uso dell'IA
 

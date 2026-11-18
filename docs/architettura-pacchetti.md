@@ -28,6 +28,7 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | Pacchetto | Cosa fa |
 | --- | --- |
 | `everyday` | ora, date, meteo, timer, calcoli, crea un file, web (**già fatto**) |
+| `memory` | ricorda fatti, link e posti e li ritrova; «Salva come nota» (**già fatto**; il magazzino `core.memory` resta nel nucleo) |
 | `documents` | correggere testi e documenti, correzione mentre scrivi, schemi |
 | `study` | trascrivere lezioni, riassunti, interrogazioni |
 | `phone` | Google Drive e ponte con il telefono |
@@ -198,6 +199,7 @@ mingo/
     pc/              __init__.py  windows.py  README.md   (fatto)
     files/           __init__.py  README.md                (fatto)
     security/        __init__.py  windows.py  README.md    (fatto)
+    memory/          __init__.py  README.md                (fatto)
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
     documents/       __init__.py  office.py  textdocs.py  review.py  docfix.py  README.md
     study/           __init__.py  live.py  study.py  README.md
@@ -226,6 +228,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetti problema `desktop` (barra, Start, icone del desktop), `updates` (aggiornamenti), `battery` (batteria), divisi da `pc`, con `PROBLEMS` e README | ci sono |
 | Pacchetto `files` (trova e apri i file, «aprilo», riordino, doppioni, spazio; 5 guide sui file in `PROBLEMS`; i lavori `index_refresh`, `tidy_downloads`, `duplicate_scan`) con README | c'è; `pcguide.GUIDES` è vuoto e non c'è più |
 | Pacchetto `security` (link e download sospetti, «il PC è protetto?», «Mettilo da parte», Defender; le guardie dei download e ClickFix in `start`/`stop`, `tools/clickfix.py` ora è il suo `windows.py`) con README | c'è; `set_setting` richiama `start` del pacchetto che dichiara la chiave in `SETTINGS` |
+| Pacchetto `memory` (ricorda fatti, link e posti, «cosa sai di…», «Apri la memoria», «Salva come nota») con README | c'è; il magazzino `core/memory.py` resta nel nucleo |
 | `JOBS` dei pacchetti eseguiti da `engines/background.py` | c'è (solo a pacchetto acceso) |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |
@@ -241,7 +244,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 2. **Motore dei problemi** in `mingo/understanding/problems.py`: sposta il confronto comune di `fixit.match` così com'è, con la stessa fotografia.
 3. **Primo pacchetto problema piccolo**, `devices` (stampante, tastiera, mouse, chiavetta, Bluetooth): prova la forma `PROBLEMS`.
 4. Gli altri pacchetti problema uno per volta: `screen`, `audio_video`, `internet`, `pc`.
-5. I pacchetti `files`, `security`, `documents`, `study`, `phone`.
+5. I pacchetti `files`, `security`, `memory`, `documents`, `study`, `phone`.
 6. **Catalogo per il modello** da `FOR_AI`, con la sua fotografia; via `LLM_INTENTS` scritto a mano.
 7. Pulizia: via `fixit.py`, `pcguide.py`, `pcdo.py`, `howto.py` e gli alias; documenti aggiornati.
 
