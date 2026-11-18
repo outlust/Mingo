@@ -17,6 +17,8 @@ from pathlib import Path
 from mingo import packages
 from mingo.understanding import router
 from mingo.core.config import data_dir
+from mingo.core.memory import normalize
+from mingo.tools import finder
 
 log = logging.getLogger(__name__)
 
@@ -150,7 +152,10 @@ class Bridge:
         handler = self.assistant.handler(intent.name)
         if not handler:
             return packages.switched_off(self.assistant, f"do_{intent.name}") or "Questo da qui non lo so fare."
-        return plain_text(handler(**intent.args))
+        shown = self.assistant.last_files
+        answer = plain_text(handler(**intent.args))
+        self.assistant.last_files = shown  # «aprilo» on the PC is about what the PC showed, not the phone
+        return answer
 
     def _send_file(self, query: str) -> str:
         results = self.assistant.index.search(query)
@@ -159,6 +164,12 @@ class Bridge:
         upload = self.assistant.tool("upload_to_drive")  # in the phone package
         if not upload:
             return packages.switched_off(self.assistant, "do_drive_upload")
-        best = Path(results[0]["path"])
+        words = set(finder.tokens(query)) - finder.STOP
+        sure = [r for r in results if words and all(w in normalize(Path(r["path"]).name) for w in words)]
+        if len(results) > 1 and len(sure) != 1:
+            # the search forgives typos and «la carta» fits many: never upload a file the person may not have meant
+            names = "\n".join(f"- {Path(r['path']).name}" for r in results[:5])
+            return f"Ho trovato più file per «{query}»:\n{names}\nMandami il nome preciso di quello che vuoi."
+        best = Path((sure or results)[0]["path"])
         info = upload(self.assistant, best)
         return f"Ecco «{best.name}» su Drive: {info.get('webViewLink', '(link non disponibile)')}"
