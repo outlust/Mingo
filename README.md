@@ -8,7 +8,7 @@ Pensato per chi usa il PC tutti i giorni per lavoro ma non è un esperto: fa al 
 
 1. Scarica **`MingoSetup.exe`** dalla pagina [Releases](../../releases) (oppure dall'ultima build in *Actions → Build → Artifacts*).
 2. Aprilo: si installa da solo, **senza chiedere la password di amministratore**.
-3. Mingo si apre. Al primo avvio scarica in automatico il suo "cervello" IA (circa 1 GB, una volta sola). Nel frattempo puoi già usarlo per tutto il resto.
+3. Mingo si apre. Al primo avvio scarica in automatico il suo "cervello" IA (circa 1 GB, una volta sola). Nel frattempo puoi già usarlo per tutto il resto. Sui PC leggeri (poca RAM o vecchi) non lo scarica da solo: lo scarichi quando vuoi con il pulsante «Scarica il cervello IA».
 
 Requisiti: Windows 10/11 64 bit, 8 GB di RAM consigliati. Nessuna scheda video richiesta.
 
