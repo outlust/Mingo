@@ -10,6 +10,9 @@ def test_order_and_entries_are_the_same_problems():
     assert len(ids) == len(set(ids)), "a problem with two entries"
     assert len(problems.ORDER) == len(set(problems.ORDER)), "a problem twice in ORDER"
     assert set(ids) == set(problems.ORDER)
+    # match tries first=True, then the rest, then first=False: ORDER written the same way, so its order is true
+    groups = [{True: 0, None: 1, False: 2}[problems.entry(pid).get("first")] for pid in problems.ORDER]
+    assert groups == sorted(groups), "ORDER: first=True problems first, first=False ones last"
 
 
 def test_every_problem_is_answered():
