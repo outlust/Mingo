@@ -501,7 +501,7 @@ class Assistant:
                 intent = self._llm_route(text)
             if intent is None:
                 return self._not_understood(text)
-            handler = getattr(self, f"do_{intent.name}", None) or pacchetti.find(self, f"do_{intent.name}")
+            handler = self.handler(intent.name)
             if not handler:
                 off = pacchetti.switched_off(self, f"do_{intent.name}")
                 return reply(off, kind="warn") if off else self._not_understood(text)
@@ -513,6 +513,10 @@ class Assistant:
         except Exception as exc:
             log.exception("handling %r failed", text[:80])
             return reply(f"Qualcosa è andato storto: {exc}", kind="error")
+
+    def handler(self, name: str):
+        """do_<name> of the core or of a package that is on; None if there is none (or its package is off)."""
+        return getattr(self, f"do_{name}", None) or pacchetti.find(self, f"do_{name}")
 
     def _llm_route(self, text: str) -> router.Intent | None:
         if self.llm.status()["state"] not in ("ready", "running"):

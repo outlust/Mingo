@@ -191,3 +191,12 @@ def test_client_file_with_bom(tmp_path, monkeypatch):
     p = Path(google.data_dir()) / "google_client.json"
     p.write_text("\ufeff" + json.dumps(CLIENT), encoding="utf-8")
     assert google.load_client()["client_id"] == CLIENT["client_id"]
+
+
+def test_bridge_runs_package_commands_too(monkeypatch):
+    from mingo.cloud import bridge
+    monkeypatch.setattr(bridge, "REMOTE_INTENTS", bridge.REMOTE_INTENTS | {"time"})  # do_time lives in quotidiano
+    pc = _assistant_with_drive(FakeGoogle())
+    assert "Sono le" in pc.bridge.remote_task("che ore sono")
+    pc.settings.packages["quotidiano"] = False
+    assert "spento" in pc.bridge.remote_task("che ore sono")
