@@ -781,7 +781,8 @@ class Assistant:
             others = [f for f in g if not f["keep"]]
             items.append({
                 "title": f"{keep['name']} · {keep['size']}",
-                "subtitle": f"Tengo: {keep['folder']}\nCopie da togliere: " + "; ".join(o["folder"] for o in others),
+                "subtitle": f"Tengo: {keep['folder']}\nCopie da togliere: " + "; ".join(o["folder"] for o in others)
+                if others else "File molto grande, confrontato solo in parte: decidi tu quale tenere.",
             })
         return reply(
             f"Ho trovato {len(groups)} file con copie identiche: liberando le copie recuperi {files.human_size(wasted)}. "
