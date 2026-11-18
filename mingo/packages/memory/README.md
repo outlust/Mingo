@@ -37,7 +37,7 @@ Le regole sono ancora scritte in `router.py` (regex non cambiate), segnate `"mem
 
 - `do_remember_fact`, `do_remember_place`, `do_remember_link`, `do_recall`.
 - `act_open_vault`: «Apri la memoria» (anche nel menu dell'app). Apre la cartella della memoria con il pulsante `open_location` del pacchetto `files` (`core.act`): spento `files`, dice che quello è spento.
-- `act_save_note`: «Salva come nota» / «Salva il riassunto», mostrato da `act_write` del nucleo e da `read_page` di `everyday`. Risponde con «Mostra» (`open_location`).
+- `act_save_note`: «Salva come nota» / «Salva il riassunto», mostrato da `act_write` del pacchetto `documents` e da `read_page` di `everyday`. Risponde con «Mostra» (`open_location`).
 
 ## Uso dell'IA
 

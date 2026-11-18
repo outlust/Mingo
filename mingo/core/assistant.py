@@ -6,12 +6,10 @@ import shutil
 import threading
 import time
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 from mingo.understanding import classifier, problems, router
 from mingo.engines import machine
-from mingo.tools import office, textdocs
 from mingo import packages
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
@@ -25,7 +23,7 @@ from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, da
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
-from mingo.tools import (browser, docfix, files, fixit, howto, pcdo, review, study, system, writing)
+from mingo.tools import browser, files, fixit, howto, pcdo, study, system
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
 from mingo.audio.voice import Recorder, Whisper, voice_message
@@ -113,8 +111,6 @@ class Assistant:
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
         self.last_lesson: dict | None = None  # {"title", "path", "text", "summary"} after a transcription
         self.quiz: dict | None = None
-        self.live_fix: office.LiveCorrector | textdocs.FileLiveCorrector | None = None  # correcting while you write
-        self.doc_busy = False
         self.on_dictation = lambda active: None  # the tray icon turns red while dictating
         self.speaker = Speaker()
         self.google = GoogleAccount()
@@ -391,7 +387,7 @@ class Assistant:
                 return reply(off, kind="warn") if off else self._not_understood(text)
             return handler(**intent.args) if intent.name != "chat" else handler(text)
         except EngineUnavailable as exc:
-            return self._llm_missing(str(exc))
+            return self.llm_missing(str(exc))
         except PermissionError as exc:
             return reply(str(exc), kind="warn")
         except Exception as exc:
@@ -461,27 +457,11 @@ class Assistant:
             return {"type": "progress", "engine": "llm"}
         return {"type": "buttons", "buttons": [btn(f"Scarica il cervello IA (~{self.llm.model.get('size', '1 GB')})", "download_model", style="primary")]}
 
-    def _llm_missing(self, reason: str) -> dict:
+    def llm_missing(self, reason: str) -> dict:
         blocks = [self._llm_download_block()] if reason == "missing" else []
         return reply(unavailable_message(reason), *blocks, kind="warn")
 
     # ---- intents ------------------------------------------------------------
-
-    def do_type_here(self, text: str) -> dict:
-        """«Scrivimi Chanel»: the word goes where you were writing (Word, the browser, a chat), not into Mingo."""
-        word = text.strip().strip(" .!?«»\"'")
-        if not word:
-            return reply("Cosa scrivo?", kind="warn")
-        if not IS_WINDOWS or not self.foreground.last:
-            return reply(f"Si scrive così: «{word}». Clicca dove vuoi scriverlo e chiedimelo di nuovo.",
-                         {"type": "buttons", "buttons": [btn("Copia", "copy_text", {"text": word})]})
-        self.foreground.focus_last()
-        if not winsys.type_text(word):
-            return reply(f"Non sono riuscito a scrivere lì. Si scrive così: «{word}».", kind="warn")
-        return reply(f"Scritto: «{word}».", kind="ok")
-
-    def act_type_here(self, text: str) -> dict:
-        return self.do_type_here(text)
 
     def act_copy_text(self, text: str) -> dict:
         ok = False
@@ -489,14 +469,6 @@ class Assistant:
             user32, kernel32 = winsys._dlls()
             ok = winsys.write_clipboard(user32, kernel32, text)
         return reply("Copiato: incollalo con Ctrl+V." if ok else f"«{text}»", kind="ok" if ok else "info")
-
-    def do_spell(self, text: str) -> dict:
-        """«Come si scrive Chanel?»: the word, its letters one by one, and a button to write it where you were."""
-        word = text.strip().strip(" .!?«»\"'")
-        letters = " - ".join(ch.upper() if ch.isalpha() else ("spazio" if ch == " " else ch) for ch in word)
-        return reply(f"Si scrive «{word}»: {letters}.",
-                     {"type": "buttons", "buttons": [btn("Scrivilo dove stavo scrivendo", "type_here", {"text": word},
-                                                         style="primary")]})
 
     def do_undo_last(self) -> dict:
         for item in self.log.recent(10):
@@ -547,13 +519,6 @@ class Assistant:
         if how == "asking":
             return reply(f"{label} ti sta chiedendo qualcosa prima di chiudersi (forse di salvare): rispondi lì.", force)
         return reply(f"{label} non si chiude da solo: lavora senza finestre.", force, kind="warn")
-
-    def do_write(self, mode: str = "correggi", text: str = "") -> dict:
-        if not text:
-            return reply("Incolla qui il testo e scegli cosa fare. Per un documento intero scrivimi "
-                         "«correggi il file» e il nome: lo correggo direttamente dentro il file.",
-                         {"type": "editor", "mode": mode})
-        return self.act_write(text, mode)
 
     # ---- Mingo as an IT helper (mingo/tools/fixit.py) -----------------------------------------------------
 
@@ -874,7 +839,7 @@ class Assistant:
         if not self._lesson_material():
             return reply("Non ho ancora trascritto niente: dimmi «trascrivi la lezione» quando inizia.")
         if self.llm.status()["state"] not in ("ready", "running"):
-            return self._llm_missing("missing")
+            return self.llm_missing("missing")
         return self._lesson_summary_reply()
 
     def do_quiz_start(self) -> dict:
@@ -882,7 +847,7 @@ class Assistant:
         if not material:
             return reply("Prima mi serve una lezione: dimmi «trascrivi la lezione» e, alla fine, «interrogami».")
         if self.llm.status()["state"] not in ("ready", "running"):
-            return self._llm_missing("missing")
+            return self.llm_missing("missing")
         title, text = material
         summary = self.last_lesson.get("summary") if self.last_lesson and not self.live else None
         notes = "\n".join(summary["appunti"]) if summary and summary.get("appunti") else text
@@ -929,100 +894,18 @@ class Assistant:
 
     def do_explain(self, term: str) -> dict:
         if self.llm.status()["state"] not in ("ready", "running"):
-            return self._llm_missing("missing")
+            return self.llm_missing("missing")
         material = self._lesson_material()
         return reply(f"**{term}**: " + study.explain(self.llm, term, material[1] if material else ""))
 
-    # ---- writing with the voice, correcting in any program --------------------------
-
-    def act_dictation_toggle(self, from_menu: bool = False) -> dict:
-        """Ctrl+Alt+D: what you say is written into the program in front, phrase by phrase."""
-        if self.dictation.active:
-            self.dictation.stop()
-            return {"text": "", "blocks": [], "silent": True}
-        if not IS_WINDOWS:
-            return reply("La dettatura nei documenti funziona su Windows.", kind="warn")
-        if self.whisper.status()["state"] in ("missing", "download"):
-            self.whisper.download.start()
-            text = voice_message("missing", self.whisper.model.get("size", ""))
-            self.notify("Prima scarico la voce", text)
-            return reply(text, {"type": "progress", "engine": "voice"})
-        if self.recorder.active:
-            return reply("Il microfono è già in uso: finisci prima la domanda a Mingo.", kind="warn")
-        if from_menu:
-            self.foreground.focus_last()
-        self.dictation.start()
-        return {"text": "", "blocks": [], "silent": True}
+    # ---- writing with the voice (the Ctrl+Alt+D button is in the documents package) -------------
 
     def _on_dictation_change(self, active: bool, message: str) -> None:
         self.notify("Dettatura" if active else "Dettatura finita", message)
         self.events.push({"type": "dictation", "active": active, "text": message})
         self.on_dictation(active)
 
-    def act_correct_selection(self, from_menu: bool = False) -> dict:
-        """Ctrl+Alt+C: the text selected in any program is replaced by its corrected version (Ctrl+Z undoes it)."""
-        if not IS_WINDOWS:
-            return reply("La correzione nei programmi funziona su Windows.", kind="warn")
-        if self.llm.status()["state"] not in ("ready", "running"):
-            self.notify("Mi serve il cervello IA", "Per correggere i testi scarica il cervello IA dalla chat di Mingo.")
-            return self._llm_missing("missing")
-        threading.Thread(target=self._correct_selection, args=(from_menu,), name="correct-selection", daemon=True).start()
-        return {"text": "", "blocks": [], "silent": True}
-
-    def _correct_selection(self, from_menu: bool) -> None:
-        if from_menu:
-            self.foreground.focus_last()
-        user32, kernel32 = winsys._dlls()
-        saved = winsys.read_clipboard(user32, kernel32)
-        seq = user32.GetClipboardSequenceNumber()
-        winsys.press_ctrl("c")
-        try:  # whatever happens, the user gets back what they had copied
-            self._correct_copied(user32, kernel32, seq)
-        except Exception:
-            log.exception("correcting the selection failed")
-            self.notify("Non riesco a correggere", "Qualcosa è andato storto: riprova tra poco.")
-        finally:
-            if saved is not None and user32.GetClipboardSequenceNumber() != seq:
-                winsys.write_clipboard(user32, kernel32, saved)
-
-    def _correct_copied(self, user32, kernel32, seq: int) -> None:
-        for _ in range(40):  # the program needs a moment to copy
-            if user32.GetClipboardSequenceNumber() != seq:
-                break
-            time.sleep(0.025)
-        text = winsys.read_clipboard(user32, kernel32) if user32.GetClipboardSequenceNumber() != seq else None
-        if not text or not text.strip():
-            self.notify("Niente da correggere", "Seleziona prima il testo (anche solo una frase), poi premi Ctrl+Alt+C.")
-            return
-        if len(text) > 12000:
-            self.notify("Testo troppo lungo", "Seleziona un pezzo più corto, o usa «correggi il file …» nella chat.")
-            return
-        try:
-            fixed = writing.rewrite(self.llm, text, "correggi")
-        except EngineUnavailable as exc:
-            self.notify("Non riesco a correggere", unavailable_message(str(exc)))
-            return
-        changed = writing.changed_words(text, fixed)
-        if not changed:
-            self.notify("Nessun errore", "Il testo selezionato mi sembra già corretto.")
-        else:
-            winsys.write_clipboard(user32, kernel32, fixed)
-            winsys.press_ctrl("v")
-            time.sleep(0.5)  # let the program paste before giving the clipboard back
-            self.notify("Testo corretto", f"Ho sistemato {changed} {'parola' if changed == 1 else 'parole'}. "
-                                          "Se non ti piace, premi Ctrl+Z nel programma.")
-
-    # ---- the document you are working on: correct it, turn it into study notes, correct while you write ------
-
-    DOC_MODES = {
-        "correct": "Correggo ortografia, grammatica, frasi poco chiare e concetti sbagliati. Cambio solo le parole che "
-                   "servono; i concetti che correggo li evidenzio in giallo con un commento che dice cosa avevi scritto.",
-        "outline": "Trasformo gli appunti in appunti ordinati da studiare: titoli, punti e dettagli, senza perdere niente "
-                   "di quello che hai scritto. Dove avevi capito male un concetto lo correggo e lo segno, e in fondo "
-                   "trovi «Da ricontrollare» con tutte le correzioni. Il testo di prima lo salvo a parte.",
-        "live": "Mentre scrivi, ogni frase che finisci viene corretta appena ti fermi un attimo. Non tocco mai la frase "
-                "che stai scrivendo; i concetti corretti li evidenzio in giallo con un commento.",
-    }
+    # ---- the island ----------------------------------------------------------------
 
     ISLAND_MESSAGE_SECONDS = 9
 
@@ -1083,11 +966,12 @@ class Assistant:
         if self.live:
             st = self.live_status()
             return {"text": f"Trascrivo «{st['title']}» · {st['elapsed']}", "kind": "mic", "busy": True}
-        if self.doc_busy:
+        doc = self.state.get("documents", {})  # the documents package's state: a document being worked on
+        if doc.get("busy"):
             last = next((e["text"] for e in reversed(self.events.since(0)) if e.get("type") == "doc_info"), "")
             return {"text": last or "Lavoro sul documento…", "kind": "doc", "busy": True}
-        if self.live_fix:
-            c = self.live_fix
+        if doc.get("live_fix"):
+            c = doc["live_fix"]
             return {"text": f"Correggo mentre scrivi «{c.name}» · {c.fixed} sistemate", "kind": "fix", "busy": True}
         for name, engine in (("l'IA", self.llm), ("la voce", self.whisper)):
             d = engine.download.state
@@ -1100,293 +984,8 @@ class Assistant:
         return {"text": "", "kind": "idle", "busy": False}
 
     def live_fix_status(self) -> dict | None:
-        c = self.live_fix
+        c = self.state.get("documents", {}).get("live_fix")  # the documents package's correction while you write
         return {"name": c.name, "fixed": c.fixed} if c else None
-
-    def do_doc_work(self, mode: str = "correct") -> dict:
-        return self.act_doc_pick(mode)
-
-    def _editor_file(self, t: office.Target) -> tuple[Path | None, str]:
-        """(the file, the program) of a window of a text editor (Obsidian, VS Code, Notepad++...)."""
-        program = winsys.window_program(t.hwnd)
-        if t.word or program not in textdocs.EDITORS:
-            return None, program
-        return textdocs.find_open_file(t.title, program, self.index.by_name), program
-
-    def act_doc_pick(self, mode: str = "correct", from_menu: bool = False) -> dict:
-        """Finds the document you were working on (the last window you used) and asks before touching it."""
-        if not IS_WINDOWS:
-            return reply("Questa funzione lavora sui programmi di Windows (Word, Obsidian, Blocco note…).", kind="warn")
-        if self.llm.status()["state"] not in ("ready", "running"):
-            return self._llm_missing("missing")
-        if mode == "live" and self.live_fix:
-            return reply(f"Sto già correggendo «{self.live_fix.name}» mentre scrivi.",
-                         {"type": "buttons", "buttons": [btn("Ferma la correzione live", "doc_live_stop", style="primary")]})
-        found = []
-        for t in office.targets(self.foreground.history):
-            path, program = self._editor_file(t)
-            reloads = bool(path) and textdocs.EDITORS[program][1]
-            if mode != "live" or t.word or reloads:
-                found.append((t, path, program, reloads))
-        if not found:
-            if mode == "live":
-                return reply("La correzione mentre scrivi funziona in Word e nei programmi che salvano e ricaricano il file da soli "
-                             "(Obsidian, Typora, MarkText): apri il documento, scrivi qualcosa e "
-                             "riprova. Negli altri programmi usa «Correggi il file aperto» quando hai finito.", kind="warn")
-            return reply("Non vedo nessun documento aperto. Apri il file su cui stai lavorando (Word, Obsidian, Blocco "
-                         "note…), fai clic dentro, poi riprova.", kind="warn")
-
-        def run(item, label: str, style: str = "ghost") -> dict:
-            t, path, program, reloads = item
-            return btn(label, "doc_run", {"mode": mode, "hwnd": t.hwnd, "title": t.title, "word": t.word,
-                                          "path": str(path) if reloads else "", "program": program}, style=style)
-        first, others = found[0], found[1:4]
-        name = lambda item: item[1].name if item[3] else item[0].name  # noqa: E731
-        buttons = [run(first, "Sì, vai", "primary")] + [run(item, f"No, «{name(item)}»") for item in others]
-        how = self.DOC_MODES[mode]
-        t, path, program, reloads = first
-        if reloads:
-            how += (f" Lavoro direttamente sul file ({path.parent.name}\\{path.name}): "
-                    f"{textdocs.EDITORS[program][0]} lo ricarica da solo.")
-        elif not t.word:
-            how += (" Qui non sono in Word: prendo tutto il testo, lo correggo e lo rimetto al suo posto "
-                    "(senza formattazione speciale). Non scrivere nel frattempo.")
-        return reply(f"Vuoi modificare «{name(first)}»?\n\n{how}", {"type": "buttons", "buttons": buttons})
-
-    def act_doc_run(self, mode: str, hwnd: int, title: str, word: bool = False, path: str = "", program: str = "") -> dict:
-        target = office.Target(int(hwnd), title, bool(word))
-        file = Path(path) if path else None
-        if file and not file.is_file():
-            return reply(f"Non trovo più il file «{file.name}».", kind="warn")
-        if not file and not winsys.window_info(target.hwnd):
-            return reply(f"«{target.name}» non è più aperto.", kind="warn")
-        if mode == "live":
-            return self._live_fix_start(target, file)
-        if self.doc_busy:
-            return reply("Sto già lavorando su un documento: aspetta che finisca.", kind="warn")
-        self.doc_busy = True
-        threading.Thread(target=self._doc_job, args=(mode, target, file), name="doc-work", daemon=True).start()
-        what = "Correggo" if mode == "correct" else "Sistemo gli appunti di"
-        shown = file.name if file else target.name
-        return reply(f"{what} «{shown}»… Con un testo lungo ci vuole qualche minuto: ti avviso quando ho finito. "
-                     "Puoi continuare a usare il PC, ma non modificare il documento nel frattempo.", kind="ok")
-
-    def _doc_progress(self, name: str):
-        """Every few paragraphs, a line in the chat: a long document must not look stuck."""
-        last = [0.0]
-
-        def progress(done: int, total: int, words: int) -> None:
-            if time.time() - last[0] > 20 or done == total:
-                last[0] = time.time()
-                self.events.push({"type": "doc_info", "text": f"Correggo «{name}»: paragrafo {done} di {total}, "
-                                                              f"{words} parole sistemate finora…"})
-        return progress
-
-    def _fix(self, text: str):
-        """Only the sure corrections, at once (measured on 10 000 sentences: no right sentence spoiled), unless
-        you turned on the AI too in the settings."""
-        if self.settings.ai_correction:
-            return review.fix(self.llm, text)
-        return review.sure_fix(text)
-
-    def _doc_job(self, mode: str, target: office.Target, file: Path | None = None) -> None:
-        try:
-            done = self._doc_file(mode, file) if file else self._doc_word(mode, target) if target.word else None
-            if done is None:  # not Word, or Word cannot be reached: through the clipboard
-                done = self._doc_other(mode, target)
-        except EngineUnavailable as exc:
-            done = self._llm_missing(str(exc))
-        except office.DocumentGone:
-            done = reply(f"«{target.name}» non è più aperto: non ho cambiato niente.", kind="warn")
-        except Exception as exc:
-            log.exception("document work failed")
-            done = reply(f"Non sono riuscito a modificare «{target.name}»: {exc}. Il documento è in sola lettura?", kind="error")
-        finally:
-            self.doc_busy = False
-        self.events.push({"type": "doc_done", "reply": done})
-        self.notify("Documento sistemato" if done.get("kind") == "ok" else "Documento", done["text"].split("\n")[0][:200])
-
-    def _doc_word(self, mode: str, target: office.Target) -> dict | None:
-        try:
-            if mode == "correct":
-                return self._correct_reply(office.in_word(
-                    target, lambda doc: office.correct_word(doc, self._fix, self._doc_progress(target.name))))
-            return office.in_word(target, lambda doc: self._outline_word(doc))
-        except office.DocumentGone as exc:
-            if str(exc) in ("no_word", "not_found"):
-                return None
-            raise
-
-    def _doc_file(self, mode: str, path: Path) -> dict:
-        """A Markdown or text file open in an editor that reloads it: changed on disk, with Annulla."""
-        mtime = path.stat().st_mtime
-        if mode == "correct":
-            concepts: list[dict] = []
-            new, changes = docfix.correct_file(path, self._fix, concepts=concepts)
-            if not changes:
-                return reply(f"«{path.name}» mi sembra già corretto.", kind="ok")
-            words = sum(writing.changed_words(b, a) for b, a in changes)
-            result = {"name": path.name, "paragraphs": len(changes), "words": words, "concepts": concepts, "skipped": 0}
-        else:
-            text = path.read_bytes().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
-            if not review.worth_checking(text):
-                return reply(f"In «{path.name}» non c'è abbastanza testo da sistemare.")
-            data = review.outline(self.llm, text, correct=self._fix)
-            if not data["sezioni"]:
-                return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
-            lines = review.outline_lines(data)
-            out = review.outline_markdown(lines) if path.suffix.lower() in (".md", ".markdown") else review.outline_text(lines)
-            new = out.encode("utf-8")
-        if path.stat().st_mtime != mtime:
-            return reply(f"Hai modificato «{path.name}» mentre lavoravo: non ho cambiato niente. Riprova quando hai finito.",
-                         kind="warn")
-        batch = self.log.begin("docfix", f"Ho {'corretto' if mode == 'correct' else 'messo in ordine gli appunti di'} «{path.name}»")
-        batch.replace_file(path, new)
-        action_id = batch.commit()
-        undo = {"type": "buttons", "buttons": [btn("Annulla", "undo", {"id": action_id})]}
-        if mode == "correct":
-            done = self._correct_reply(result, word=False)
-            done["text"] = done["text"].replace("premi Ctrl+Z nel documento.", "premi «Annulla».")
-        else:
-            done = self._outline_reply(path.name, data, None, in_word=False)
-        done["blocks"].append(undo)
-        return done
-
-    def _outline_word(self, doc: office.WordDoc) -> dict:
-        text = doc.full_text()
-        if not review.worth_checking(text):
-            return reply(f"In «{doc.name}» non c'è abbastanza testo da sistemare.")
-        data = review.outline(self.llm, text, correct=self._fix)
-        if not data["sezioni"]:
-            return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
-        if doc.full_text() != text:
-            return reply(f"Hai modificato «{doc.name}» mentre lavoravo: non ho cambiato niente. Riprova quando hai finito.",
-                         kind="warn")
-        backup = self._save_original(doc.name, text)
-        with doc.one_undo("Appunti di Mingo"):
-            doc.replace_all(review.outline_lines(data))
-        return self._outline_reply(doc.name, data, backup, in_word=True)
-
-    def _doc_other(self, mode: str, target: office.Target) -> dict:
-        program = office.OtherProgram(target)
-        text = program.read()
-        if not text or not review.worth_checking(text):
-            return reply(f"Non riesco a leggere il testo di «{target.name}». Fai clic dentro il testo e riprova.", kind="warn")
-        if len(text) > 60000:
-            return reply("Il testo è troppo lungo per farlo tutto insieme: selezionane un pezzo e premi Ctrl+Alt+C.", kind="warn")
-        if mode == "correct":
-            new, words, concepts = office.correct_text(text, self._fix)
-            if not words:
-                return reply(f"«{target.name}» mi sembra già corretto.", kind="ok")
-            result = {"name": target.name, "paragraphs": 0, "words": words, "concepts": concepts, "skipped": 0}
-        else:
-            data = review.outline(self.llm, text, correct=self._fix)
-            if not data["sezioni"]:
-                return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
-            new, backup = review.outline_text(review.outline_lines(data)), self._save_original(target.name, text)
-        if not program.write(text, new):
-            return reply(f"Il testo di «{target.name}» è cambiato mentre lavoravo (o non riesco a tornarci): non l'ho toccato. "
-                         "Riprova quando hai finito di scrivere.", kind="warn")
-        if mode == "correct":
-            return self._correct_reply(result, word=False)
-        return self._outline_reply(target.name, data, backup, in_word=False)
-
-    def _save_original(self, name: str, text: str) -> Path:
-        folder = data_dir() / "originali"
-        folder.mkdir(parents=True, exist_ok=True)
-        safe = re.sub(r'[<>:"/\\|?*]', "", name).strip() or "documento"
-        path = folder / f"{datetime.now():%Y-%m-%d %H.%M} {safe}.txt"
-        path.write_text(text, encoding="utf-8")
-        return path
-
-    @staticmethod
-    def _concept_items(concepts: list[dict]) -> dict:
-        return {"type": "list", "title": "Concetti corretti (controllali)", "items": [
-            {"icon": "alert", "title": f"«{c['sbagliato']}» → «{c['giusto']}»", "subtitle": c["perche"]} for c in concepts[:12]]}
-
-    def _correct_reply(self, result: dict, word: bool = True) -> dict:
-        words, concepts = result["words"], result["concepts"]
-        if not words:
-            return reply(f"«{result['name']}» mi sembra già corretto.", kind="ok")
-        text = f"Ho corretto «{result['name']}»: {words} {'parola cambiata' if words == 1 else 'parole cambiate'}."
-        if concepts:
-            text += (f" {len(concepts)} {'concetto era sbagliato' if len(concepts) == 1 else 'concetti erano sbagliati'}"
-                     + (": li ho evidenziati in giallo con un commento." if word else ": eccoli qui sotto."))
-        if result["skipped"]:
-            text += f" {result['skipped']} paragrafi li hai cambiati mentre lavoravo, quindi li ho lasciati stare."
-        text += " Se qualcosa non ti piace, premi Ctrl+Z nel documento" + (" (un paragrafo alla volta)." if word else ".")
-        return reply(text, *([self._concept_items(concepts)] if concepts else []), kind="ok")
-
-    def _outline_reply(self, name: str, data: dict, backup: Path, in_word: bool) -> dict:
-        points = sum(len(s["punti"]) for s in data["sezioni"])
-        text = f"Ecco gli appunti di «{name}» in ordine: {len(data['sezioni'])} parti e {points} punti."
-        fixes = data["correzioni"]
-        if fixes:
-            text += (f" Ho corretto {len(fixes)} {'concetto' if len(fixes) == 1 else 'concetti'} capiti male: "
-                     + ("sono evidenziati in giallo con un commento, " if in_word else "sono segnati con ⚠, ")
-                     + "e li trovi tutti in fondo in «Da ricontrollare».")
-        if backup:
-            text += " Per tornare a com'era premi Ctrl+Z" + (" (una volta sola)" if in_word else "") + ", o apri il testo originale."
-        else:
-            text += " Per tornare a com'era premi «Annulla»."
-        blocks = ([self._concept_items(fixes)] if fixes else []) + (
-            [{"type": "buttons", "buttons": [btn("Apri il testo originale", "open_file", {"path": str(backup)})]}] if backup else [])
-        return reply(text, *blocks, kind="ok")
-
-    def _live_fix_start(self, target: office.Target, file: Path | None = None) -> dict:
-        if self.live_fix:
-            return reply(f"Sto già correggendo «{self.live_fix.name}» mentre scrivi.")
-        if file:
-            self.live_fix = textdocs.FileLiveCorrector(file, self._fix, self._on_live_fix, self._on_live_fix_end,
-                                                       on_ready=self._on_live_fix_ready)
-        elif target.word:
-            self.live_fix = office.LiveCorrector(target, self._fix, self._on_live_fix, self._on_live_fix_end,
-                                                 on_ready=self._on_live_fix_ready)
-        else:
-            return reply("La correzione mentre scrivi funziona in Word, Obsidian, Typora e MarkText.",
-                         kind="warn")
-        self.live_fix.start()
-        self.events.push({"type": "doc_live", "active": True, "name": target.name})
-        return reply(f"Mi collego a «{target.name}»… Scrivi pure: quando finisci una frase (con il punto) e ti fermi "
-                     "un attimo, la sistemo; la frase che stai scrivendo non la tocco. Ctrl+Z annulla l'ultima correzione.",
-                     {"type": "buttons", "buttons": [btn("Ferma la correzione live", "doc_live_stop", style="primary")]},
-                     kind="ok")
-
-    def _on_live_fix_ready(self, corrector: office.LiveCorrector) -> None:
-        where = "in Word" if isinstance(corrector, office.LiveCorrector) else "(seguo il file)"
-        text = f"Collegato a «{corrector.name}» {where}: ti seguo mentre scrivi."
-        self.events.push({"type": "doc_info", "text": text})
-        self.notify("Correzione live accesa", text)
-
-    def _on_live_fix(self, before: str, after: str, concepts: list[dict]) -> None:
-        self.events.push({"type": "doc_info", "text": f"Corretto: «{before.strip()}» → «{after.strip()}»"})
-        for c in concepts:
-            note = f"«{c['sbagliato']}» → «{c['giusto']}». {c['perche']}".strip()
-            self.notify("Concetto corretto", note[:250])
-            self.events.push({"type": "doc_info", "text": f"Concetto corretto: {note}"})
-
-    def _on_live_fix_end(self, corrector: office.LiveCorrector, reason: str) -> None:
-        if self.live_fix is corrector:
-            self.live_fix = None
-        problem = {"closed": f"Hai chiuso «{corrector.name}».", "no_word": "Non riesco a collegarmi a Word.",
-                   "not_found": f"Non trovo più «{corrector.name}» in Word.", "error": "Qualcosa è andato storto."}.get(
-            reason, unavailable_message(reason) if reason else "")
-        fixed = corrector.fixed
-        text = f"Correzione live finita su «{corrector.name}»: {fixed} {'frase corretta' if fixed == 1 else 'frasi corrette'}."
-        if problem:
-            text = f"{problem} {text}"
-        self.events.push({"type": "doc_live", "active": False, "name": corrector.name})
-        self.events.push({"type": "doc_info", "text": text})
-        self.notify("Correzione live finita", text)
-
-    def do_doc_live_stop(self) -> dict:
-        if not self.live_fix:
-            return reply("La correzione live è già spenta.")
-        self.live_fix.stop()
-        return {"text": "", "blocks": [], "silent": True}
-
-    def act_doc_live_stop(self) -> dict:
-        return self.do_doc_live_stop()
 
     # ---- button actions -----------------------------------------------------
 
@@ -1398,7 +997,7 @@ class Assistant:
         try:
             return handler(**args)
         except EngineUnavailable as exc:
-            return self._llm_missing(str(exc))
+            return self.llm_missing(str(exc))
         except (ValueError, PermissionError, FileNotFoundError) as exc:
             return reply(str(exc), kind="warn")
         except Exception as exc:
@@ -1465,75 +1064,6 @@ class Assistant:
         if stubborn:
             return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
         return reply("Programma chiuso.", kind="ok")
-
-    def act_write(self, text: str, mode: str = "correggi") -> dict:
-        if mode not in writing.PROMPTS:
-            raise ValueError("Modalità non valida.")
-        text = text.strip()
-        if not text:
-            raise ValueError("Il testo è vuoto.")
-        result = writing.rewrite(self.llm, text, mode)
-        block = {"type": "compare", "label": writing.MODE_LABELS[mode], "result": result}
-        if mode in ("correggi", "formale", "semplifica"):
-            block["diff_html"] = writing.diff_html(text, result)
-        return reply("Ecco qui:", block, {"type": "buttons", "buttons": [
-            btn("Salva come nota", "save_note", {"title": text[:40], "text": result}),
-        ]})
-
-    # ---- correcting a document in place ---------------------------------------------------
-
-    def do_correct_file(self, query: str) -> dict:
-        results = [r for r in self.index.search(query) if Path(r["path"]).suffix.lower() in docfix.SUPPORTED]
-        if not results:
-            return reply(f"Non trovo documenti per «{query}» (Word, LibreOffice, PowerPoint, Markdown o testo). "
-                         "Prova con un'altra parola del nome.", kind="warn")
-        if len(results) == 1:
-            return self.act_correct_file(results[0]["path"])
-        items = [{"icon": "file", "title": r["name"], "subtitle": f"{r['folder']} · {r['modified']}",
-                  "buttons": [btn("Correggi questo", "correct_file", {"path": r["path"]}, style="primary")]}
-                 for r in results[:5]]
-        return reply("Quale documento correggo?", {"type": "list", "items": items})
-
-    def act_correct_file(self, path: str) -> dict:
-        p = Path(path)
-        if not p.is_file() or not files.is_allowed(p, self.roots()):
-            raise PermissionError("Posso correggere solo documenti delle tue cartelle personali.")
-        if p.stat().st_size > 10 * 1024 * 1024:
-            raise PermissionError("Il documento è troppo grande per correggerlo qui (più di 10 MB).")
-        self.llm.ensure_running()
-        concepts: list[dict] = []
-        new_bytes, changes = docfix.correct_file(p, self._fix, concepts=concepts)
-        if not changes:
-            return reply(f"Ho riletto «{p.name}»: non ho trovato errori da correggere.", kind="ok")
-        pid = self.make_plan("docfix", path=str(p), data=new_bytes, mtime=p.stat().st_mtime)
-        shown = changes[:8]
-        block = {"type": "changes", "title": f"{len(changes)} paragrafi da correggere",
-                 "items": [writing.diff_html(before, after) for before, after in shown]}
-        more = f" (te ne mostro {len(shown)})" if len(changes) > len(shown) else ""
-        return reply(
-            f"Ecco le correzioni per «{p.name}»{more}. Se il file è aperto in un programma che non lo ricarica da solo "
-            "(Word, LibreOffice, PowerPoint), chiudilo prima di applicarle: tengo una copia dell'originale, quindi "
-            "puoi sempre annullare.",
-            block, self._concept_items(concepts) if concepts else None,
-            {"type": "buttons", "buttons": [btn("Applica le correzioni al file", "apply_file_fix", {"plan": pid}, style="primary"),
-                                            btn("Apri il file", "open_file", {"path": str(p)})]},
-        )
-
-    def act_apply_file_fix(self, plan: str) -> dict:
-        data = self.take_plan(plan, "docfix")
-        p = Path(data["path"])
-        if not p.exists() or abs(p.stat().st_mtime - data["mtime"]) > 1:
-            return reply("Il file è cambiato da quando l'ho letto: chiedimi di nuovo di correggerlo.", kind="warn")
-        batch = self.log.begin("docfix", f"Ho corretto gli errori in «{p.name}»")
-        try:
-            batch.replace_file(p, data["data"])
-        except PermissionError:
-            return reply(f"Non riesco a scrivere «{p.name}»: probabilmente è aperto in un programma. Chiudilo e riprova.",
-                         {"type": "buttons", "buttons": [btn("Riprova", "correct_file", {"path": str(p)})]}, kind="warn")
-        action_id = batch.commit()
-        return reply(f"Fatto: ho corretto «{p.name}» direttamente nel file.",
-                     {"type": "buttons", "buttons": [btn("Apri il file", "open_file", {"path": str(p)}, style="primary"),
-                                                     btn("Annulla", "undo", {"id": action_id})]}, kind="ok")
 
     # ---- Google Drive & the bridge to the other AI ---------------------------------------
 

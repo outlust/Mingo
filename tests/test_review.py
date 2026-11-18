@@ -394,11 +394,11 @@ def test_other_correction_requests_still_work():
 # ---- in the chat: Mingo asks before touching the document ------------------------------------------
 
 def test_mingo_asks_which_document_before_changing_it(monkeypatch):
-    from mingo.core import assistant as assistant_module
     from mingo.core.assistant import Assistant
+    from mingo.packages import documents
 
     a = Assistant()
-    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
     monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
     windows = {7: ("OpusApp", "Tesina.docx - Word"), 8: ("Notepad", "lista.txt - Blocco note")}
     monkeypatch.setattr(office.winsys, "window_info", windows.get)
@@ -417,8 +417,8 @@ def test_mingo_asks_which_document_before_changing_it(monkeypatch):
 
 
 def test_a_note_open_in_obsidian_is_corrected_in_the_file(monkeypatch):
-    from mingo.core import assistant as assistant_module
     from mingo.core.assistant import Assistant
+    from mingo.packages import documents
     from mingo.core.config import user_folders
 
     vault = user_folders()["Documenti"] / "Appunti"
@@ -427,7 +427,7 @@ def test_a_note_open_in_obsidian_is_corrected_in_the_file(monkeypatch):
     note.write_text("# Storia\n- Il professore a spiegato la rivoluzione.\n", encoding="utf-8")
     a = Assistant()
     a.index.build()
-    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
     monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
     monkeypatch.setattr(office.winsys, "window_info", {5: ("Chrome_WidgetWin_1", "Lezione 3 - Appunti - Obsidian v1.6.7")}.get)
     monkeypatch.setattr(office.winsys, "window_program", lambda h: "obsidian.exe")
@@ -436,8 +436,8 @@ def test_a_note_open_in_obsidian_is_corrected_in_the_file(monkeypatch):
     assert asked["text"].startswith("Vuoi modificare «Lezione 3.md»?") and "Obsidian lo ricarica da solo" in asked["text"]
     yes = asked["blocks"][0]["buttons"][0]["args"]
     assert yes["path"] == str(note)
-    monkeypatch.setattr(a, "_fix", lambda t: ("Il professore ha spiegato la rivoluzione.", []) if " a spiegato" in t else None)
-    done = a._doc_file("correct", note)
+    monkeypatch.setattr(documents, "fix", lambda core, t: ("Il professore ha spiegato la rivoluzione.", []) if " a spiegato" in t else None)
+    done = documents.doc_file(a, "correct", note)
     assert note.read_text(encoding="utf-8") == "# Storia\n- Il professore ha spiegato la rivoluzione.\n"
     undo = next(b for blk in done["blocks"] for b in blk.get("buttons", []) if b["action"] == "undo")
     a.act("undo", undo["args"])
@@ -583,12 +583,13 @@ def test_no_concept_in_a_question_or_a_longer_sentence(text, concept):
 
 def test_only_sure_corrections_by_default():
     from mingo.core.assistant import Assistant
+    from mingo.packages import documents
 
     a = Assistant()
     assert a.settings.ai_correction is False
     a.llm = None  # never asked: the sure corrections need no AI
-    assert a._fix("Lui a mangiato la piza.") == ("Lui ha mangiato la pizza.", [])
-    assert a._fix("Tutto giusto qui.") is None
+    assert documents.fix(a, "Lui a mangiato la piza.") == ("Lui ha mangiato la pizza.", [])
+    assert documents.fix(a, "Tutto giusto qui.") is None
     a.set_setting("ai_correction", True)
     assert a.settings.ai_correction and any(i["key"] == "ai_correction" and i["value"] for i in a.settings_view()["items"])
 

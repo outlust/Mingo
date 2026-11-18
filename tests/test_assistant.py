@@ -89,12 +89,12 @@ def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypat
 
 
 def test_write_me_a_word_where_you_were_writing(monkeypatch):
-    from mingo.core import assistant as assistant_module
+    from mingo.packages import documents
 
     a = Assistant()
     typed, focused = [], []
-    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
-    monkeypatch.setattr(assistant_module.winsys, "type_text", lambda text: typed.append(text) or True)
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
+    monkeypatch.setattr(documents.winsys, "type_text", lambda text: typed.append(text) or True)
     a.foreground.last = 1234
     monkeypatch.setattr(a.foreground, "focus_last", lambda: focused.append(a.foreground.last) or True)
     assert a.handle("scrivimi Chanel.")["text"] == "Scritto: «Chanel»."
@@ -246,20 +246,20 @@ def test_the_name_is_the_name_and_the_text_is_the_text(said):
 
 
 def test_live_correction_does_not_rewrite_files_of_editors_that_save_only_with_ctrl_s(monkeypatch, tmp_path):
-    import mingo.core.assistant as assistant_module
+    from mingo.packages import documents
     from mingo.tools import office, textdocs
     from mingo.desktop import winsys
 
     a = Assistant()
     note = tmp_path / "relazione.md"
     note.write_text("x", encoding="utf-8")
-    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
     monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
     monkeypatch.setattr(office, "targets", lambda history: [office.Target(1, "relazione.md - Visual Studio Code", False)])
     monkeypatch.setattr(winsys, "window_program", lambda hwnd: "code.exe")
     monkeypatch.setattr(textdocs, "find_open_file", lambda title, program, by_name: note)
-    assert a.act_doc_pick("live")["kind"] == "warn"  # VS Code keeps unsaved text: nothing live
-    assert "Lavoro direttamente sul file" not in a.act_doc_pick("correct")["text"]
+    assert a.act("doc_pick", {"mode": "live"})["kind"] == "warn"  # VS Code keeps unsaved text: nothing live
+    assert "Lavoro direttamente sul file" not in a.act("doc_pick", {"mode": "correct"})["text"]
 
 
 def test_the_open_site_button_reaches_the_package(monkeypatch):

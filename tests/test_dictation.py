@@ -3,7 +3,7 @@ import threading
 
 import pytest
 
-from mingo.core import assistant as assistant_module
+from mingo.packages import documents
 from mingo.core.assistant import Assistant
 from mingo.audio.dictation import Dictation, format_phrase
 from mingo.audio.voice import BLOCK, PhraseDetector
@@ -97,8 +97,8 @@ def test_dictation_writes_phrase_by_phrase_and_obeys():
 
 def test_toggle_from_the_shortcut(monkeypatch):
     a = Assistant()
-    assert a.act("dictation_toggle", {})["kind"] == "warn" or not assistant_module.IS_WINDOWS  # Linux: Windows only
-    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    assert a.act("dictation_toggle", {})["kind"] == "warn" or not documents.IS_WINDOWS  # Linux: Windows only
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
     monkeypatch.setattr(a.whisper, "status", lambda: {"state": "ready"})
     started = []
     monkeypatch.setattr(a.dictation, "start", lambda: started.append(True))
@@ -113,7 +113,7 @@ def test_toggle_from_the_shortcut(monkeypatch):
 
 def test_correct_the_selected_text_in_any_program(monkeypatch):
     a = Assistant()
-    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
     monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
     clip = {"text": "appunti di prima", "seq": 1}
     pasted, notes = [], []
@@ -128,15 +128,15 @@ def test_correct_the_selected_text_in_any_program(monkeypatch):
         else:
             pasted.append(clip["text"])
 
-    monkeypatch.setattr(assistant_module.winsys, "_dlls", lambda: (User32(), None))
-    monkeypatch.setattr(assistant_module.winsys, "read_clipboard", lambda u, k: clip["text"])
-    monkeypatch.setattr(assistant_module.winsys, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
-    monkeypatch.setattr(assistant_module.winsys, "press_ctrl", press)
-    monkeypatch.setattr(assistant_module.writing, "rewrite",
+    monkeypatch.setattr(documents.winsys, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(documents.winsys, "read_clipboard", lambda u, k: clip["text"])
+    monkeypatch.setattr(documents.winsys, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
+    monkeypatch.setattr(documents.winsys, "press_ctrl", press)
+    monkeypatch.setattr(documents.writing, "rewrite",
                         lambda llm, text, mode: "Domani vado al lavoro in bici, perché fa bel tempo")
-    monkeypatch.setattr(assistant_module.time, "sleep", lambda s: None)
+    monkeypatch.setattr(documents.time, "sleep", lambda s: None)
     a.notify = lambda title, text: notes.append((title, text))
-    a._correct_selection(from_menu=False)
+    documents.correct_selection(a, from_menu=False)
     assert pasted == ["Domani vado al lavoro in bici, perché fa bel tempo"]
     assert clip["text"] == "appunti di prima"  # the clipboard is given back
     assert notes[-1][0] == "Testo corretto" and "2 parole" in notes[-1][1]
@@ -150,12 +150,12 @@ def test_nothing_selected_is_said(monkeypatch):
         def GetClipboardSequenceNumber(self):
             return 7  # nothing was copied
 
-    monkeypatch.setattr(assistant_module.winsys, "_dlls", lambda: (User32(), None))
-    monkeypatch.setattr(assistant_module.winsys, "read_clipboard", lambda u, k: "vecchio")
-    monkeypatch.setattr(assistant_module.winsys, "press_ctrl", lambda letter: None)
-    monkeypatch.setattr(assistant_module.time, "sleep", lambda s: None)
+    monkeypatch.setattr(documents.winsys, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(documents.winsys, "read_clipboard", lambda u, k: "vecchio")
+    monkeypatch.setattr(documents.winsys, "press_ctrl", lambda letter: None)
+    monkeypatch.setattr(documents.time, "sleep", lambda s: None)
     a.notify = lambda title, text: notes.append(title)
-    a._correct_selection(from_menu=False)
+    documents.correct_selection(a, from_menu=False)
     assert notes == ["Niente da correggere"]
 
 
@@ -170,13 +170,13 @@ def test_the_clipboard_comes_back_when_the_ai_fails(monkeypatch):
     def timeout(llm, text, mode):
         raise TimeoutError("the AI took too long")
 
-    monkeypatch.setattr(assistant_module.winsys, "_dlls", lambda: (User32(), None))
-    monkeypatch.setattr(assistant_module.winsys, "read_clipboard", lambda u, k: clip["text"])
-    monkeypatch.setattr(assistant_module.winsys, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
-    monkeypatch.setattr(assistant_module.winsys, "press_ctrl",
+    monkeypatch.setattr(documents.winsys, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(documents.winsys, "read_clipboard", lambda u, k: clip["text"])
+    monkeypatch.setattr(documents.winsys, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
+    monkeypatch.setattr(documents.winsys, "press_ctrl",
                         lambda letter: clip.update(text="testo selezionato", seq=clip["seq"] + 1))
-    monkeypatch.setattr(assistant_module.writing, "rewrite", timeout)
-    monkeypatch.setattr(assistant_module.time, "sleep", lambda s: None)
+    monkeypatch.setattr(documents.writing, "rewrite", timeout)
+    monkeypatch.setattr(documents.time, "sleep", lambda s: None)
     a.notify = lambda title, text: notes.append(title)
-    a._correct_selection(from_menu=False)
+    documents.correct_selection(a, from_menu=False)
     assert clip["text"] == "appunti di prima" and notes == ["Non riesco a correggere"]

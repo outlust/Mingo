@@ -30,7 +30,7 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | `everyday` | ora, date, meteo, timer, calcoli, crea un file, web (**già fatto**) |
 | `memory` | ricorda fatti, link e posti e li ritrova; «Salva come nota» (**già fatto**; il magazzino `core.memory` resta nel nucleo) |
 | `conversation` | ciao, grazie, «come stai?», «aiuto», la chiacchiera libera con l'IA (**già fatto**; «Non ho capito» e il pulsante `chat` restano nel nucleo) |
-| `documents` | correggere testi e documenti, correzione mentre scrivi, schemi |
+| `documents` | correggere testi e documenti, correzione mentre scrivi, schemi, «come si scrive», dettatura (**già fatto**; il motore della dettatura e gli attrezzi `office`, `docfix`, `writing` restano condivisi) |
 | `study` | trascrivere lezioni, riassunti, interrogazioni |
 | `phone` | Google Drive e ponte con il telefono |
 
@@ -202,8 +202,8 @@ mingo/
     security/        __init__.py  windows.py  README.md    (fatto)
     memory/          __init__.py  README.md                (fatto)
     conversation/    __init__.py  README.md                (fatto)
+    documents/       __init__.py  README.md                (fatto)
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
-    documents/       __init__.py  office.py  textdocs.py  review.py  docfix.py  README.md
     study/           __init__.py  live.py  study.py  README.md
     phone/           __init__.py  bridge.py  google.py  secret_store.py  README.md
 tests/
@@ -232,6 +232,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetto `security` (link e download sospetti, «il PC è protetto?», «Mettilo da parte», Defender; le guardie dei download e ClickFix in `start`/`stop`, `tools/clickfix.py` ora è il suo `windows.py`) con README | c'è; `set_setting` richiama `start` del pacchetto che dichiara la chiave in `SETTINGS` |
 | Pacchetto `memory` (ricorda fatti, link e posti, «cosa sai di…», «Apri la memoria», «Salva come nota») con README | c'è; il magazzino `core/memory.py` resta nel nucleo |
 | Pacchetto `conversation` (ciao, grazie, «come stai?», «aiuto», chiacchiera con l'IA) con README | c'è; «Non ho capito», «Intendi…?», i pulsanti `chat`, «Leggi tutto» e «Copia» restano nel nucleo; `HELP_EXAMPLES` è in `core/answer.py` |
+| Pacchetto `documents` (testi, documento aperto, correzione live, file, «come si scrive», «scrivimi», Ctrl+Alt+D e Ctrl+Alt+C) con README | c'è; stato in `core.state["documents"]`, letto dall'isola; restano nel nucleo il motore della dettatura, «Copia» e l'impostazione «Correzione anche con l'IA»; `office`, `docfix`, `writing`, `review`, `textdocs` restano in `tools/` |
 | `JOBS` dei pacchetti eseguiti da `engines/background.py` | c'è (solo a pacchetto acceso) |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |
@@ -239,7 +240,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
-| Gli altri 3 pacchetti (`documents`, `study`, `phone`) | mancano |
+| Gli altri 2 pacchetti (`study`, `phone`) | mancano |
 
 ## 13. Ordine di lavoro
 
