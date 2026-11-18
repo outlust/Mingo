@@ -190,3 +190,14 @@ Tre avvertenze:
 
 ---
 Non ho verificato nulla in più rispetto ai quattro rapporti: i numeri vengono da lì, e i pesi dei file GGUF li ho letti dalle dimensioni dei file. Il file `docs/piani/modelli-specifici.md` esiste solo nel repo principale, non nel worktree; non l'ho modificato. Il piano si basa sul dato più debole (+2 frasi), quindi il passo 1 (frasi nuove) decide se il resto vale la pena.
+
+## Decisione (2026-11-18)
+
+Per **capire** la persona Mingo usa due livelli, su qualsiasi PC:
+
+1. **Regole** (regex, pulizia della frase): le frasi dirette, istantanee.
+2. **Modello minuscolo addestrato** (pochi MB, classifica la frase in un problema, non scrive): le frasi lunghe, raccontate, vaghe. Agisce solo se è sicuro e mai per le azioni rischiose; se è poco sicuro propone il problema come pulsante («Intendi: aggiornare Windows?»).
+
+L'LLM (chat libera, riassunti, studio) si decide più avanti.
+
+I dati per addestrare il modello minuscolo: un modello grande genera, **una volta sola sul PC di sviluppo**, migliaia di frasi realistiche da persone anziane per ogni problema; si aggiungono le frasi dei corpora e, appena possibile, frasi vere. La prova si fa su frasi mai viste, scritte a parte.
