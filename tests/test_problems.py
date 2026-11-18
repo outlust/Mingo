@@ -144,7 +144,8 @@ def test_the_pc_package_switched_off(monkeypatch):
     assert "Esplora risorse" in a.handle("la barra delle applicazioni è bloccata")["text"]
 
 
-def test_the_updates_package_switched_off():
+def test_the_updates_package_switched_off(monkeypatch):
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
     a = Assistant()
     assert "Windows Update" in str(a.handle("gli aggiornamenti sono bloccati"))
     a.settings.packages["updates"] = False
@@ -153,7 +154,8 @@ def test_the_updates_package_switched_off():
         assert a.handle(said)["text"] == off, said
 
 
-def test_the_battery_package_switched_off():
+def test_the_battery_package_switched_off(monkeypatch):
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
     a = Assistant()
     assert "Risparmio batteria" in a.handle("la batteria si scarica subito")["text"]
     a.settings.packages["battery"] = False
