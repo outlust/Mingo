@@ -98,7 +98,9 @@ class Bridge:
                 log.exception("bridge message %s could not be handled", f.get("name"))
             self.state["seen"].append(f["id"])
             self.state["since"] = f.get("createdTime", since)
-        self._cleanup(files)
+        if time.time() - self.state.get("cleaned", 0) > 86400:  # once a day all files: `files` are only the new ones
+            self._cleanup(self.drive.list_app_files())
+            self.state["cleaned"] = time.time()
         self._save()
         return handled
 

@@ -202,3 +202,29 @@ def test_bridge_runs_package_commands_too(monkeypatch):
     assert "Sono le" in pc.bridge.remote_task("che ore sono")
     pc.settings.packages["everyday"] = False
     assert "spento" in pc.bridge.remote_task("che ore sono")
+
+
+def test_bridge_deletes_its_old_messages_once_a_day():
+    class Drive:
+        def __init__(self):
+            self.files, self.deleted = [], []
+
+        def list_app_files(self, since=None):
+            return [f for f in self.files if since is None or f["createdTime"] > since]
+
+        def delete(self, file_id):
+            self.deleted.append(file_id)
+
+    def message(days_ago, n):
+        ms = int((time.time() - days_ago * 86400) * 1000)
+        return {"id": f"f{n}", "name": f"msg_{ms}_{bridge.device}_{'a' * 32}.json", "createdTime": f"2026-01-{n:02d}"}
+
+    drive = Drive()
+    bridge = Bridge(Assistant(), drive)
+    drive.files = [message(30, 1), message(1, 2)]
+    bridge.state["since"] = "2026-01-05"  # both already read: only the daily cleanup sees them
+    bridge.poll()
+    assert drive.deleted == ["f1"]
+    drive.files.append(message(30, 3))
+    bridge.poll()
+    assert drive.deleted == ["f1"]  # not again the same day
