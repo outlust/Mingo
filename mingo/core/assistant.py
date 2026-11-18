@@ -460,9 +460,12 @@ class Assistant:
         return reply("Copiato: incollalo con Ctrl+V." if ok else f"«{text}»", kind="ok" if ok else "info")
 
     def do_undo_last(self) -> dict:
+        # Only asks: the last change may be days old, and «annulla» alone may have meant something else.
         for item in self.log.recent(10):
             if item["undoable"]:
-                return self.act_undo(item["id"])
+                when = time.strftime("%d/%m alle %H:%M", time.localtime(item["ts"]))
+                return reply(f"L'ultima cosa che posso annullare è del {when}: «{item['summary']}». La annullo?",
+                             undo_block(item["id"]))
         return reply("Non c'è niente da annullare.")
 
     def llm_if_ready(self):

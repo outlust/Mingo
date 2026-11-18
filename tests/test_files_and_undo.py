@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 from mingo.core.actions import ActionLog
-from mingo.core.config import user_folders
+from mingo.core.config import data_dir, user_folders
 from mingo.core.memory import Memory
 from mingo.tools import files
 
@@ -148,3 +148,24 @@ def test_very_big_duplicates_are_not_preselected(monkeypatch):
     _old(docs / "backup2.img", b"A" * 100_000)
     groups = files.find_duplicates([docs])
     assert len(groups) == 1 and all(f["keep"] for f in groups[0])
+
+
+def test_undoing_a_correction_keeps_what_was_written_after():
+    from mingo.core.assistant import Assistant
+    doc = user_folders()["Documenti"] / "tesi.txt"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text("lunedi", encoding="utf-8")
+    a = Assistant()
+    batch = a.log.begin("docfix", "Ho corretto tesi.txt")
+    batch.replace_file(doc, "lunedi corretto".encode())
+    action_id = batch.commit()
+    doc.write_text("lunedi corretto + altre pagine", encoding="utf-8")
+
+    out = a.do_undo_last()  # only asks, with the «Annulla» button
+    assert out["blocks"][0]["buttons"][0]["args"] == {"id": action_id}
+    assert doc.read_text(encoding="utf-8").endswith("altre pagine")
+
+    a.act_undo(action_id)
+    assert doc.read_text(encoding="utf-8") == "lunedi"
+    kept = [p.read_text(encoding="utf-8") for p in (data_dir() / "versioni").rglob("tesi*.txt")]
+    assert "lunedi corretto + altre pagine" in kept
