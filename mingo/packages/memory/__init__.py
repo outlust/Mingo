@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 
 from mingo.core.answer import btn, reply, url_block
-from mingo.core.config import user_folders
+from mingo.core.config import home_dir, user_folders
 from mingo.tools import browser, security
 from mingo.understanding import router
 
@@ -30,6 +30,11 @@ RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "it
 
 def do_remember_place(core, name: str, path: str) -> dict:
     folder = core.resolve_folder(path) if path in user_folders() else Path(os.path.expandvars(os.path.expanduser(path)))
+    home = home_dir()
+    if folder.parent == folder or folder == home or folder in home.parents:
+        # a whole disk or the whole home would become «personal»: duplicates and tidying would touch programs
+        return reply(f"{folder} è troppo grande: dimmi una cartella più precisa, per esempio Documenti\\Bollette.",
+                     kind="warn")
     core.memory.remember_place(name, folder)
     note = "" if folder.exists() else " (attenzione: questa cartella ora non esiste)"
     core.index.build_async()
