@@ -498,18 +498,18 @@ class Assistant:
     # ---- chat entry point -------------------------------------------------
 
     def handle(self, text: str) -> dict:
-        if self.quiz and not router.route_study(text, router.normalize(text)):
-            return self._quiz_answer(text)
-        intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
-        intent = intent or router.route(text)
-        if intent is None:
-            intent = self._llm_route(text)
-        if intent is None:
-            return self._not_understood(text)
-        handler = getattr(self, f"do_{intent.name}", None)
-        if not handler:
-            return self._not_understood(text)
         try:
+            if self.quiz and not router.route_study(text, router.normalize(text)):
+                return self._quiz_answer(text)  # inside the try: a stopped AI must not lock the chat
+            intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
+            intent = intent or router.route(text)
+            if intent is None:
+                intent = self._llm_route(text)
+            if intent is None:
+                return self._not_understood(text)
+            handler = getattr(self, f"do_{intent.name}", None)
+            if not handler:
+                return self._not_understood(text)
             return handler(**intent.args) if intent.name != "chat" else self.do_chat(text)
         except EngineUnavailable as exc:
             return self._llm_missing(str(exc))

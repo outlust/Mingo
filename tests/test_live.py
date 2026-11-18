@@ -225,3 +225,18 @@ def test_island_microphone_waits_for_the_button_and_shortens_long_pauses():
     for chunk in [quiet] * 5 + [loud] * 20 + [quiet] * 60 + [loud] * 15:  # 2 s, 6 s thinking, 1.5 s
         assert not d.feed(chunk)
     assert d.spoke and wav_seconds(d.wav()) < 5.0
+
+
+def test_a_stopped_ai_during_the_exam_gives_a_normal_reply():
+    from mingo.engine import EngineUnavailable
+
+    class StoppedLLM:
+        def chat(self, *args, **kwargs):
+            raise EngineUnavailable("crashed")
+
+    a = Assistant()
+    a.llm = StoppedLLM()
+    a.quiz = {"title": "t", "material": "m", "questions": ["Cos'è?"], "i": 0, "results": []}
+    answer = a.handle("una risposta")
+    assert answer["kind"] == "warn" and "si è fermato" in answer["text"]
+    assert a.handle("basta")["text"].startswith("Interrogazione chiusa")
