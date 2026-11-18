@@ -39,7 +39,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 
 ## Regole e posizione in RULES
 
-Le regole sono in `__init__.py`; l'ordine lo decide solo la lista `RULES` di `mingo/router.py`.
+Le regole sono in `__init__.py`; l'ordine lo decide solo la lista `RULES` di `mingo/understanding/router.py`.
 
 | Regola | Posizione | Perché lì |
 |---|---|---|

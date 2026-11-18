@@ -14,7 +14,7 @@ def isolated_home(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def office_pc(monkeypatch):
     """Tests run as on an average work PC (4 cores, 8 GB, plugged in), whatever machine runs them."""
-    from mingo import machine
+    from mingo.engines import machine
 
     monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=4, ram_gb=7.8)))
 
@@ -24,7 +24,7 @@ def loudness_only(monkeypatch, request):
     """The test sounds are tones and noise, not voices: Silero rightly hears nobody. Tests that check the voice
     detector itself ask for it with @pytest.mark.silero."""
     if "silero" not in request.keywords:
-        from mingo import voice
+        from mingo.audio import voice
 
         monkeypatch.setattr(voice.Speech, "available", property(lambda self: False))
 

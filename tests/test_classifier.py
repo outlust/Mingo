@@ -1,8 +1,8 @@
 """The tiny model: it helps only where the rules are silent, and never runs a risky action on a guess."""
 import pytest
 
-from mingo import classifier
-from mingo.assistant import Assistant
+from mingo.understanding import classifier
+from mingo.core.assistant import Assistant
 
 
 def test_it_knows_a_long_elderly_sentence():

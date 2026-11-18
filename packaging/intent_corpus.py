@@ -186,7 +186,7 @@ def judge(router, case: dict, intent) -> str:
 
 
 def main() -> None:
-    from mingo import router
+    from mingo.understanding import router
 
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 10000
     cases = generate(n)

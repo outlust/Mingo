@@ -7,7 +7,7 @@ import logging
 import threading
 from pathlib import Path
 
-from mingo.config import IS_WINDOWS
+from mingo.core.config import IS_WINDOWS
 
 log = logging.getLogger(__name__)
 

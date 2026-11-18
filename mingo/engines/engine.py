@@ -10,7 +10,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-from mingo.config import IS_WINDOWS, bundled_dir, data_dir
+from mingo.core.config import IS_WINDOWS, bundled_dir, data_dir
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The engines work at low priority: when you use the PC your programs come first, so it never feels stuck.

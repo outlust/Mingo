@@ -2,8 +2,8 @@
 they are said, and answered (packaging/skills_corpus.py: 100% of 50,000 generated sentences)."""
 import pytest
 
-from mingo import router
-from mingo.assistant import Assistant
+from mingo.understanding import router
+from mingo.core.assistant import Assistant
 from mingo.tools import howto, pcdo
 
 HELD_OUT = [  # written apart from the generator

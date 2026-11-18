@@ -2,9 +2,10 @@ import json
 
 import pytest
 
-from mingo import config, llm as llm_module, machine
-from mingo.assistant import Assistant
-from mingo.machine import Machine, engine_threads, plan
+from mingo.core import config
+from mingo.engines import llm as llm_module, machine
+from mingo.core.assistant import Assistant
+from mingo.engines.machine import Machine, engine_threads, plan
 
 
 def pc(monkeypatch, cores, ram, battery=False):
@@ -48,7 +49,7 @@ def test_one_core_stays_free_and_half_on_battery():
 
 
 def test_engines_run_at_low_priority(monkeypatch):
-    from mingo import engine
+    from mingo.engines import engine
 
     assert engine.LOW_PRIORITY == getattr(__import__("subprocess"), "BELOW_NORMAL_PRIORITY_CLASS", 0)
 
@@ -108,8 +109,8 @@ def test_choosing_a_profile_in_the_settings(monkeypatch):
     pc(monkeypatch, 4, 7.8)
     models("small")
     started = []
-    monkeypatch.setattr("mingo.engine.Download.start", lambda self: started.append(self.dest.name))
-    monkeypatch.setattr("mingo.assistant.shutil.disk_usage", lambda p: type("D", (), {"free": 50 * 1024**3})())
+    monkeypatch.setattr("mingo.engines.engine.Download.start", lambda self: started.append(self.dest.name))
+    monkeypatch.setattr("mingo.core.assistant.shutil.disk_usage", lambda p: type("D", (), {"free": 50 * 1024**3})())
     a = Assistant()
     view = a.settings_view()["performance"]
     assert view["profile"] == "auto" and view["tier"] == "medio" and view["machine"] == "4 core, 8 GB di RAM"

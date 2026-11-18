@@ -9,10 +9,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from mingo import __version__
-from mingo.assistant import Assistant
+from mingo.core.assistant import Assistant
 
 log = logging.getLogger(__name__)
-UI_DIR = Path(__file__).resolve().parent / "ui"
+UI_DIR = Path(__file__).resolve().parents[1] / "ui"
 mimetypes.add_type("image/webp", ".webp")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
@@ -47,7 +47,7 @@ class MingoServer:
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
 
     def island_op(self, op: str, data: dict | None = None) -> None:
-        """A button of the island: from its page, or from the native island (mingo/island_native.py)."""
+        """A button of the island: from its page, or from the native island (mingo/desktop/island_native.py)."""
         a, island, data = self.assistant, self.island, data or {}
         if op == "talk":  # the microphone: Mingo listens, does it and answers aloud
             if a.voice_state == "listening" and a.recorder.active:

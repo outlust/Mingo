@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-from mingo.assistant import Assistant
-from mingo.config import user_folders
-from mingo.memory import Memory
+from mingo.core.assistant import Assistant
+from mingo.core.config import user_folders
+from mingo.core.memory import Memory
 from mingo.tools import organize
 from mingo.tools.textract import extract_text
 

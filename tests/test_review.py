@@ -4,8 +4,8 @@ import time
 
 import pytest
 
-from mingo import office
-from mingo.router import route
+from mingo.tools import office
+from mingo.understanding.router import route
 from mingo.tools import review
 
 
@@ -394,8 +394,8 @@ def test_other_correction_requests_still_work():
 # ---- in the chat: Mingo asks before touching the document ------------------------------------------
 
 def test_mingo_asks_which_document_before_changing_it(monkeypatch):
-    from mingo import assistant as assistant_module
-    from mingo.assistant import Assistant
+    from mingo.core import assistant as assistant_module
+    from mingo.core.assistant import Assistant
 
     a = Assistant()
     monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
@@ -417,9 +417,9 @@ def test_mingo_asks_which_document_before_changing_it(monkeypatch):
 
 
 def test_a_note_open_in_obsidian_is_corrected_in_the_file(monkeypatch):
-    from mingo import assistant as assistant_module
-    from mingo.assistant import Assistant
-    from mingo.config import user_folders
+    from mingo.core import assistant as assistant_module
+    from mingo.core.assistant import Assistant
+    from mingo.core.config import user_folders
 
     vault = user_folders()["Documenti"] / "Appunti"
     (vault / ".obsidian").mkdir(parents=True)
@@ -582,7 +582,7 @@ def test_no_concept_in_a_question_or_a_longer_sentence(text, concept):
 
 
 def test_only_sure_corrections_by_default():
-    from mingo.assistant import Assistant
+    from mingo.core.assistant import Assistant
 
     a = Assistant()
     assert a.settings.ai_correction is False

@@ -1,6 +1,6 @@
 import pytest
 
-from mingo.router import intent_from_llm, route
+from mingo.understanding.router import intent_from_llm, route
 
 
 @pytest.mark.parametrize("text,name,args", [
@@ -76,7 +76,7 @@ def test_closing_a_program_by_its_name():
     """«chiudi lo sleep»: found among all open programs (not only the heavy ones) and closed without a click."""
     import subprocess
 
-    from mingo.assistant import Assistant
+    from mingo.core.assistant import Assistant
     from mingo.tools import system
 
     import psutil

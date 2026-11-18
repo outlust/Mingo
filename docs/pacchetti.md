@@ -33,7 +33,7 @@ ALL = [meteo_prova]
 
 ## `PROBLEMS` (solo pacchetti problema)
 
-L'elenco dei problemi noti dell'area. Li prova il motore del nucleo, `mingo/problemi.py`: il pacchetto dà solo i dati.
+L'elenco dei problemi noti dell'area. Li prova il motore del nucleo, `mingo/understanding/problemi.py`: il pacchetto dà solo i dati.
 
 ```python
 PROBLEMS = [
@@ -62,7 +62,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 
 ## Cosa può usare del nucleo
 
-`core.settings` (e `core.settings.save()`), `core.news`, `core.events`, `core.log`, `core.plans`, `core.memory`, `core.state`, `core.tool()`, `core.notify()`, `core.speaker`, `core.llm`. Per le risposte: `btn`, `reply`, `settings_btn` (pulsante che apre una pagina delle impostazioni di Windows) e `checks` (la lista ✓/✗ di cosa Mingo ha controllato) da `mingo.answer`. Gli attrezzi comuni (`mingo.tools.files`, `finder`, `italian`, `textract`…) si importano normalmente.
+`core.settings` (e `core.settings.save()`), `core.news`, `core.events`, `core.log`, `core.plans`, `core.memory`, `core.state`, `core.tool()`, `core.notify()`, `core.speaker`, `core.llm`. Per le risposte: `btn`, `reply`, `settings_btn` (pulsante che apre una pagina delle impostazioni di Windows) e `checks` (la lista ✓/✗ di cosa Mingo ha controllato) da `mingo.core.answer`. Gli attrezzi comuni (`mingo.tools.files`, `finder`, `italian`, `textract`…) si importano normalmente.
 
 ## Regole
 
@@ -72,7 +72,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 4. Mai spostare o cancellare file da soli: si passa da `core.log` e `files.apply_plan`, così tutto si può annullare.
 5. Gli import solo Windows (`ctypes.windll`, `win32com`, `winrt`, `webview`) vanno dentro le funzioni: la CI gira su Linux.
 6. Se il pacchetto è spento, Mingo risponde da solo «Questo è nel pacchetto X, spento: accendilo da Impostazioni → Pacchetti».
-7. Niente metodi privati del nucleo (`core._qualcosa`): se serve, l'attrezzo va spostato in `mingo/answer.py` o nell'elenco qui sopra.
+7. Niente metodi privati del nucleo (`core._qualcosa`): se serve, l'attrezzo va spostato in `mingo/core/answer.py` o nell'elenco qui sopra.
 8. `heard.py` impara le parole che la gente dice leggendo **tutte le stringhe** dei file del pacchetto, tranne `windows.py`. Le risposte e i comandi PowerShell vanno quindi in `windows.py`. Nei file letti si usano commenti invece di docstring. Se cambia una parola, `tests/test_snapshot_heard.py` fallisce: si rigenera con `python packaging/make_snapshot.py --heard` **nello stesso commit**.
 
 ## Esempio minimo da copiare
@@ -81,7 +81,7 @@ Un pacchetto vero, con README completo: [mingo/pacchetti/quotidiano](../mingo/pa
 
 ```python
 """Meteo di prova: dice che tempo fa. Leggi README.md."""
-from mingo.intent import Intent
+from mingo.core.intent import Intent
 
 NAME = "meteo_prova"
 TITLE = "Meteo di prova"

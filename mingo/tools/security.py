@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from mingo.config import IS_WINDOWS
+from mingo.core.config import IS_WINDOWS
 
 BRANDS = {
     "poste": {"poste.it", "posteitaliane.it", "postepay.it"},

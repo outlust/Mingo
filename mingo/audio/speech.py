@@ -7,8 +7,8 @@ import tempfile
 import threading
 from pathlib import Path
 
-from mingo.config import IS_WINDOWS, data_dir
-from mingo.engine import LOW_PRIORITY, NO_WINDOW, Download, find_binary
+from mingo.core.config import IS_WINDOWS, data_dir
+from mingo.engines.engine import LOW_PRIORITY, NO_WINDOW, Download, find_binary
 
 PIPER_VOICE = {
     "name": "Paola (voce italiana naturale)", "size": "60 MB",

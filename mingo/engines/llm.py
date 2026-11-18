@@ -5,9 +5,9 @@ import urllib.request
 from collections import deque
 from pathlib import Path
 
-from mingo.config import LEGACY_LLM_FILES, LLM_MODELS, Settings
-from mingo.engine import ManagedServer
-from mingo.machine import engine_threads, free_ram_gb
+from mingo.core.config import LEGACY_LLM_FILES, LLM_MODELS, Settings
+from mingo.engines.engine import ManagedServer
+from mingo.engines.machine import engine_threads, free_ram_gb
 
 SLOW_TOKENS_PER_SECOND = 4.0  # below this the big AI makes you wait too long for a correction
 

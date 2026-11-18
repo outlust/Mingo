@@ -245,7 +245,8 @@ def _vocab() -> set[str]:
     if not _VOCAB:
         import types
 
-        from mingo import pacchetti, problemi, router
+        from mingo import pacchetti
+        from mingo.understanding import problemi, router
         from mingo.tools import fixit, howto, pcdo
 
         # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files

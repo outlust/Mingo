@@ -5,7 +5,7 @@ Windows' grey native menu is kept only as a fallback, if the custom menu window 
 """
 import logging
 
-from mingo.config import HOTKEY_LABEL, bundled_dir
+from mingo.core.config import HOTKEY_LABEL, bundled_dir
 
 log = logging.getLogger(__name__)
 

@@ -1,6 +1,6 @@
 import pytest
 import json
-from mingo.assistant import Assistant
+from mingo.core.assistant import Assistant
 
 
 def test_windows_search_query_is_safe_and_only_on_windows(monkeypatch, tmp_path):
@@ -68,7 +68,7 @@ def test_what_follows_a_list_of_files(tmp_path, monkeypatch):
 
 
 def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypatch):
-    from mingo import assistant as assistant_module
+    from mingo.core import assistant as assistant_module
 
     a = Assistant()
     bill = tmp_path / "bolletta luce marzo.pdf"
@@ -86,7 +86,7 @@ def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypat
 
 
 def test_write_me_a_word_where_you_were_writing(monkeypatch):
-    from mingo import assistant as assistant_module
+    from mingo.core import assistant as assistant_module
 
     a = Assistant()
     typed, focused = [], []
@@ -141,7 +141,7 @@ def test_long_answers_said_short_and_read_whole(monkeypatch):
 
 
 def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
-    from mingo.config import user_folders
+    from mingo.core.config import user_folders
     from mingo.pacchetti import quotidiano
 
     a = Assistant()
@@ -162,7 +162,7 @@ def test_create_a_file_with_your_words_and_what_mingo_adds(monkeypatch):
 
 def test_a_new_file_is_made_also_without_the_weather(monkeypatch):
     # no weather (offline): the file is made all the same, with the sentence as said
-    from mingo.config import user_folders
+    from mingo.core.config import user_folders
     from mingo.pacchetti import quotidiano
 
     a = Assistant()
@@ -234,7 +234,7 @@ def test_create_a_file_with_glued_words():
 ])
 def test_the_name_is_the_name_and_the_text_is_the_text(said):
     """The name you give goes on the file, what you dictate goes inside (packaging/create_corpus.py: 99.5% of 50,000)."""
-    from mingo import router
+    from mingo.understanding import router
 
     intent = router.route(said)
     assert intent and intent.name == "create_file", said
@@ -243,8 +243,9 @@ def test_the_name_is_the_name_and_the_text_is_the_text(said):
 
 
 def test_live_correction_does_not_rewrite_files_of_editors_that_save_only_with_ctrl_s(monkeypatch, tmp_path):
-    import mingo.assistant as assistant_module
-    from mingo import office, textdocs, winsys
+    import mingo.core.assistant as assistant_module
+    from mingo.tools import office, textdocs
+    from mingo.desktop import winsys
 
     a = Assistant()
     note = tmp_path / "relazione.md"

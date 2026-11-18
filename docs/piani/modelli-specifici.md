@@ -144,7 +144,7 @@ Tre avvertenze:
    - addestra il naive Bayes;
    - scrive `mingo/data/classifier.json.gz`;
    - stampa giuste / sbagliate / non capite su heldout e su frasi nuove, come fanno gli altri corpora. Dura circa 3 minuti.
-3. **Il pezzo nel nucleo** `mingo/classifier.py`, puro Python, circa 150 righe, partendo da `eval-out/nb/tiny.py`:
+3. **Il pezzo nel nucleo** `mingo/understanding/classifier.py`, puro Python, circa 150 righe, partendo da `eval-out/nb/tiny.py`:
    - carica il file solo la prima volta che serve;
    - `predict(text)` restituisce (etichetta, sicurezza);
    - pulisce il testo come il router: `normalize(clean(heard.swaps(heard.fix(t))))`;
@@ -326,7 +326,7 @@ Sostituisce i passi 2–4 del «Piano concreto» qui sopra, quelli che parlavano
    - Scrive `mingo/data/classifier/` (`model.json`, `emb.i8`, `w.f32`, `b.f32`, in tutto circa 1,3 MB), con dentro un'impronta (hash) delle etichette e delle frasi.
    - Alla fine stampa giuste / sbagliate / non capite sulle frasi di prova congelate.
    - model2vec e scikit-learn servono solo qui. Vanno in un `requirements-train.txt` a parte, non in quello di Mingo.
-5. **Il pezzo nel nucleo `mingo/classifier.py`.**
+5. **Il pezzo nel nucleo `mingo/understanding/classifier.py`.**
    - Si parte da `m2v.py`: tokenizer, embedding, `predict()`, circa 110 righe in puro Python, senza numpy.
    - Carica i file solo la prima volta che servono.
    - `predict(testo)` restituisce le prime etichette con la loro sicurezza.

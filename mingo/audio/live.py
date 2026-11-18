@@ -13,8 +13,8 @@ import threading
 from datetime import datetime
 from pathlib import Path
 
-from mingo.engine import EngineUnavailable
-from mingo.voice import BLOCK, RATE, Speech, level, normalize, to_wav
+from mingo.engines.engine import EngineUnavailable
+from mingo.audio.voice import BLOCK, RATE, Speech, level, normalize, to_wav
 
 log = logging.getLogger(__name__)
 

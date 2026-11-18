@@ -1,6 +1,6 @@
 import pytest
 
-from mingo.assistant import Assistant
+from mingo.core.assistant import Assistant
 from mingo.tools import clickfix
 
 CLICKFIX = [

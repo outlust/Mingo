@@ -73,7 +73,7 @@ def sha256(text: str) -> str:
 
 def heard_now() -> tuple[str, dict]:
     """(this Python's version, the size and fingerprint of heard's words, computed afresh)."""
-    from mingo import heard
+    from mingo.understanding import heard
 
     heard._VOCAB.clear()  # the cached words may come from a module a test had patched
     words = sorted(heard._vocab())
@@ -81,7 +81,7 @@ def heard_now() -> tuple[str, dict]:
 
 
 def save_heard() -> None:
-    from mingo import router
+    from mingo.understanding import router
 
     data = {"vocab": {}}
     if os.path.exists(HEARD_OUT):
@@ -97,7 +97,7 @@ def save_heard() -> None:
 
 
 def main() -> None:
-    from mingo import router
+    from mingo.understanding import router
 
     if "--heard" in sys.argv:
         return save_heard()

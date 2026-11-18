@@ -92,27 +92,39 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 
 ```
 mingo/
-├── app.py · tray.py            avvio, icona vicino all'orologio, scorciatoie
-├── island_native.py · shell.py isola in alto e barra della chat (finestre native + pywebview)
-├── server.py                   API locale su 127.0.0.1 con token segreto per sessione
-├── assistant.py                esegue le richieste: intento → strumento → risposta con pulsanti
-├── heard.py → router.py        capire: pulizia della voce, poi regole (istantanee, senza IA)
-├── llm.py · engine.py          IA locale (llama.cpp), solo per ciò che le regole non capiscono
-├── machine.py · config.py      quali modelli e quanti core usare su questo PC; impostazioni
-├── voice.py · speech.py        voce → testo (whisper.cpp + Silero VAD) · testo → voce (Piper)
-├── dictation.py · live.py      dettatura nei programmi · trascrizione di lezioni e riunioni
-├── office.py · textdocs.py     il documento aperto (Word, editor di testo)
-├── actions.py · memory.py      registro azioni con Annulla (SQLite) · memoria in Markdown
-├── background.py               lavori automatici (download, doppioni, salute del PC)
+├── app.py · __main__.py        avvio (python -m mingo), icona e scorciatoie
+├── core/
+│   ├── assistant.py            esegue le richieste: intento → strumento → risposta con pulsanti
+│   ├── answer.py · intent.py   risposte con pulsanti · la richiesta capita (Intent)
+│   ├── actions.py · memory.py  registro azioni con Annulla (SQLite) · memoria in Markdown
+│   └── config.py               impostazioni e cartelle
+├── understanding/
+│   ├── heard.py → router.py    capire: pulizia della voce, poi regole (istantanee, senza IA)
+│   ├── problemi.py             i problemi del PC: quale è e come si risolve
+│   └── classifier.py           modello minuscolo per le frasi che le regole non capiscono
+├── engines/
+│   ├── llm.py · engine.py      IA locale (llama.cpp), solo per ciò che le regole non capiscono
+│   ├── machine.py              quali modelli e quanti core usare su questo PC
+│   └── background.py           lavori automatici (download, doppioni, salute del PC)
+├── audio/
+│   ├── voice.py · speech.py    voce → testo (whisper.cpp + Silero VAD) · testo → voce (Piper)
+│   └── dictation.py · live.py  dettatura nei programmi · trascrizione di lezioni e riunioni
+├── desktop/
+│   ├── island_native.py · shell.py   isola in alto e barra della chat (finestre native + pywebview)
+│   ├── tray.py · winsys.py     icona vicino all'orologio · chiamate a Windows (appunti, tasti)
+│   └── server.py               API locale su 127.0.0.1 con token segreto per sessione
 ├── cloud/                      Google Drive e ponte tra due IA
+├── pacchetti/                  parti facoltative (quotidiano, periferiche), vedi docs/pacchetti.md
 ├── tools/
 │   ├── fixit.py · pcguide.py   assistente IT: diagnosi e soluzioni
 │   ├── pcdo.py · howto.py      azioni sul PC · guide «come si fa»
 │   ├── clickfix.py · security.py   truffe ClickFix, download e siti pericolosi
 │   ├── files.py · finder.py · winsearch.py · organize.py   trovare, ordinare, doppioni
 │   ├── compose.py · writing.py · docfix.py · review.py      creare file, scrivere, correggere
+│   ├── office.py · textdocs.py il documento aperto (Word, editor di testo)
 │   ├── italian.py · hunspell/  la lingua italiana (dizionario, e/è, accenti)
 │   └── everyday.py · study.py · browser.py · system.py · ocr.py · textract.py
+├── data/classifier/            i pesi del modello minuscolo
 └── ui/                         interfaccia HTML/CSS/JS
 packaging/                      build (PyInstaller + Inno Setup) e banchi di prova
 tests/                          test automatici (pytest)
@@ -172,7 +184,7 @@ Spunta la casella quando un'idea è fatta e provata. Ognuno può aggiungerne.
 
 ## Componenti e licenze
 
-- **Modelli IA**: Qwen3-1.7B o Qwen3-4B Instruct, quantizzati Q4_K_M (licenza Apache 2.0), scaricati da Hugging Face al primo avvio, controllati con `sha256` (`mingo/config.py`).
+- **Modelli IA**: Qwen3-1.7B o Qwen3-4B Instruct, quantizzati Q4_K_M (licenza Apache 2.0), scaricati da Hugging Face al primo avvio, controllati con `sha256` (`mingo/core/config.py`).
 - **Voce**: whisper.cpp (MIT), Silero VAD con `silero-vad-lite` (MIT), voce italiana Piper «Paola».
 - **Tabella e/è, a/ha, li/gli** (`mingo/tools/omofoni.json.gz`): imparata da `packaging/italian_corpus.py` su circa 800 000 frasi italiane di [Tatoeba](https://tatoeba.org) (licenza CC BY 2.0 FR); contiene solo le decisioni, non le frasi.
 - **Dizionario italiano di LibreOffice** (`mingo/tools/hunspell/`, LibreItalia, licenza GPL 3, letto con `spylls`).

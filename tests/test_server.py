@@ -4,8 +4,8 @@ import urllib.request
 
 import pytest
 
-from mingo.assistant import Assistant
-from mingo.server import MingoServer
+from mingo.core.assistant import Assistant
+from mingo.desktop.server import MingoServer
 
 
 @pytest.fixture

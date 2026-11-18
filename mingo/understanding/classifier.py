@@ -8,9 +8,9 @@ import unicodedata
 from array import array
 from pathlib import Path
 
-from mingo.intent import Intent
+from mingo.core.intent import Intent
 
-MODEL = Path(__file__).parent / "data" / "classifier"
+MODEL = Path(__file__).parents[1] / "data" / "classifier"
 SURE = 0.95  # below this Mingo does not act, it asks with buttons (threshold measured on held-out phrases)
 # never chosen by the model, only by the rules (which then ask to confirm): they cut the person off or cannot be undone
 RISKY = {"pc_do:shutdown", "pc_do:restart", "pc_do:sleep", "pc_do:lock", "pc_do:empty_bin", "pc_do:wifi_off",

@@ -11,9 +11,9 @@ import uuid
 import wave
 from pathlib import Path
 
-from mingo.config import VOICE_MODELS
-from mingo.engine import EngineUnavailable, ManagedServer
-from mingo.machine import engine_threads
+from mingo.core.config import VOICE_MODELS
+from mingo.engines.engine import EngineUnavailable, ManagedServer
+from mingo.engines.machine import engine_threads
 
 RATE = 16000
 BLOCK = 1600  # 100 ms

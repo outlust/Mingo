@@ -15,7 +15,7 @@ import time
 
 import psutil
 
-from mingo.config import IS_WINDOWS
+from mingo.core.config import IS_WINDOWS
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ def assess(text: str) -> tuple[bool, list[str]]:
 
 # ---- clipboard (Windows) -------------------------------------------------------------------
 
-from mingo.winsys import _dlls, read_clipboard, write_clipboard  # moved to winsys: re-exported for old importers
+from mingo.desktop.winsys import _dlls, read_clipboard, write_clipboard  # moved to winsys: re-exported for old importers
 
 
 def clipboard_owner_process(user32) -> str:

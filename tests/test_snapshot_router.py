@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from mingo import router
+from mingo.understanding import router
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, os.path.join(ROOT, "packaging"))

@@ -4,9 +4,9 @@ import threading
 import time
 from pathlib import Path
 
-from mingo.config import data_dir
-from mingo import engine as engine_module
-from mingo.engine import Download, ManagedServer
+from mingo.core.config import data_dir
+from mingo.engines import engine as engine_module
+from mingo.engines.engine import Download, ManagedServer
 
 FAKE_SERVER = textwrap.dedent("""
     import sys, time

@@ -6,10 +6,10 @@ import time
 import wave
 from pathlib import Path
 
-from mingo.assistant import Assistant
-from mingo.background import Background, News
-from mingo.config import user_folders
-from mingo.voice import clean_transcript, level, to_wav
+from mingo.core.assistant import Assistant
+from mingo.engines.background import Background, News
+from mingo.core.config import user_folders
+from mingo.audio.voice import clean_transcript, level, to_wav
 
 
 def _aged(path: Path, days: float) -> Path:
@@ -107,7 +107,7 @@ def test_clean_transcript_drops_whisper_noise():
 
 
 def test_quiet_voice_is_raised_and_noise_words_are_dropped():
-    from mingo.voice import PROMPT, normalize
+    from mingo.audio.voice import PROMPT, normalize
 
     quiet = array.array("h", [0, 1000, -2000, 500]).tobytes()
     louder = array.array("h", normalize(quiet))
@@ -118,9 +118,9 @@ def test_quiet_voice_is_raised_and_noise_words_are_dropped():
 
 
 def test_voice_model_follows_the_pc(monkeypatch):
-    from mingo import config
+    from mingo.core import config
 
-    from mingo import machine
+    from mingo.engines import machine
 
     monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=8, ram_gb=16)))
     assert config.default_voice_model()["file"] == "ggml-medium-q5_0.bin"
@@ -133,8 +133,8 @@ def test_voice_model_follows_the_pc(monkeypatch):
 
 
 def test_the_model_in_use_is_never_deleted_as_old():
-    from mingo.config import VOICE_MODELS, data_dir
-    from mingo.voice import Whisper
+    from mingo.core.config import VOICE_MODELS, data_dir
+    from mingo.audio.voice import Whisper
 
     small = data_dir() / "models" / "ggml-small-q5_1.bin"
     small.parent.mkdir(parents=True, exist_ok=True)
@@ -144,7 +144,7 @@ def test_the_model_in_use_is_never_deleted_as_old():
 
 
 def test_audio_context_follows_the_length_of_the_clip():
-    from mingo.voice import AUDIO_CTX_MIN, audio_ctx
+    from mingo.audio.voice import AUDIO_CTX_MIN, audio_ctx
 
     def clip(seconds):
         return to_wav(b"\x00\x00" * int(16000 * seconds))
@@ -155,12 +155,12 @@ def test_audio_context_follows_the_length_of_the_clip():
 
 
 def test_precise_voice_measured_too_slow_moves_to_the_light_one(monkeypatch):
-    from mingo import config
-    from mingo.voice import Whisper
+    from mingo.core import config
+    from mingo.audio.voice import Whisper
 
     monkeypatch.setattr(Whisper, "upgrade_pending", lambda self: True)
     started = []
-    monkeypatch.setattr("mingo.engine.Download.start", lambda self: started.append(self.dest.name))
+    monkeypatch.setattr("mingo.engines.engine.Download.start", lambda self: started.append(self.dest.name))
     assistant = Assistant()
     assert assistant.whisper.model["file"] == "ggml-medium-q5_0.bin"
 

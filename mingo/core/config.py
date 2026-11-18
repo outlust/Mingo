@@ -47,7 +47,7 @@ LEGACY_VOICE_FILES = ("ggml-small-q5_1.bin",)
 
 
 def pc_plan(profile: str = "auto"):
-    from mingo.machine import Machine, plan
+    from mingo.engines.machine import Machine, plan
 
     return plan(Machine.now(), profile)
 
@@ -148,14 +148,14 @@ def vault_dir() -> Path:
 def bundled_dir() -> Path:
     if getattr(sys, "frozen", False):
         return Path(getattr(sys, "_MEIPASS", Path(sys.executable).parent))
-    return Path(__file__).resolve().parent.parent
+    return Path(__file__).resolve().parents[2]
 
 
 @dataclass
 class Settings:
     model: dict = field(default_factory=default_llm_model)
     voice_model: dict = field(default_factory=default_voice_model)
-    llm_threads: int = 0  # 0 = decided by Mingo each time the engine starts (mingo/machine.py)
+    llm_threads: int = 0  # 0 = decided by Mingo each time the engine starts (mingo/engines/machine.py)
     llm_context: int = 0  # 0 = decided by the PC profile
     profile: str = "auto"  # "auto", "leggero", "medio", "forte": how much of the PC Mingo may use
     jobs: dict = field(default_factory=lambda: dict(DEFAULT_JOBS))

@@ -3,9 +3,9 @@ import shutil
 import time
 from pathlib import Path
 
-from mingo.actions import ActionLog
-from mingo.config import user_folders
-from mingo.memory import Memory
+from mingo.core.actions import ActionLog
+from mingo.core.config import user_folders
+from mingo.core.memory import Memory
 from mingo.tools import files
 
 
@@ -109,7 +109,7 @@ def test_a_failed_undo_can_be_retried(monkeypatch):
 
 
 def test_settings_survive_a_crash_while_saving(monkeypatch, caplog):
-    from mingo.config import Settings, data_dir
+    from mingo.core.config import Settings, data_dir
 
     Settings(city="Bologna").save()
     monkeypatch.setattr(os, "replace", lambda *a: (_ for _ in ()).throw(OSError("power cut")))

@@ -101,7 +101,7 @@ def norm(s: str) -> str:
 
 def check(req: str, want: dict | None) -> str | None:
     """What is wrong (None: all right)."""
-    from mingo import router
+    from mingo.understanding import router
 
     intent = router.route(req)
     got = intent.args if intent and intent.name == "create_file" else None

@@ -14,8 +14,8 @@ import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from mingo import winsys
-from mingo.engine import EngineUnavailable
+from mingo.desktop import winsys
+from mingo.engines.engine import EngineUnavailable
 from mingo.tools import review, writing
 
 log = logging.getLogger(__name__)

@@ -3,7 +3,7 @@ looks at the PC, fixes what is safe and answers; the helpers below are the Windo
 import json
 import re
 
-from mingo.answer import btn, checks, reply, settings_btn
+from mingo.core.answer import btn, checks, reply, settings_btn
 from mingo.tools import fixit
 
 

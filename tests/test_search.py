@@ -2,7 +2,7 @@ import os
 import time
 from pathlib import Path
 
-from mingo.config import user_folders
+from mingo.core.config import user_folders
 from mingo.tools import files
 
 

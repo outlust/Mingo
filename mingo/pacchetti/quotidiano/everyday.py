@@ -13,9 +13,9 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from mingo.answer import MONTHS, WEEKDAYS, say_date
-from mingo.config import data_dir
-from mingo.memory import normalize
+from mingo.core.answer import MONTHS, WEEKDAYS, say_date
+from mingo.core.config import data_dir
+from mingo.core.memory import normalize
 
 UNITS = {"zero": 0, "un": 1, "uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6,
          "sette": 7, "otto": 8, "nove": 9, "dieci": 10, "undici": 11, "dodici": 12, "tredici": 13,

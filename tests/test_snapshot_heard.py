@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from mingo import router
+from mingo.understanding import router
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "packaging"))
 

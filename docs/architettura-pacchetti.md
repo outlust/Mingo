@@ -36,7 +36,7 @@ Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come �
 - Finestre (isola, chat, menu), server, impostazioni, voce e dettatura.
 - Pulizia della frase (`heard.py`), regole di base (saluti, aiuto, annulla, «aprilo»), ricerca dei file, memoria, registro Annulla.
 - **La lista unica delle regole** `router.RULES`: l'ordine in cui si prova a capire una frase, per tutti i pacchetti.
-- **Il motore dei problemi** (nuovo, `mingo/problemi.py`): un solo codice che, per tutti i pacchetti problema, trova il problema nella frase ed esegue i quattro passi.
+- **Il motore dei problemi** (nuovo, `mingo/understanding/problemi.py`): un solo codice che, per tutti i pacchetti problema, trova il problema nella frase ed esegue i quattro passi.
 - **Il catalogo per il modello** (nuovo): l'elenco delle cose che il modello può scegliere, costruito dai pacchetti accesi.
 - Il motore IA (facoltativo) e, in futuro, il classificatore minuscolo ([piani/modelli-specifici.md](piani/modelli-specifici.md)).
 - Gli attrezzi comuni: `files`, `finder`, `italian`, `textract`, `ocr`, `security`, `browser`, `writing`, `system`, `winsys`.
@@ -211,7 +211,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Primo pacchetto problema `periferiche` con `PROBLEMS` e README | c'è |
 | `test_pacchetti.py`, fotografie di router e `heard` | ci sono |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
-| Motore dei problemi `mingo/problemi.py` | c'è |
+| Motore dei problemi `mingo/understanding/problemi.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problemi.py` | c'è |
 | Gli altri 9 pacchetti | mancano |
@@ -219,7 +219,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 ## 13. Ordine di lavoro
 
 1. Sistemare i punti lasciati dalla revisione del primo giro (ponte del telefono che non passa da `pacchetti.find`, la chat che usa `everyday` dal vecchio indirizzo, i trucchi in `heard.py`).
-2. **Motore dei problemi** in `mingo/problemi.py`: sposta il confronto comune di `fixit.match` così com'è, con la stessa fotografia.
+2. **Motore dei problemi** in `mingo/understanding/problemi.py`: sposta il confronto comune di `fixit.match` così com'è, con la stessa fotografia.
 3. **Primo pacchetto problema piccolo**, `periferiche` (stampante, tastiera, mouse, chiavetta, Bluetooth): prova la forma `PROBLEMS`.
 4. Gli altri pacchetti problema uno per volta: `schermo`, `audio_video`, `internet`, `pc`.
 5. I pacchetti `file`, `sicurezza`, `documenti`, `studio`, `telefono`.

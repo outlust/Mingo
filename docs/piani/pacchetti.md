@@ -83,7 +83,7 @@ Il pacchetto non ha un numero di versione: le versioni sono quelle di Mingo (sez
 
 ```python
 """Aiuto PC: capisce i problemi del computer e li risolve. Leggi README.md."""
-from mingo.intent import Intent
+from mingo.core.intent import Intent
 
 NAME = "aiuto_pc"
 TITLE = "Aiuto PC"
@@ -111,7 +111,7 @@ def rule_pc_do(raw, n, said):            # «alza il volume»
 
 def rule_fix(raw, n, said):              # «non mi va internet»
     from . import fixit
-    from mingo import heard
+    from mingo.understanding import heard
     if problem := fixit.match(heard.numbers(said)):
         return Intent("fix_pc", {"problem": problem})
 
@@ -477,7 +477,7 @@ flowchart TB
 - **Ordine delle regole.** Basta spostare una regola senza la fotografia e i corpora prima e dopo, e Mingo cambia risposta su migliaia di frasi senza che nessuno se ne accorga. Per questo il passo 2 va da solo, e ogni PR riporta i numeri.
 - **Testo di `LLM_SYSTEM`.** Se cambia, cambia il comportamento del modello. Le righe si spostano identiche e nello stesso ordine.
 - **Import Windows all'avvio** in un pacchetto: fanno cadere tutta la suite su Linux.
-- **`monkeypatch` su `mingo.assistant` e su `mingo.tools.<x>`** (94 in tutto nei test). Dopo lo spostamento potrebbero sostituire la cosa sbagliata e far passare test che non provano niente. Gli alias `sys.modules` e il test che li verifica servono a questo. Il comportamento con `monkeypatch` va provato al passo 3.
+- **`monkeypatch` su `mingo.core.assistant` e su `mingo.tools.<x>`** (94 in tutto nei test). Dopo lo spostamento potrebbero sostituire la cosa sbagliata e far passare test che non provano niente. Gli alias `sys.modules` e il test che li verifica servono a questo. Il comportamento con `monkeypatch` va provato al passo 3.
 - **Import circolare** router → pacchetti → router. Si evita con `intent.py`, e nessun pacchetto importa `router` a livello di modulo.
 - **PyInstaller:** ogni file di dati di un pacchetto va aggiunto allo spec, altrimenti l'exe parte ma la funzione non va.
 - **Pulsanti fissi** in `menu.js` e `app.py` verso pacchetti spenti: vanno nascosti o devono dare una risposta chiara.
@@ -541,7 +541,7 @@ Ho confrontato le tre proposte e ho ricontrollato sul codice i fatti su cui si b
 | D8 Ramo stabile | `main` diventa il ramo stabile e predefinito, protetto con PR e CI verde. Si apre una PR `dev-marco` → `main`, che è un fast-forward (verificato: 0 commit dietro, 3 avanti). L'account proprietario del repo (`outlust`) imposta `main` come predefinito e lo protegge. `claude/compassionate-meitner-t9iwuh` riceve il tag `archive/claude-meitner` e si cancella: il suo unico commit in più, `cc099c3`, è già in `dev-marco`. `dev-marco` resta il ramo personale di Marco. | Due rami stabili avrebbero perso: sarebbe solo confusione. Marco da solo non può cambiare il ramo predefinito. |
 | D9 CODEOWNERS | Più avanti: il giorno in cui un'altra persona fa PR con regolarità. | Oggi c'è un solo revisore. Le protezioni vere sono la protezione di `main` e il controllo dell'autore in CI. |
 | D10 macOS di Pietro | Rientra come lavoro del **nucleo**, non come pacchetto, subito dopo il passo `RULES` e prima di spostare i pacchetti. Pietro fa due PR dal suo ramo, ribasato su `main`: (a) `platforms.py`, `macos.py`, le modifiche ad `app.py`, `config.py`, `speech.py` e `assistant.py`, e `test_macos.py`; (b) il nuovo aspetto della chat e la mascotte, con `mascot-3d.png` (1,4 MB) rimpicciolito. Se servirà nascondere su Mac i pacchetti solo Windows, il campo si aggiunge nella PR (a). | Dopo gli spostamenti avrebbe perso: `fe8ba7a` cambia 22 righe di `assistant.py` (16 file, +419 righe), quindi i conflitti crescerebbero a ogni pacchetto spostato. |
-| D11 Corpora in CI | A ogni PR gira solo pytest con le «fotografie»: circa 2000 frasi → intent, il vocabolario di `heard` e l'impronta di `LLM_SYSTEM`. I corpora completi si lanciano in locale prima e dopo ogni PR di pacchetto, e i conteggi vanno nella descrizione della PR. Ogni PR che sposta un file aggiorna nello stesso commit i filtri `paths:` che lo nominano. | Un workflow nuovo per i corpora avrebbe perso: oggi nessun workflow fa girare i corpora delle regole, e un giro lungo verrebbe saltato. `windows-check.yml:6` nomina `mingo/office.py`: dopo lo spostamento quel check smetterebbe di partire senza che nessuno se ne accorga. |
+| D11 Corpora in CI | A ogni PR gira solo pytest con le «fotografie»: circa 2000 frasi → intent, il vocabolario di `heard` e l'impronta di `LLM_SYSTEM`. I corpora completi si lanciano in locale prima e dopo ogni PR di pacchetto, e i conteggi vanno nella descrizione della PR. Ogni PR che sposta un file aggiorna nello stesso commit i filtri `paths:` che lo nominano. | Un workflow nuovo per i corpora avrebbe perso: oggi nessun workflow fa girare i corpora delle regole, e un giro lungo verrebbe saltato. `windows-check.yml:6` nomina `mingo/tools/office.py`: dopo lo spostamento quel check smetterebbe di partire senza che nessuno se ne accorga. |
 | D12 Pacchetti | Restano **7** pacchetti (erano 10). crea_file e web entrano in `quotidiano`. La dettatura va nel nucleo con la voce. La voce resta nucleo. Niente `_esempio`. Il contratto si riduce (vedi sotto). | `web` dentro `sicurezza` avrebbe perso: `security.py` resta nel nucleo, quindi non serve. Una cartella `scrittura` con la dettatura avrebbe perso: la dettatura parte da un tasto rapido (`app.py:185`), non ha regole nel router e usa lo stesso registratore della voce. |
 
 ### Pacchetti definitivi

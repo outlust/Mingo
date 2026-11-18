@@ -1,5 +1,5 @@
 """Does Mingo understand what people ask? Requests said in many everyday ways, each with the action it must
-start. Measures the instant rules (mingo/router.py) and, with a model, the AI that reads what the rules miss.
+start. Measures the instant rules (mingo/understanding/router.py) and, with a model, the AI that reads what the rules miss.
 
 A wrong action is worse than none (Mingo then asks again or lets the AI decide): both are counted.
 
@@ -157,7 +157,7 @@ MEMORY_CASES = [("chi è il mio ragioniere?", 1), ("come entro in internet a cas
 def measure_memory(client) -> None:
     import json
 
-    from mingo.assistant import Assistant
+    from mingo.core.assistant import Assistant
 
     numbered = "\n".join(f"{i}. {f}" for i, f in enumerate(FACTS, 1))
     right = wrong = 0
@@ -173,7 +173,7 @@ def measure_memory(client) -> None:
 
 
 def main() -> None:
-    from mingo import router
+    from mingo.understanding import router
 
     client = proc = None
     if len(sys.argv) > 2:

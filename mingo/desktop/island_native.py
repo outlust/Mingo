@@ -21,7 +21,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 log = logging.getLogger(__name__)
 
-UI = Path(__file__).parent / "ui"
+UI = Path(__file__).parents[1] / "ui"
 HEIGHT = 30
 SMALL = 140
 WIDE = 470
@@ -552,7 +552,7 @@ class NativeIsland:
     _anchor = None  # (middle x, top y) in screen pixels
 
     def _top_centre(self) -> tuple[int, int]:
-        from mingo import winsys
+        from mingo.desktop import winsys
 
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
@@ -594,7 +594,7 @@ class NativeIsland:
         self._draw(force=True)
 
     def _follow(self) -> None:
-        from mingo import winsys
+        from mingo.desktop import winsys
 
         self.allowed = self.wanted and not getattr(self.bar, "visible", False) and not winsys.fullscreen_in_front()
         self._decide()
@@ -606,7 +606,7 @@ class NativeIsland:
             return False
         if self._anchor is None:
             return True
-        from mingo import winsys
+        from mingo.desktop import winsys
 
         area = winsys.monitor_area(*self._anchor)
         return area is None or self._anchor[1] - area[1] <= round(40 * self._dpi_scale())
@@ -621,7 +621,7 @@ class NativeIsland:
                 return True
         if self._anchor is None:
             return False
-        from mingo import winsys
+        from mingo.desktop import winsys
 
         area = winsys.monitor_area(*self._anchor)
         if not area or not (area[0] <= pt.x < area[2]):

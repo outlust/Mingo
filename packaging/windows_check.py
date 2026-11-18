@@ -11,7 +11,7 @@ import time
 import tkinter as tk
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo import winsys  # noqa: E402
+from mingo.desktop import winsys  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")  # the CI console is cp1252: "✓" could not be printed
 EXPECTED = "Ciao, è già pronto: «perché» ✓\nSeconda riga"
@@ -46,7 +46,7 @@ def check_notepad():
     import ctypes
     import subprocess
 
-    from mingo import office
+    from mingo.tools import office
 
     subprocess.Popen(["notepad.exe"])
     user32 = ctypes.WinDLL("user32")
@@ -91,7 +91,7 @@ def check_natural_voice():
     import wave
     from pathlib import Path
 
-    from mingo.speech import NaturalVoice
+    from mingo.audio.speech import NaturalVoice
 
     voice = NaturalVoice()
     if not voice.ready():
@@ -115,8 +115,8 @@ def check_voice_detector(wav_path):
     """Silero VAD loads on Windows and hears Piper's voice, not the silence after it."""
     import wave
 
-    from mingo.live import to_16k_mono
-    from mingo.voice import BLOCK, Speech
+    from mingo.audio.live import to_16k_mono
+    from mingo.audio.voice import BLOCK, Speech
 
     speech = Speech()
     results["Silero voice detector loads"] = speech.available
@@ -201,7 +201,7 @@ def check_dictionary():
 
 def check_word_connection():
     """pywin32 is there; without Word installed Mingo says so instead of failing."""
-    from mingo import office
+    from mingo.tools import office
 
     try:
         office.in_word(office.Target(0, "Prova.docx - Word", True), lambda doc: doc.name)
@@ -253,7 +253,7 @@ def scenario():
         try:
             device = pa.get_default_wasapi_loopback()
             print("loopback device:", device["name"], int(device["defaultSampleRate"]), "Hz", device["maxInputChannels"], "ch")
-            from mingo.live import pc_blocks
+            from mingo.audio.live import pc_blocks
 
             stop = threading.Event()
             got = []
