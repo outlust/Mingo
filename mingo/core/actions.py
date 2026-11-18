@@ -20,6 +20,15 @@ def unique_path(path: Path) -> Path:
         n += 1
 
 
+def backup_copy(path: Path) -> Path:
+    """Copies a file into data_dir()/versioni before Mingo overwrites it."""
+    folder = data_dir() / "versioni" / time.strftime("%Y-%m-%d_%H%M%S")
+    folder.mkdir(parents=True, exist_ok=True)
+    backup = unique_path(folder / path.name)
+    shutil.copy2(path, backup)
+    return backup
+
+
 class ActionLog:
     """Every change Mingo makes to the disk goes through here, so it can be undone."""
 
@@ -114,6 +123,8 @@ class ActionLog:
                     if not backup.exists():
                         problems.append(f"{target.name}: la copia di sicurezza non c'è più")
                         continue
+                    if target.exists():
+                        backup_copy(target)  # what was written after Mingo's change is kept too
                     shutil.copy2(backup, target)
                     restored += 1
                 elif op["op"] == "mkdir":
@@ -158,10 +169,7 @@ class Batch:
 
     def replace_file(self, path: Path, data: bytes) -> None:
         """Overwrites a file keeping a backup copy, so the change can be undone."""
-        backups = data_dir() / "versioni" / time.strftime("%Y-%m-%d_%H%M%S")
-        backups.mkdir(parents=True, exist_ok=True)
-        backup = unique_path(backups / path.name)
-        shutil.copy2(path, backup)
+        backup = backup_copy(path)
         path.write_bytes(data)
         self.ops.append({"op": "replace", "path": str(path), "backup": str(backup)})
 
