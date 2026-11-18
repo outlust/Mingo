@@ -27,6 +27,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Commits only by Marchy02 or Pietro
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          range="$BASE..$HEAD"
+          # a new branch or tag, a force push or a manual run has no usable start: check the last commit only
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || range="-1 $HEAD"
+          others=$(git log --format=%an $range | grep -vx -e Marchy02 -e Pietro | sort -u || true)
+          if [ -n "$others" ]; then echo "Commits by other authors: $others"; exit 1; fi
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
