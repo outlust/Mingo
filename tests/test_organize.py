@@ -145,6 +145,16 @@ def test_remembered_place_wins():
     assert plan["items"][0]["dest"] == "/srv/casa/Bollette"
 
 
+def test_only_a_place_with_the_same_name_wins(tmp_path):
+    memory = Memory()
+    memory.remember_place("documenti dell'auto", tmp_path / "Auto")
+    memory.remember_place("foto della casa al mare", tmp_path / "Mare")
+    assert organize.topic_destination("Documenti personali", memory) == user_folders()["Documenti"] / "Documenti personali"
+    assert organize.topic_destination("Casa", memory) == user_folders()["Documenti"] / "Casa"
+    memory.remember_place("casa", tmp_path / "Casa")
+    assert organize.topic_destination("Casa", memory) == tmp_path / "Casa"
+
+
 def test_organize_command_and_undo():
     downloads = user_folders()["Download"]
     _old(downloads / "bolletta_enel.pdf")

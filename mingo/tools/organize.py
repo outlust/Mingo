@@ -104,10 +104,11 @@ def _media_destination(path: Path, mtime: float) -> tuple[str, Path] | None:
 
 def topic_destination(topic: str, memory: Memory | None) -> Path:
     if memory:
+        places = memory.places()
         for key in (topic, topic.split()[0]):
-            place = memory.find_place(key)
-            if place:
-                return place[1]
+            # exact name only: «foto della casa al mare» must not catch the topic «Casa»
+            if normalize(key) in places:
+                return places[normalize(key)]
     return user_folders()["Documenti"] / topic
 
 
