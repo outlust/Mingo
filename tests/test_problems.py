@@ -47,7 +47,7 @@ def test_a_problem_of_a_package_switched_off(monkeypatch):
     assert "stampante" in a.handle("la stampante non stampa")["text"].lower()
     assert a.handle("accendi il bluetooth")["text"] == "bluetooth True"
     a.settings.packages["devices"] = False
-    off = "Questo è nel pacchetto Periferiche, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Periferiche, spento"
     for said in ("la stampante non stampa", "non riesco a espellere la chiavetta", "accendi il bluetooth"):
         assert a.handle(said)["text"] == off, said
 
@@ -68,7 +68,7 @@ def test_the_internet_package_switched_off(monkeypatch):
     assert a.act("wifi_off_now", {})["text"] == "wifi spento"
     assert "Ctrl+0" in a.handle("la pagina web è diventata gigante")["text"]
     a.settings.packages["internet"] = False
-    off = "Questo è nel pacchetto Internet, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Internet, spento"
     for said in ("non mi va internet", "chrome dice err name not resolved", "la pagina web è diventata gigante",
                  "spegni il wifi", "accendi il wifi"):
         assert a.handle(said)["text"] == off, said
@@ -91,7 +91,7 @@ def test_the_audio_video_package_switched_off(monkeypatch):
     assert "lato solo" in a.handle("sento solo da una cuffia")["text"]
     assert a.act("fix_balance", {})["kind"] == "ok"
     a.settings.packages["audio_video"] = False
-    off = "Questo è nel pacchetto Audio e video, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Audio e video, spento"
     for said in ("il microfono non funziona", "le cuffie non si sentono", "la webcam non va", "sento solo da una cuffia",
                  "alza il volume", "muto"):
         assert a.handle(said)["text"] == off, said
@@ -113,7 +113,7 @@ def test_the_screen_package_switched_off(monkeypatch):
     assert a.act("fix_offscreen", {})["kind"] == "ok"
     assert a.act("fix_brightness", {"percent": 80})["text"] == "Luminosità al 80%."
     a.settings.packages["screen"] = False
-    off = "Questo è nel pacchetto Schermo, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Schermo, spento"
     for said in ("lo schermo è girato", "lo schermo è sgranato", "il secondo monitor non si vede", "lo schermo è troppo scuro",
                  "la finestra di word è fuori dallo schermo", "spotify si apre ma è bianco", "lo schermo sfarfalla",
                  "il monitor dice nessun segnale", "alza la luminosità", "abbassa la luminosità"):
@@ -132,7 +132,7 @@ def test_the_pc_package_switched_off(monkeypatch):
     assert "nessun programma risulta bloccato" in a.handle("word si è bloccato")["text"]
     assert "Data e ora" in str(a.handle("l'ora del pc è sbagliata"))
     a.settings.packages["pc"] = False
-    off = "Questo è nel pacchetto PC e Windows, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto PC e Windows, spento"
     for said in ("l'ora del pc è sbagliata", "word si è bloccato", "non riesco a disinstallare un programma",
                  "il pc ci mette tanto ad accendersi", "word è in inglese", "windows non accetta la password"):
         assert a.handle(said)["text"] == off, said
@@ -145,7 +145,7 @@ def test_the_updates_package_switched_off():
     a = Assistant()
     assert "Windows Update" in str(a.handle("gli aggiornamenti sono bloccati"))
     a.settings.packages["updates"] = False
-    off = "Questo è nel pacchetto Aggiornamenti, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Aggiornamenti, spento"
     for said in ("gli aggiornamenti sono bloccati", "windows update non funziona", "il pc non si aggiorna"):
         assert a.handle(said)["text"] == off, said
 
@@ -154,7 +154,7 @@ def test_the_battery_package_switched_off():
     a = Assistant()
     assert "Risparmio batteria" in a.handle("la batteria si scarica subito")["text"]
     a.settings.packages["battery"] = False
-    off = "Questo è nel pacchetto Batteria, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Batteria, spento"
     for said in ("la batteria si scarica subito", "il portatile non si carica", "la batteria resta al 80"):
         assert a.handle(said)["text"] == off, said
 
@@ -169,7 +169,7 @@ def test_the_desktop_package_switched_off(monkeypatch):
     assert "Esplora risorse" in a.handle("la barra delle applicazioni è bloccata")["text"]
     assert a.act("show_desktop_icons", {})["kind"] == "ok"
     a.settings.packages["desktop"] = False
-    off = "Questo è nel pacchetto Personalizzazione, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Personalizzazione, spento"
     for said in ("la barra delle applicazioni è bloccata", "il menu start non si apre", "le icone del desktop sono sparite"):
         assert a.handle(said)["text"] == off, said
     assert a.act("show_desktop_icons", {})["text"] == off
@@ -202,7 +202,7 @@ def test_the_files_package_switched_off(tmp_path):
     assert "Windows ha un limite" in a.handle("il percorso è troppo lungo")["text"]
     assert a.handle("trova i file doppi")["kind"] == "ok"  # nothing to find in the test folders
     a.settings.packages["files"] = False
-    off = "Questo è nel pacchetto File e cartelle, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto File e cartelle, spento"
     for said in ("trovami il pdf del contratto", "dove ho messo le bollette", "metti in ordine la cartella download",
                  "trova i file doppi", "libera spazio sul disco", "il percorso è troppo lungo", "il cestino non si svuota",
                  "il file è in uso e non si cancella", "il rar non si apre", "il pdf si apre con il browser"):
@@ -218,7 +218,7 @@ def test_the_security_package_switched_off(tmp_path):
     a = Assistant()
     assert "indirizzo" in a.handle("questo sito è sicuro? www.poste-italiane-verifica.com")["text"]
     a.settings.packages["security"] = False
-    off = "Questo è nel pacchetto Sicurezza, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Sicurezza, spento"
     for said in ("questo sito è sicuro? www.poste-italiane-verifica.com", "www.poste-italiane-verifica.com",
                  "controlla i download", "il mio pc è protetto?", "l'antivirus è attivo?"):
         assert a.handle(said)["text"] == off, said
@@ -233,7 +233,7 @@ def test_the_memory_package_switched_off():
     a = Assistant()
     assert a.handle("ricordati che il commercialista si chiama Rossi")["kind"] == "ok"
     a.settings.packages["memory"] = False
-    off = "Questo è nel pacchetto Memoria, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Memoria, spento"
     for said in ("ricordati che il commercialista si chiama Rossi", "cosa sai del commercialista?",
                  "ricordati che le fatture sono in Documenti", "ricordati il link della banca www.bancaditalia.it"):
         assert a.handle(said)["text"] == off, said
@@ -244,7 +244,7 @@ def test_the_memory_package_switched_off():
 def test_the_phone_package_switched_off():
     a = Assistant()
     a.settings.packages["phone"] = False
-    off = "Questo è nel pacchetto Telefono, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Telefono, spento"
     for said in ("carica su drive il contratto", "manda al telefono: comprare il latte"):
         assert a.handle(said)["text"] == off, said
     for action, args in (("drive_upload", {"path": "x"}), ("google_connect", {}), ("google_disconnect", {})):
@@ -257,7 +257,7 @@ def test_the_conversation_package_switched_off():
     a = Assistant()
     assert a.handle("ciao")["text"].startswith("Ciao!")
     a.settings.packages["conversation"] = False
-    off = "Questo è nel pacchetto Conversazione, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Conversazione, spento"
     for said in ("ciao", "cosa sai fare?", "grazie mille", "come stai?"):
         assert a.handle(said)["text"] == off, said
     assert a.handle("zxqv blorp")["text"].startswith("Non ho capito bene")  # the core still says it did not understand
@@ -279,7 +279,7 @@ def test_the_documents_package_switched_off():
     a = Assistant()
     assert a.handle("come si scrive Chanel?")["text"].startswith("Si scrive «Chanel»")
     a.settings.packages["documents"] = False
-    off = "Questo è nel pacchetto Documenti, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Documenti, spento"
     for said in ("come si scrive Chanel?", "scrivimi Chanel", "correggi il file relazione", "correggi il documento che ho aperto",
                  "sistemami gli appunti", "correggi questo testo: ieri sono andatto al mare", "ferma la correzione", "correzione live"):
         assert a.handle(said)["text"] == off, said
@@ -296,7 +296,7 @@ def test_the_study_package_switched_off():
     assert a.handle("ferma la trascrizione")["text"] == "Non sto trascrivendo niente."
     a.state["study"]["quiz"] = {"title": "t", "material": "m", "questions": ["Cos'è?"], "i": 0, "results": []}
     a.settings.packages["study"] = False
-    off = "Questo è nel pacchetto Studio, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Studio, spento"
     for said in ("trascrivi la lezione di storia", "ferma la trascrizione", "riassumi la lezione", "interrogami",
                  "cosa vuol dire entropia?"):
         assert a.handle(said)["text"] == off, said

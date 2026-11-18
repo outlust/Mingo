@@ -62,7 +62,7 @@ def test_every_guide_is_in_one_package_and_says_when_it_is_off():
     a = Assistant()
     for gid, p in owners:
         a.settings.packages = {p.NAME: False}
-        assert a.do_howto(gid)["text"] == f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti", gid
+        assert a.do_howto(gid)["text"] == f"Questo è nel pacchetto {p.TITLE}, spento", gid
     a.settings.packages = {}
     assert "Win+Maiusc+S" in a.handle("come faccio uno screenshot?")["text"]
 
@@ -78,8 +78,8 @@ def test_every_action_is_in_one_package_and_says_when_it_is_off(monkeypatch):
     a = Assistant()
     for action, p in owners:  # switched off: nothing is done, only the message
         a.settings.packages = {p.NAME: False}
-        assert a.do_pc_do(action)["text"] == f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti", action
-    off = "Questo è nel pacchetto PC e Windows, spento: accendilo da Impostazioni → Pacchetti"
+        assert a.do_pc_do(action)["text"] == f"Questo è nel pacchetto {p.TITLE}, spento", action
+    off = "Questo è nel pacchetto PC e Windows, spento"
     a.settings.packages = {"pc": False}
     for said in ("il pc è lento", "chiudi spotify", "spegni il pc", "svuota il cestino"):
         assert a.handle(said)["text"] == off, said

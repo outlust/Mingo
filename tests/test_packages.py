@@ -96,7 +96,7 @@ def test_handle_and_act_reach_a_package_and_say_when_it_is_off(monkeypatch):
     assert a.tool("meteo") is None
 
     a.settings.packages["prova"] = False
-    off = "Questo è nel pacchetto Prova, spento: accendilo da Impostazioni → Pacchetti"
+    off = "Questo è nel pacchetto Prova, spento"
     assert a.handle("saluta Bruno")["text"] == off
     assert a.act("demo_hello", {})["text"] == off
     assert a.tool("saluta") is None
