@@ -35,6 +35,11 @@ def do_remember_place(core, name: str, path: str) -> dict:
         # a whole disk or the whole home would become «personal»: duplicates and tidying would touch programs
         return reply(f"{folder} è troppo grande: dimmi una cartella più precisa, per esempio Documenti\\Bollette.",
                      kind="warn")
+    parts = [p.lower() for p in folder.parts]
+    if "appdata" in parts or parts[1:2] in (["windows"], ["program files"], ["program files (x86)"], ["programdata"]):
+        # programs live there: duplicates, tidying and quarantine would move their files
+        return reply(f"{folder} è una cartella di Windows o dei programmi: dimmi una cartella tua, per esempio "
+                     "Documenti\\Bollette.", kind="warn")
     core.memory.remember_place(name, folder)
     note = "" if folder.exists() else " (attenzione: questa cartella ora non esiste)"
     core.index.build_async()
