@@ -16,7 +16,10 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | `audio_video` | sentire, parlare, vedersi | «non sento», microfono, webcam in chiamata, volume |
 | `screen` | quello che si vede | schermo girato o nero, secondo monitor, luminosità, finestra sparita |
 | `devices` | cose collegate al PC | stampante, tastiera, mouse, chiavetta, Bluetooth |
-| `pc` | Windows e velocità | PC lento, programma bloccato, aggiornamenti, ora, Start, spegni/riavvia |
+| `desktop` | barra, Start, icone | barra delle applicazioni bloccata, Start non si apre, icone del desktop sparite |
+| `updates` | Windows Update | aggiornamenti bloccati, il PC non si aggiorna |
+| `battery` | la batteria del portatile | si scarica subito, non si carica |
+| `pc` | Windows e velocità | PC lento, programma bloccato, ora, password, disinstallare, spegni/riavvia |
 | `files` | i propri file | riordino, doppioni, disco pieno, zip, cestino |
 | `security` | truffe e pericoli | siti truffa, download sospetti, ClickFix |
 
@@ -187,6 +190,9 @@ mingo/
     audio_video/     __init__.py  windows.py  README.md   (fatto)
     screen/          __init__.py  windows.py  README.md   (fatto)
     devices/         __init__.py  windows.py  README.md   (fatto)
+    desktop/         __init__.py  windows.py  README.md   (fatto)
+    updates/         __init__.py  windows.py  README.md   (fatto)
+    battery/         __init__.py  windows.py  README.md   (fatto)
     pc/              __init__.py  windows.py  README.md   (fatto)
     files/           __init__.py  organize.py  README.md
     security/        __init__.py  clickfix.py  README.md
@@ -214,7 +220,8 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetto problema `internet` (Wi-Fi, rete, browser; `wifi_on`/`wifi_off`) con `PROBLEMS` e README | c'è |
 | Pacchetto problema `audio_video` (audio, microfono, webcam, bilanciamento; volume e musica) con `PROBLEMS` e README | c'è |
 | Pacchetto problema `screen` (schermo girato, risoluzione, secondo monitor, luminosità, finestre fuori schermo o bianche, sfarfallio, schermo nero; luminosità a comando) con `PROBLEMS` e README | c'è |
-| Pacchetto problema `pc` (aggiornamenti, batteria, ora, programmi bloccati, barra, Start, icone del desktop, avvio lento, password di Windows, disinstallare, lingua dei programmi) con `PROBLEMS` e README | c'è |
+| Pacchetto problema `pc` (ora, programmi bloccati, avvio lento, password di Windows, disinstallare, lingua dei programmi) con `PROBLEMS` e README | c'è |
+| Pacchetti problema `desktop` (barra, Start, icone del desktop), `updates` (aggiornamenti), `battery` (batteria), divisi da `pc`, con `PROBLEMS` e README | ci sono |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
