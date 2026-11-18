@@ -56,6 +56,12 @@ def test_duplicates_keep_original_and_quarantine_copies():
     assert copy.exists()
 
 
+def test_nested_roots_do_not_make_a_file_its_own_copy():
+    docs = user_folders()["Documenti"]
+    _old(docs / "Bollette" / "luce.pdf", b"A" * 100_000)
+    assert files.find_duplicates([docs, docs / "Bollette"]) == []
+
+
 def test_search_prioritises_remembered_places(isolated_home):
     work = isolated_home / "Documents" / "Lavoro"
     _old(work / "contratto affitto.pdf")
