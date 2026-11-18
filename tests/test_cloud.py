@@ -195,8 +195,8 @@ def test_client_file_with_bom(tmp_path, monkeypatch):
 
 def test_bridge_runs_package_commands_too(monkeypatch):
     from mingo.cloud import bridge
-    monkeypatch.setattr(bridge, "REMOTE_INTENTS", bridge.REMOTE_INTENTS | {"time"})  # do_time lives in quotidiano
+    monkeypatch.setattr(bridge, "REMOTE_INTENTS", bridge.REMOTE_INTENTS | {"time"})  # do_time lives in the everyday package
     pc = _assistant_with_drive(FakeGoogle())
     assert "Sono le" in pc.bridge.remote_task("che ore sono")
-    pc.settings.packages["quotidiano"] = False
+    pc.settings.packages["everyday"] = False
     assert "spento" in pc.bridge.remote_task("che ore sono")

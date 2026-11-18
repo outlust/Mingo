@@ -1,4 +1,4 @@
-"""The package contract (docs/pacchetti.md), checked on every package in pacchetti.ALL."""
+"""The package contract (docs/pacchetti.md), checked on every package in packages.ALL."""
 import importlib
 import json
 import re
@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mingo import pacchetti
+from mingo import packages
 from mingo.understanding import router
 from mingo.core.assistant import Assistant
 from mingo.core.intent import Intent
@@ -42,10 +42,10 @@ def problems(packages) -> list[str]:
 
 
 def test_every_package_keeps_the_contract():
-    assert problems(pacchetti.ALL) == []
+    assert problems(packages.ALL) == []
 
 
-@pytest.mark.parametrize("p", pacchetti.ALL, ids=lambda p: p.__name__)
+@pytest.mark.parametrize("p", packages.ALL, ids=lambda p: p.__name__)
 def test_files_of_a_package(p):
     importlib.import_module(p.__name__)  # imports on Linux too: no Windows-only import at module level
     folder = Path(p.__file__).parent
@@ -58,7 +58,7 @@ def test_files_of_a_package(p):
 
 
 def fake_package(name="prova", title="Prova"):
-    p = types.ModuleType(f"mingo.pacchetti.{name}", "A package used only by these tests.")
+    p = types.ModuleType(f"mingo.packages.{name}", "A package used only by these tests.")
     p.NAME, p.TITLE, p.EXAMPLES, p.SETTINGS, p.JOBS, p.USES = name, title, ["prova"], {}, {}, []
     p.TOOLS = {"saluta": lambda who: f"ciao {who}"}
     p.do_demo_hello = lambda core, who="Ada": {"text": f"ciao {who}", "blocks": [], "kind": "info"}
@@ -79,7 +79,7 @@ def test_the_checks_see_a_broken_package():
 
 
 def test_handle_and_act_reach_a_package_and_say_when_it_is_off(monkeypatch):
-    monkeypatch.setattr(pacchetti, "ALL", [fake_package()])
+    monkeypatch.setattr(packages, "ALL", [fake_package()])
     monkeypatch.setattr(router, "route", lambda text: Intent("demo_hello", {"who": "Bruno"}))
     a = Assistant()
     assert a.handle("saluta Bruno")["text"] == "ciao Bruno"
@@ -111,6 +111,6 @@ def test_the_old_tools_names_are_the_moved_modules():
     # monkeypatch, corpora and old imports must change the very module the package uses
     import mingo.tools.compose
     import mingo.tools.everyday
-    from mingo.pacchetti.quotidiano import compose, everyday
+    from mingo.packages.everyday import compose, everyday
 
     assert mingo.tools.everyday is everyday and mingo.tools.compose is compose

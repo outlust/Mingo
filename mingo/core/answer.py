@@ -31,7 +31,7 @@ def url_block(verdict: dict) -> dict:
             "reasons": verdict["reasons"]}
 
 
-# here and not in quotidiano: the chat (core) says today's date even with that package off
+# here and not in the everyday package: the chat (core) says today's date even with that package off
 def say_date(d: date, today: date) -> str:
     text = f"{WEEKDAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}"
     return text if d.year == today.year else f"{text} {d.year}"

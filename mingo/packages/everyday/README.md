@@ -82,7 +82,7 @@ Nessuno di altri pacchetti (`USES = []`). Crea file chiede il suo `meteo` con `c
 - `SETTINGS = {}`: la città è un testo, non un sì/no, quindi resta in `Settings.city` (si imposta con «abito a Bologna»). `do_web_search` legge `Settings.search_engine`.
 - `JOBS = {}`.
 - `start(core)` fa partire il controllo dei promemoria (un thread che guarda ogni secondo). Lo chiama `Assistant.start_background`.
-- Lo stato (la cache del meteo e i promemoria) sta in `core.state["quotidiano"]`: lo crea `state(core)` la prima volta che serve.
+- Lo stato (la cache del meteo e i promemoria) sta in `core.state["everyday"]`: lo crea `state(core)` la prima volta che serve.
 
 ## Novità ed eventi
 
@@ -102,7 +102,7 @@ Nessun intent di questo pacchetto è in `REMOTE_INTENTS` (`mingo/cloud/bridge.py
 ## Test, corpus e check su Windows
 
 ```
-python -m pytest -q tests/test_everyday.py tests/test_assistant.py tests/test_pacchetti.py tests/test_snapshot_router.py tests/test_snapshot_heard.py
+python -m pytest -q tests/test_everyday.py tests/test_assistant.py tests/test_packages.py tests/test_snapshot_router.py tests/test_snapshot_heard.py
 python packaging/intent_corpus.py
 python packaging/create_corpus.py
 python packaging/skills_corpus.py

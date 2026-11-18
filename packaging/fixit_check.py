@@ -15,7 +15,7 @@ import ctypes  # noqa: E402
 
 ctypes.windll.user32.SetProcessDPIAware()
 from mingo.core.assistant import Assistant  # noqa: E402
-from mingo.pacchetti.periferiche import windows as periferiche  # noqa: E402
+from mingo.packages.devices import windows as devices  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
 
 ok = True
@@ -49,10 +49,10 @@ ok &= bool(internet and internet["text"].startswith("Internet funziona"))  # the
 check("internet", fixit.internet_works)
 check("can reach", fixit.can_reach)
 check("names", fixit.names_work)
-check("printers", periferiche.printers)
-check("spooler", lambda: periferiche.service_running("spooler"))
-check("bluetooth service", lambda: periferiche.service_running("bthserv"))
-check("usb drives", periferiche.removable_drives)
+check("printers", devices.printers)
+check("spooler", lambda: devices.service_running("spooler"))
+check("bluetooth service", lambda: devices.service_running("bthserv"))
+check("usb drives", devices.removable_drives)
 check("frozen programs", fixit.frozen_programs)
 check("mic privacy", lambda: fixit.privacy_blocked("microphone"))
 check("monitors", fixit.monitor_count)

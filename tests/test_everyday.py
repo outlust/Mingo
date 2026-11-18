@@ -4,7 +4,7 @@ import pytest
 
 from mingo.core.assistant import Assistant
 from mingo.core.config import Settings
-from mingo.pacchetti import quotidiano
+from mingo.packages import everyday as everyday_package
 from mingo.understanding.router import route
 from mingo.tools import everyday
 
@@ -84,7 +84,7 @@ def test_reminder_command_and_ring_reach_the_user():
     a.notify = lambda title, text: notes.append((title, text))
     r = a.handle("ricordami tra 10 minuti di togliere la pasta")
     assert "togliere la pasta" in r["text"] and r["blocks"][0]["buttons"][0]["action"] == "reminder_cancel"
-    reminders = quotidiano.state(a)["reminders"]
+    reminders = everyday_package.state(a)["reminders"]
     assert len(reminders.pending()) == 1
     reminders.check(now=reminders.pending()[0]["due"] + 1)
     assert notes == [("Promemoria", "Togliere la pasta")]

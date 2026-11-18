@@ -1,20 +1,20 @@
 # Come si scrive un pacchetto
 
-Un pacchetto è una parte di Mingo che si può spegnere da Impostazioni → Pacchetti (vale dal prossimo avvio). Sta in `mingo/pacchetti/<nome>/` ed è un normale modulo Python: niente classi base, decoratori o registri automatici. Com'è fatto Mingo a pacchetti, per intero: [architettura-pacchetti.md](architettura-pacchetti.md); la storia delle decisioni: [piani/pacchetti.md](piani/pacchetti.md).
+Un pacchetto è una parte di Mingo che si può spegnere da Impostazioni → Pacchetti (vale dal prossimo avvio). Sta in `mingo/packages/<nome>/` ed è un normale modulo Python: niente classi base, decoratori o registri automatici. Com'è fatto Mingo a pacchetti, per intero: [architettura-pacchetti.md](architettura-pacchetti.md); la storia delle decisioni: [piani/pacchetti.md](piani/pacchetti.md).
 
 ## File
 
 ```
-mingo/pacchetti/<nome>/
+mingo/packages/<nome>/
   __init__.py   # i campi qui sotto e le funzioni: è l'unico file che il nucleo legge
-  README.md     # la documentazione, con i titoli controllati da tests/test_pacchetti.py
+  README.md     # la documentazione, con i titoli controllati da tests/test_packages.py
   ...           # gli altri moduli del pacchetto
 ```
 
-Per accenderlo si aggiunge **a mano** una riga in `mingo/pacchetti/__init__.py`:
+Per accenderlo si aggiunge **a mano** una riga in `mingo/packages/__init__.py`:
 
 ```python
-from mingo.pacchetti import meteo_prova
+from mingo.packages import meteo_prova
 ALL = [meteo_prova]
 ```
 
@@ -23,7 +23,7 @@ ALL = [meteo_prova]
 | Campo | Cosa contiene |
 |---|---|
 | docstring | una riga: cosa fa. Il menu la mostra |
-| `NAME` | nome breve e unico. È la chiave in `settings.json`: **non si rinomina più** |
+| `NAME` | nome breve e unico, in inglese. È la chiave in `settings.json`: **non si rinomina più** (rinominarlo riaccende il pacchetto a chi l'aveva spento: è successo una volta, il 2026-11-18, con `quotidiano` → `everyday` e `periferiche` → `devices`) |
 | `TITLE` | nome nel menu |
 | `EXAMPLES` | 3-5 frasi vere che il pacchetto capisce |
 | `SETTINGS` | `{chiave: etichetta}` delle impostazioni sì/no che sono sue (anche vuoto) |
@@ -33,22 +33,22 @@ ALL = [meteo_prova]
 
 ## `PROBLEMS` (solo pacchetti problema)
 
-L'elenco dei problemi noti dell'area. Li prova il motore del nucleo, `mingo/understanding/problemi.py`: il pacchetto dà solo i dati.
+L'elenco dei problemi noti dell'area. Li prova il motore del nucleo, `mingo/understanding/problems.py`: il pacchetto dà solo i dati.
 
 ```python
 PROBLEMS = [
-    {"id": "printer",                                   # va messo anche in problemi.ORDER, al suo posto
-     "di_cosa": r"\bstampant\w*",                      # di cosa parla la frase
-     "cosa_non_va": problemi._BROKEN,                    # cosa non va (None: basta di_cosa)
-     "esempi": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
-     "risolvi": windows.risolvi_stampante},             # risolvi(core): guarda, sistema, risponde
+    {"id": "printer",                                   # va messo anche in problems.ORDER, al suo posto
+     "about": r"\bstampant\w*",                      # di cosa parla la frase
+     "broken": problems._BROKEN,                    # cosa non va (None: basta about)
+     "examples": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
+     "fix": windows.fix_printer},             # fix(core): guarda, sistema, risponde
 ]
 ```
 
-- Ogni voce ha `risolvi(core)` **oppure** `guida` (i passi a mano) con, se serve, `pulsante` = `(etichetta, azione, conferma, argomenti)` o `impostazioni` = la pagina di Windows.
-- `prima=True` la prova prima degli altri problemi, `prima=False` dopo (come `before` in `pcguide.GUIDES`).
-- Almeno 3 `esempi`: `tests/test_problemi.py` controlla che ognuno porti al suo problema.
-- L'ordine fra tutti i problemi è uno solo, `problemi.ORDER`. I dettagli sono nella sezione 5 di [architettura-pacchetti.md](architettura-pacchetti.md).
+- Ogni voce ha `fix(core)` **oppure** `guide` (i passi a mano) con, se serve, `button` = `(etichetta, azione, conferma, argomenti)` o `settings` = la pagina di Windows.
+- `"first": True` la prova prima degli altri problemi, `"first": False` dopo (come `before` in `pcguide.GUIDES`).
+- Almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
+- L'ordine fra tutti i problemi è uno solo, `problems.ORDER`. I dettagli sono nella sezione 5 di [architettura-pacchetti.md](architettura-pacchetti.md).
 
 ## Funzioni
 
@@ -77,7 +77,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 
 ## Esempio minimo da copiare
 
-Un pacchetto vero, con README completo: [mingo/pacchetti/quotidiano](../mingo/pacchetti/quotidiano/README.md); un pacchetto problema, con `PROBLEMS` e `windows.py`: [mingo/pacchetti/periferiche](../mingo/pacchetti/periferiche/README.md).
+Un pacchetto vero, con README completo: [mingo/packages/everyday](../mingo/packages/everyday/README.md); un pacchetto problema, con `PROBLEMS` e `windows.py`: [mingo/packages/devices](../mingo/packages/devices/README.md).
 
 ```python
 """Meteo di prova: dice che tempo fa. Leggi README.md."""

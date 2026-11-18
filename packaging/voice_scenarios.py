@@ -159,7 +159,7 @@ def check(sc: dict, text: str, home: str) -> list[str]:
     from mingo.understanding import router
     from mingo.core.assistant import Assistant
     from mingo.core.config import user_folders
-    from mingo.pacchetti import quotidiano
+    from mingo.packages import everyday
 
     problems = []
     if "intent" in sc:
@@ -171,7 +171,7 @@ def check(sc: dict, text: str, home: str) -> list[str]:
                 problems.append(f"{key}={intent.args.get(key)!r}, atteso {want!r}")
         return problems
     a = Assistant()
-    quotidiano.state(a)["weather"].forecast = lambda city: {"current": {"temperature_2m": 14.4}, "place": city}  # no network in the test
+    everyday.state(a)["weather"].forecast = lambda city: {"current": {"temperature_2m": 14.4}, "place": city}  # no network in the test
     a.voice_mode = True
     answer = a.handle(text)
     folder, name = sc["file"]

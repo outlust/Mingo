@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.pacchetti import quotidiano
+from mingo.packages import everyday
 
 URL_RE = re.compile(
     r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
@@ -491,44 +491,44 @@ def rule_howto_fallback(raw, n, said, original):
 
 
 # The order of the rules, top to bottom: the first that answers wins. The first word is who owns the rule:
-# "nucleo" stays in Mingo's core, the others are the packages they will move to (docs/piani/pacchetti.md, section 13).
+# "core" stays in Mingo's core, the others are the packages they will move to (docs/piani/pacchetti.md, section 13).
 RULES = [
-    ("nucleo", rule_undo),
-    ("nucleo", rule_greeting),
-    ("nucleo", rule_thanks),
-    ("nucleo", rule_how_are_you),
-    ("quotidiano", quotidiano.rule_create_file),
-    ("aiuto_pc", rule_lesson),
-    ("aiuto_pc", rule_pc_do),
-    ("aiuto_pc", rule_fix_pc),
-    ("nucleo", rule_type_here),
-    ("nucleo", rule_spell),
-    ("documenti", rule_documents),
-    ("studio", rule_study),
-    ("nucleo", rule_help),
-    ("quotidiano", quotidiano.rule_everyday),
-    ("telefono", rule_send_to_phone),
-    ("telefono", rule_drive_upload),
-    ("nucleo", rule_remember_place),
-    ("nucleo", rule_remember_link),
-    ("nucleo", rule_remember_fact),
-    ("nucleo", rule_recall),
-    ("nucleo", rule_where_is),
-    ("sicurezza", rule_url_check),
-    ("quotidiano", quotidiano.rule_url_open),
-    ("sicurezza", rule_url_any),
-    ("quotidiano", quotidiano.rule_web_search),
-    ("riordino", rule_duplicates),
-    ("riordino", rule_organize),
-    ("sicurezza", rule_pc_security),
-    ("sicurezza", rule_check_downloads),
-    ("riordino", rule_space),
-    ("aiuto_pc", rule_close_program),
-    ("aiuto_pc", rule_performance),
-    ("documenti", rule_correct_file),
-    ("documenti", rule_write),
-    ("nucleo", rule_find_file),
-    ("aiuto_pc", rule_howto_fallback),
+    ("core", rule_undo),
+    ("core", rule_greeting),
+    ("core", rule_thanks),
+    ("core", rule_how_are_you),
+    ("everyday", everyday.rule_create_file),
+    ("pc_help", rule_lesson),
+    ("pc_help", rule_pc_do),
+    ("pc_help", rule_fix_pc),
+    ("core", rule_type_here),
+    ("core", rule_spell),
+    ("documents", rule_documents),
+    ("study", rule_study),
+    ("core", rule_help),
+    ("everyday", everyday.rule_everyday),
+    ("phone", rule_send_to_phone),
+    ("phone", rule_drive_upload),
+    ("core", rule_remember_place),
+    ("core", rule_remember_link),
+    ("core", rule_remember_fact),
+    ("core", rule_recall),
+    ("core", rule_where_is),
+    ("security", rule_url_check),
+    ("everyday", everyday.rule_url_open),
+    ("security", rule_url_any),
+    ("everyday", everyday.rule_web_search),
+    ("organize", rule_duplicates),
+    ("organize", rule_organize),
+    ("security", rule_pc_security),
+    ("security", rule_check_downloads),
+    ("organize", rule_space),
+    ("pc_help", rule_close_program),
+    ("pc_help", rule_performance),
+    ("documents", rule_correct_file),
+    ("documents", rule_write),
+    ("core", rule_find_file),
+    ("pc_help", rule_howto_fallback),
 ]
 
 

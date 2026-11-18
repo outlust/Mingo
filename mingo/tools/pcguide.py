@@ -11,7 +11,7 @@ import re
 # before=True: checked before the older rules, which would take it for something else («la finestra è fuori dallo
 # schermo» is not the resolution, «la barra delle applicazioni è bloccata» is not a program that froze).
 GUIDES = [
-    # wireless_input, usb_eject, overwrite_mode: in the periferiche package (mingo/pacchetti/periferiche)
+    # wireless_input, usb_eject, overwrite_mode: in the devices package (mingo/packages/devices)
     ("offscreen_window", r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
                          r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
      r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"

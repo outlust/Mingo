@@ -20,7 +20,7 @@ log = logging.getLogger(__name__)
 IS_WINDOWS = sys.platform == "win32"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # the shared matching is in the core now; the old names stay here for the tests and the corpora
-from mingo.understanding.problemi import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE_BY_NOUN, VOCAB, _fix_typos, _plain, _simple, match  # noqa: E402,F401
+from mingo.understanding.problems import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE_BY_NOUN, VOCAB, _fix_typos, _plain, _simple, match  # noqa: E402,F401
 
 
 # ---- what the problem is ---------------------------------------------------------------------------------
