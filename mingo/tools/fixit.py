@@ -25,10 +25,6 @@ from mingo.understanding.problems import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE
 
 _RULES = [
     # the most specific first
-    ("mic", r"\b(?:microfono|microfon\w*|mic|micro)\b|non\s+(?:mi\s+)?sentono|non\s+mi\s+sente\b|nessuno\s+mi\s+sente|"
-            r"non\s+sentono\s+(?:quello\s+che\s+dico|la\s+mia\s+voce|cosa\s+dico)|la\s+mia\s+voce\s+non", None),
-    ("webcam", r"\b(?:webcam|web\s+cam|telecamera|fotocamera|videocamera|camera\s+del\s+(?:pc|portatile|computer))\b|"
-               r"non\s+mi\s+vedono|non\s+mi\s+vede\s+nessuno", None),
     ("second_monitor", r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
                        r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
      _BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend|mandar\w*|proiett\w*|trasmett\w*"),
@@ -64,12 +60,7 @@ _RULES = [
                    r"\bbloccat\w*\s+e\s+non\s+rispond\w*",  # «Prome si è bloccato e non risponde»: an app, even misheard
      r"\b(?:si\s+e\s+bloccat\w*|bloccat\w*|impallat\w*|piantat\w*|impiantat\w*|inchiodat\w*|incantat\w*|non\s+risponde|non\s+rispondono|congelat\w*|freezat\w*|"
      r"fermo|non\s+si\s+chiude|non\s+si\s+chiudono|appes\w*)\b"),
-    ("audio", r"\b(?:voce\s+(?:dei|del|nei|nel)\s+(?:video|film)|cuffi\w*|auricolar\w*|airpods|airpod|headset|casse|cassa|cassette|altoparlant\w*|speaker|audio|"
-              r"suono|suoni|volume|jack|musica|sonoro)\b|non\s+(?:si\s+)?sent\w*\s+(?:niente|nulla|piu|bene)|"
-              r"\b(?:pc|computer|portatile)\s+e\s+muto\b|\bnon\s+(?:mi\s+)?suona\b|non\s+fa\s+(?:piu\s+)?(?:rumore|suoni)\b|"
-              r"non\s+sento|non\s+si\s+sente",
-     _BROKEN + r"|non\s+ha\b|basso|bassissimo|gracchi\w*|disturbat\w*|frusci\w*|dalle\s+casse|dal\s+pc\s+invece|non\s+sento|"
-     r"collegat\w*|attaccat\w*|inserit\w*|suona|rumore"),
+    # mic, webcam, audio: in the audio_video package (mingo/packages/audio_video)
     # internet: in the internet package (mingo/packages/internet)
 ]
 _COMPILED = [(pid, re.compile(subj), re.compile(sym) if sym else None) for pid, subj, sym in _RULES]
@@ -153,179 +144,6 @@ def set_radio(kind: str, on: bool) -> bool | None:
         return None
     got = _radios(kind, on)
     return None if not got else got["on"] == on
-
-
-# ---- sound: Windows' Core Audio through COM (no extra library) --------------------------------------------
-
-class _GUID(ctypes.Structure):
-    _fields_ = [("d1", ctypes.c_uint32), ("d2", ctypes.c_uint16), ("d3", ctypes.c_uint16), ("d4", ctypes.c_ubyte * 8)]
-
-    def __init__(self, text: str):
-        super().__init__()
-        import uuid
-
-        b = uuid.UUID(text).bytes_le
-        ctypes.memmove(ctypes.byref(self), b, 16)
-
-
-CLSID_MMDeviceEnumerator = "BCDE0395-E52F-467C-8E3D-C4579291692E"
-IID_IMMDeviceEnumerator = "A95664D2-9614-4F35-A746-DE8DB63617E6"
-IID_IAudioEndpointVolume = "5CDF2C82-841E-4546-9722-0CF74078229A"
-CLSID_PolicyConfig = "870AF99C-171D-4F9E-AF0D-E63DF40C2BC9"
-IID_IPolicyConfig = "F8679F50-850A-41CF-9C72-430F290290C8"
-RENDER, CAPTURE = 0, 1
-HEADPHONE_WORDS = re.compile(r"cuffi|headphone|headset|auricolar|airpods|buds|earbud|bluetooth|bt\b|hands-free|"
-                             r"vivavoce|jabra|sony|bose|jbl|sennheiser|beats|logitech|hyperx|steelseries|razer|corsair",
-                             re.I)
-
-
-def _com(obj, index: int, *args, argtypes=(), restype=ctypes.c_long):
-    vtbl = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
-    fn = ctypes.WINFUNCTYPE(restype, ctypes.c_void_p, *argtypes)(vtbl[index])
-    return fn(obj, *args)
-
-
-def _release(obj) -> None:
-    if obj:
-        _com(obj, 2, restype=ctypes.c_ulong)
-
-
-class Audio:
-    """The PC's sound outputs and microphones: which is used, muted or not, how loud; and changing them."""
-
-    def __init__(self):
-        if not IS_WINDOWS:
-            raise OSError("not Windows")
-        ole32 = ctypes.WinDLL("ole32")
-        ole32.CoInitializeEx(None, 2)  # this thread may already be in COM: fine
-        self._ole32 = ole32
-        self.enum = ctypes.c_void_p()
-        hr = ole32.CoCreateInstance(ctypes.byref(_GUID(CLSID_MMDeviceEnumerator)), None, 23,
-                                    ctypes.byref(_GUID(IID_IMMDeviceEnumerator)), ctypes.byref(self.enum))
-        if hr != 0:
-            raise OSError(f"audio devices not available ({hr & 0xFFFFFFFF:#x})")
-
-    def _name(self, device) -> str:
-        store = ctypes.c_void_p()
-        if _com(device, 4, 0, ctypes.byref(store), argtypes=(ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))) != 0:
-            return ""
-        key = (ctypes.c_ubyte * 20)()
-        ctypes.memmove(key, ctypes.byref(_GUID("A45C254E-DF1C-4EFD-8020-67D146A850E0")), 16)
-        ctypes.cast(ctypes.byref(key, 16), ctypes.POINTER(ctypes.c_uint32))[0] = 14  # PKEY_Device_FriendlyName
-        var = (ctypes.c_ubyte * 24)()
-        name = ""
-        if _com(store, 5, ctypes.byref(key), ctypes.byref(var), argtypes=(ctypes.c_void_p, ctypes.c_void_p)) == 0:
-            if ctypes.cast(var, ctypes.POINTER(ctypes.c_ushort))[0] == 31:  # VT_LPWSTR
-                ptr = ctypes.cast(ctypes.byref(var, 8), ctypes.POINTER(ctypes.c_wchar_p))[0]
-                name = ptr or ""
-            self._ole32.PropVariantClear(ctypes.byref(var))
-        _release(store)
-        return name
-
-    def _id(self, device) -> str:
-        p = ctypes.c_wchar_p()
-        if _com(device, 5, ctypes.byref(p), argtypes=(ctypes.POINTER(ctypes.c_wchar_p),)) != 0:
-            return ""
-        value = p.value or ""
-        self._ole32.CoTaskMemFree(p)
-        return value
-
-    def devices(self, flow: int = RENDER) -> list[dict]:
-        """The active ones: [{"id", "name", "default"}]."""
-        coll = ctypes.c_void_p()
-        if _com(self.enum, 3, flow, 1, ctypes.byref(coll), argtypes=(ctypes.c_int, ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))):
-            return []
-        default = self.default(flow)
-        count = ctypes.c_uint()
-        _com(coll, 3, ctypes.byref(count), argtypes=(ctypes.POINTER(ctypes.c_uint),))
-        out = []
-        for i in range(count.value):
-            dev = ctypes.c_void_p()
-            if _com(coll, 4, i, ctypes.byref(dev), argtypes=(ctypes.c_uint, ctypes.POINTER(ctypes.c_void_p))) == 0:
-                did = self._id(dev)
-                out.append({"id": did, "name": self._name(dev), "default": bool(default and did == default["id"])})
-                _release(dev)
-        _release(coll)
-        return out
-
-    def _default_device(self, flow: int):
-        dev = ctypes.c_void_p()
-        if _com(self.enum, 4, flow, 0, ctypes.byref(dev), argtypes=(ctypes.c_int, ctypes.c_int, ctypes.POINTER(ctypes.c_void_p))):
-            return None
-        return dev
-
-    def default(self, flow: int = RENDER) -> dict | None:
-        dev = self._default_device(flow)
-        if not dev:
-            return None
-        out = {"id": self._id(dev), "name": self._name(dev)}
-        _release(dev)
-        return out
-
-    def _volume(self, flow: int):
-        dev = self._default_device(flow)
-        if not dev:
-            return None
-        vol = ctypes.c_void_p()
-        hr = _com(dev, 3, ctypes.byref(_GUID(IID_IAudioEndpointVolume)), 23, None, ctypes.byref(vol),
-                  argtypes=(ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)))
-        _release(dev)
-        return vol if hr == 0 else None
-
-    def level(self, flow: int = RENDER) -> tuple[bool, float] | None:
-        """(muted, volume 0..1) of the device in use."""
-        vol = self._volume(flow)
-        if not vol:
-            return None
-        muted, level = ctypes.c_int(), ctypes.c_float()
-        _com(vol, 15, ctypes.byref(muted), argtypes=(ctypes.POINTER(ctypes.c_int),))
-        _com(vol, 9, ctypes.byref(level), argtypes=(ctypes.POINTER(ctypes.c_float),))
-        _release(vol)
-        return bool(muted.value), float(level.value)
-
-    def set_level(self, flow: int = RENDER, muted: bool | None = None, volume: float | None = None) -> None:
-        vol = self._volume(flow)
-        if not vol:
-            return
-        if muted is not None:
-            _com(vol, 14, int(muted), None, argtypes=(ctypes.c_int, ctypes.c_void_p))
-        if volume is not None:
-            _com(vol, 7, ctypes.c_float(volume), None, argtypes=(ctypes.c_float, ctypes.c_void_p))
-        _release(vol)
-
-    def set_default(self, device_id: str) -> bool:
-        """Sound goes there from now on, for everything (as choosing it in the Windows sound menu)."""
-        policy = ctypes.c_void_p()
-        hr = self._ole32.CoCreateInstance(ctypes.byref(_GUID(CLSID_PolicyConfig)), None, 23,
-                                          ctypes.byref(_GUID(IID_IPolicyConfig)), ctypes.byref(policy))
-        if hr != 0:
-            return False
-        ok = True
-        for role in (0, 1, 2):  # console, multimedia, communications
-            ok &= _com(policy, 13, device_id, role, argtypes=(ctypes.c_wchar_p, ctypes.c_int)) == 0
-        _release(policy)
-        return ok
-
-    def close(self) -> None:
-        _release(self.enum)
-        self.enum = None
-
-
-def privacy_blocked(what: str) -> bool:
-    """Has Windows' privacy switched off the microphone ("microphone") or the camera ("webcam") for apps?"""
-    if not IS_WINDOWS:
-        return False
-    import winreg
-
-    path = rf"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\{what}"
-    for hive in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
-        try:
-            with winreg.OpenKey(hive, path) as key:
-                if str(winreg.QueryValueEx(key, "Value")[0]).lower() == "deny":
-                    return True
-        except OSError:
-            continue
-    return False
 
 
 # ---- screens -----------------------------------------------------------------------------------------------
@@ -560,28 +378,3 @@ def show_desktop_icons() -> bool:
     except OSError:
         return False
     return restart_explorer() if hidden else True
-
-
-def center_balance() -> bool | None:
-    """The sound back in the middle: every channel of the output in use at the same level. None: no sound device."""
-    if not IS_WINDOWS:
-        return None
-    try:
-        audio = Audio()
-    except OSError:
-        return None
-    try:
-        vol = audio._volume(RENDER)
-        if not vol:
-            return None
-        count, level = ctypes.c_uint(), ctypes.c_float()
-        _com(vol, 5, ctypes.byref(count), argtypes=(ctypes.POINTER(ctypes.c_uint),))  # GetChannelCount
-        _com(vol, 9, ctypes.byref(level), argtypes=(ctypes.POINTER(ctypes.c_float),))  # GetMasterVolumeLevelScalar
-        ok = True
-        for ch in range(count.value):
-            ok &= _com(vol, 11, ch, ctypes.c_float(level.value), None,  # SetChannelVolumeLevelScalar
-                       argtypes=(ctypes.c_uint, ctypes.c_float, ctypes.c_void_p)) == 0
-        _release(vol)
-        return ok and count.value > 0
-    finally:
-        audio.close()
