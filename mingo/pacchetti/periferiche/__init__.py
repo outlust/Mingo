@@ -1,5 +1,5 @@
 """Periferiche: stampante, tastiera, mouse, chiavetta USB e Bluetooth. Leggi README.md."""
-from mingo.problemi import _BROKEN
+from mingo.understanding.problemi import _BROKEN
 
 from . import windows
 from .windows import act_fix_print_queue  # noqa: F401  the «Svuota la coda» button of the printer check
@@ -14,7 +14,7 @@ TOOLS = {}
 USES = []
 FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
-# The known problems, tried by the core's engine (mingo/problemi.py) in its ORDER. The regexes are the ones of
+# The known problems, tried by the core's engine (mingo/understanding/problemi.py) in its ORDER. The regexes are the ones of
 # fixit._RULES and pcguide.GUIDES, moved as they were.
 PROBLEMS = [
     {"id": "bluetooth",

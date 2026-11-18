@@ -12,8 +12,8 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from mingo.config import user_folders
-from mingo.memory import Memory, normalize
+from mingo.core.config import user_folders
+from mingo.core.memory import Memory, normalize
 from mingo.tools.files import CATEGORIES, IN_PROGRESS_EXT, is_cloud_only
 from mingo.tools.finder import TOPICS  # moved to finder: re-exported for old importers
 from mingo.tools.textract import extract_text

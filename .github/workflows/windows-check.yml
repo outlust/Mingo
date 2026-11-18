@@ -3,7 +3,7 @@ name: Windows check
 # Mingo's Windows integrations (typing into programs, copy, correcting another program's text, Word, hotkeys) on a real Windows. No installer is built.
 on:
   push:
-    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml", "mingo/office.py", "mingo/speech.py"]
+    paths: ["packaging/windows_check.py", ".github/workflows/windows-check.yml", "mingo/tools/office.py", "mingo/audio/speech.py"]
   workflow_dispatch:
 
 permissions:

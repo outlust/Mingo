@@ -6,7 +6,7 @@ Aiuta con le cose collegate al PC: stampante, tastiera, mouse e touchpad, chiave
 Per stampante, Bluetooth e chiavetta guarda il PC (servizio di stampa, coda delle stampe, servizio Bluetooth, chiavette viste da Windows) e propone il pulsante che sistema; per tastiera e mouse spiega i passi e apre la pagina giusta di Windows.
 Accende e spegne il Bluetooth quando lo chiedi.
 
-È il primo **pacchetto problema**: non ha regole sue, dà al motore del nucleo (`mingo/problemi.py`) l'elenco `PROBLEMS`. È l'esempio da copiare per gli altri pacchetti problema; il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
+È il primo **pacchetto problema**: non ha regole sue, dà al motore del nucleo (`mingo/understanding/problemi.py`) l'elenco `PROBLEMS`. È l'esempio da copiare per gli altri pacchetti problema; il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
 ## Frasi che capisce
 
@@ -58,7 +58,7 @@ Nessuno (`TOOLS = {}`).
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.answer` (`btn`, `reply`), `fixit.set_radio`, `fixit._ps`, `fixit._run` e i metodi `core._settings_btn` e `core._checks`.
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `reply`), `fixit.set_radio`, `fixit._ps`, `fixit._run` e i metodi `core._settings_btn` e `core._checks`.
 
 ## Impostazioni e lavori automatici
 

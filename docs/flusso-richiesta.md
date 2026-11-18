@@ -1,6 +1,6 @@
 # Come Mingo capisce una richiesta
 
-La frase passa prima da regole scritte a mano, poi dal modello minuscolo (`mingo/classifier.py`, 1,3 MB, agisce solo se è sicuro); l'LLM (Qwen3 su llama.cpp, in locale) entra solo se nessuna regola la riconosce, e può scegliere solo tra 33 azioni.
+La frase passa prima da regole scritte a mano, poi dal modello minuscolo (`mingo/understanding/classifier.py`, 1,3 MB, agisce solo se è sicuro); l'LLM (Qwen3 su llama.cpp, in locale) entra solo se nessuna regola la riconosce, e può scegliere solo tra 33 azioni.
 
 ```mermaid
 flowchart TB
@@ -31,7 +31,7 @@ Ogni ramo finisce con testo e pulsanti; nell'isola la risposta viene anche letta
 4. **Quiz / seguito.** Se c'è un'interrogazione in corso la frase è una risposta. Se Mingo ha appena mostrato file e la frase ha al massimo 6 parole: «aprilo», «il secondo», «l'ultima».
 5. **Pulizia** (`heard.fix`, `heard.swaps`, `router.clean`). Toglie «ehm», «per favore», parole ripetute; «daunload» → download, «u s b» → usb, «vetnola» → ventola, «cetca» → cerca; numeri scritti in lettere → cifre.
 6. **Regole** (`router._route`), in ordine, vince la prima — vedi tabella sotto. Se nessuna risponde: le ~60 guide di `howto.py`.
-7. **Modello minuscolo** (`Assistant._guess`, `mingo/classifier.py`). Parole → vettori statici → regressione logistica, in puro Python, circa 7 ms. Agisce solo con sicurezza ≥ 0,95 e mai sulle azioni rischiose (spegni, riavvia, sospendi, blocca, svuota cestino, Wi-Fi e Bluetooth spenti) né su quelle che chiedono un dettaglio (volume a un numero, quale app). Se non è sicuro, la risposta «Non ho capito» mostra le sue 3 ipotesi come pulsanti «Intendi…?» (`act_guess`). Prova e numeri: [piani/modelli-specifici.md](piani/modelli-specifici.md).
+7. **Modello minuscolo** (`Assistant._guess`, `mingo/understanding/classifier.py`). Parole → vettori statici → regressione logistica, in puro Python, circa 7 ms. Agisce solo con sicurezza ≥ 0,95 e mai sulle azioni rischiose (spegni, riavvia, sospendi, blocca, svuota cestino, Wi-Fi e Bluetooth spenti) né su quelle che chiedono un dettaglio (volume a un numero, quale app). Se non è sicuro, la risposta «Non ho capito» mostra le sue 3 ipotesi come pulsanti «Intendi…?» (`act_guess`). Prova e numeri: [piani/modelli-specifici.md](piani/modelli-specifici.md).
 8. **LLM** (`Assistant._llm_route`). `llm.chat(LLM_SYSTEM, frase, max_tokens=120, temperature=0, schema=LLM_SCHEMA)` → `{"intent", "arg"}`. `intent_from_llm` valida: senza argomento utile → non capito; `fix_pc` ripassa da `fixit.match`; `write` con meno di 4 parole → `chat`.
 9. **Esecuzione.** `do_<intent>` dell'Assistant → risposta `{text, blocks, kind}`.
 10. **Voce in uscita** (`speech.py`). Toglie markdown e URL, massimo 400 caratteri. Piper «Paola» se presente, altrimenti la voce italiana di Windows.

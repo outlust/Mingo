@@ -3,8 +3,8 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from mingo.assistant import Assistant
-from mingo.config import user_folders
+from mingo.core.assistant import Assistant
+from mingo.core.config import user_folders
 from mingo.tools import files
 
 

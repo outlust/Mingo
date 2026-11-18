@@ -1,6 +1,6 @@
 import pytest
 
-from mingo import heard, router
+from mingo.understanding import heard, router
 
 
 @pytest.mark.parametrize("said, meant", [

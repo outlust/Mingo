@@ -3,7 +3,7 @@ import ctypes
 import os
 from pathlib import Path
 
-from mingo.config import IS_WINDOWS
+from mingo.core.config import IS_WINDOWS
 
 
 class _Blob(ctypes.Structure):

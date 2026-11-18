@@ -4,7 +4,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from mingo.config import vault_dir, write_safely
+from mingo.core.config import vault_dir, write_safely
 
 PLACES_FILE = "Luoghi.md"
 FACTS_FILE = "Memoria.md"

@@ -2,9 +2,9 @@
 import re
 from datetime import date, datetime
 
-from mingo.answer import btn, reply, url_block
-from mingo.config import user_folders
-from mingo.intent import Intent
+from mingo.core.answer import btn, reply, url_block
+from mingo.core.config import user_folders
+from mingo.core.intent import Intent
 from mingo.tools import browser, security
 
 from . import compose, everyday
@@ -89,7 +89,7 @@ def rule_everyday(raw, n, said, original):
 
 
 def rule_url_open(raw, n, said, original):
-    from mingo.router import _url  # inside: router imports this package
+    from mingo.understanding.router import _url  # inside: router imports this package
 
     url = _url(raw)
     if url:

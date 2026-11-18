@@ -1,4 +1,4 @@
-"""Live transcription of a noisy lesson: the loudness rules against Silero VAD (mingo/voice.py Speech).
+"""Live transcription of a noisy lesson: the loudness rules against Silero VAD (mingo/audio/voice.py Speech).
 
 A 2-minute "lesson" is made of the Piper sentences of voice_accuracy.py with pauses, a fan noise all along, one
 sentence said quietly (a teacher far from the microphone) and a loud hum with nobody talking. Each way of cutting
@@ -19,9 +19,9 @@ import tempfile
 import wave
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo import voice  # noqa: E402
-from mingo.live import Chunker  # noqa: E402
-from mingo.voice import BLOCK, RATE, clean_transcript  # noqa: E402
+from mingo.audio import voice  # noqa: E402
+from mingo.audio.live import Chunker  # noqa: E402
+from mingo.audio.voice import BLOCK, RATE, clean_transcript  # noqa: E402
 from voice_accuracy import SENTENCES, words, wer  # noqa: E402
 
 
@@ -32,7 +32,7 @@ def read(path: str) -> array.array:
 
 def noise_track(noise_dir: str, n: int, level: float, rng: random.Random) -> array.array:
     """Real noises one after the other, as long as the lesson, at `level` (average loudness, 0-32767)."""
-    from mingo.live import to_16k_mono
+    from mingo.audio.live import to_16k_mono
 
     clips = sorted(f for f in os.listdir(noise_dir) if f.endswith(".wav"))
     rng.shuffle(clips)

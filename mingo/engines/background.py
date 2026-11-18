@@ -6,7 +6,7 @@ from pathlib import Path
 
 import psutil
 
-from mingo.config import data_dir, user_folders
+from mingo.core.config import data_dir, user_folders
 from mingo.tools import files, organize, system
 
 log = logging.getLogger(__name__)

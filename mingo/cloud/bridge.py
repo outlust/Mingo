@@ -14,8 +14,9 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from mingo import pacchetti, router
-from mingo.config import data_dir
+from mingo import pacchetti
+from mingo.understanding import router
+from mingo.core.config import data_dir
 
 log = logging.getLogger(__name__)
 

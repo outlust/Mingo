@@ -201,7 +201,7 @@ def bench(server, model, threads):
                     print(f"[{name}] {f}/{n}  {text}  → {what}")
                 print(f"SPELL {Path(model).name} [{name}]: {fixed}/{total} fixed, {(time.time() - t0) / len(SPELLING):.1f}s each")
         if os.environ.get("BENCH_WRITE"):
-            from mingo.assistant import CHAT_SYSTEM
+            from mingo.core.assistant import CHAT_SYSTEM
 
             for question in WRITING:
                 t0 = time.time()

@@ -496,7 +496,7 @@ def judge(intent, want: str) -> str:
 
 
 def main() -> None:
-    from mingo import router
+    from mingo.understanding import router
 
     n = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 300000
     seed = int(sys.argv[sys.argv.index("--seed") + 1]) if "--seed" in sys.argv else 77

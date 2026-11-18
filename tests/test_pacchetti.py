@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from mingo import pacchetti, router
-from mingo.assistant import Assistant
-from mingo.intent import Intent
+from mingo import pacchetti
+from mingo.understanding import router
+from mingo.core.assistant import Assistant
+from mingo.core.intent import Intent
 
 FIELDS = ("NAME", "TITLE", "EXAMPLES", "SETTINGS", "JOBS", "TOOLS", "USES")
 README = ["# ", "## Cosa fa", "## Frasi che capisce", "## Frasi che NON deve prendere",
@@ -95,7 +96,7 @@ def test_handle_and_act_reach_a_package_and_say_when_it_is_off(monkeypatch):
 
 
 def test_an_old_settings_file_loads_the_same():
-    from mingo.config import Settings, data_dir
+    from mingo.core.config import Settings, data_dir
 
     data_dir().mkdir(parents=True, exist_ok=True)
     (data_dir() / "settings.json").write_text(json.dumps({"city": "Bologna", "speak_replies": True}), encoding="utf-8")

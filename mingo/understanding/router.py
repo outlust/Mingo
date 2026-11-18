@@ -1,7 +1,7 @@
 import re
 
-from mingo.intent import Intent  # re-exported: router.Intent keeps working
-from mingo.memory import normalize
+from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
+from mingo.core.memory import normalize
 from mingo.pacchetti import quotidiano
 
 URL_RE = re.compile(
@@ -227,13 +227,13 @@ SPLIT_VERB = re.compile(r"^(\W*(?:scrivi|trova|cerca|apri|mostra|leggi|di|dim|fa
 
 def clean(text: str) -> str:
     """What is asked, without polite words and with the command words put right: what the rules and the AI read."""
-    from mingo import heard
+    from mingo.understanding import heard
 
     return fix_command_words(polite(SPLIT_VERB.sub(r"\1\2", heard.numbers(text))))
 
 
 def route(text: str) -> Intent | None:
-    from mingo import heard
+    from mingo.understanding import heard
 
     said = heard.swaps(heard.fix(text))  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
     raw = clean(said).strip()
@@ -299,7 +299,7 @@ def rule_fix_pc(raw, n, said, original):
     # «non mi va internet», «le cuffie non si sentono», «lo schermo è girato»: Mingo as an IT helper
     from mingo.tools import fixit
 
-    from mingo import heard
+    from mingo.understanding import heard
 
     problem = fixit.match(heard.numbers(said))
     if problem:

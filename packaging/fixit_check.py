@@ -14,7 +14,7 @@ os.environ.setdefault("MINGO_DATA_DIR", os.path.join(os.environ.get("RUNNER_TEMP
 import ctypes  # noqa: E402
 
 ctypes.windll.user32.SetProcessDPIAware()
-from mingo.assistant import Assistant  # noqa: E402
+from mingo.core.assistant import Assistant  # noqa: E402
 from mingo.pacchetti.periferiche import windows as periferiche  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
 
@@ -63,7 +63,7 @@ def maximized_is_not_full_screen():
     """A maximized window (Notepad) is not a game or a video: the island must still open over it."""
     import subprocess
 
-    from mingo import winsys
+    from mingo.desktop import winsys
 
     p = subprocess.Popen(["cmd", "/c", "start", "/max", "notepad.exe"])
     time.sleep(3)

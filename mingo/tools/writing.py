@@ -2,7 +2,7 @@ import difflib
 import html
 import re
 
-from mingo.llm import LocalLLM
+from mingo.engines.llm import LocalLLM
 
 PROMPTS = {
     "correggi": (

@@ -107,10 +107,10 @@ def is_oval(probes: dict) -> bool:
 
 
 def run_way(way: str) -> int:
-    """The native island (mingo/island_native.py), as the app makes it, over a white page."""
+    """The native island (mingo/desktop/island_native.py), as the app makes it, over a white page."""
     from PIL import ImageGrab
 
-    from mingo import island_native, winsys
+    from mingo.desktop import island_native, winsys
 
     ctypes.windll.user32.SetProcessDPIAware()  # as Mingo (pywebview does it): the screen in real pixels
     winsys.fullscreen_in_front = lambda: False  # the white test page fills the screen: the island stays anyway

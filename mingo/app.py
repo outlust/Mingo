@@ -10,11 +10,11 @@ import webbrowser
 
 import psutil
 
-from mingo import winsys
-from mingo.assistant import Assistant
-from mingo.background import Background
-from mingo.config import HOTKEY_LABEL, data_dir
-from mingo.server import MingoServer
+from mingo.desktop import winsys
+from mingo.core.assistant import Assistant
+from mingo.engines.background import Background
+from mingo.core.config import HOTKEY_LABEL, data_dir
+from mingo.desktop.server import MingoServer
 
 INSTANCE_FILE = "instance.json"
 log = logging.getLogger("mingo")
@@ -131,8 +131,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     if not _ensure_webview2():
         return
 
-    from mingo.shell import Bar, Island, Menu
-    from mingo.tray import Tray
+    from mingo.desktop.shell import Bar, Island, Menu
+    from mingo.desktop.tray import Tray
 
     bar = Bar(server.url)
     server.shell = bar
@@ -143,8 +143,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         log.exception("custom tray menu unavailable, using the Windows menu")
         menu = None
     island = None
-    try:  # drawn by Mingo itself with real transparency: an oval on every PC (mingo/island_native.py)
-        from mingo.island_native import NativeIsland
+    try:  # drawn by Mingo itself with real transparency: an oval on every PC (mingo/desktop/island_native.py)
+        from mingo.desktop.island_native import NativeIsland
 
         island = NativeIsland(bar, assistant.settings, view=assistant.island_view, on_op=server.island_op)
     except Exception:

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import psutil
 
-from mingo.config import IS_WINDOWS
+from mingo.core.config import IS_WINDOWS
 from mingo.tools.files import human_size
 
 PROTECTED = {
@@ -90,7 +90,7 @@ def find_program(said: str) -> dict | None:
     Programs with a window on screen first; never Windows' own processes nor Mingo."""
     import re
 
-    from mingo import winsys
+    from mingo.desktop import winsys
     from mingo.tools.finder import close
 
     want = said.lower().strip(" .!?")
@@ -131,7 +131,7 @@ def find_program(said: str) -> dict | None:
 def close_gracefully(exe: str, wait: float = 5.0) -> str:
     """Closes the program as its X would: "closed", "asking" (its windows are still there: it is asking to save),
     or "running" (no window to close, or it does not answer)."""
-    from mingo import winsys
+    from mingo.desktop import winsys
 
     key = exe.lower()
     if key in PROTECTED:

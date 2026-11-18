@@ -4,11 +4,11 @@ import threading
 
 import pytest
 
-from mingo.assistant import Assistant
-from mingo.live import LiveSession, mixed_blocks, stamp, to_16k_mono
-from mingo.router import route
+from mingo.core.assistant import Assistant
+from mingo.audio.live import LiveSession, mixed_blocks, stamp, to_16k_mono
+from mingo.understanding.router import route
 from mingo.tools import study
-from mingo.voice import BLOCK
+from mingo.audio.voice import BLOCK
 
 
 def test_pc_audio_becomes_what_the_recogniser_wants():
@@ -55,7 +55,7 @@ def test_a_lesson_is_written_with_times(tmp_path):
 
 
 def test_a_quiet_voice_far_from_the_microphone_is_not_lost():
-    from mingo.live import Chunker
+    from mingo.audio.live import Chunker
 
     chunker = Chunker()
     pieces = [p for block in _speech(3, voice=120) for p in chunker.feed(block)] + chunker.flush()
@@ -65,7 +65,7 @@ def test_a_quiet_voice_far_from_the_microphone_is_not_lost():
     long = Chunker()
     talk = [array.array("h", [3000 + (i % 7) * 100] * BLOCK).tobytes() for i in range(300)]  # 30 s without pauses
     cuts = [p for b in talk for p in long.feed(b)] + long.flush()
-    from mingo.voice import wav_seconds
+    from mingo.audio.voice import wav_seconds
 
     lengths = [wav_seconds(wav) for _, wav in cuts]
     assert sum(lengths) == pytest.approx(30.0) and all(4 <= x <= 12 for x in lengths[:-1])  # nothing lost
@@ -154,7 +154,7 @@ def test_nothing_transcribed_yet():
 
 
 def test_without_pc_audio_a_meeting_uses_the_microphone(monkeypatch):
-    from mingo import assistant as assistant_module
+    from mingo.core import assistant as assistant_module
 
     a = Assistant()
     monkeypatch.setattr(assistant_module, "loopback_available", lambda: False)
@@ -168,7 +168,7 @@ def test_without_pc_audio_a_meeting_uses_the_microphone(monkeypatch):
 
 @pytest.mark.silero
 def test_the_voice_detector_hears_no_voice_in_a_hum():
-    from mingo.voice import Speech
+    from mingo.audio.voice import Speech
 
     speech = Speech()
     if not speech.available:
@@ -190,7 +190,7 @@ def test_the_island_says_what_mingo_is_doing():
 
 
 def test_a_long_request_is_not_cut_while_you_think():
-    from mingo.voice import PhraseDetector, RATE
+    from mingo.audio.voice import PhraseDetector, RATE
 
     class NoSilero:
         available = False
@@ -216,8 +216,8 @@ def test_a_long_request_is_not_cut_while_you_think():
 
 def test_island_microphone_waits_for_the_button_and_shortens_long_pauses():
     """«Solo tasto»: a long pause to think never ends what you say; the pause is shortened before transcribing."""
-    from mingo.assistant import ISLAND_LISTEN
-    from mingo.voice import BLOCK, PhraseDetector, wav_seconds
+    from mingo.core.assistant import ISLAND_LISTEN
+    from mingo.audio.voice import BLOCK, PhraseDetector, wav_seconds
 
     d = PhraseDetector(ISLAND_LISTEN["silence_after_speech"], ISLAND_LISTEN["max_seconds"])
     loud = array.array("h", [3000, -3000] * (BLOCK // 2)).tobytes()
@@ -228,7 +228,7 @@ def test_island_microphone_waits_for_the_button_and_shortens_long_pauses():
 
 
 def test_a_stopped_ai_during_the_exam_gives_a_normal_reply():
-    from mingo.engine import EngineUnavailable
+    from mingo.engines.engine import EngineUnavailable
 
     class StoppedLLM:
         def chat(self, *args, **kwargs):

@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from mingo.cloud import secret_store
-from mingo.config import bundled_dir, data_dir
+from mingo.core.config import bundled_dir, data_dir
 
 log = logging.getLogger(__name__)
 

@@ -5,7 +5,7 @@ import threading
 import time
 from pathlib import Path
 
-from mingo.config import data_dir
+from mingo.core.config import data_dir
 
 
 def unique_path(path: Path) -> Path:

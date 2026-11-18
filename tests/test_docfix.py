@@ -4,9 +4,9 @@ import time
 import zipfile
 from pathlib import Path
 
-from mingo.assistant import Assistant
-from mingo.config import user_folders
-from mingo.router import route
+from mingo.core.assistant import Assistant
+from mingo.core.config import user_folders
+from mingo.understanding.router import route
 from mingo.tools import docfix
 
 FIXES = {

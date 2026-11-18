@@ -100,7 +100,7 @@ def trim(pcm: array.array) -> array.array:
 
 def said_aloud(folder: str, sc: dict, noise: float, rng: random.Random, stretch: float = 1.0) -> tuple[array.array, int]:
     """The whole request with its pauses and the room noise; returns (sound, sample where the voice ends)."""
-    from mingo.voice import RATE
+    from mingo.audio.voice import RATE
 
     out = array.array("h", [0] * int(RATE * 0.6))  # you press the button, then start talking
     end = 0
@@ -119,8 +119,8 @@ PRESS_AFTER = 0.8  # seconds: you finish talking, then press the microphone agai
 def listen(pcm: array.array, voice_end: int) -> tuple[bytes, int]:
     """Mingo's island microphone on this sound, as Recorder.record(**ISLAND_LISTEN): it listens until you press
     the button again, PRESS_AFTER seconds after your last word. (the phrase it keeps, sample where it stopped)."""
-    from mingo.assistant import ISLAND_LISTEN
-    from mingo.voice import BLOCK, RATE, PhraseDetector
+    from mingo.core.assistant import ISLAND_LISTEN
+    from mingo.audio.voice import BLOCK, RATE, PhraseDetector
 
     d = PhraseDetector(ISLAND_LISTEN["silence_after_speech"], ISLAND_LISTEN["max_seconds"])
     raw = pcm.tobytes()
@@ -133,7 +133,7 @@ def listen(pcm: array.array, voice_end: int) -> tuple[bytes, int]:
 
 def transcribe(cli: str, model: str, wav: bytes) -> str:
     """As Whisper.transcribe(fast=True): beam 2, Mingo's prompt, audio context sized on the clip."""
-    from mingo import voice
+    from mingo.audio import voice
 
     with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as f:
         f.write(wav)
@@ -156,9 +156,9 @@ def plain(s: str) -> str:
 
 def check(sc: dict, text: str, home: str) -> list[str]:
     """What is wrong with Mingo's answer to `text` (empty: all good)."""
-    from mingo import router
-    from mingo.assistant import Assistant
-    from mingo.config import user_folders
+    from mingo.understanding import router
+    from mingo.core.assistant import Assistant
+    from mingo.core.config import user_folders
     from mingo.pacchetti import quotidiano
 
     problems = []

@@ -5,11 +5,11 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from mingo.assistant import Assistant
+from mingo.core.assistant import Assistant
 from mingo.cloud import google
 from mingo.cloud.bridge import Bridge, plain_text
-from mingo.config import user_folders
-from mingo.router import route
+from mingo.core.config import user_folders
+from mingo.understanding.router import route
 
 CLIENT = {"client_id": "test-client.apps.googleusercontent.com", "client_secret": "s3cr3t"}
 

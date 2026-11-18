@@ -42,8 +42,8 @@ SENTENCES = [
 PROMPT_TECH = ("Ciao Mingo, il Wi-Fi e il Bluetooth non vanno e le cuffie non si sentono. Trova la bolletta della luce in "
                "PDF. Metti in ordine Download, Desktop e Documenti sul computer.")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo.router import route  # noqa: E402
-from mingo.voice import AUDIO_CTX_MIN, PROMPT, clean_transcript  # noqa: E402  the exact settings Mingo uses
+from mingo.understanding.router import route  # noqa: E402
+from mingo.audio.voice import AUDIO_CTX_MIN, PROMPT, clean_transcript  # noqa: E402  the exact settings Mingo uses
 
 
 def words(text: str) -> list[str]:

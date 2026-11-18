@@ -8,9 +8,9 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from mingo.actions import ActionLog
-from mingo.config import IS_WINDOWS, data_dir, home_dir, user_folders
-from mingo.memory import normalize
+from mingo.core.actions import ActionLog
+from mingo.core.config import IS_WINDOWS, data_dir, home_dir, user_folders
+from mingo.core.memory import normalize
 from mingo.tools import finder
 
 log = logging.getLogger(__name__)

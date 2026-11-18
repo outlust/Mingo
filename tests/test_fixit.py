@@ -1,8 +1,8 @@
 """Mingo as an IT helper: the problem recognised however it is said, the checks, and what it fixes by itself."""
 import pytest
 
-from mingo import router
-from mingo.assistant import Assistant
+from mingo.understanding import router
+from mingo.core.assistant import Assistant
 from mingo.pacchetti.periferiche import windows as periferiche
 from mingo.tools import fixit
 

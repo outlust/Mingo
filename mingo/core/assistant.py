@@ -10,23 +10,27 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import classifier, machine, office, pacchetti, problemi, router, textdocs, winsys
-from mingo.dictation import Dictation
-from mingo.live import SOURCES, LiveSession, loopback_available, stamp
-from mingo.actions import ActionLog
-from mingo.answer import btn, checks, reply, say_date, settings_btn, url_block
-from mingo.background import News
+from mingo.understanding import classifier, problemi, router
+from mingo.engines import machine
+from mingo.tools import office, textdocs
+from mingo import pacchetti
+from mingo.desktop import winsys
+from mingo.audio.dictation import Dictation
+from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
+from mingo.core.actions import ActionLog
+from mingo.core.answer import btn, checks, reply, say_date, settings_btn, url_block
+from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
-from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
-from mingo.engine import EngineUnavailable
-from mingo.llm import LocalLLM, unavailable_message
-from mingo.memory import Memory
+from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
+from mingo.engines.engine import EngineUnavailable
+from mingo.engines.llm import LocalLLM, unavailable_message
+from mingo.core.memory import Memory
 from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, review,
                          security, study, system, winsearch, writing)
-from mingo import speech
-from mingo.speech import Speaker
-from mingo.voice import Recorder, Whisper, voice_message
+from mingo.audio import speech
+from mingo.audio.speech import Speaker
+from mingo.audio.voice import Recorder, Whisper, voice_message
 
 log = logging.getLogger(__name__)
 
@@ -270,7 +274,7 @@ class Assistant:
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status(),
                 "performance": self.performance_view()}
 
-    # ---- how much of the PC Mingo uses (mingo/machine.py) ---------------------------
+    # ---- how much of the PC Mingo uses (mingo/engines/machine.py) ---------------------------
 
     def _new_llm(self) -> LocalLLM:
         llm = LocalLLM(self.settings)

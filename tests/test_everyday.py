@@ -2,10 +2,10 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from mingo.assistant import Assistant
-from mingo.config import Settings
+from mingo.core.assistant import Assistant
+from mingo.core.config import Settings
 from mingo.pacchetti import quotidiano
-from mingo.router import route
+from mingo.understanding.router import route
 from mingo.tools import everyday
 
 NOW = datetime(2026, 10, 25, 14, 32)  # a Sunday
@@ -166,7 +166,7 @@ def test_slightly_misheard_commands_are_still_understood(heard, name):
 
 
 def test_names_and_notes_are_not_corrected():
-    from mingo.router import fix_command_words
+    from mingo.understanding.router import fix_command_words
 
     assert fix_command_words("trovami la tesi di Carla") == "trovami la tesi di Carla"
     assert fix_command_words("ricordami tra 5 minuti di chiamare Cesca") == "ricordami tra 5 minuti di chiamare Cesca"

@@ -1,7 +1,7 @@
 """The native island's picture: an oval with nothing around it, at any display scaling."""
 import pytest
 
-from mingo import island_native as n
+from mingo.desktop import island_native as n
 
 
 @pytest.mark.parametrize("scale", [1.0, 1.25, 1.5, 2.0])
@@ -43,7 +43,7 @@ def test_without_windows_there_is_no_native_island():
 
 def test_after_stop_the_island_says_it_is_thinking():
     """■ pressed: the microphone is off, the words are being understood: «Ci penso…», not a stuck square."""
-    from mingo.assistant import Assistant
+    from mingo.core.assistant import Assistant
 
     a = Assistant()
     a.voice_state = "listening"
@@ -64,7 +64,7 @@ def test_the_island_opens_like_a_zip():
 
 
 def test_the_island_hides_unless_told_otherwise():
-    from mingo.assistant import Assistant
+    from mingo.core.assistant import Assistant
 
     a = Assistant()
     assert a.settings.island_autohide is True

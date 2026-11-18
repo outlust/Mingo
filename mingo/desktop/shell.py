@@ -10,7 +10,7 @@ import queue
 import threading
 import time
 
-from mingo import winsys
+from mingo.desktop import winsys
 
 log = logging.getLogger(__name__)
 

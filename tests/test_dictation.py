@@ -3,10 +3,10 @@ import threading
 
 import pytest
 
-from mingo import assistant as assistant_module
-from mingo.assistant import Assistant
-from mingo.dictation import Dictation, format_phrase
-from mingo.voice import BLOCK, PhraseDetector
+from mingo.core import assistant as assistant_module
+from mingo.core.assistant import Assistant
+from mingo.audio.dictation import Dictation, format_phrase
+from mingo.audio.voice import BLOCK, PhraseDetector
 
 
 def _type_all(phrases):

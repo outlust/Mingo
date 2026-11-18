@@ -1,7 +1,8 @@
-"""The problem engine (mingo/problemi.py): every problem has one entry in the one ORDER, an answer, and examples
+"""The problem engine (mingo/understanding/problemi.py): every problem has one entry in the one ORDER, an answer, and examples
 that lead to it. See docs/architettura-pacchetti.md, section 10."""
-from mingo import pacchetti, problemi
-from mingo.assistant import Assistant
+from mingo import pacchetti
+from mingo.understanding import problemi
+from mingo.core.assistant import Assistant
 
 
 def test_order_and_entries_are_the_same_problems():

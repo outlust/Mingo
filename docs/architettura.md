@@ -9,18 +9,18 @@ Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle rego
 | Cartella / file | Cosa contiene |
 | --- | --- |
 | `mingo/app.py` | Avvio, istanza singola, cablaggio dei componenti |
-| `mingo/server.py` | `MingoServer`: API HTTP locale su 127.0.0.1, porta casuale, token |
-| `mingo/assistant.py` | `Assistant` (~2650 righe): chat, pulsanti, voce, isola, documenti; `EventBus` |
-| `mingo/router.py`, `heard.py` | Regole testo → `Intent`; pulizia del parlato |
-| `mingo/llm.py`, `engine.py` | Client di llama-server; `ManagedServer` che avvia e spegne i motori, `Download` con sha256 |
-| `mingo/machine.py`, `config.py` | Profilo hardware (`plan()`), modelli, percorsi, `Settings` |
-| `mingo/voice.py`, `speech.py` | Microfono + Silero VAD + Whisper; voce Piper o SAPI |
-| `mingo/dictation.py`, `live.py` | Dettatura nel programma attivo; trascrizione dal vivo in Markdown |
-| `mingo/office.py`, `textdocs.py` | Documento attivo (Word via COM) e correzione live |
-| `mingo/shell.py`, `island_native.py`, `tray.py` | Finestre WebView2 (`Bar`, `Menu`, `Island`), isola Win32, tray |
+| `mingo/desktop/server.py` | `MingoServer`: API HTTP locale su 127.0.0.1, porta casuale, token |
+| `mingo/core/assistant.py` | `Assistant` (~2650 righe): chat, pulsanti, voce, isola, documenti; `EventBus` |
+| `mingo/understanding/router.py`, `heard.py` | Regole testo → `Intent`; pulizia del parlato |
+| `mingo/engines/llm.py`, `engine.py` | Client di llama-server; `ManagedServer` che avvia e spegne i motori, `Download` con sha256 |
+| `mingo/engines/machine.py`, `config.py` | Profilo hardware (`plan()`), modelli, percorsi, `Settings` |
+| `mingo/audio/voice.py`, `speech.py` | Microfono + Silero VAD + Whisper; voce Piper o SAPI |
+| `mingo/audio/dictation.py`, `live.py` | Dettatura nel programma attivo; trascrizione dal vivo in Markdown |
+| `mingo/tools/office.py`, `textdocs.py` | Documento attivo (Word via COM) e correzione live |
+| `mingo/desktop/shell.py`, `island_native.py`, `tray.py` | Finestre WebView2 (`Bar`, `Menu`, `Island`), isola Win32, tray |
 | `mingo/ui/` | Frontend HTML/JS: chat, menu, isola web, mascotte |
-| `mingo/memory.py`, `actions.py` | Memoria Markdown (Obsidian); registro Annulla in SQLite |
-| `mingo/background.py`, `winsys.py` | Novità e lavori periodici; integrazioni Win32 |
+| `mingo/core/memory.py`, `actions.py` | Memoria Markdown (Obsidian); registro Annulla in SQLite |
+| `mingo/engines/background.py`, `winsys.py` | Novità e lavori periodici; integrazioni Win32 |
 | `mingo/tools/` | 21 strumenti, vedi [strumenti-e-cloud.md](strumenti-e-cloud.md) |
 | `mingo/cloud/` | Google Drive e ponte verso il telefono |
 | `packaging/` | Build, benchmark, corpora, vedi [build-e-test.md](build-e-test.md) |

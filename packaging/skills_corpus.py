@@ -142,7 +142,7 @@ def make(rng: random.Random) -> tuple[str, tuple, str]:
 
 
 def main() -> None:
-    from mingo import router
+    from mingo.understanding import router
 
     n = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 50000
     show = int(sys.argv[sys.argv.index("--show") + 1]) if "--show" in sys.argv else 3

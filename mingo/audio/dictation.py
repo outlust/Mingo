@@ -6,8 +6,8 @@ import queue
 import re
 import threading
 
-from mingo.engine import EngineUnavailable
-from mingo.memory import normalize
+from mingo.engines.engine import EngineUnavailable
+from mingo.core.memory import normalize
 
 log = logging.getLogger(__name__)
 

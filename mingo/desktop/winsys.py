@@ -9,7 +9,7 @@ import time
 import urllib.request
 from ctypes import wintypes
 
-from mingo.config import IS_WINDOWS, data_dir
+from mingo.core.config import IS_WINDOWS, data_dir
 
 WEBVIEW2_KEY = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 WEBVIEW2_BOOTSTRAPPER = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
