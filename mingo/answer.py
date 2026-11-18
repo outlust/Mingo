@@ -14,6 +14,17 @@ def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
     return {"text": text, "blocks": [b for b in blocks if b], "kind": kind}
 
 
+def settings_btn(label: str, page: str) -> dict:
+    """A button that opens a Windows settings page (the pages are in fixit.SETTINGS_PAGES)."""
+    return btn(label, "fix_settings", {"page": page})
+
+
+def checks(rows: list[tuple[bool | None, str]]) -> dict:
+    """What Mingo looked at, one line each: ✓ fine, ✗ broken, • could not tell."""
+    mark = {True: "✓", False: "✗", None: "•"}
+    return {"type": "list", "items": [{"title": f"{mark[ok]} {text}"} for ok, text in rows]}
+
+
 def url_block(verdict: dict) -> dict:
     titles = {"sicuro": "Sembra a posto", "attenzione": "Attenzione", "pericolo": "Pericolo: probabile truffa"}
     return {"type": "verdict", "level": verdict["level"], "title": f"{titles[verdict['level']]} · {verdict['host']}",
