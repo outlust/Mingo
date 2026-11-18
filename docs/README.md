@@ -13,5 +13,6 @@ Aggiornata al 2026-11-18. I diagrammi sono in Mermaid: si vedono su GitHub e in 
 | [piani/pc-4gb.md](piani/pc-4gb.md) | Piano per far girare Mingo su un PC da 4 GB |
 | [piani/pacchetti.md](piani/pacchetti.md) | Mingo come nucleo piccolo più pacchetti: contratto, cartelle, git, piano di migrazione |
 | [piani/analisi-problemi.md](piani/analisi-problemi.md) | 20 problemi trovati nel codice, in ordine di gravità, con la correzione |
+| [piani/modelli-specifici.md](piani/modelli-specifici.md) | Come Mingo capisce le frasi: regole più un modello minuscolo addestrato, la prova su 500 frasi da anziani e il piano per costruirlo |
 
 Nuovi piani e analisi vanno in `piani/` e si aggiungono a questa tabella.
