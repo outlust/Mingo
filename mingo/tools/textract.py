@@ -29,7 +29,8 @@ def _office(path: Path, parts: list[str]) -> str:
         names = set(z.namelist())
         for part in parts:
             if part in names:
-                xml = z.read(part)[:400_000].decode("utf-8", errors="ignore")
+                with z.open(part) as f:  # read only the start: a tiny file can unpack to hundreds of MB
+                    xml = f.read(400_000).decode("utf-8", errors="ignore")
                 chunks.append(re.sub(r"<[^>]+>", " ", xml))
             if sum(len(c) for c in chunks) > MAX_CHARS * 2:
                 break
