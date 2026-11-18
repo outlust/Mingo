@@ -291,6 +291,8 @@ def _vocab() -> set[str]:
                 # Python's own names (__file__, __builtins__...) and functions imported from elsewhere are not words said
                 if key.startswith("__") or isinstance(value, types.FunctionType) and value.__module__ != module.__name__:
                     continue
+                if module is router and key == "RULES":
+                    value = [rule for _owner, rule in value]  # the owners are package names, not words people say
                 values += walk(value)
         for text in values:
             _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
