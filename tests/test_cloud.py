@@ -228,3 +228,17 @@ def test_bridge_deletes_its_old_messages_once_a_day():
     drive.files.append(message(30, 3))
     bridge.poll()
     assert drive.deleted == ["f1"]  # not again the same day
+
+
+def test_bridge_sends_a_file_only_when_it_is_surely_the_one():
+    pc = _assistant_with_drive(FakeGoogle())
+    docs = user_folders()["Documenti"]
+    for name in ("carta identita.pdf", "carta di credito.pdf"):
+        (docs / name).write_bytes(b"%PDF")
+    pc.index.build()
+    answer = pc.bridge.remote_task("mandami la carta")
+    assert "drive.google.com" not in answer and "carta identita.pdf" in answer and "carta di credito.pdf" in answer
+    assert "drive.google.com" in pc.bridge.remote_task("mandami la carta di credito")
+    pc.last_files = ["shown on the PC"]
+    pc.bridge.remote_task("trova la carta")
+    assert pc.last_files == ["shown on the PC"]

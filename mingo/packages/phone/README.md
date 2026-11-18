@@ -68,7 +68,7 @@ Niente da annullare con «Annulla»: non sposta né cancella file sul PC. Un fil
 
 ## Telefono
 
-È il pacchetto del telefono. Dal telefono si possono chiedere solo le richieste in `REMOTE_INTENTS` (`mingo/cloud/bridge.py`: cercare file, «cosa sai di…», ricordare, controllare un link, il PC lento, lo spazio, i doppioni, i download, `drive_upload`): passano dalle regole e da `packages.find` come dal PC. «mandami il contratto» carica il primo file trovato con `upload_to_drive`; spento il pacchetto il telefono riceve «Questo è nel pacchetto Telefono, spento…» (ma spento il pacchetto il ponte non gira, quindi il telefono non riceve risposte).
+È il pacchetto del telefono. Dal telefono si possono chiedere solo le richieste in `REMOTE_INTENTS` (`mingo/cloud/bridge.py`: cercare file, «cosa sai di…», ricordare, controllare un link, il PC lento, lo spazio, i doppioni, i download, `drive_upload`): passano dalle regole e da `packages.find` come dal PC. «mandami il contratto» carica con `upload_to_drive` il file trovato solo se è uno solo, o se è l'unico il cui nome contiene tutte le parole cercate; altrimenti risponde con l'elenco e chiede il nome preciso. Le ricerche dal telefono non cambiano i file a cui si riferisce «aprilo» sul PC; spento il pacchetto il telefono riceve «Questo è nel pacchetto Telefono, spento…» (ma spento il pacchetto il ponte non gira, quindi il telefono non riceve risposte).
 
 ## Test, corpus e check su Windows
 
