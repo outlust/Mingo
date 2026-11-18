@@ -4,7 +4,6 @@ Measured with packaging/brain_bench.py (16 sentences with common mistakes): the 
 half; the classic mistakes it misses (a/ha, o/ho, anno/hanno, qual è, un po') follow fixed rules, and the typos
 (aqua, sopratutto, propio) are found with an Italian word list. The AI then only has the grammar left.
 """
-import difflib
 import gzip
 import json
 import re
@@ -48,9 +47,9 @@ RULES = [
      r"modo|spazio|differenza|problema|motivo|qualcos)\b)", "c'è "),
     # "e" before a past participle, after someone or something: "Tom e andato", "si e rivelato" (not "ho mangiato
     # e bevuto": after a participle "e" means "and")
-    (rf"(?<!ato )(?<!uto )(?<!ito )(?<!ata )(?<!uta )(?<!ita )(?<!ati )(?<!ate )\b(si|mi|ti|ci|vi|ne|non|che|chi|lui|lei|"
-     rf"egli|ella|esso|essa|tutto|nessuno|cosa|questo|quello|questa|quella|ciò) e ((?:\w+(?:at|ut|it)[oaie])|"
-     rf"successo|morto|morta|nato|nata|rimasto|rimasta|venuto|venuta|stato|stata)\b", r"\1 è \2"),
+    (r"(?<!ato )(?<!uto )(?<!ito )(?<!ata )(?<!uta )(?<!ita )(?<!ati )(?<!ate )\b(si|mi|ti|ci|vi|ne|non|che|chi|lui|lei|"
+     r"egli|ella|esso|essa|tutto|nessuno|cosa|questo|quello|questa|quella|ciò) e ((?:\w+(?:at|ut|it)[oaie])|"
+     r"successo|morto|morta|nato|nata|rimasto|rimasta|venuto|venuta|stato|stata)\b", r"\1 è \2"),
 ]
 _COMPILED = [(re.compile(p, re.I), r) for p, r in RULES]
 # names are recognised by the capital letter: these rules must not ignore case

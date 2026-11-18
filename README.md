@@ -12,13 +12,17 @@ Pensato per chi usa il PC tutti i giorni per lavoro ma non è un esperto: fa al 
 
 Requisiti: Windows 10/11 64 bit, 8 GB di RAM consigliati. Nessuna scheda video richiesta.
 
-## Come si usa: niente finestre
+## Come si usa
 
-Mingo **non ha una finestra**. Vive vicino all'orologio, accanto all'icona del Wi-Fi, e lavora in silenzio.
+Mingo **non ha una finestra fissa**: è una piccola **isola** nascosta in alto al centro dello schermo.
 
-- **Clic su Mingo** (sinistro o destro): si apre il menu di Mingo, da cui si gestisce tutto: chat, **Novità** (cosa ha fatto da solo, con *Annulla*), azioni rapide, **Impostazioni** (lavori automatici, Google Drive, memoria) ed Esci.
-- **Ctrl+Alt+M** da qualsiasi programma (o «Apri la chat» nel menu): si apre la chat, una piccola barra in alto. Scrivi o premi il microfono e parli; **Cancella** la svuota.
-- **Esc** o un clic fuori: menu e chat spariscono.
+- **Porta il mouse sul bordo in alto**: l'isola si apre (microfono, chat, menu). Si richiude da sola quando ti allontani. Resta nascosta solo durante video, giochi e presentazioni a schermo intero.
+- **Ctrl+Alt+M** da qualsiasi programma: si apre la chat, una barra in alto. Scrivi, oppure premi il microfono e parla (lo premi di nuovo quando hai finito).
+- **Ctrl+Alt+D**: detti nel programma aperto. **Ctrl+Alt+C**: corregge il testo selezionato.
+- **Icona vicino all'orologio**: il menu con Novità (cosa ha fatto da solo, con *Annulla*), Impostazioni ed Esci.
+- **Esc** o un clic fuori: chat e menu spariscono.
+
+Al primo avvio un mini tutorial di pochi secondi mostra come funziona (si rivede da «Come funziona» nel menu).
 
 ### Lavori automatici (si possono spegnere dal menu)
 
@@ -70,6 +74,10 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 | 🕒 | **Vita di tutti i giorni**: ora, che giorno è, quanto manca a una data o a una festa, calcoli e percentuali, conversioni (km, kg, °C…) | «quanti giorni mancano a Natale?», «quanto fa il 22% di 350?» | No |
 | ⏰ | **Timer e promemoria** che suonano anche dopo un riavvio | «ricordami tra 10 minuti di togliere la pasta», «sveglia alle 7» | No |
 | 🌦️ | **Meteo** di oggi, domani o della settimana (Open-Meteo: niente account, esce solo il nome della città) | «abito a Bologna», «domani piove?» | No |
+| 🛠️ | **Assistente IT**: capisce i problemi del PC detti come vengono («non va internet», «audio rotto», «la stampante non stampa», «la finestra è fuori dallo schermo») e li controlla dalle cose più semplici: riaccende il Wi-Fi spento, sposta l'audio sulle cuffie, raddrizza lo schermo, svuota la coda di stampa, riporta le finestre nello schermo; per il resto spiega i passi e apre la pagina giusta di Windows. Più di 40 problemi, compresi quelli della lista del team | «il wifi non va», «sento solo da una cuffia» | No |
+| 💻 | **Azioni sul PC**: volume, luminosità, Wi-Fi e Bluetooth, screenshot, tema scuro, blocca, spegni o riavvia (con conferma), svuota cestino, apri programmi e cartelle | «alza il volume», «wifi off», «spegni il pc tra un'ora» | No |
+| ❓ | **Come si fa**: più di 60 guide brevi con il pulsante «Fallo tu» quando Mingo può farlo da solo | «come faccio uno screenshot?» | No |
+| 🎣 | **Protezione ClickFix**: blocca i comandi truffa che i siti copiano negli appunti («premi Win+R e incolla»), mostra quale comando e chi l'ha avviato, e permette di consentirlo se era tuo | automatico | No |
 
 ## Le regole di Mingo
 
@@ -84,18 +92,45 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 
 ```
 mingo/
-├── app.py          avvio, finestra nativa (pywebview + WebView2 già presente in Windows)
-├── server.py       API locale su 127.0.0.1 con token segreto per sessione
-├── assistant.py    orchestratore: comando → strumento → risposta
-├── router.py       comandi italiani riconosciuti con regole (istantaneo, zero IA)
-├── llm.py          llama.cpp (llama-server) avviato solo quando serve, spento dopo 10 min
-├── actions.py      registro azioni + Annulla (SQLite)
-├── memory.py       memoria in Markdown/Obsidian
-├── tools/          files, system, security, browser, writing
-└── ui/             interfaccia HTML/CSS/JS
+├── app.py · tray.py            avvio, icona vicino all'orologio, scorciatoie
+├── island_native.py · shell.py isola in alto e barra della chat (finestre native + pywebview)
+├── server.py                   API locale su 127.0.0.1 con token segreto per sessione
+├── assistant.py                esegue le richieste: intento → strumento → risposta con pulsanti
+├── heard.py → router.py        capire: pulizia della voce, poi regole (istantanee, senza IA)
+├── llm.py · engine.py          IA locale (llama.cpp), solo per ciò che le regole non capiscono
+├── machine.py · config.py      quali modelli e quanti core usare su questo PC; impostazioni
+├── voice.py · speech.py        voce → testo (whisper.cpp + Silero VAD) · testo → voce (Piper)
+├── dictation.py · live.py      dettatura nei programmi · trascrizione di lezioni e riunioni
+├── office.py · textdocs.py     il documento aperto (Word, editor di testo)
+├── actions.py · memory.py      registro azioni con Annulla (SQLite) · memoria in Markdown
+├── background.py               lavori automatici (download, doppioni, salute del PC)
+├── cloud/                      Google Drive e ponte tra due IA
+├── tools/
+│   ├── fixit.py · pcguide.py   assistente IT: diagnosi e soluzioni
+│   ├── pcdo.py · howto.py      azioni sul PC · guide «come si fa»
+│   ├── clickfix.py · security.py   truffe ClickFix, download e siti pericolosi
+│   ├── files.py · finder.py · winsearch.py · organize.py   trovare, ordinare, doppioni
+│   ├── compose.py · writing.py · docfix.py · review.py      creare file, scrivere, correggere
+│   ├── italian.py · hunspell/  la lingua italiana (dizionario, e/è, accenti)
+│   └── everyday.py · study.py · browser.py · system.py · ocr.py · textract.py
+└── ui/                         interfaccia HTML/CSS/JS
+packaging/                      build (PyInstaller + Inno Setup) e banchi di prova
+tests/                          test automatici (pytest)
 ```
 
-**Principio: modello piccolo + strumenti deterministici.** I comandi comuni sono riconosciuti da regole (risposta immediata). Solo le frasi non riconosciute passano all'IA, che può scegliere **unicamente da una lista chiusa di azioni** (output JSON vincolato): non può inventare azioni pericolose. Le azioni sono codice normale, testato, con log e annulla.
+**Principio: regole prima, IA dopo.** Una frase passa da `heard.py` (toglie «ehm», ripetizioni, parole sentite male come «uai fai», numeri in lettere) e poi dalle regole di `router.py`, `fixit.py`, `pcdo.py`, `howto.py`: risposta immediata e sempre uguale. Solo le frasi che le regole non capiscono passano all'IA, che può scegliere **unicamente da una lista chiusa di azioni** (output JSON vincolato): non può inventare azioni pericolose. Le azioni sono codice normale, testato, con log e annulla.
+
+### Come misuriamo la comprensione
+
+| Banco | Cosa misura |
+|---|---|
+| `packaging/simple_corpus.py` | le frasi più semplici: «non va internet», «audio rotto», «batteria?», «wifi on» |
+| `packaging/heldout_corpus.py` (set a, b, c, d) | frasi scritte **senza** guardare le regole, e quelle in cui un'azione sbagliata farebbe danni («non spegnere il pc») |
+| `packaging/voice_corpus.py` | centinaia di migliaia di richieste con gli effetti della voce (intercalari, ripetizioni, parole sentite male) |
+| `fixit_corpus.py` · `skills_corpus.py` · `create_corpus.py` · `intent_corpus.py` | problemi del PC, azioni e guide, nuovi file, richieste di tutti i giorni |
+| `voice_accuracy.py` | voci italiane vere lette da Whisper (in CI) |
+
+Si lanciano con `python packaging/<nome>.py [quante frasi]`. Regola: una modifica non deve far scendere nessun banco, e le azioni pericolose sbagliate devono restare **zero**.
 
 ### Sviluppo
 
@@ -135,14 +170,16 @@ Spunta la casella quando un'idea è fatta e provata. Ognuno può aggiungerne.
 - [ ] Scegliere nome e voce con cui risponde.
 - [ ] Scegliere il carattere delle risposte (più breve, più scherzoso, più formale).
 
+## Componenti e licenze
+
+- **Modelli IA**: Qwen3-1.7B o Qwen3-4B Instruct, quantizzati Q4_K_M (licenza Apache 2.0), scaricati da Hugging Face al primo avvio, controllati con `sha256` (`mingo/config.py`).
+- **Voce**: whisper.cpp (MIT), Silero VAD con `silero-vad-lite` (MIT), voce italiana Piper «Paola».
+- **Tabella e/è, a/ha, li/gli** (`mingo/tools/omofoni.json.gz`): imparata da `packaging/italian_corpus.py` su circa 800 000 frasi italiane di [Tatoeba](https://tatoeba.org) (licenza CC BY 2.0 FR); contiene solo le decisioni, non le frasi.
+- **Dizionario italiano di LibreOffice** (`mingo/tools/hunspell/`, LibreItalia, licenza GPL 3, letto con `spylls`).
+
 ## Da fare / da verificare
 
-- **Modello IA**: di default `Qwen3-1.7B` quantizzato Q4_K_M (~1,1 GB, licenza Apache 2.0) scaricato da Hugging Face. L'indirizzo è in `mingo/config.py` e va verificato al primo test reale (dall'ambiente di sviluppo non era raggiungibile), aggiungendo anche il codice `sha256` del file.
-- **Tabella e/è, a/ha, li/gli** (`mingo/tools/omofoni.json.gz`): imparata da `packaging/italian_corpus.py` su circa 800 000 frasi italiane di [Tatoeba](https://tatoeba.org) (licenza CC BY 2.0 FR); contiene solo le decisioni, non le frasi.
-- **Dizionario italiano di LibreOffice** (`mingo/tools/hunspell/`, LibreItalia, licenza GPL 3, letto con `spylls`): dice se una parola esiste in tutte le sue forme (verbi coniugati compresi).
-- **Editor del Quaderno**: TipTap e ProseMirror (licenza MIT) con tiptap-markdown, uniti in `mingo/ui/vendor/editor.js` da `packaging/editor` (`npm ci && npm run build`).
-- **Silero VAD** (`silero-vad-lite`, licenza MIT): riconosce la voce dal rumore nella trascrizione dal vivo e nei comandi vocali.
 - **Firma del codice**: senza certificato, Windows SmartScreen mostra «App sconosciuta». Per il pubblico finale va messo a budget.
-- Icona nell'area di notifica e avvio automatico con Windows (per la sorveglianza dei download anche a finestra chiusa).
 - Benchmark su un PC reale da 8 GB: tempi di risposta e RAM di picco.
-- Fine-tuning del modello sui comandi italiani di Mingo (vedi le note di progetto).
+- Provare sul PC vero le azioni che le macchine di prova non possono fare: riaccendere il Wi-Fi, riportare le finestre nello schermo, bilanciamento audio.
+- Fine-tuning del modello sui comandi italiani di Mingo.
