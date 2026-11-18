@@ -152,6 +152,7 @@ def bundled_dir() -> Path:
 
 @dataclass
 class Settings:
+    appearance: dict = field(default_factory=dict)  # visual preferences only
     model: dict = field(default_factory=default_llm_model)
     voice_model: dict = field(default_factory=default_voice_model)
     llm_threads: int = 0  # 0 = decided by Mingo each time the engine starts (mingo/machine.py)

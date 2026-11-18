@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from mingo import __version__
 from mingo.assistant import Assistant
+from mingo.appearance import normalize
 
 log = logging.getLogger(__name__)
 UI_DIR = Path(__file__).resolve().parent / "ui"
@@ -144,7 +145,7 @@ class MingoServer:
                                        "dictation": a.dictation.active, "live": a.live_status(),
                                        "live_fix": a.live_fix_status()})
                 if parts.path == "/api/island":
-                    return self._json(a.island_view())
+                    return self._json(a.visual_view())
                 if parts.path == "/api/gaze":  # where the mouse is: Mingo's eyes follow it
                     dx, dy = server.island.gaze() if server.island else (0.0, 0.0)
                     return self._json({"x": round(dx, 2), "y": round(dy, 2)})
@@ -152,6 +153,8 @@ class MingoServer:
                     return self._json(a.home())
                 if parts.path == "/api/settings":
                     return self._json(a.settings_view())
+                if parts.path == "/api/appearance":
+                    return self._json(normalize(a.settings.appearance))
                 if parts.path == "/api/timeline":
                     return self._json(a.log.recent())
                 if parts.path == "/api/events":
@@ -184,6 +187,11 @@ class MingoServer:
                         if key == "profile":
                             return self._json(a.set_profile(str(data.get("value", ""))))
                         return self._json(a.set_setting(key, bool(data.get("value"))))
+                    except ValueError as exc:
+                        return self._json({"error": str(exc)}, 400)
+                if path == "/api/appearance":
+                    try:
+                        return self._json(a.set_appearance(data))
                     except ValueError as exc:
                         return self._json({"error": str(exc)}, 400)
                 if path == "/api/speak":

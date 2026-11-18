@@ -41,6 +41,7 @@ function setWide(on) {
 async function refresh() {
   try {
     const s = await api("/api/island");
+    MingoUI.update(s);
     const key = `${s.kind}|${s.text}|${s.busy}|${s.level || ""}`;
     if (key !== last) {
       last = key;
@@ -82,6 +83,12 @@ const STEPS = 5;
 let gazeKey = "";
 async function gaze() {
   try {
+    if (document.documentElement.dataset.motion === "off") {
+      $("island-logo").style.backgroundPosition = "50% 50%";
+      gazeKey = "";
+      setTimeout(gaze, 1000);
+      return;
+    }
     const g = await api("/api/gaze");
     const col = Math.round((g.x + 1) / 2 * (STEPS - 1));
     const row = Math.round((g.y + 1) / 2 * (STEPS - 1));
