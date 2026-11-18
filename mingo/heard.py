@@ -272,6 +272,8 @@ def _vocab() -> set[str]:
 
         for module in (router, fixit, pcdo, howto, everyday, compose):
             for value in vars(module).values():
+                if value is router.RULES:  # its rules are read one by one anyway; the owners' names are not words said
+                    continue
                 for text in walk(value):
                     _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
         _VOCAB.update(_TECH)

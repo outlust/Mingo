@@ -272,36 +272,48 @@ def clean(text: str) -> str:
 def route(text: str) -> Intent | None:
     from mingo import heard
 
-    meant = heard.swaps(heard.fix(text))  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
-    intent = _route(meant, text)
-    if intent is None:  # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
-        from mingo.tools import howto
-
-        topic = howto.match(meant)
-        if topic:
-            return Intent("howto", {"topic": topic})
-    return intent
-
-
-def _route(text: str, original: str | None = None) -> Intent | None:
-    said = text  # as you said it: the words to write in a file are not "cleaned" («… test con Mingo»)
-    text = clean(text)
-    raw = text.strip()
+    said = heard.swaps(heard.fix(text))  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
+    raw = clean(said).strip()
     n = normalize(raw)
-    url_m = URL_RE.search(raw)
-    url = url_m.group(0).rstrip(".,;)") if url_m else None
+    for owner, rule in RULES:
+        if not n and rule is not rule_howto_fallback:  # nothing left after cleaning: only the how-to guide is tried
+            continue
+        intent = rule(raw, n, said, text)
+        if intent is not None:
+            return intent
+    return None
 
-    if not n:
-        return None
+
+# Rules: each gets the request cleaned (raw), normalized (n), as said (said) and as it came (original),
+# and returns an Intent or None. RULES below says their order.
+
+def _url(raw):
+    url_m = URL_RE.search(raw)
+    return url_m.group(0).rstrip(".,;)") if url_m else None
+
+
+def rule_undo(raw, n, said, original):
     if re.fullmatch(r"(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)", n):
         return Intent("undo_last")
+
+
+def rule_greeting(raw, n, said, original):
     if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!.? ]*", n):
         return Intent("greeting")
+
+
+def rule_thanks(raw, n, said, original):
     if re.fullmatch(r"(grazie( mille| tante| infinite)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|ok grazie)"
                     r"( mingo)?[!.? ]*", n):
         return Intent("thanks")
+
+
+def rule_how_are_you(raw, n, said, original):
     if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
         return Intent("how_are_you")
+
+
+def rule_create_file(raw, n, said, original):
     # «crea un file sul desktop chiamato test e dentro scrivi …» (before the rest: the text may say anything)
     from mingo.tools import compose
 
@@ -310,6 +322,9 @@ def _route(text: str, original: str | None = None) -> Intent | None:
         or compose.parse_create(raw)
     if made and (made["content"] or made["name"] != "Nota di Mingo"):
         return Intent("create_file", made)
+
+
+def rule_lesson(raw, n, said, original):
     # «come faccio a…», «mi insegni a…»: the how-to guide first (not the action, not the IT check)
     from mingo.tools import howto
 
@@ -317,12 +332,18 @@ def _route(text: str, original: str | None = None) -> Intent | None:
         topic = howto.match(said)
         if topic:
             return Intent("howto", {"topic": topic})
+
+
+def rule_pc_do(raw, n, said, original):
     # «alza il volume», «fammi uno screenshot», «blocca il PC», «apri la calcolatrice»: done on the PC
     from mingo.tools import pcdo
 
     action = pcdo.match(said)
     if action:
         return Intent("pc_do", action)
+
+
+def rule_fix_pc(raw, n, said, original):
     # «non mi va internet», «le cuffie non si sentono», «lo schermo è girato»: Mingo as an IT helper
     from mingo.tools import fixit
 
@@ -331,6 +352,9 @@ def _route(text: str, original: str | None = None) -> Intent | None:
     problem = fixit.match(heard.numbers(said))
     if problem:
         return Intent("fix_pc", {"problem": problem})
+
+
+def rule_type_here(raw, n, said, original):
     # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
     m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
                      r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
@@ -338,30 +362,45 @@ def _route(text: str, original: str | None = None) -> Intent | None:
             r"(?:una?|un'|il|lo|la|le|i|gli|del|della|qualcosa|che|di|a|al|alla|in|nel|nella|su|per|questo|questa)\b",
             m.group(1), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)", m.group(1), re.I):
         return Intent("type_here", {"text": m.group(1).strip()})
+
+
+def rule_spell(raw, n, said, original):
     m = re.fullmatch(r"(?:mingo,?\s+)?come si scrive\s+[«\"']?(.{1,60}?)[»\"']?[?.!]*", raw, re.I)
     if m:
         return Intent("spell", {"text": m.group(1).strip()})
-    doc_intent = route_documents(raw, n)
-    if doc_intent:
-        return doc_intent
-    study_intent = route_study(raw, n)
-    if study_intent:
-        return study_intent
+
+
+def rule_documents(raw, n, said, original):
+    return route_documents(raw, n)
+
+
+def rule_study(raw, n, said, original):
+    return route_study(raw, n)
+
+
+def rule_help(raw, n, said, original):
     if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion\w*|help)\b", n):
         return Intent("help")
 
-    everyday_intent = route_everyday(raw, n)
-    if everyday_intent:
-        return everyday_intent
 
+def rule_everyday(raw, n, said, original):
+    return route_everyday(raw, n)
+
+
+def rule_send_to_phone(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:manda|invia|scrivi|passa)\s+(?:al|sul|nel)\s+(?:telefono|cellulare|telefonino)\s*[:,]?\s*(.+)", raw, re.I)
     if m:
         return Intent("send_to_phone", {"text": m.group(1).strip()})
+
+
+def rule_drive_upload(raw, n, said, original):
     if re.search(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", n) and re.search(r"\b(carica|caricami|metti|salva|manda|invia|copia|backup)\b", n):
         query = re.sub(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", " ", raw, flags=re.I)
         query = re.sub(r"^\s*(?:mingo,?\s+)?(?:carica|caricami|metti|salva|manda|invia|copia|fai\s+il\s+backup\s+di|backup)\s+", "", query, flags=re.I)
         return Intent("drive_upload", {"query": query.strip(" .,:?!")})
 
+
+def rule_remember_place(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?ricorda(?:ti)?\s+(?:che\s+)?(?:le |i |gli |la |il |lo |l')?(.+?)\s+(?:sono|è|e'|stanno|si trovano|si trova|li tengo|le tengo|lo tengo|la tengo|tengo)\s+(?:in|nella cartella|nel|nella|dentro|su)\s+(.+)$", raw, re.I)
     if m:
         place = m.group(2).strip(" .\"'«»")
@@ -369,69 +408,122 @@ def _route(text: str, original: str | None = None) -> Intent | None:
         folder = find_folder_word(place) if not path_m else None
         if path_m or folder:
             return Intent("remember_place", {"name": m.group(1).strip(), "path": path_m.group(0).strip() if path_m else folder})
+
+
+def rule_remember_link(raw, n, said, original):
+    url = _url(raw)
     if url and re.match(r"(?:mingo,?\s+)?(ricorda|salva)(?:ti)?\s+(il |questo )?(sito|link|indirizzo)", n):
         name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
         name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
         return Intent("remember_link", {"name": name, "url": url})
+
+
+def rule_remember_fact(raw, n, said, original):
     if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\b", n):
         fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(che|di)?", raw)
         if fact:
             return Intent("remember_fact", {"fact": fact})
+
+
+def rule_recall(raw, n, said, original):
     m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I) \
         or re.search(r"(?:cosa|che cosa) ti (?:avevo|ho) (?:detto|scritto|chiesto di ricordare)\s+(su|sul|sulla|di|del|della|"
                      r"dei|delle|a proposito di|riguardo a|riguardo al)\s+(.+)", raw, re.I)
     if m:
         return Intent("recall", {"query": m.group(m.lastindex).strip(" ?.")})
+
+
+def rule_where_is(raw, n, said, original):
     m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I) \
         or re.search(r"\bdov['’ ]?(è|e'|e|sono)\s+(?:finit[oaie]\s+|andat[oaie]\s+)?(?:le |i |gli |la |il |lo |l'|quel |quella )?(.+)",
                      raw, re.I)
     if m and not re.search(r"\bdov['’ ]?(?:è|e)\??\s*$", raw, re.I):
         return Intent("where_is", {"query": m.group(2).strip(" ?.")})
 
+
+def rule_url_check(raw, n, said, original):
+    url = _url(raw)
+    if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
+        return Intent("check_url", {"url": url})
+
+
+def rule_url_open(raw, n, said, original):
+    url = _url(raw)
     if url:
-        if re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
-            return Intent("check_url", {"url": url})
         if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
             return Intent("read_page", {"url": url})
         if re.search(r"\b(apri|vai|portami|visita)", n):
             return Intent("open_site", {"url": url})
+
+
+def rule_url_any(raw, n, said, original):
+    url = _url(raw)
+    if url:
         return Intent("check_url", {"url": url})
 
+
+def rule_web_search(raw, n, said, original):
     m = re.search(r"\b(?:cerca|cercami|trova|trovami)\s+(?:su internet|online|sul web|in rete|su google|in internet)\s+(.+)", raw, re.I) \
         or re.search(r"\b(?:cerca|cercami)\s+(.+?)\s+(?:su internet|online|sul web|in rete|su google)\s*$", raw, re.I) \
         or re.match(r"(?:google|googla)\s+(.+)", raw, re.I)
     if m:
         return Intent("web_search", {"query": m.group(1).strip(" ?.")})
 
+
+def rule_duplicates(raw, n, said, original):
     if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
         return Intent("duplicates", {"folder": find_folder_word(raw)})
+
+
+def rule_organize(raw, n, said, original):
     # "riordina tutto", "metti in ordine tutte le cartelle" (but "tutto il desktop" is just the desktop)
     everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
                            r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
     if everything or re.search(r"\b(ordina|metti in ordine|metti a posto|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
                                r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
         return Intent("organize", organize_args(raw, everything=bool(everything)))
+
+
+def rule_pc_security(raw, n, said, original):
     if re.search(r"\b(pc|computer|portatile)\b.*\b(protett|sicur|al sicuro)|\bantivirus\b.*\b(attiv|acces|funzion|aggiornat)|"
                  r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b", n):
         return Intent("pc_security")
+
+
+def rule_check_downloads(raw, n, said, original):
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
             or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
         return Intent("check_downloads")
+
+
+def rule_space(raw, n, said, original):
     if re.search(r"\b(spazio|disco (?:c:? |c['’])?(?:(?:e|è) )*(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
             or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
         return Intent("space")
+
+
+def rule_close_program(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
         name = re.sub(r"^(?:il|lo|la|l['’]|i|gli|le)\s*", "", m.group(1).strip(" .!?"), flags=re.I)
         return Intent("close_program", {"name": re.sub(r"\s+(?:per favore|grazie)$", "", name, flags=re.I)})
+
+
+def rule_performance(raw, n, said, original):
     if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
         return Intent("performance")
 
+
+def rule_correct_file(raw, n, said, original):
     m = re.search(r"\b(?:correggi|controlla gli errori (?:del|nel)|sistema gli errori (?:del|nel))\s+(?:il\s+|nel\s+|dentro\s+(?:il\s+)?)?(?:file|documento|doc)\s+(.+)", raw, re.I) \
         or re.search(r"\bcorreggi\s+(?:il\s+|la\s+)?(.+?\.(?:docx|odt|pptx|txt|md|markdown))\b", raw, re.I)
     if m:
         return Intent("correct_file", {"query": m.group(1).strip(" .?!\"'«»")})
 
+
+def rule_write(raw, n, said, original):
+    # body first: on Python 3.14 a function's first string is kept apart, and heard would read the modes' words
+    body = raw.split(":", 1)[1].strip() if ":" in raw else ""
     write_modes = [
         (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese)", "formale"),
         (r"\b(semplific|piu semplice)", "semplifica"), (r"\b(riassum|riassunto)", "riassumi"),
@@ -439,11 +531,12 @@ def _route(text: str, original: str | None = None) -> Intent | None:
     ]
     for pattern, mode in write_modes:
         if re.search(pattern, n):
-            body = raw.split(":", 1)[1].strip() if ":" in raw else ""
             if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}", n):
                 return Intent("doc_work", {"mode": "correct"})  # the document in front, not a pasted text
             return Intent("write", {"mode": mode, "text": body})
 
+
+def rule_find_file(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
                  r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
                  r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
@@ -455,7 +548,57 @@ def _route(text: str, original: str | None = None) -> Intent | None:
               or FILE_WORDS.search(normalize(m.group(1)))):
         query = re.sub(r",?\s*(dov['’]?(?:è|e)|dove (?:si trova|sta))\??\s*$", "", m.group(1), flags=re.I)
         return Intent("find_file", {"query": query.strip(" ?.,")})
-    return None
+
+
+def rule_howto_fallback(raw, n, said, original):
+    # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
+    from mingo.tools import howto
+
+    topic = howto.match(said)
+    if topic:
+        return Intent("howto", {"topic": topic})
+
+
+# The order of the rules, top to bottom: the first that answers wins. The first word is who owns the rule:
+# "nucleo" stays in Mingo's core, the others are the packages they will move to (docs/piani/pacchetti.md, section 13).
+RULES = [
+    ("nucleo", rule_undo),
+    ("nucleo", rule_greeting),
+    ("nucleo", rule_thanks),
+    ("nucleo", rule_how_are_you),
+    ("quotidiano", rule_create_file),
+    ("aiuto_pc", rule_lesson),
+    ("aiuto_pc", rule_pc_do),
+    ("aiuto_pc", rule_fix_pc),
+    ("nucleo", rule_type_here),
+    ("nucleo", rule_spell),
+    ("documenti", rule_documents),
+    ("studio", rule_study),
+    ("nucleo", rule_help),
+    ("quotidiano", rule_everyday),
+    ("telefono", rule_send_to_phone),
+    ("telefono", rule_drive_upload),
+    ("nucleo", rule_remember_place),
+    ("nucleo", rule_remember_link),
+    ("nucleo", rule_remember_fact),
+    ("nucleo", rule_recall),
+    ("nucleo", rule_where_is),
+    ("sicurezza", rule_url_check),
+    ("quotidiano", rule_url_open),
+    ("sicurezza", rule_url_any),
+    ("quotidiano", rule_web_search),
+    ("riordino", rule_duplicates),
+    ("riordino", rule_organize),
+    ("sicurezza", rule_pc_security),
+    ("sicurezza", rule_check_downloads),
+    ("riordino", rule_space),
+    ("aiuto_pc", rule_close_program),
+    ("aiuto_pc", rule_performance),
+    ("documenti", rule_correct_file),
+    ("documenti", rule_write),
+    ("nucleo", rule_find_file),
+    ("aiuto_pc", rule_howto_fallback),
+]
 
 
 LLM_SYSTEM = (
