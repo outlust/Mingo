@@ -12,6 +12,8 @@ import re
 # schermo» is not the resolution, «la barra delle applicazioni è bloccata» is not a program that froze).
 GUIDES = [
     # wireless_input, usb_eject, overwrite_mode: in the devices package (mingo/packages/devices)
+    # browser_zoom, browser_cache, browser_only, cert_error, dns_error, browser_popups, browser_passwords: in the
+    # internet package (mingo/packages/internet)
     ("offscreen_window", r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
                          r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
      r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
@@ -42,26 +44,6 @@ GUIDES = [
      "Le icone del desktop si nascondono con un clic: tasto destro sul desktop › Visualizza › «Mostra icone del "
      "desktop». Le rimetto io qui sotto.",
      {"do": ("Mostra le icone", "show_desktop_icons", None, {})}, True),
-    ("browser_zoom", r"\b(?:sito|siti|browser|chrome|edge|firefox|scheda|youtube|gmail|esplora\s+file|"
-                     r"pagin[ae]\s+(?:web|internet|del\s+sito|dei\s+siti|di\s+\w+))\b",
-     r"gigant\w*|enorm\w*|minuscol\w*|ingrandit\w*|rimpicciolit\w*|troppo\s+(?:grand|piccol)\w*|zoom\w*|"
-     r"piccolissim\w*|tutto\s+grande|tutto\s+piccolo",
-     "È lo zoom della pagina: premi Ctrl+0 (zero) e torna al 100%. Succede girando la rotellina del mouse tenendo "
-     "premuto Ctrl. Se è tutto il PC a essere grande o piccolo, dimmi «lo schermo è sgranato».", None, True),
-    ("browser_cache", r"\b(?:sito|siti|pagina|pagine|browser|chrome|edge|firefox)\b",
-     r"vecchi\w*|non\s+si\s+aggiorn\w*|senza\s+(?:immagini|grafica|stile|colori)|formattat\w*\s+male|"
-     r"solo\s+(?:il\s+)?testo|grafica\s+sballata|non\s+carica\s+(?:le\s+)?immagini|si\s+vede\s+male|"
-     r"in\s+bianco\s+e\s+nero|tutto\s+storto",
-     "Premi Ctrl+F5 nella pagina: la ricarica da capo, senza la copia vecchia. Se non basta, disattiva per un "
-     "momento il blocco pubblicità (AdBlock, uBlock) o cancella «Immagini e file nella cache» nelle impostazioni "
-     "del browser.", None, True),
-    ("browser_only", r"\b(?:chrome|edge|firefox|browser|opera)\b",
-     r"\bsolo\s+(?:su|con|in)\s+(?:chrome|edge|firefox|opera|un\s+browser)|"
-     r"(?:va|funziona)\s+(?:su|con|in)\s+\w+\s+(?:ma|e)\s+non\s+(?:su|con|in)|altri\s+programmi\s+(?:vanno|funzionano)|"
-     r"non\s+(?:va|funziona)\s+ma\s+(?:su|con|in)\s+\w+\s+(?:si|va|funziona)|"
-     r"tutto\s+il\s+resto\s+(?:va|funziona)",
-     "Se internet va negli altri programmi ma non in quel browser: disattiva un momento la VPN o le estensioni "
-     "(soprattutto proxy e blocco pubblicità), poi cancella cookie e dati dei siti che non si aprono.", None, True),
     ("audio_balance", r"\b(?:audio|suono|cuffi\w*|auricolar\w*|casse|cassa|altoparlant\w*|musica)\b|\bsento\s+solo\b|"
                       r"\bsi\s+sente\s+solo\b",
      r"(?:da\s+)?un\s+(?:solo\s+)?lato|solo\s+(?:a\s+|da\s+)?(?:destra|sinistra)|una\s+(?:sola\s+)?(?:cuffia|cassa)|"
@@ -79,19 +61,6 @@ GUIDES = [
      r"bianc[oa]\s+e\s+vuot\w*|tutt[oa]\s+ner[oa]\b.*\bapr|si\s+apre\s+ma\s+(?:e\s+)?(?:bianc|ner|vuot)\w*",
      "Chiudi del tutto il programma (anche dall'icona vicino all'orologio, o da Ctrl+Maiusc+Esc › Termina attività) "
      "e riaprilo. Se resta bianco, nelle sue impostazioni spegni «Accelerazione hardware».", None, True),
-    ("cert_error", r"\bconnessione\s+non\s+(?:e\s+)?privata\b|\berr\s+cert\w*|\bnet\s+err\s+cert\w*|"
-                   r"\b(?:errore|errori)\s+(?:di\s+|del\s+)?certificat\w*|"
-                   r"\bcertificat\w*\s+(?:di\s+sicurezza|non\s+valid\w*|scadut\w*|ssl|del\s+sito|dei\s+siti)",
-     None, "", None, True),  # answered by the time check: certificates depend on the PC's date
-    ("dns_error", r"\berr\s+name\s+not\s+resolved\b|\berr\s+connection\s+(?:reset|refused|timed\s+out|closed)\b|"
-                  r"\bdns\s+probe\w*|\bdns\b.*\b(?:errore|non)\b",
-     None, "", None, True),  # answered by the internet check (it empties the DNS memory)
-    ("browser_popups", r"\b(?:pop\s*up|popup|notifiche|notifica|avvisi|finestrelle|messaggi)\b",
-     r"virus|infett\w*|pubblicit\w*|fastidios\w*|di\s+continuo|continuamente|ogni\s+(?:secondo|minuto)|truff\w*|"
-     r"strani|strane",
-     "Non è un virus: un sito ha avuto il permesso di mandarti notifiche. Nel browser: Impostazioni › Privacy e "
-     "sicurezza › Impostazioni sito › Notifiche, e rimuovi i siti che non conosci. Non cliccare quegli avvisi e "
-     "non chiamare i numeri che mostrano.", None, True),
     ("graphics_glitch", r"\b(?:schermo|finestre|finestra|menu|grafica|immagine|monitor|display)\b",
      r"sfarfall\w*|lampegg\w*|\bscie\b|tremol\w*|glitch\w*|artefatt\w*|pezzi\s+neri|trasparent\w*|righe\s+colorate",
      "Di solito è il driver della scheda video: aggiorna Windows (e il programma della scheda video: NVIDIA, AMD o "
@@ -109,12 +78,6 @@ GUIDES = [
      "Se un programma non si disinstalla perché «in uso»: chiudilo del tutto, anche dall'icona vicino all'orologio "
      "o da Ctrl+Maiusc+Esc › Termina attività, poi riprova da Impostazioni › App. Se ancora no, riavvia il PC e "
      "disinstallalo appena acceso.", {"settings": "apps"}, False),
-    ("browser_passwords", r"\b(?:password|credenziali|accessi)\b",
-     r"compil\w*|autocompil\w*|non\s+(?:mi\s+|me\s+le\s+|le\s+)?(?:ricorda|salva|mette|inserisce|propone)\w*|"
-     r"non\s+ci\s+sono\s+piu|salvate\s+non",
-     "Nel browser: Impostazioni › Password (o Compilazione automatica): controlla che «Chiedi di salvare le "
-     "password» sia attivo e di essere ancora collegato al tuo account. Succede dopo aver cancellato i dati di "
-     "navigazione.", None, False),
     ("wrong_app", r"\b(?:si\s+apr\w*|apr\w*|parte|partono)\b",
      r"programma\s+sbagliat\w*|app\s+sbagliat\w*|con\s+(?:il\s+)?browser|nel\s+browser|con\s+(?:un\s+)?altro\s+programma|"
      r"con\s+(?:edge|chrome|firefox|paint|il\s+blocco\s+note)\b",
@@ -161,7 +124,8 @@ GUIDES = [
 ]
 _COMPILED = [(gid, re.compile(subject), re.compile(symptom) if symptom else None, before)
              for gid, subject, symptom, _, _, before in GUIDES]
-# problems that the older checks answer better: the certificate is the PC's date, the DNS error is internet
+# problems that the older checks answer better: the certificate is the PC's date, the DNS error is internet (both are
+# in the internet package now, with same_as: kept here so fixit.PROBLEMS leaves them out)
 SAME_AS = {"cert_error": "time", "dns_error": "internet"}
 IDS = [gid for gid, *_ in GUIDES if gid not in SAME_AS]
 
