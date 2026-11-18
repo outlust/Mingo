@@ -133,18 +133,20 @@ def correct_selection(core, from_menu: bool) -> None:
     user32, kernel32 = winsys._dlls()
     saved = winsys.read_clipboard(user32, kernel32)
     seq = user32.GetClipboardSequenceNumber()
+    window = user32.GetForegroundWindow()
     winsys.press_ctrl("c")
+    left = False  # True when the corrected text is left in the clipboard instead of pasted
     try:  # whatever happens, the user gets back what they had copied
-        _correct_copied(core, user32, kernel32, seq)
+        left = _correct_copied(core, user32, kernel32, seq, window)
     except Exception:
         log.exception("correcting the selection failed")
         core.notify("Non riesco a correggere", "Qualcosa è andato storto: riprova tra poco.")
     finally:
-        if saved is not None and user32.GetClipboardSequenceNumber() != seq:
+        if not left and saved is not None and user32.GetClipboardSequenceNumber() != seq:
             winsys.write_clipboard(user32, kernel32, saved)
 
 
-def _correct_copied(core, user32, kernel32, seq: int) -> None:
+def _correct_copied(core, user32, kernel32, seq: int, window) -> bool:
     for _ in range(40):  # the program needs a moment to copy
         if user32.GetClipboardSequenceNumber() != seq:
             break
@@ -166,6 +168,11 @@ def _correct_copied(core, user32, kernel32, seq: int) -> None:
         core.notify("Nessun errore", "Il testo selezionato mi sembra già corretto.")
     else:
         winsys.write_clipboard(user32, kernel32, fixed)
+        if user32.GetForegroundWindow() != window:
+            # the AI took a while and another program is in front now: pasting would replace something else there
+            core.notify("Testo corretto", "Sei passato a un'altra finestra: te l'ho messo negli appunti, "
+                                          "incollalo tu con Ctrl+V.")
+            return True
         winsys.press_ctrl("v")
         time.sleep(0.5)  # let the program paste before giving the clipboard back
         core.notify("Testo corretto", f"Ho sistemato {changed} {'parola' if changed == 1 else 'parole'}. "
