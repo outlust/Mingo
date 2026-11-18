@@ -49,8 +49,8 @@ def _maybe_download_models(assistant: Assistant) -> None:
     assistant.start_voice_upgrade()  # who used the old voice model gets the better one, in the background
     assistant.start_brain_upgrade()  # the same for the AI, on PCs strong enough for the big one
     assistant.start_natural_voice()  # replies read aloud with a natural Italian voice
-    if (data_dir() / "models").exists():
-        return
+    if (data_dir() / "models").exists() or assistant.settings.plan().tier == "leggero":
+        return  # on a light PC the AI is downloaded only when asked (the «Scarica» button)
     if shutil.disk_usage(data_dir()).free > 5 * 1024**3:
         assistant.llm.download.start()
 
