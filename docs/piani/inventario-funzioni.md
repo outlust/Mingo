@@ -1,6 +1,6 @@
 # Inventario delle funzioni di Mingo: cosa è già in un pacchetto e cosa no
 
-Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security`, `memory`, `conversation` e `documents`.
+Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security`, `memory`, `conversation`, `documents` e `study`.
 
 ## In numeri
 
@@ -8,8 +8,8 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | --- | --- | --- | --- |
 | Problemi del PC (controlli e guide) | **44 su 44** | 0 | le 5 guide sui file sono in `files` |
 | Azioni sul PC (`pcdo`) | **16 su 31** | 15 | 5 restano nel nucleo apposta (spegni, riavvia, sospendi, blocca, annulla spegnimento) |
-| Richieste (`do_`) | **38** (everyday 14, files 6, security 3, memory 4, conversation 5, documents 6) | 13 | ~8 sono del nucleo per scelta |
-| Pulsanti (`act_`) | **43** | 21 | |
+| Richieste (`do_`) | **43** (everyday 14, files 6, security 3, memory 4, conversation 5, documents 6, study 5) | 8 | ~8 sono del nucleo per scelta |
+| Pulsanti (`act_`) | **45** | 19 | |
 | Guide «come si fa» (`howto`) | 0 su 65 | 65 | un solo file, va diviso per area |
 | Lavori automatici (`job_`) | 3 su 5 | 2 | `health_watch` (→ pc) e `drive_bridge` (→ phone) |
 
@@ -31,12 +31,12 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | **memory** · Memoria | ricordati di… (fatti, link, posti), «cosa sai di…» (anche per significato con l'IA), «Apri la memoria», «Salva come nota»; il magazzino `core/memory.py` resta nel nucleo |
 | **conversation** · Conversazione | ciao, grazie, «come stai?», «aiuto» / «cosa sai fare?», la chiacchiera libera con l'IA |
 | **documents** · Documenti | correggi o riscrivi un testo, il documento aperto (correggi, appunti in ordine, correzione mentre scrivi), correggi un file, «come si scrive», «scrivimi», Ctrl+Alt+D (dettatura) e Ctrl+Alt+C (correggi il testo selezionato); il motore della dettatura `audio/dictation.py` e gli attrezzi `office`, `textdocs`, `docfix`, `writing`, `review` restano condivisi |
+| **study** · Studio | trascrizione dal vivo di lezioni e riunioni (microfono, audio del PC o tutti e due), «ferma la trascrizione», riassunto con punti chiave e parole da sapere, «interrogami» con il giudizio delle risposte, «cosa vuol dire…»; il motore della trascrizione `audio/live.py` resta nel nucleo con il microfono |
 
 ## Ancora nel nucleo, e dove andrebbe
 
 | Funzione | Dove è oggi | Pacchetto previsto |
 | --- | --- | --- |
-| Trascrizione delle lezioni, riassunto, interrogazione, spiegami | `do_live_start/stop/summary`, `do_quiz_start`, `do_explain`, `audio/live.py`, `tools/study.py` | **study** |
 | Comandi dal telefono, manda al telefono, carica su Drive, account Google | `do_send_to_phone`, `do_drive_upload`, `act_google_*`, `job_drive_bridge`, `cloud/` | **phone** |
 | PC lento, chiudi un programma | `do_performance`, `do_close_program`, `act_close_program`, `job_health_watch` | **pc** |
 | Screenshot, tema chiaro/scuro, apri app o cartella, mostra il desktop, batteria %, IP, info del PC | `pcdo` + `Assistant._do_<azione>` | **desktop** / **pc** / **battery** |
@@ -52,10 +52,9 @@ Restano qui perché servono a tutto il resto:
 - **Azioni rischiose,** con la loro conferma: spegni, riavvia, sospendi, blocca, svuota cestino.
 - **Pulsanti generici:** apri impostazioni, copia testo, ultima risposta.
 - **Download dei modelli** IA e voce.
-- **Voce:** isola, ascolto e lettura ad alta voce; il motore della dettatura (`audio/dictation.py`), perché il microfono è uno solo: lo guardano anche l'ascolto, l'isola e le lezioni.
+- **Voce:** isola, ascolto e lettura ad alta voce; il motore della dettatura (`audio/dictation.py`), e quello della trascrizione (`audio/live.py`), perché il microfono è uno solo: lo guardano anche l'ascolto, l'isola e le lezioni. Il nucleo chiede a `study` (`do_quiz_answer`) se una frase è la risposta a un'interrogazione aperta.
 
 ## Cosa manca, in ordine di grandezza
 
-1. **study**: trascrizione dal vivo, quiz e riassunti.
-2. **phone**: ponte Drive e Google.
-3. **howto** e le azioni `pcdo` rimaste: vanno divise tra i pacchetti esistenti.
+1. **phone**: ponte Drive e Google.
+2. **howto** e le azioni `pcdo` rimaste: vanno divise tra i pacchetti esistenti.

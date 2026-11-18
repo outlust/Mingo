@@ -3,7 +3,7 @@
 Listens to the microphone, to the PC audio (an online call, a video lesson) or to both, transcribes phrase by
 phrase and writes everything, with the time, into a Markdown file in Mingo's memory (Obsidian can open it).
 Afterwards the local AI can make a summary with key points and difficult words, explain a term using what
-was said, and ask questions like an oral exam (see mingo/tools/study.py).
+was said, and ask questions like an oral exam (see mingo/packages/study).
 """
 import array
 import logging
@@ -247,6 +247,11 @@ class LiveSession:
 
     def stop(self) -> None:
         self.stop_event.set()
+
+    def status(self) -> dict:
+        # what the home, the island and the menu show while it listens
+        return {"title": self.title, "source": SOURCES[self.source], "elapsed": stamp(self.elapsed), "behind": self.behind,
+                "file": str(self.path), "lines": len(self.lines)}
 
     @property
     def elapsed(self) -> float:

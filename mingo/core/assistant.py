@@ -13,7 +13,6 @@ from mingo.engines import machine
 from mingo import packages
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
-from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.core.actions import ActionLog
 from mingo.core.answer import HELP_EXAMPLES, btn, checks, reply, settings_btn, together, undo_block
 from mingo.engines.background import News
@@ -23,7 +22,7 @@ from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, da
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
-from mingo.tools import browser, files, fixit, howto, pcdo, study, system
+from mingo.tools import browser, files, fixit, howto, pcdo, system
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
 from mingo.audio.voice import Recorder, Whisper, voice_message
@@ -63,16 +62,6 @@ def spoken(text: str) -> str:
     return " ".join(sentences[:2]).strip()
 
 
-def _lesson_title(text: str) -> str:
-    """'trascrivi la lezione di storia' -> 'Lezione di storia'."""
-    m = re.search(r"\b(lezione|riunione|conferenza|call|videochiamata|webinar|interrogazione|seminario|incontro|corso)"
-                  r"(\s+(?:di|del|della|dello|dei|delle|sul|sulla|sui|con|per)\s+[^.,;!?]{1,60})?", text, re.I)
-    if not m:
-        return "Trascrizione"
-    title = (m.group(1) + (m.group(2) or "")).strip()
-    return title[0].upper() + title[1:]
-
-
 class EventBus:
     def __init__(self):
         self._events: list[dict] = []
@@ -103,14 +92,11 @@ class Assistant:
         self.dictation = Dictation(self.recorder, lambda: self.whisper, winsys.type_text, winsys.backspace,
                                    self._on_dictation_change)
         self.foreground = winsys.ForegroundTracker()  # started by the desktop app
-        self.live: LiveSession | None = None
         self.voice_mode = False  # a request said aloud from the island: the answer is spoken and short
         self.voice_state = ""  # "listening", "thinking" while a voice turn runs
         self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
         self.last_answer: dict | None = None  # the whole answer to the last request said aloud: «Leggi tutto»
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
-        self.last_lesson: dict | None = None  # {"title", "path", "text", "summary"} after a transcription
-        self.quiz: dict | None = None
         self.on_dictation = lambda active: None  # the tray icon turns red while dictating
         self.speaker = Speaker()
         self.google = GoogleAccount()
@@ -191,7 +177,7 @@ class Assistant:
         if old_llm.model["file"] != self.settings.model["file"] or old_llm.idle_shutdown != self.settings.plan().idle_seconds:
             self.llm = self._new_llm()
             threading.Thread(target=old_llm.stop, daemon=True).start()
-        busy = self.live or self.dictation.active or self.recorder.active
+        busy = self.live_status() or self.dictation.active or self.recorder.active
         if old_voice.model["file"] != self.settings.voice_model["file"] and not busy:
             self.whisper = self._new_whisper()
             threading.Thread(target=old_voice.stop, daemon=True).start()
@@ -315,7 +301,7 @@ class Assistant:
     def listen(self, quick: bool = False) -> dict:
         """One phrase from the microphone, as text. quick: from the island: it listens until you press the
         microphone again (pauses to think never cut you), and the recogniser answers faster."""
-        if self.live:
+        if self.live_status():
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
             return {"error": "Sto scrivendo sotto dettatura: premi Ctrl+Alt+D (o di' «fine dettatura») per fermarla."}
@@ -371,8 +357,10 @@ class Assistant:
 
     def handle(self, text: str) -> dict:
         try:
-            if self.quiz and not router.route_study(text, router.normalize(text)):
-                return self._quiz_answer(text)  # inside the try: a stopped AI must not lock the chat
+            quiz = packages.find(self, "do_quiz_answer")  # the study package's oral exam takes the answers first
+            answer = quiz and quiz(text)  # inside the try: a stopped AI must not lock the chat
+            if answer:
+                return answer
             intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
             intent = intent or router.route(text)
             if intent is None:
@@ -446,19 +434,19 @@ class Assistant:
             return reply(
                 "Non ho capito bene. Per ora capisco i comandi più comuni; scaricando il mio cervello IA "
                 "(una volta sola, poi funziona offline) capisco anche frasi più libere.",
-                suggestions, self._llm_download_block(),
+                suggestions, self.llm_download_block(),
             )
         return reply("Non ho capito bene. Intendi una di queste?" if guesses else
                      "Non ho capito bene. Prova con una di queste:", suggestions)
 
-    def _llm_download_block(self) -> dict:
+    def llm_download_block(self) -> dict:
         """A live progress bar while the AI model downloads, otherwise the button that starts it."""
         if self.llm.download.state["active"]:
             return {"type": "progress", "engine": "llm"}
         return {"type": "buttons", "buttons": [btn(f"Scarica il cervello IA (~{self.llm.model.get('size', '1 GB')})", "download_model", style="primary")]}
 
     def llm_missing(self, reason: str) -> dict:
-        blocks = [self._llm_download_block()] if reason == "missing" else []
+        blocks = [self.llm_download_block()] if reason == "missing" else []
         return reply(unavailable_message(reason), *blocks, kind="warn")
 
     # ---- intents ------------------------------------------------------------
@@ -703,200 +691,11 @@ class Assistant:
             return reply("Ti ho aperto la pagina giusta.", kind="ok") | {"silent": True}
         return reply("Questa pagina si apre solo su Windows.", kind="warn")
 
-    # ---- lessons, meetings, oral exams -----------------------------------------------
+    # ---- lessons, meetings, oral exams: the study package --------------------------------------
 
     def live_status(self) -> dict | None:
-        s = self.live
-        if not s:
-            return None
-        return {"title": s.title, "source": SOURCES[s.source], "elapsed": stamp(s.elapsed), "behind": s.behind,
-                "file": str(s.path), "lines": len(s.lines)}
-
-    def do_live_start(self, text: str = "", source: str | None = None) -> dict:
-        if self.live:
-            return reply(f"Sto già trascrivendo «{self.live.title}».",
-                         {"type": "buttons", "buttons": [btn("Ferma la trascrizione", "live_stop", style="primary")]})
-        n = router.normalize(text)
-        title = _lesson_title(text)
-        if source is None:
-            if re.search(r"\b(call|videochiamata|zoom|teams|meet|skype|riunione online|webinar)\b", n):
-                source = "both"
-            elif re.search(r"\b(video|youtube|audio del pc|videolezione|lezione online|diretta streaming)\b", n):
-                source = "pc"
-            elif re.search(r"\b(in aula|in classe|in presenza|microfono|interrogazione)\b", n):
-                source = "mic"
-        if source not in SOURCES:
-            return reply(
-                "Cosa devo ascoltare?",
-                {"type": "buttons", "buttons": [
-                    btn("Il microfono (lezione in aula)", "live_start", {"source": "mic", "title": title}, style="primary"),
-                    btn("L'audio del PC (video, lezione online)", "live_start", {"source": "pc", "title": title}),
-                    btn("Tutti e due (riunione online)", "live_start", {"source": "both", "title": title}),
-                ]})
-        return self.act_live_start(source, title)
-
-    def act_live_start(self, source: str, title: str = "Lezione") -> dict:
-        if source not in SOURCES:
-            raise ValueError("Sorgente audio sconosciuta.")
-        if self.live:
-            return self.do_live_start()
-        if self.whisper.status()["state"] in ("missing", "download"):
-            self.whisper.download.start()
-            return reply(voice_message("missing", self.whisper.model.get("size", "")), {"type": "progress", "engine": "voice"})
-        note = ""
-        if source != "mic" and not loopback_available():
-            if source == "pc":
-                return reply("Non riesco ad ascoltare l'audio del PC su questo computer. Posso usare il microfono:",
-                             {"type": "buttons", "buttons": [btn("Usa il microfono", "live_start", {"source": "mic", "title": title}, style="primary")]},
-                             kind="warn")
-            source, note = "mic", " (l'audio del PC qui non riesco ad ascoltarlo, quindi uso solo il microfono)"
-        if self.recorder.active or self.dictation.active:
-            return reply("Il microfono è già in uso: finisci prima la domanda o la dettatura.", kind="warn")
-        self.quiz = None
-        session = LiveSession(lambda: self.whisper, source, title, self.memory.root / "Trascrizioni",
-                              self._on_live_line, self._on_live_end)
-        self.live = session
-        session.start()
-        self.events.push({"type": "live_state", "active": True, "title": title})
-        self.on_dictation(True)
-        return reply(
-            f"Ascolto {'il ' if source == 'mic' else 'l' if source == 'pc' else ''}{SOURCES[source]}{note} e scrivo tutto qui sotto "
-            f"e nel file «{session.path.name}», nella memoria di Mingo. Mentre ascolto puoi chiedermi «cosa vuol dire …».",
-            {"type": "live", "title": title, "file": str(session.path)},
-            {"type": "buttons", "buttons": [btn("Ferma", "live_stop", style="primary"),
-                                            btn("Apri il file", "open_file", {"path": str(session.path)})]},
-            kind="ok")
-
-    def _on_live_line(self, seconds: float, text: str) -> None:
-        self.events.push({"type": "live_line", "t": stamp(seconds), "text": text,
-                          "behind": self.live.behind if self.live else 0})
-
-    def _on_live_end(self, session: LiveSession, reason: str) -> None:
-        self.live = None
-        self.on_dictation(False)
-        self.last_lesson = {"title": session.title, "path": str(session.path), "text": session.text(), "summary": None}
-        self.events.push({"type": "live_state", "active": False, "title": session.title})
-        if reason:
-            problem = {"no_mic": "Non trovo il microfono.", "no_loopback": "Non riesco ad ascoltare l'audio del PC."}.get(
-                reason, voice_message(reason))
-            self.notify("Trascrizione interrotta", problem)
-        words = len(session.text().split())
-        open_file = btn("Apri il file", "open_file", {"path": str(session.path)})
-        if words < 40:
-            done = reply(f"Trascrizione finita: {words} parole, troppo poche per un riassunto.",
-                         {"type": "buttons", "buttons": [open_file]})
-        elif self.llm.status()["state"] not in ("ready", "running"):
-            done = reply(f"Trascrizione finita: {words} parole, salvate nel file. Per il riassunto, le parole difficili e "
-                         "l'interrogazione mi serve il cervello IA.", {"type": "buttons", "buttons": [open_file]},
-                         self._llm_download_block())
-        else:
-            self.events.push({"type": "live_info", "text": f"Trascrizione finita ({words} parole): preparo il riassunto…"})
-            try:
-                done = self._lesson_summary_reply()
-            except Exception:
-                log.exception("lesson summary failed")
-                done = reply("Trascrizione salvata, ma il riassunto non è riuscito. Riprova con «riassumi la lezione».",
-                             {"type": "buttons", "buttons": [open_file]}, kind="warn")
-        self.events.push({"type": "live_done", "reply": done})
-        self.notify("Trascrizione salvata", f"«{session.title}»: {words} parole.")
-
-    def do_live_stop(self) -> dict:
-        if not self.live:
-            return reply("Non sto trascrivendo niente.")
-        self.live.stop()
-        return reply("Fermo la trascrizione: finisco le ultime frasi e poi preparo il riassunto.", kind="ok") | {"silent": True}
-
-    def act_live_stop(self) -> dict:
-        return self.do_live_stop()
-
-    def _lesson_material(self) -> tuple[str, str] | None:
-        """(title, text) of the lesson being transcribed, or of the last one."""
-        if self.live and self.live.lines:
-            return self.live.title, self.live.text()
-        if self.last_lesson and self.last_lesson["text"]:
-            return self.last_lesson["title"], self.last_lesson["text"]
-        return None
-
-    def _lesson_summary_reply(self) -> dict:
-        title, text = self._lesson_material()
-        data = study.summarize(self.llm, text)
-        md = study.summary_markdown(data)
-        if self.last_lesson and not self.live:
-            self.last_lesson["summary"] = data
-            with open(self.last_lesson["path"], "a", encoding="utf-8") as f:
-                f.write("\n---\n\n" + md)
-        blocks = [{"type": "list", "title": "Punti chiave", "items": [{"title": p} for p in data.get("punti_chiave", [])]}]
-        if data.get("parole"):
-            blocks.append({"type": "list", "title": "Parole da sapere",
-                           "items": [{"title": w["parola"], "subtitle": w["spiegazione"]} for w in data["parole"]]})
-        buttons = [btn("Interrogami", "chat", {"text": "interrogami"}, style="primary")]
-        if self.last_lesson and not self.live:
-            buttons.append(btn("Apri il file", "open_file", {"path": self.last_lesson["path"]}))
-        blocks.append({"type": "buttons", "buttons": buttons})
-        return reply(f"**{title}**: {data.get('riassunto', '').strip()}", *blocks, kind="ok")
-
-    def do_live_summary(self) -> dict:
-        if not self._lesson_material():
-            return reply("Non ho ancora trascritto niente: dimmi «trascrivi la lezione» quando inizia.")
-        if self.llm.status()["state"] not in ("ready", "running"):
-            return self.llm_missing("missing")
-        return self._lesson_summary_reply()
-
-    def do_quiz_start(self) -> dict:
-        material = self._lesson_material()
-        if not material:
-            return reply("Prima mi serve una lezione: dimmi «trascrivi la lezione» e, alla fine, «interrogami».")
-        if self.llm.status()["state"] not in ("ready", "running"):
-            return self.llm_missing("missing")
-        title, text = material
-        summary = self.last_lesson.get("summary") if self.last_lesson and not self.live else None
-        notes = "\n".join(summary["appunti"]) if summary and summary.get("appunti") else text
-        asked = study.questions(self.llm, notes)
-        if not asked:
-            return reply("Non sono riuscito a preparare le domande: riprova tra poco.", kind="warn")
-        self.quiz = {"title": title, "material": text, "questions": asked, "i": 0, "results": []}
-        return reply(f"Ti interrogo su «{title}»: {len(asked)} domande. Rispondi scrivendo o col microfono; "
-                     "«salta» per passare alla prossima, «basta» per finire.\n\n**Domanda 1:** " + asked[0])
-
-    def _quiz_answer(self, text: str) -> dict:
-        q = self.quiz
-        n = router.normalize(text).strip(" .!")
-        if n in ("basta", "fine", "stop", "smetti", "basta cosi", "finisci", "basta domande", "esci"):
-            return self._quiz_end()
-        question = q["questions"][q["i"]]
-        if n in ("salta", "prossima", "passo", "non lo so", "non so", "boh"):
-            q["results"].append("saltata")
-            feedback = "Ok, la saltiamo."
-            if n in ("non lo so", "non so", "boh"):
-                feedback = "Nessun problema: ecco la risposta. " + study.explain(self.llm, question, q["material"])
-        else:
-            judged = study.grade(self.llm, question, text, q["material"])
-            q["results"].append(judged.get("esito", "parziale"))
-            label = {"giusta": "Giusto!", "parziale": "Quasi.", "sbagliata": "Non proprio."}.get(judged.get("esito"), "")
-            feedback = f"{label} {judged.get('commento', '').strip()}"
-        q["i"] += 1
-        if q["i"] >= len(q["questions"]):
-            return self._quiz_end(feedback)
-        return reply(f"{feedback}\n\n**Domanda {q['i'] + 1}:** {q['questions'][q['i']]}")
-
-    def _quiz_end(self, feedback: str = "") -> dict:
-        q, self.quiz = self.quiz, None
-        right = q["results"].count("giusta")
-        partial = q["results"].count("parziale")
-        done = len(q["results"])
-        if not done:
-            return reply("Interrogazione chiusa. Quando vuoi, dimmi «interrogami».")
-        verdict = (f"Hai risposto bene a {right} domande su {done}" + (f", in parte a {partial}" if partial else "") + ".")
-        tip = " Ripassa i punti chiave e riprova: le domande cambiano ogni volta." if right < done else " Ottimo lavoro!"
-        return reply((feedback + "\n\n" if feedback else "") + verdict + tip,
-                     {"type": "buttons", "buttons": [btn("Ancora domande", "chat", {"text": "interrogami"})]},
-                     kind="ok" if right >= done / 2 else "info")
-
-    def do_explain(self, term: str) -> dict:
-        if self.llm.status()["state"] not in ("ready", "running"):
-            return self.llm_missing("missing")
-        material = self._lesson_material()
-        return reply(f"**{term}**: " + study.explain(self.llm, term, material[1] if material else ""))
+        live = self.state.get("study", {}).get("live")  # the microphone is one: listening and the island check it
+        return live.status() if live else None
 
     # ---- writing with the voice (the Ctrl+Alt+D button is in the documents package) -------------
 
@@ -963,8 +762,8 @@ class Assistant:
             return {"text": msg[0], "kind": "say", "level": msg[1], "busy": False, "more": msg[3]}
         if self.dictation.active:
             return {"text": "Dettatura: parla pure", "kind": "mic", "busy": True}
-        if self.live:
-            st = self.live_status()
+        st = self.live_status()
+        if st:
             return {"text": f"Trascrivo «{st['title']}» · {st['elapsed']}", "kind": "mic", "busy": True}
         doc = self.state.get("documents", {})  # the documents package's state: a document being worked on
         if doc.get("busy"):

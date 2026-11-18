@@ -114,7 +114,7 @@ mingo/
 │   ├── tray.py · winsys.py     icona vicino all'orologio · chiamate a Windows (appunti, tasti)
 │   └── server.py               API locale su 127.0.0.1 con token segreto per sessione
 ├── cloud/                      Google Drive e ponte tra due IA
-├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation, documents), vedi docs/pacchetti.md
+├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation, documents, study), vedi docs/pacchetti.md
 ├── tools/
 │   ├── fixit.py · pcguide.py   assistente IT: diagnosi e soluzioni
 │   ├── pcdo.py · howto.py      azioni sul PC · guide «come si fa»
@@ -123,7 +123,7 @@ mingo/
 │   ├── compose.py · writing.py · docfix.py · review.py      creare file, scrivere, correggere
 │   ├── office.py · textdocs.py il documento aperto (Word, editor di testo)
 │   ├── italian.py · hunspell/  la lingua italiana (dizionario, e/è, accenti)
-│   └── everyday.py · study.py · browser.py · system.py · ocr.py · textract.py
+│   └── everyday.py · browser.py · system.py · ocr.py · textract.py
 ├── data/classifier/            i pesi del modello minuscolo
 └── ui/                         interfaccia HTML/CSS/JS
 packaging/                      build (PyInstaller + Inno Setup) e banchi di prova

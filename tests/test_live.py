@@ -6,8 +6,8 @@ import pytest
 
 from mingo.core.assistant import Assistant
 from mingo.audio.live import LiveSession, mixed_blocks, stamp, to_16k_mono
+from mingo.packages import study as study_package
 from mingo.understanding.router import route
-from mingo.tools import study
 from mingo.audio.voice import BLOCK
 
 
@@ -89,8 +89,8 @@ def test_study_requests(text, name):
 def test_words_and_relevant_sentences():
     assert route("che cosa significa «omeostasi»?").args == {"term": "omeostasi"}
     text = "La cellula ha un nucleo. Il nucleo contiene il DNA. Oggi piove. Il DNA porta le informazioni."
-    assert study.relevant(text, "cos'è il DNA") == "Il nucleo contiene il DNA. Il DNA porta le informazioni."
-    assert len(study.chunks("parola " * 2500)) == 3
+    assert study_package.relevant(text, "cos'è il DNA") == "Il nucleo contiene il DNA. Il DNA porta le informazioni."
+    assert len(study_package.chunks("parola " * 2500)) == 3
 
 
 class FakeLLM:
@@ -102,14 +102,14 @@ class FakeLLM:
 
     def chat(self, system, user, max_tokens=800, temperature=0.2, schema=None):
         self.calls.append(system)
-        if schema == study.NOTE_SCHEMA:
+        if schema == study_package.NOTE_SCHEMA:
             return json.dumps({"punti": ["La fotosintesi trasforma la luce in zuccheri."]})
-        if schema == study.SUMMARY_SCHEMA:
+        if schema == study_package.SUMMARY_SCHEMA:
             return json.dumps({"riassunto": "Si è parlato di fotosintesi.", "punti_chiave": ["Luce e clorofilla"],
                                "parole": [{"parola": "clorofilla", "spiegazione": "il pigmento verde"}]})
-        if schema == study.QUESTIONS_SCHEMA:
+        if schema == study_package.QUESTIONS_SCHEMA:
             return json.dumps({"domande": ["Cos'è la fotosintesi?", "A cosa serve la clorofilla?"]})
-        if schema == study.GRADE_SCHEMA:
+        if schema == study_package.GRADE_SCHEMA:
             return json.dumps({"esito": "giusta", "commento": "Hai colto il punto."})
         return "È il processo con cui le piante producono zuccheri."
 
@@ -130,7 +130,7 @@ def test_end_of_lesson_summary_then_oral_exam(tmp_path):
     a.llm = FakeLLM()
     path = tmp_path / "lezione.md"
     path.write_text("# Lezione\n", encoding="utf-8")
-    a._on_live_end(Session(path), "")
+    study_package._on_live_end(a, Session(path), "")
     done = [e for e in a.events.since(0) if e["type"] == "live_done"][-1]["reply"]
     assert "fotosintesi" in done["text"] and "## Parole da sapere" in path.read_text(encoding="utf-8")
     assert done["blocks"][-1]["buttons"][0]["args"] == {"text": "interrogami"}
@@ -140,7 +140,7 @@ def test_end_of_lesson_summary_then_oral_exam(tmp_path):
     second = a.handle("le piante usano la luce per fare zuccheri")
     assert second["text"].startswith("Giusto! Hai colto il punto.") and "Domanda 2" in second["text"]
     end = a.handle("non lo so")
-    assert "ecco la risposta" in end["text"] and "1 domande su 2" in end["text"] and a.quiz is None
+    assert "ecco la risposta" in end["text"] and "1 domande su 2" in end["text"] and study_package.state(a)["quiz"] is None
     assert a.handle("cosa vuol dire clorofilla?")["text"].startswith("**clorofilla**:")
 
 
@@ -154,13 +154,11 @@ def test_nothing_transcribed_yet():
 
 
 def test_without_pc_audio_a_meeting_uses_the_microphone(monkeypatch):
-    from mingo.core import assistant as assistant_module
-
     a = Assistant()
-    monkeypatch.setattr(assistant_module, "loopback_available", lambda: False)
+    monkeypatch.setattr(study_package, "loopback_available", lambda: False)
     monkeypatch.setattr(a.whisper, "status", lambda: {"state": "ready"})
     started = []
-    monkeypatch.setattr(assistant_module.LiveSession, "start", lambda self: started.append(self.source))
+    monkeypatch.setattr(study_package.LiveSession, "start", lambda self: started.append(self.source))
     assert "Usa il microfono" in str(a.act("live_start", {"source": "pc", "title": "Video"}))
     r = a.act("live_start", {"source": "both", "title": "Riunione"})
     assert started == ["mic"] and "uso solo il microfono" in r["text"]
@@ -236,7 +234,7 @@ def test_a_stopped_ai_during_the_exam_gives_a_normal_reply():
 
     a = Assistant()
     a.llm = StoppedLLM()
-    a.quiz = {"title": "t", "material": "m", "questions": ["Cos'è?"], "i": 0, "results": []}
+    study_package.state(a)["quiz"] = {"title": "t", "material": "m", "questions": ["Cos'è?"], "i": 0, "results": []}
     answer = a.handle("una risposta")
     assert answer["kind"] == "warn" and "si è fermato" in answer["text"]
     assert a.handle("basta")["text"].startswith("Interrogazione chiusa")
