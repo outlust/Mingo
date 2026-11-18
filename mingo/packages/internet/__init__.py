@@ -59,7 +59,7 @@ PROBLEMS = [
      "guide": "Se internet va negli altri programmi ma non in quel browser: disattiva un momento la VPN o le estensioni "
               "(soprattutto proxy e blocco pubblicità), poi cancella cookie e dati dei siti che non si aprono.",
      "first": True},
-    # answered by the time check (still in the core): certificates depend on the PC's date
+    # answered by the time check (in the pc package): certificates depend on the PC's date
     {"id": "cert_error",
      "about": r"\bconnessione\s+non\s+(?:e\s+)?privata\b|\berr\s+cert\w*|\bnet\s+err\s+cert\w*|"
               r"\b(?:errore|errori)\s+(?:di\s+|del\s+)?certificat\w*|"

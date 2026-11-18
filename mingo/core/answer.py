@@ -15,7 +15,7 @@ def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
 
 
 def settings_btn(label: str, page: str) -> dict:
-    """A button that opens a Windows settings page (the pages are in fixit.SETTINGS_PAGES)."""
+    """A button that opens a Windows settings page (the pages are in fixit.SETTINGS)."""
     return btn(label, "fix_settings", {"page": page})
 
 

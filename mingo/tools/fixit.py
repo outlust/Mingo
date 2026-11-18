@@ -20,16 +20,6 @@ NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 from mingo.understanding.problems import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE_BY_NOUN, VOCAB, _fix_typos, _plain, _simple, match  # noqa: E402,F401
 
 
-# ---- what the problem is ---------------------------------------------------------------------------------
-
-_RULES = [
-    # second_monitor, display_rotated, display_resolution, brightness: in the screen package (mingo/packages/screen)
-    # mic, webcam, audio: in the audio_video package (mingo/packages/audio_video)
-    # internet: in the internet package (mingo/packages/internet)
-    # updates, battery, time, frozen_app: in the pc package (mingo/packages/pc)
-]
-
-
 # every problem the AI can name, the packages' too; not the ones answered as another (pcguide.SAME_AS)
 PROBLEMS = [pid for pid in ORDER if pid not in pcguide.SAME_AS]
 
