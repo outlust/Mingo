@@ -208,12 +208,13 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | `mingo/pacchetti/__init__.py` con `ALL`, `on`, `find`, `tool`, `switched_off` | c'è |
 | `router.RULES` con il pacchetto di ogni regola | c'è (le regole di `fixit` sono ancora segnate `aiuto_pc`) |
 | Pacchetto `quotidiano` con README | c'è |
+| Primo pacchetto problema `periferiche` con `PROBLEMS` e README | c'è |
 | `test_pacchetti.py`, fotografie di router e `heard` | ci sono |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
-| Motore dei problemi `mingo/problemi.py` | manca |
+| Motore dei problemi `mingo/problemi.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
-| `test_problemi.py` | manca |
-| I 10 pacchetti oltre `quotidiano` | mancano |
+| `test_problemi.py` | c'è |
+| Gli altri 9 pacchetti | mancano |
 
 ## 13. Ordine di lavoro
 

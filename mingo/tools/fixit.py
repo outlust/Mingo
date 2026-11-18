@@ -14,11 +14,13 @@ import time
 import sys
 import urllib.request
 
+from mingo.tools import pcguide
+
 log = logging.getLogger(__name__)
 IS_WINDOWS = sys.platform == "win32"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # the shared matching is in the core now; the old names stay here for the tests and the corpora
-from mingo.problemi import _BROKEN, _NOT_A_PROBLEM, _SIMPLE_BY_NOUN, VOCAB, _fix_typos, _plain, _simple, match  # noqa: E402,F401
+from mingo.problemi import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE_BY_NOUN, VOCAB, _fix_typos, _plain, _simple, match  # noqa: E402,F401
 
 
 # ---- what the problem is ---------------------------------------------------------------------------------
@@ -47,19 +49,6 @@ _RULES = [
     ("brightness", r"\b(?:luminosita|schermo|monitor|display|luce\s+dello\s+schermo)\b",
      r"\b(?:troppo\s+)?(?:scuro|scurissimo|buio|chiar\w*|luminos\w*|accecante|abbagliante|luminosita|giall\w*|"
      r"arancion\w*|caldo|scurit\w*)\b"),
-    ("bluetooth", r"\b(?:bluetooth|blutooth|bluetoot|blue\s+tooth|bluethoot|bluetuth)\b", None),
-    ("printer", r"\b(?:stampant\w*|stampa\w*|stampo|stamparl\w*|coda\s+di\s+stampa)\b",
-     _BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore"),
-    ("keyboard", r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
-                 r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
-     _BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|impazzit\w*|"
-     r"in\s+inglese|in\s+americano|in\s+un\s+altra\s+lingua|layout|esce\s+(?:un\s+)?(?:altr\w*|sbagliat\w*)|"
-     r"altro\s+simbolo|(?:tutto\s+)?in\s+maiuscolo|tutto\s+maiuscolo|riesco\s+a\s+(?:fare|scrivere|trovare)|come\s+(?:si\s+)?(?:fa|scrive)|dove\s+(?:e|si\s+trova)"),
-    ("mouse", r"\b(?:mouse|touchpad|touch\s+pad|trackpad|cursore|puntatore|freccina|freccetta|tappetino)\b",
-     _BROKEN + r"|scatt\w*|sparit\w*|impazzit\w*|fermo|non\s+si\s+muove|da\s+solo|trema"),
-    ("usb", r"\b(?:chiavetta|chiavette|pennetta|pendrive|pen\s+drive|chiave\s+usb|usb|hard\s+disk\s+esterno|"
-            r"disco\s+esterno|ssd\s+esterno|scheda\s+sd|micro\s+sd|sd\s+card|memoria\s+esterna)\b",
-     _BROKEN + r"|vede|legge|compare|appare|non\s+viene\s+(?:vist|lett|rilevat|riconosciut|trovat)\w*"),
     ("updates", r"\b(?:aggiornament\w*|windows\s+update|update|aggiorn\w*\s+(?:il\s+)?(?:windows|pc|computer|sistema))\b|"
                 r"\bwindows\b.*\baggiorn\w*|\b(?:pc|computer|portatile)\b.*\bnon\s+si\s+aggiorn\w*",
      _BROKEN + r"|bloccat\w*|fallit\w*|infinit\w*|non\s+finisce|si\s+ferma|ferm\w*|percentuale|riavvi\w*|come\s+si|"
@@ -96,7 +85,8 @@ _RULES = [
 _COMPILED = [(pid, re.compile(subj), re.compile(sym) if sym else None) for pid, subj, sym in _RULES]
 
 
-PROBLEMS = list(dict.fromkeys(pid for pid, _, _ in _RULES))  # the guides of pcguide are added below
+# every problem the AI can name, the packages' too; not the ones answered as another (pcguide.SAME_AS)
+PROBLEMS = [pid for pid in ORDER if pid not in pcguide.SAME_AS]
 
 
 # ---- the Windows settings pages, by problem ---------------------------------------------------------------
@@ -706,15 +696,6 @@ def frozen_programs() -> list[str]:
 
     user32.EnumWindows(proc(each), 0)
     return sorted(found)
-
-
-def _guides() -> None:
-    from mingo.tools import pcguide
-
-    PROBLEMS.extend(g for g in pcguide.IDS if g not in PROBLEMS)
-
-
-_guides()
 
 
 # ---- what Mingo can fix by itself, from the team's list ----------------------------------------------------

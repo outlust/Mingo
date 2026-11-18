@@ -1,0 +1,97 @@
+# Periferiche
+
+## Cosa fa
+
+Aiuta con le cose collegate al PC: stampante, tastiera, mouse e touchpad, chiavetta USB o disco esterno, Bluetooth.
+Per stampante, Bluetooth e chiavetta guarda il PC (servizio di stampa, coda delle stampe, servizio Bluetooth, chiavette viste da Windows) e propone il pulsante che sistema; per tastiera e mouse spiega i passi e apre la pagina giusta di Windows.
+Accende e spegne il Bluetooth quando lo chiedi.
+
+È il primo **pacchetto problema**: non ha regole sue, dà al motore del nucleo (`mingo/problemi.py`) l'elenco `PROBLEMS`. È l'esempio da copiare per gli altri pacchetti problema; il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
+
+## Frasi che capisce
+
+| Frase | Problema (`fix_pc`) o azione | Risposta |
+|---|---|---|
+| «la stampante non stampa», «problema stampante» | `printer` | `risolvi`: servizio di stampa, stampanti, coda |
+| «il bluetooth non funziona», «le cuffie bluetooth non si accoppiano» | `bluetooth` | `risolvi`: servizio Bluetooth, poi i passi |
+| «non riesco a fare la chiocciola», «tastiera rotta» | `keyboard` | `risolvi`: i passi per lingua e Bloc Num |
+| «la freccia del mouse è sparita», «il touchpad non funziona» | `mouse` | `risolvi`: i passi per touchpad e pile |
+| «il pc non vede l'hard disk esterno», «chiavetta ko» | `usb` | `risolvi`: le chiavette viste, con «Apri» |
+| «la tastiera wireless non va» | `wireless_input` | `guida` con il pulsante «Accendi il Bluetooth» |
+| «non riesco a espellere la chiavetta» | `usb_eject` | `guida` |
+| «quando scrivo si cancellano le lettere dopo» | `overwrite_mode` | `guida` (il tasto Ins) |
+| «accendi il bluetooth», «spegni il bluetooth» | `pc_do` `bluetooth_on` / `bluetooth_off` | `act_bluetooth_on` / `act_bluetooth_off` |
+
+Ogni voce di `PROBLEMS` ha almeno 3 `esempi`: `tests/test_problemi.py` controlla che ognuno porti al suo problema.
+
+## Frasi che NON deve prendere
+
+| Frase | Dove deve finire |
+|---|---|
+| «le cuffie bluetooth non si sentono» | `audio`: il motore passa all'audio quando si parla di cuffie che non si sentono |
+| «il mouse wireless non va» | `mouse`, non `wireless_input` (la guida è solo per la tastiera) |
+| «come aggiungo una stampante», «come stampo un pdf» | `howto` (`add_printer`, `print`): `rule_lesson` viene prima del motore |
+| «come espello la chiavetta» | `howto` `eject`: una domanda, non un problema |
+| «come collego le cuffie bluetooth» | `howto` `pair_bluetooth` |
+
+## Regole e posizione in RULES
+
+Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `aiuto_pc`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Dentro il motore l'ordine è quello di `problemi.ORDER`: `wireless_input` e `usb_eject` stanno tra le guide provate prima (`prima: True`), `bluetooth`, `printer`, `keyboard`, `mouse`, `usb` tra i controlli, `overwrite_mode` tra le guide provate dopo (`prima: False`).
+«accendi/spegni il bluetooth» lo trova ancora `pcdo.match` (regola `rule_pc_do` del nucleo).
+
+## Intent e pulsanti
+
+- Nessun `do_`: le frasi arrivano come `fix_pc` (gestito da `Assistant.do_fix_pc`, che chiama `risolvi(core)` o mostra la `guida`) e come `pc_do` (`Assistant.do_pc_do`, che per `bluetooth_on`/`bluetooth_off` chiede `act_bluetooth_on`/`act_bluetooth_off` a questo pacchetto).
+- In `windows.py`: `risolvi_bluetooth`, `risolvi_printer`, `risolvi_keyboard`, `risolvi_mouse`, `risolvi_usb` (erano i metodi `_fix_<id>` di `assistant.py`, stesso codice con `core` al posto di `self`) e `bluetooth(core, on)`.
+- `act_fix_print_queue(core, name)`: il pulsante «Svuota la coda di …» del controllo della stampante.
+- `act_bluetooth_on`, `act_bluetooth_off`: anche il pulsante «Accendi il Bluetooth» della guida `wireless_input` (che passa da `pc_do`).
+- Pulsanti del nucleo che il pacchetto mostra: `fix_settings` (la pagina di Windows), `open_location` (apri la chiavetta).
+
+## Uso dell'IA
+
+Niente IA. `FOR_AI = {}`: il catalogo per il modello arriva più avanti. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `router.py` (che nomina bluetooth, stampante, tastiera, mouse, chiavetta USB) e `intent_from_llm` passa il problema a `problemi.match`.
+
+## Strumenti offerti
+
+Nessuno (`TOOLS = {}`).
+
+## Strumenti usati
+
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.answer` (`btn`, `reply`), `fixit.set_radio`, `fixit._ps`, `fixit._run` e i metodi `core._settings_btn` e `core._checks`.
+
+## Impostazioni e lavori automatici
+
+`SETTINGS = {}`, `JOBS = {}`, nessun `start`/`stop`, nessuno stato.
+
+## Novità ed eventi
+
+Nessuna Novità e nessun evento.
+
+## Cosa si può annullare
+
+Non tocca file. «Svuota la coda» toglie le stampe in attesa e non si annulla: si rimanda la stampa. Il Bluetooth spento si riaccende con «accendi il bluetooth».
+
+## Telefono
+
+Nessun intent in `REMOTE_INTENTS` (`mingo/cloud/bridge.py`): dal telefono non si chiede.
+
+## Test, corpus e check su Windows
+
+```
+python -m pytest -q tests/test_problemi.py tests/test_fixit.py tests/test_pacchetti.py tests/test_snapshot_router.py tests/test_snapshot_heard.py
+python packaging/fixit_corpus.py
+python packaging/fixit_check.py      # solo Windows: stampanti, servizi, chiavette veri
+```
+
+Ultima misura (2026-11-18, spostamento nel pacchetto, numeri identici a prima): `fixit_corpus` 49944/50000, stesse righe «SBAGLIATA» e «non capita».
+
+Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `set PYTHONIOENCODING=utf-8`.
+
+## Limiti noti
+
+- Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
+- Le guide «come faccio» su stampa, chiavetta e Bluetooth (`howto`: `print`, `add_printer`, `scan`, `usb_copy`, `eject`, `pair_bluetooth`) e le righe `bluetooth_on`/`bluetooth_off` di `pcdo.RULES` sono ancora nel nucleo: si spostano quando `howto.py` e `pcdo.py` vengono divisi per area.
+- `risolvi_*` usa ancora i metodi privati del nucleo `_settings_btn` e `_checks`.
+- `fixit.printers`, `clear_print_queue`, `service_running`, `removable_drives` sono alias di una riga verso `windows.py` (per `packaging/fixit_check.py`): si tolgono nella pulizia finale.
+- Nessuna azione «espelli la chiavetta»: c'è solo la guida.
