@@ -4,7 +4,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
-from mingo.config import vault_dir
+from mingo.config import vault_dir, write_safely
 
 PLACES_FILE = "Luoghi.md"
 FACTS_FILE = "Memoria.md"
@@ -49,10 +49,9 @@ class Memory:
     def _append(self, name: str, line: str) -> None:
         with self._lock:
             path = self.root / name
-            text = path.read_text(encoding="utf-8")
-            if not text.endswith("\n"):
-                text += "\n"
-            path.write_text(text + line + "\n", encoding="utf-8")
+            start = "" if path.read_text(encoding="utf-8").endswith("\n") else "\n"
+            with path.open("a", encoding="utf-8") as f:  # appending never empties the file
+                f.write(start + line + "\n")
 
     def places(self) -> dict[str, Path]:
         result = {}
@@ -70,7 +69,7 @@ class Memory:
             lines = file.read_text(encoding="utf-8").splitlines()
             lines = [l for l in lines if not ((m := _PLACE_RE.match(l)) and normalize(m["name"]) == key)]
             lines.append(f"- **{name}**: `{path}`")
-            file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+            write_safely(file, "\n".join(lines) + "\n")
 
     def find_place(self, query: str) -> tuple[str, Path] | None:
         q = normalize(query)
