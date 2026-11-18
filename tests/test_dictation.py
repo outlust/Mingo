@@ -122,6 +122,9 @@ def test_correct_the_selected_text_in_any_program(monkeypatch):
         def GetClipboardSequenceNumber(self):
             return clip["seq"]
 
+        def GetForegroundWindow(self):
+            return clip.get("window", 1)
+
     def press(letter):
         if letter == "c":  # the program copies the selection
             clip.update(text="Domani vado a lavoro in bici, perche fa bel tempo", seq=clip["seq"] + 1)
@@ -141,6 +144,14 @@ def test_correct_the_selected_text_in_any_program(monkeypatch):
     assert clip["text"] == "appunti di prima"  # the clipboard is given back
     assert notes[-1][0] == "Testo corretto" and "2 parole" in notes[-1][1]
 
+    # while the AI works the person moves to another program: nothing is pasted there, the text stays copied
+    pasted.clear()
+    fixed = "Domani vado al lavoro in bici, perché fa bel tempo"
+    monkeypatch.setattr(documents.writing, "rewrite", lambda llm, text, mode: clip.update(window=2) or fixed)
+    documents.correct_selection(a, from_menu=False)
+    assert pasted == [] and clip["text"] == fixed
+    assert "appunti" in notes[-1][1]
+
 
 def test_nothing_selected_is_said(monkeypatch):
     a = Assistant()
@@ -149,6 +160,9 @@ def test_nothing_selected_is_said(monkeypatch):
     class User32:
         def GetClipboardSequenceNumber(self):
             return 7  # nothing was copied
+
+        def GetForegroundWindow(self):
+            return 1
 
     monkeypatch.setattr(documents.winsys, "_dlls", lambda: (User32(), None))
     monkeypatch.setattr(documents.winsys, "read_clipboard", lambda u, k: "vecchio")
@@ -166,6 +180,9 @@ def test_the_clipboard_comes_back_when_the_ai_fails(monkeypatch):
     class User32:
         def GetClipboardSequenceNumber(self):
             return clip["seq"]
+
+        def GetForegroundWindow(self):
+            return clip.get("window", 1)
 
     def timeout(llm, text, mode):
         raise TimeoutError("the AI took too long")
