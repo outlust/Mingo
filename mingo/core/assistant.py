@@ -25,8 +25,7 @@ from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, da
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
-from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, pcdo, review, security, study, system,
-                         writing)
+from mingo.tools import (browser, docfix, files, fixit, howto, pcdo, review, security, study, system, writing)
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
 from mingo.audio.voice import Recorder, Whisper, voice_message
@@ -152,9 +151,6 @@ class Assistant:
         self.news = News()
         self.index = files.FileIndex(self.roots)
         self.plans: dict[str, dict] = {}
-        self.guard: security.DownloadGuard | None = None
-        self.clipboard_guard: clickfix.ClipboardGuard | None = None
-        self.command_sentinel: clickfix.CommandSentinel | None = None
         self.notify = lambda title, text: None
         self.state: dict = {}  # each package keeps its own things here, under its NAME
 
@@ -162,86 +158,13 @@ class Assistant:
         if self.index.is_stale():
             self.index.build_async()
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
-        self.set_download_guard(self.settings.job("download_guard"))
-        self.set_clickfix_guard(self.settings.job("clickfix_guard"))
         for p in packages.on(self):
             if hasattr(p, "start"):
                 p.start(self)
 
-    def set_clickfix_guard(self, enabled: bool) -> None:
-        if enabled and not self.clipboard_guard:
-            self.clipboard_guard = clickfix.ClipboardGuard(self._on_clickfix_clipboard)
-            self.command_sentinel = clickfix.CommandSentinel(self._on_clickfix_command,
-                                                             allowed=self.settings.clickfix_allowed)
-            if not (self.clipboard_guard.start() and self.command_sentinel.start()):
-                self.clipboard_guard = self.command_sentinel = None
-        elif not enabled and self.clipboard_guard:
-            self.clipboard_guard.stop()
-            self.command_sentinel.stop()
-            self.clipboard_guard = self.command_sentinel = None
-
-    def _on_clickfix_clipboard(self, text: str, source: str, reasons: list[str]) -> None:
-        site = source.replace(".exe", "").capitalize()
-        message = (f"Una pagina aperta in {site} ha copiato di nascosto un comando pericoloso: "
-                   + ", ".join(reasons) + ". L'ho tolto dagli appunti: se ti chiede di premere Win+R e Ctrl+V, è una truffa.")
-        self.news.add("shield", message, [btn("Era voluto, ripristina", "restore_clipboard", style="ghost",
-                                              confirm="Rimetto il comando negli appunti? Fallo solo se l'hai copiato tu da un sito di cui ti fidi.")],
-                      key="clickfix")
-        self.events.push({"type": "security_alert", "text": message})
-        self.notify("Truffa bloccata", "Una pagina web ha provato a farti eseguire un comando pericoloso. L'ho bloccato.")
-
-    def _on_clickfix_command(self, command: str, reasons: list[str], parent: str = "", opener: str = "") -> None:
-        started = {"explorer.exe": "da Esegui (Win+R) o da Esplora file", "cmd.exe": "da una finestra del Prompt dei comandi",
-                   "windowsterminal.exe": "dal Terminale", "openconsole.exe": "dal Terminale",
-                   "conhost.exe": "da una finestra di comandi"}.get(parent.lower(), f"da {parent}" if parent else "")
-        if opener and opener.lower() not in ("explorer.exe", parent.lower()):
-            started += f" (aperta da {opener})"  # the program that opened the command window
-        message = (f"Ho fermato un comando pericoloso avviato {started}: " + ", ".join(reasons)
-                   + f". Il comando era: «{clickfix.shorten(command)}». Se te l'ha chiesto una pagina web («verifica di "
-                   "non essere un robot»), era una truffa. Se invece l'hai lanciato tu e sai cos'è, puoi permetterlo.")
-        self.news.add("shield", message, [
-            btn("Controlla i download", "chat", {"text": "controlla i download"}, style="primary"),
-            btn("Era mio, permettilo", "clickfix_allow", {"command": command}, style="ghost",
-                confirm="Non lo blocco più. Fallo solo se il comando l'hai scritto tu o viene da un programma di cui ti fidi."),
-        ], key="clickfix_cmd")
-        self.events.push({"type": "security_alert", "text": message})
-        self.notify("Comando pericoloso fermato", "Ho bloccato un comando che stava per scaricare un programma sospetto.")
-
-    def act_clickfix_allow(self, command: str) -> dict:
-        """«Era mio»: this exact command is never stopped again (the others still are)."""
-        if command not in self.settings.clickfix_allowed:
-            self.settings.clickfix_allowed.append(command)
-            self.settings.save()
-        if self.command_sentinel:
-            self.command_sentinel.allowed.add(clickfix.normalize(command))
-        return reply("Va bene: questo comando non lo blocco più. Rilancialo pure.", kind="ok")
-
-    def act_restore_clipboard(self) -> dict:
-        if self.clipboard_guard and self.clipboard_guard.restore():
-            return reply("Ho rimesso il comando negli appunti.", kind="warn")
-        return reply("Non c'è niente da ripristinare.")
-
-    def set_download_guard(self, enabled: bool) -> None:
-        if enabled and not self.guard:
-            self.guard = security.DownloadGuard(user_folders()["Download"], self._on_download_alert)
-            if not self.guard.start():
-                self.guard = None
-        elif not enabled and self.guard:
-            self.guard.stop()
-            self.guard = None
-
     def roots(self) -> list[Path]:
         extra = list(self.settings.extra_folders) + [str(p) for p in self.memory.places().values()]
         return files.allowed_roots(extra)
-
-    def _on_download_alert(self, result: dict) -> None:
-        verdict = self._file_verdict(result, from_guard=True)
-        self.events.push({"type": "download_alert", "message": verdict})
-        self.news.add("shield", f"Hai scaricato «{result['name']}»: " + result["reasons"][0], verdict.get("buttons"))
-        title = "File pericoloso!" if result["level"] == "pericolo" else "Attenzione a un download"
-        self.notify(title, f"{result['name']}: {result['reasons'][0]}")
-
-    # ---- settings ------------------------------------------------------------------
 
     def settings_view(self) -> dict:
         s = self.settings
@@ -354,10 +277,9 @@ class Assistant:
         s = self.settings
         if key in s.jobs or key in dict(SETTING_LABELS):
             s.jobs[key] = bool(value)
-            if key == "download_guard":
-                self.set_download_guard(bool(value))
-            elif key == "clickfix_guard":
-                self.set_clickfix_guard(bool(value))
+            for p in packages.on(self):  # the package whose guard this is starts or stops it
+                if key in p.SETTINGS and hasattr(p, "start"):
+                    p.start(self)
         elif key == "autostart":
             winsys.set_autostart(bool(value))
         elif key == "ai_correction":
@@ -729,25 +651,6 @@ class Assistant:
                          {"type": "editor", "mode": mode})
         return self.act_write(text, mode)
 
-    def do_check_url(self, url: str) -> dict:
-        verdict = security.check_url(url)
-        buttons = [btn("Apri il sito", "open_url", {"url": url}, style="primary")] if verdict["level"] == "sicuro" else []
-        return reply("Ecco cosa ne penso di questo indirizzo:", url_block(verdict),
-                     {"type": "buttons", "buttons": buttons} if buttons else None)
-
-    def do_check_downloads(self) -> dict:
-        folder = user_folders()["Download"]
-        if not folder.exists():
-            return reply("Non trovo la cartella Download.", kind="warn")
-        recent = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)[:40]
-        results = [security.check_file(p) for p in recent]
-        flagged = [r for r in results if r["level"] != "sicuro"]
-        if not flagged:
-            return reply(f"Ho controllato gli ultimi {len(results)} file scaricati: nessun segnale di pericolo.", kind="ok")
-        verb = "merita" if len(flagged) == 1 else "meritano"
-        return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
-                     *[self._file_verdict(r) for r in flagged[:10]], kind="warn")
-
     # ---- Mingo as an IT helper (mingo/tools/fixit.py) -----------------------------------------------------
 
     def do_fix_pc(self, problem: str) -> dict:
@@ -930,32 +833,6 @@ class Assistant:
         if fixit.open_settings(page):
             return reply("Ti ho aperto la pagina giusta.", kind="ok") | {"silent": True}
         return reply("Questa pagina si apre solo su Windows.", kind="warn")
-
-    def do_pc_security(self) -> dict:
-        """Is this PC protected? What Windows' own Security Center says, in plain words."""
-        data = security.pc_status()
-        if data is None:
-            return reply("Questo controllo funziona su Windows: qui non posso chiedere a Sicurezza di Windows.", kind="warn")
-        checks = security.judge_status(data)
-        if not checks:
-            return reply("Windows non mi ha risposto sulla sicurezza (forse un altro programma la gestisce).", kind="warn")
-        worst = "pericolo" if any(c["level"] == "pericolo" for c in checks) else \
-            "attenzione" if any(c["level"] == "attenzione" for c in checks) else "ok"
-        title = {"ok": "Il tuo PC è protetto.", "attenzione": "Il PC è protetto, ma c'è una cosa da sistemare.",
-                 "pericolo": "Attenzione: il PC non è del tutto protetto."}[worst]
-        items = [{"title": ("✅ " if c["level"] == "ok" else "⚠️ ") + c["text"]} for c in checks]
-        return reply(title, {"type": "list", "items": items},
-                     {"type": "buttons", "buttons": [btn("Controlla anche i file scaricati", "chat", {"text": "controlla i file scaricati"})]},
-                     kind="ok" if worst == "ok" else "warn")
-
-    def _file_verdict(self, result: dict, from_guard: bool = False) -> dict:
-        titles = {"sicuro": "File scaricato", "attenzione": "Attenzione a questo file", "pericolo": "File pericoloso"}
-        buttons = [btn("Mettilo da parte", "quarantine_file", {"path": result["path"]}, style="danger" if result["level"] == "pericolo" else "ghost")]
-        if IS_WINDOWS:
-            buttons.insert(0, btn("Controlla con Windows Defender", "defender_scan", {"path": result["path"]}, style="primary"))
-        prefix = "Hai appena scaricato " if from_guard else ""
-        return {"type": "verdict", "level": result["level"], "title": f"{titles[result['level']]}: {prefix}{result['name']}",
-                "reasons": result["reasons"], "buttons": buttons}
 
     def do_chat(self, text: str) -> dict:
         now = datetime.now()
@@ -1661,13 +1538,6 @@ class Assistant:
         handler = packages.find(self, "do_open_site")  # lives in the everyday package
         return handler(url) if handler else reply(packages.switched_off(self, "do_open_site"), kind="warn")
 
-    def act_quarantine_apply(self, plan: str) -> dict:
-        data = self.take_plan(plan, "quarantine")
-        return self.quarantine([Path(p) for p in data["paths"]], data["reason"])
-
-    def act_quarantine_file(self, path: str) -> dict:
-        return self.quarantine([Path(path)], "Ho messo da parte un file sospetto")
-
     def quarantine(self, paths: list[Path], reason: str) -> dict:
         roots = self.roots()
         safe = [p for p in paths if p.exists() and files.is_allowed(p, roots)]
@@ -1684,8 +1554,9 @@ class Assistant:
         self.index.apply_moves(self.log.moves(action_id), keep_under=self.roots())
 
     def act_undo(self, id: int) -> dict:
-        if self.guard:
-            self.guard.ignore(self.log.paths_restored_by(int(id)))
+        ignore = self.tool("ignore_restored")  # the Download watch, in the security package
+        if ignore:
+            ignore(self, self.log.paths_restored_by(int(id)))
         moves = self.log.moves(int(id))  # read first: a partial undo keeps only the failed moves
         restored, problems = self.log.undo(int(id))
         if not problems:
@@ -1704,10 +1575,6 @@ class Assistant:
         if stubborn:
             return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
         return reply("Programma chiuso.", kind="ok")
-
-    def act_defender_scan(self, path: str) -> dict:
-        result = security.defender_scan(Path(path))
-        return reply(result["text"], kind="error" if result.get("threat") else "ok" if result["ok"] else "warn")
 
     def act_write(self, text: str, mode: str = "correggi") -> dict:
         if mode not in writing.PROMPTS:

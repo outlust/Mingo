@@ -1,0 +1,185 @@
+"""Sicurezza: link e file sospetti, protezione del PC, file messi da parte, Defender e i comandi truffa (ClickFix). Leggi README.md."""
+from pathlib import Path
+
+from mingo.core.answer import btn, reply, url_block
+from mingo.core.config import IS_WINDOWS, user_folders
+from mingo.tools import security
+
+from . import windows  # the ClickFix guards (was tools/clickfix.py): in windows.py, so heard.py does not read its texts
+
+NAME = "security"
+TITLE = "Sicurezza"
+EXAMPLES = ["questo sito è sicuro? www.poste-italiane-verifica.com", "controlla i download", "il mio pc è protetto?",
+            "l'antivirus è attivo?"]
+# the yes/no of the two guards: still shown by the core's SETTING_LABELS; when one changes, the core calls start()
+SETTINGS = {"download_guard": "Sorveglia i file che scarichi",
+            "clickfix_guard": "Blocca i comandi truffa copiati dai siti (ClickFix)"}
+JOBS = {}
+USES = []
+
+
+def ignore_restored(core, paths: list[Path]) -> None:
+    """Files put back by «Annulla» in Download: the download guard does not warn about them as if new."""
+    guard = state(core)["guard"]
+    if guard:
+        guard.ignore(paths)
+
+
+TOOLS = {"ignore_restored": ignore_restored}
+
+
+def state(core) -> dict:
+    """The three guards in core.state: the Download watch, the clipboard guard and the command sentinel."""
+    return core.state.setdefault(NAME, {"guard": None, "clipboard": None, "sentinel": None})
+
+
+def start(core) -> None:
+    """When Mingo starts, and when one of SETTINGS changes: each guard on or off as the settings say."""
+    set_download_guard(core, core.settings.job("download_guard"))
+    set_clickfix_guard(core, core.settings.job("clickfix_guard"))
+
+
+def stop(core) -> None:
+    set_download_guard(core, False)
+    set_clickfix_guard(core, False)
+
+
+# ---- the guards ----------------------------------------------------------------------------
+
+def set_clickfix_guard(core, enabled: bool) -> None:
+    s = state(core)
+    if enabled and not s["clipboard"]:
+        s["clipboard"] = windows.ClipboardGuard(lambda *a: on_clickfix_clipboard(core, *a))
+        s["sentinel"] = windows.CommandSentinel(lambda *a: on_clickfix_command(core, *a),
+                                                 allowed=core.settings.clickfix_allowed)
+        if not (s["clipboard"].start() and s["sentinel"].start()):
+            s["clipboard"] = s["sentinel"] = None
+    elif not enabled and s["clipboard"]:
+        s["clipboard"].stop()
+        s["sentinel"].stop()
+        s["clipboard"] = s["sentinel"] = None
+
+
+def set_download_guard(core, enabled: bool) -> None:
+    s = state(core)
+    if enabled and not s["guard"]:
+        s["guard"] = security.DownloadGuard(user_folders()["Download"], lambda result: on_download_alert(core, result))
+        if not s["guard"].start():
+            s["guard"] = None
+    elif not enabled and s["guard"]:
+        s["guard"].stop()
+        s["guard"] = None
+
+
+def on_clickfix_clipboard(core, text: str, source: str, reasons: list[str]) -> None:
+    site = source.replace(".exe", "").capitalize()
+    message = (f"Una pagina aperta in {site} ha copiato di nascosto un comando pericoloso: "
+               + ", ".join(reasons) + ". L'ho tolto dagli appunti: se ti chiede di premere Win+R e Ctrl+V, è una truffa.")
+    core.news.add("shield", message, [btn("Era voluto, ripristina", "restore_clipboard", style="ghost",
+                                          confirm="Rimetto il comando negli appunti? Fallo solo se l'hai copiato tu da un sito di cui ti fidi.")],
+                  key="clickfix")
+    core.events.push({"type": "security_alert", "text": message})
+    core.notify("Truffa bloccata", "Una pagina web ha provato a farti eseguire un comando pericoloso. L'ho bloccato.")
+
+
+def on_clickfix_command(core, command: str, reasons: list[str], parent: str = "", opener: str = "") -> None:
+    started = {"explorer.exe": "da Esegui (Win+R) o da Esplora file", "cmd.exe": "da una finestra del Prompt dei comandi",
+               "windowsterminal.exe": "dal Terminale", "openconsole.exe": "dal Terminale",
+               "conhost.exe": "da una finestra di comandi"}.get(parent.lower(), f"da {parent}" if parent else "")
+    if opener and opener.lower() not in ("explorer.exe", parent.lower()):
+        started += f" (aperta da {opener})"  # the program that opened the command window
+    message = (f"Ho fermato un comando pericoloso avviato {started}: " + ", ".join(reasons)
+               + f". Il comando era: «{windows.shorten(command)}». Se te l'ha chiesto una pagina web («verifica di "
+               "non essere un robot»), era una truffa. Se invece l'hai lanciato tu e sai cos'è, puoi permetterlo.")
+    core.news.add("shield", message, [
+        btn("Controlla i download", "chat", {"text": "controlla i download"}, style="primary"),
+        btn("Era mio, permettilo", "clickfix_allow", {"command": command}, style="ghost",
+            confirm="Non lo blocco più. Fallo solo se il comando l'hai scritto tu o viene da un programma di cui ti fidi."),
+    ], key="clickfix_cmd")
+    core.events.push({"type": "security_alert", "text": message})
+    core.notify("Comando pericoloso fermato", "Ho bloccato un comando che stava per scaricare un programma sospetto.")
+
+
+def on_download_alert(core, result: dict) -> None:
+    verdict = file_verdict(result, from_guard=True)
+    core.events.push({"type": "download_alert", "message": verdict})
+    core.news.add("shield", f"Hai scaricato «{result['name']}»: " + result["reasons"][0], verdict.get("buttons"))
+
+
+def file_verdict(result: dict, from_guard: bool = False) -> dict:
+    titles = {"sicuro": "File scaricato", "attenzione": "Attenzione a questo file", "pericolo": "File pericoloso"}
+    buttons = [btn("Mettilo da parte", "quarantine_file", {"path": result["path"]}, style="danger" if result["level"] == "pericolo" else "ghost")]
+    if IS_WINDOWS:
+        buttons.insert(0, btn("Controlla con Windows Defender", "defender_scan", {"path": result["path"]}, style="primary"))
+    prefix = "Hai appena scaricato " if from_guard else ""
+    return {"type": "verdict", "level": result["level"], "title": f"{titles[result['level']]}: {prefix}{result['name']}",
+            "reasons": result["reasons"], "buttons": buttons}
+
+
+# ---- intents (rules in router.RULES, owner "security") -------------------------------------
+
+def do_check_url(core, url: str) -> dict:
+    verdict = security.check_url(url)
+    buttons = [btn("Apri il sito", "open_url", {"url": url}, style="primary")] if verdict["level"] == "sicuro" else []
+    return reply("Ecco cosa ne penso di questo indirizzo:", url_block(verdict),
+                 {"type": "buttons", "buttons": buttons} if buttons else None)
+
+
+def do_check_downloads(core) -> dict:
+    folder = user_folders()["Download"]
+    if not folder.exists():
+        return reply("Non trovo la cartella Download.", kind="warn")
+    recent = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)[:40]
+    results = [security.check_file(p) for p in recent]
+    flagged = [r for r in results if r["level"] != "sicuro"]
+    if not flagged:
+        return reply(f"Ho controllato gli ultimi {len(results)} file scaricati: nessun segnale di pericolo.", kind="ok")
+    verb = "merita" if len(flagged) == 1 else "meritano"
+    return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
+                 *[file_verdict(r) for r in flagged[:10]], kind="warn")
+
+
+def do_pc_security(core) -> dict:
+    """Is this PC protected? What Windows' own Security Center says, in plain words."""
+    data = security.pc_status()
+    if data is None:
+        return reply("Questo controllo funziona su Windows: qui non posso chiedere a Sicurezza di Windows.", kind="warn")
+    checks = security.judge_status(data)
+    if not checks:
+        return reply("Windows non mi ha risposto sulla sicurezza (forse un altro programma la gestisce).", kind="warn")
+    worst = "pericolo" if any(c["level"] == "pericolo" for c in checks) else \
+        "attenzione" if any(c["level"] == "attenzione" for c in checks) else "ok"
+    title = {"ok": "Il tuo PC è protetto.", "attenzione": "Il PC è protetto, ma c'è una cosa da sistemare.",
+             "pericolo": "Attenzione: il PC non è del tutto protetto."}[worst]
+    items = [{"title": ("✅ " if c["level"] == "ok" else "⚠️ ") + c["text"]} for c in checks]
+    return reply(title, {"type": "list", "items": items},
+                 {"type": "buttons", "buttons": [btn("Controlla anche i file scaricati", "chat", {"text": "controlla i file scaricati"})]},
+                 kind="ok" if worst == "ok" else "warn")
+
+
+# ---- buttons -----------------------------------------------------------------------------------
+
+def act_quarantine_file(core, path: str) -> dict:
+    return core.quarantine([Path(path)], "Ho messo da parte un file sospetto")
+
+
+def act_defender_scan(core, path: str) -> dict:
+    result = security.defender_scan(Path(path))
+    return reply(result["text"], kind="error" if result.get("threat") else "ok" if result["ok"] else "warn")
+
+
+def act_clickfix_allow(core, command: str) -> dict:
+    """«Era mio»: this exact command is never stopped again (the others still are)."""
+    if command not in core.settings.clickfix_allowed:
+        core.settings.clickfix_allowed.append(command)
+        core.settings.save()
+    if state(core)["sentinel"]:
+        state(core)["sentinel"].allowed.add(windows.normalize(command))
+    return reply("Va bene: questo comando non lo blocco più. Rilancialo pure.", kind="ok")
+
+
+def act_restore_clipboard(core) -> dict:
+    guard = state(core)["clipboard"]
+    if guard and guard.restore():
+        return reply("Ho rimesso il comando negli appunti.", kind="warn")
+    return reply("Non c'è niente da ripristinare.")

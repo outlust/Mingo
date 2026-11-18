@@ -10,6 +10,7 @@ import webbrowser
 
 import psutil
 
+from mingo import packages
 from mingo.desktop import winsys
 from mingo.core.assistant import Assistant
 from mingo.engines.background import Background
@@ -85,8 +86,9 @@ def main() -> None:
     finally:
         assistant.llm.stop()
         assistant.whisper.stop()
-        if assistant.guard:
-            assistant.guard.stop()
+        for p in packages.on(assistant):  # the guards (Download watch, ClickFix)
+            if hasattr(p, "stop"):
+                p.stop(assistant)
         (data_dir() / INSTANCE_FILE).unlink(missing_ok=True)
 
 

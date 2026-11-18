@@ -210,3 +210,18 @@ def test_the_files_package_switched_off(tmp_path):
         assert a.act(action, args)["text"] == off, action
     a.last_files = [str(tmp_path / "a.txt")]
     assert a.handle("aprilo")["text"] == off
+
+
+def test_the_security_package_switched_off(tmp_path):
+    a = Assistant()
+    assert "indirizzo" in a.handle("questo sito è sicuro? www.poste-italiane-verifica.com")["text"]
+    a.settings.packages["security"] = False
+    off = "Questo è nel pacchetto Sicurezza, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("questo sito è sicuro? www.poste-italiane-verifica.com", "www.poste-italiane-verifica.com",
+                 "controlla i download", "il mio pc è protetto?", "l'antivirus è attivo?"):
+        assert a.handle(said)["text"] == off, said
+    for action, args in (("quarantine_file", {"path": str(tmp_path / "a.exe")}), ("defender_scan", {"path": str(tmp_path / "a.exe")}),
+                         ("clickfix_allow", {"command": "cmd"}), ("restore_clipboard", {})):
+        assert a.act(action, args)["text"] == off, action
+    assert a.act("quarantine_apply", {"plan": "x"})["text"] != off  # the old installers' button is in the files package
+    assert a.act("undo", {"id": 999})["kind"]  # «Annulla» goes on without the Download watch
