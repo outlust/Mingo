@@ -245,12 +245,12 @@ def _vocab() -> set[str]:
     if not _VOCAB:
         import types
 
-        from mingo import pacchetti, router
+        from mingo import pacchetti, problemi, router
         from mingo.tools import fixit, howto, pcdo
 
         # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files
         # (quotidiano: everyday, compose); not a package's __init__: its answers' texts are not words people say
-        modules = [router, fixit, pcdo, howto]
+        modules = [router, problemi, fixit, pcdo, howto]
         for p in pacchetti.ALL:
             files = [m for m in vars(p).values() if isinstance(m, types.ModuleType)]
             modules += [m for m in files if m.__name__.startswith(p.__name__ + ".")]
