@@ -1,6 +1,6 @@
 # Come si scrive un pacchetto
 
-Un pacchetto è una parte di Mingo che si può spegnere da Impostazioni → Pacchetti (vale dal prossimo avvio). Sta in `mingo/pacchetti/<nome>/` ed è un normale modulo Python: niente classi base, decoratori o registri automatici. Il piano completo è in [piani/pacchetti.md](piani/pacchetti.md).
+Un pacchetto è una parte di Mingo che si può spegnere da Impostazioni → Pacchetti (vale dal prossimo avvio). Sta in `mingo/pacchetti/<nome>/` ed è un normale modulo Python: niente classi base, decoratori o registri automatici. Com'è fatto Mingo a pacchetti, per intero: [architettura-pacchetti.md](architettura-pacchetti.md); la storia delle decisioni: [piani/pacchetti.md](piani/pacchetti.md).
 
 ## File
 
@@ -30,6 +30,25 @@ ALL = [meteo_prova]
 | `JOBS` | lavori periodici `{nome: {"every": secondi, "heavy": False}}`, il lavoro è `job_<nome>(core)` (anche vuoto) |
 | `TOOLS` | strumenti offerti agli altri pacchetti: `{"nome": funzione}` (anche vuoto) |
 | `USES` | nomi degli strumenti di altri pacchetti che usa (anche vuoto) |
+
+## `PROBLEMS` (solo pacchetti problema)
+
+L'elenco dei problemi noti dell'area. Li prova il motore del nucleo, `mingo/problemi.py`: il pacchetto dà solo i dati.
+
+```python
+PROBLEMS = [
+    {"id": "printer",                                   # va messo anche in problemi.ORDER, al suo posto
+     "di_cosa": r"\bstampant\w*",                      # di cosa parla la frase
+     "cosa_non_va": problemi._BROKEN,                    # cosa non va (None: basta di_cosa)
+     "esempi": ["la stampante non stampa", "non riesco a stampare", "problemi con la stampante"],
+     "risolvi": windows.risolvi_stampante},             # risolvi(core): guarda, sistema, risponde
+]
+```
+
+- Ogni voce ha `risolvi(core)` **oppure** `guida` (i passi a mano) con, se serve, `pulsante` = `(etichetta, azione, conferma, argomenti)` o `impostazioni` = la pagina di Windows.
+- `prima=True` la prova prima degli altri problemi, `prima=False` dopo (come `before` in `pcguide.GUIDES`).
+- Almeno 3 `esempi`: `tests/test_problemi.py` controlla che ognuno porti al suo problema.
+- L'ordine fra tutti i problemi è uno solo, `problemi.ORDER`. I dettagli sono nella sezione 5 di [architettura-pacchetti.md](architettura-pacchetti.md).
 
 ## Funzioni
 
