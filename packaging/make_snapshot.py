@@ -4,9 +4,16 @@ router still gives the same answers, so moving rules around cannot change Mingo 
 
 The requests come from the corpus generators with fixed seeds, so the same code always makes the same list.
 
-Usage: python packaging/make_snapshot.py      rewrites tests/data/router_snapshot.json from the current code
-Run it only when a change of answers is wanted, and explain the differences in the commit.
+With --heard it photographs instead the words heard.py puts back (heard._vocab) and the text of the AI's prompt
+(router.LLM_SYSTEM), for tests/test_snapshot_heard.py. The words _vocab reads from the code change a little with the
+Python version, so each version has its own entry: run it with each Python the tests use (3.12 in CI).
+
+Usage: python packaging/make_snapshot.py           rewrites tests/data/router_snapshot.json from the current code
+       py -3.12 packaging/make_snapshot.py --heard  updates this Python's entry in tests/data/heard_snapshot.json
+Run it only when a change is wanted, and explain the differences in the commit.
 """
+import builtins
+import hashlib
 import json
 import os
 import random
@@ -14,6 +21,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", "tests", "data", "router_snapshot.json")
+HEARD_OUT = os.path.join(HERE, "..", "tests", "data", "heard_snapshot.json")
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 
@@ -60,8 +68,41 @@ def requests() -> list[str]:
     return list(dict.fromkeys(out))  # without repeats, in the same order
 
 
+def sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def heard_now() -> tuple[str, dict]:
+    """(this Python's version, the size and fingerprint of heard's words, computed afresh)."""
+    from mingo import heard
+
+    heard._VOCAB.clear()  # the cached words may come from a module a test had patched
+    # without Python's built-in names, which _vocab also reads: they differ between Windows and Linux (WindowsError)
+    words = sorted(heard._vocab() - {name.lower() for name in dir(builtins)})
+    return f"{sys.version_info.major}.{sys.version_info.minor}", {"size": len(words), "sha256": sha256("\n".join(words))}
+
+
+def save_heard() -> None:
+    from mingo import router
+
+    data = {"vocab": {}}
+    if os.path.exists(HEARD_OUT):
+        with open(HEARD_OUT, encoding="utf-8") as f:
+            data = json.load(f)
+    version, vocab = heard_now()
+    data["llm_system_sha256"] = sha256(router.LLM_SYSTEM)
+    data["vocab"][version] = vocab
+    with open(HEARD_OUT, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=1, sort_keys=True)
+        f.write("\n")
+    print(f"Python {version}: {vocab['size']} words -> {os.path.normpath(HEARD_OUT)}")
+
+
 def main() -> None:
     from mingo import router
+
+    if "--heard" in sys.argv:
+        return save_heard()
 
     data = {"shown": SHOWN,
             "route": [[t, answer(router.route(t))] for t in requests()],
