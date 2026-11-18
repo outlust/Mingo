@@ -7,6 +7,7 @@ half; the classic mistakes it misses (a/ha, o/ho, anno/hanno, qual è, un po') f
 import gzip
 import json
 import re
+import threading
 import unicodedata
 from pathlib import Path
 
@@ -97,15 +98,19 @@ _HUNSPELL = None
 HUNSPELL_DIR = Path(__file__).with_name("hunspell")  # LibreOffice's Italian dictionary (GPL 3, see its README)
 
 
+_HUNSPELL_LOCK = threading.Lock()
+
+
 def _hunspell():
     global _HUNSPELL
-    if _HUNSPELL is None:
-        try:
-            from spylls.hunspell import Dictionary
+    with _HUNSPELL_LOCK:  # loaded once: a request waits for the load started at start (Assistant.start_background)
+        if _HUNSPELL is None:
+            try:
+                from spylls.hunspell import Dictionary
 
-            _HUNSPELL = Dictionary.from_files(str(HUNSPELL_DIR / "it_IT"))
-        except Exception:  # missing: the word list alone decides
-            _HUNSPELL = False
+                _HUNSPELL = Dictionary.from_files(str(HUNSPELL_DIR / "it_IT"))
+            except Exception:  # missing: the word list alone decides
+                _HUNSPELL = False
     return _HUNSPELL
 
 

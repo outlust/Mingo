@@ -22,7 +22,7 @@ from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, da
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
-from mingo.tools import browser, files, fixit, howto, pcdo, system
+from mingo.tools import browser, files, fixit, howto, italian, pcdo, system
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
 from mingo.audio.voice import Recorder, Whisper, voice_message
@@ -113,6 +113,8 @@ class Assistant:
     def start_background(self) -> None:
         # the file index is rebuilt by the files package's index_refresh job, once Windows has finished starting
         threading.Thread(target=files.empty_old_quarantine, daemon=True).start()
+        # the Italian dictionary takes about half a second to load: done now, not at the first request
+        threading.Thread(target=italian._hunspell, name="dictionary", daemon=True).start()
         for p in packages.on(self):
             if hasattr(p, "start"):
                 p.start(self)
