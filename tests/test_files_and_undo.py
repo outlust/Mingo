@@ -169,3 +169,13 @@ def test_undoing_a_correction_keeps_what_was_written_after():
     assert doc.read_text(encoding="utf-8") == "lunedi"
     kept = [p.read_text(encoding="utf-8") for p in (data_dir() / "versioni").rglob("tesi*.txt")]
     assert "lunedi corretto + altre pagine" in kept
+
+
+def test_a_whole_disk_or_the_home_is_not_a_remembered_place(isolated_home):
+    from mingo.core.assistant import Assistant
+    a = Assistant()
+    root = Path(isolated_home.anchor)
+    for folder in (root, isolated_home, isolated_home.parent):
+        out = a.handler("remember_place")(name="foto", path=str(folder))
+        assert out["kind"] == "warn", folder
+    assert a.memory.places() == {}
