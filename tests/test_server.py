@@ -64,3 +64,21 @@ def test_static_path_traversal_blocked(server):
     with pytest.raises(urllib.error.HTTPError) as exc:
         urllib.request.urlopen(f"http://127.0.0.1:{server.port}/ui/../server.py", timeout=5)
     assert exc.value.code == 404
+
+
+def test_appearance_roundtrip_and_island_sync(server):
+    prefs = _call(server, "/api/appearance", {"user_name": "Pietro", "color": "blue", "animations": False})
+    assert prefs["user_name"] == "Pietro"
+    assert _call(server, "/api/appearance") == prefs
+    assert _call(server, "/api/island")["appearance"] == prefs
+    with pytest.raises(urllib.error.HTTPError) as exc:
+        _call(server, "/api/appearance", {"theme": "invalid"})
+    assert exc.value.code == 400
+    assert _call(server, "/api/appearance") == prefs
+
+
+def test_appearance_requires_token_for_reads_and_writes(server):
+    for body in (None, {"user_name": "Other"}):
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _call(server, "/api/appearance", body, token=False)
+        assert exc.value.code == 401

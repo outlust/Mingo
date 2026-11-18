@@ -6,6 +6,7 @@
   <title>Mingo</title>
   <link rel="icon" href="/ui/mingo.png">
   <link rel="stylesheet" href="/ui/style.css">
+  <link rel="stylesheet" href="/ui/appearance.css">
 </head>
 <body>
   <div class="frame" id="frame">
@@ -13,7 +14,7 @@
       <button class="ico-text" id="clear" type="button" title="Cancella la chat" aria-label="Cancella la chat" disabled>
         <svg viewBox="0 0 24 24"><path d="M4 7h16"/><path d="M9 7V4h6v3"/><path d="M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/></svg>
       </button>
-      <div class="drag pywebview-drag-region"></div>
+      <div class="drag brand pywebview-drag-region" data-mingo-name>Mingo</div>
       <div class="tools">
         <button class="ico" id="speak" type="button" title="Leggi le risposte ad alta voce" aria-label="Leggi le risposte ad alta voce" aria-pressed="false">
           <svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path class="wave1" d="M16.5 8.5a5 5 0 0 1 0 7"/><path class="wave2" d="M19 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="M17 9l5 6M22 9l-5 6"/></svg>
@@ -27,13 +28,14 @@
     <section class="card">
       <div class="avatar-col">
         <div class="avatar" id="avatar" title="Mingo">
-          <img id="mascot" src="/ui/mingo.webp" alt="Mingo">
+          <img id="mascot" data-mingo-mascot src="/ui/mingo.webp" alt="Mingo">
         </div>
+        <span class="skin-label" data-skin-label></span>
       </div>
 
       <div class="content">
         <div class="chip-row" id="status-row" hidden>
-          <span class="model-chip"><i class="dot" id="dot"></i>Mingo</span>
+          <span class="model-chip"><i class="dot" id="dot"></i><span data-mingo-name>Mingo</span></span>
           <span class="status" id="status"></span>
         </div>
 
@@ -73,6 +75,7 @@
   </div>
 
   <script src="/ui/icons.js"></script>
+  <script src="/ui/appearance.js"></script>
   <script src="/ui/app.js"></script>
 </body>
 </html>
