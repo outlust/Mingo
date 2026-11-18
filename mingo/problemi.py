@@ -1,9 +1,11 @@
-"""The core's problem engine: finds which PC problem a request is about («non mi va internet», «audio rotto»).
+"""The core's problem engine: finds which PC problem a request is about («non mi va internet», «audio rotto»)
+and says how it is answered. See docs/architettura-pacchetti.md, sections 5 and 9.
 
-The shared matching moved here from tools/fixit.py: the words for «it does not work», the simplest ways of saying a
-problem, the typo fixes and match(). The problems themselves are still in fixit._RULES and pcguide.GUIDES.
-See docs/architettura-pacchetti.md.
+Every problem is an entry with the same keys: id, di_cosa and cosa_non_va (the two regexes), esempi, and either
+risolvi(core) (Mingo looks and fixes) or guida (the steps by hand) with pulsante or impostazioni. They come from the
+problem packages (their PROBLEMS) and, until they move there, from fixit._RULES and pcguide.GUIDES (_legacy).
 """
+import functools
 import re
 import unicodedata
 
@@ -145,6 +147,67 @@ def _simple(n: str) -> str | None:
     return _SIMPLE_BY_NOUN.get(noun)
 
 
+# The order the problems are tried in, after the simplest ways of saying them (_simple): the first one that fits
+# wins. In it, prima=True problems go before the others and prima=False after them (pcguide's before flag).
+ORDER = [
+    # the team's guides checked first: «la finestra è fuori dallo schermo» is not the resolution
+    "wireless_input", "offscreen_window", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
+    "browser_only", "audio_balance", "usb_eject", "long_path", "blank_window", "cert_error", "dns_error",
+    "browser_popups", "graphics_glitch",
+    # the problems Mingo checks and fixes (fixit), the most specific first
+    "mic", "webcam", "second_monitor", "display_rotated", "display_resolution", "brightness", "bluetooth", "printer",
+    "keyboard", "mouse", "usb", "updates", "battery", "time", "frozen_app", "audio", "internet",
+    # the other guides
+    "black_screen", "uninstall_blocked", "browser_passwords", "wrong_app", "file_in_use", "overwrite_mode",
+    "boot_slow", "archive", "recycle_bin", "app_language", "login_password",
+]
+
+
+# heard.py reads the strings of this module as words people say: so comments instead of docstrings below, and
+# dict(...) instead of {"key": ...}, keep the engine's own words out of it.
+
+# the problems not moved to a package yet, as entries
+def _legacy() -> list[dict]:
+    from mingo.tools import fixit, pcguide
+
+    out = {}
+    for pid, subject, symptom in fixit._RULES:
+        if pid in out:  # «second_monitor» is said in two ways, checked one after the other
+            out[pid]["anche"].append((subject, symptom))
+        else:  # risolvi is still the Assistant's _fix_<id> method
+            out[pid] = dict(id=pid, di_cosa=subject, cosa_non_va=symptom, anche=[],
+                            risolvi=lambda core, pid=pid: getattr(core, f"_fix_{pid}")())
+    for gid, subject, symptom, answer, extra, before in pcguide.GUIDES:
+        extra = extra or {}
+        out[gid] = dict(id=gid, di_cosa=subject, cosa_non_va=symptom, guida=answer, pulsante=extra.get("do"),
+                        impostazioni=extra.get("settings"), prima=before, come=pcguide.SAME_AS.get(gid, gid))
+    return list(out.values())
+
+
+# every known problem: the packages' PROBLEMS, then the ones not moved yet
+@functools.cache
+def entries() -> list[dict]:
+    from mingo import pacchetti
+
+    return [e for p in pacchetti.ALL for e in getattr(p, "PROBLEMS", [])] + _legacy()
+
+
+def entry(pid: str) -> dict | None:
+    return next((e for e in entries() if e["id"] == pid), None)
+
+
+# (id, prima, the (di_cosa, cosa_non_va) pairs compiled, the id it answers as) in ORDER
+@functools.cache
+def _checks() -> list[tuple]:
+    out = []
+    for pid in ORDER:
+        e = entry(pid)
+        pairs = [(e["di_cosa"], e.get("cosa_non_va"))] + e.get("anche", [])
+        out.append((pid, e.get("prima"), [(re.compile(a), re.compile(b) if b else None) for a, b in pairs],
+                    e.get("come", pid)))
+    return out
+
+
 def match(text: str) -> str | None:
     """The PC problem in the request, or None: "internet", "audio", "mic", "webcam", "display_rotated",
     "display_resolution", "second_monitor", "brightness", "bluetooth", "printer", "keyboard", "mouse", "usb",
@@ -155,24 +218,17 @@ def match(text: str) -> str | None:
     if not n or (_NOT_A_PROBLEM.search(n) and not re.search(r"\b(?:non|problema|aiut)\w*\b", n)):
         return None
     fixed = _fix_typos(n)
-    for attempt in ((fixed, n) if fixed != n else (n,)):
+    attempts = (fixed, n) if fixed != n else (n,)
+    for attempt in attempts:
         simple = _simple(attempt)
         if simple:
             return simple
-    from mingo.tools import fixit, pcguide
-
-    for attempt in ((fixed, n) if fixed != n else (n,)):
-        early = pcguide.match(attempt, before=True)  # «la finestra è fuori dallo schermo» is not the resolution
-        if early:
-            return early
-    for attempt in ((fixed, n) if fixed != n else (n,)):
-        for pid, subject, symptom in fixit._COMPILED:
-            if subject.search(attempt) and (symptom is None or symptom.search(attempt)):
+    for group in (True, None, False):  # prima=True first, then the ones without prima, then prima=False
+        for attempt in attempts:
+            for pid, first, pairs, answer_as in _checks():
+                if first is not group or not any(a.search(attempt) and (b is None or b.search(attempt)) for a, b in pairs):
+                    continue
                 if pid == "bluetooth" and re.search(r"\b(?:cuffi|auricolar|airpods|casse|cassa)\w*\b.*\bsent", attempt):
                     return "audio"  # «le cuffie bluetooth non si sentono»: the sound, not the pairing
-                return pid
-    for attempt in ((fixed, n) if fixed != n else (n,)):
-        late = pcguide.match(attempt, before=False)
-        if late:
-            return late
+                return answer_as
     return None
