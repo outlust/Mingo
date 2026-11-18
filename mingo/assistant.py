@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import machine, office, pacchetti, router, textdocs, winsys
+from mingo import machine, office, pacchetti, problemi, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
@@ -22,7 +22,7 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, pcguide, review,
+from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, review,
                          security, study, system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
@@ -902,29 +902,29 @@ class Assistant:
     def do_fix_pc(self, problem: str) -> dict:
         """«Non mi va internet», «le cuffie non si sentono»: Mingo looks, fixes what is safe to fix, and says the
         rest in a few plain steps, with the right Windows page one click away."""
-        handler = getattr(self, f"_fix_{problem}", None)
-        if handler is None and problem in pcguide.IDS:
-            return self._from_guide(problem)
-        if handler is None:
+        entry = problemi.entry(problem)
+        entry = entry and problemi.entry(entry.get("come", problem))  # cert_error is answered by the time check
+        if entry is None:
             return reply("Non conosco ancora questo problema: dimmi meglio cosa succede.", kind="warn")
+        if entry.get("guida"):
+            return self._from_guide(entry)
         if not fixit.IS_WINDOWS:
             return reply("Posso controllarlo solo su Windows.", kind="warn")
         try:
-            return handler()
+            return entry["risolvi"](self)
         except Exception:
             log.exception("IT check %s", problem)
             return reply("Non sono riuscito a controllare: ti apro le impostazioni giuste.", kind="warn")
 
-    def _from_guide(self, problem: str) -> dict:
-        """A problem of the team's list: the answer in plain steps, and the button that does it where Mingo can."""
-        answer, extra = pcguide.guide(problem)
+    def _from_guide(self, entry: dict) -> dict:
+        """A problem with only a guide: the answer in plain steps, and the button that does it where Mingo can."""
         buttons = []
-        if extra and "do" in extra:
-            label, action, confirm, args = extra["do"]
+        if entry.get("pulsante"):
+            label, action, confirm, args = entry["pulsante"]
             buttons.append(btn(label, action, args, style="primary", confirm=confirm))
-        elif extra and "settings" in extra:
-            buttons.append(self._settings_btn("Apri le impostazioni", extra["settings"]))
-        return reply(answer, {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
+        elif entry.get("impostazioni"):
+            buttons.append(self._settings_btn("Apri le impostazioni", entry["impostazioni"]))
+        return reply(entry["guida"], {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
 
     def act_fix_offscreen(self) -> dict:
         moved = fixit.windows_off_screen()
