@@ -2,10 +2,10 @@
 The contract a package must follow is in docs/pacchetti.md."""
 import functools
 
-from mingo.pacchetti import quotidiano
+from mingo.pacchetti import periferiche, quotidiano
 
 # Written by hand, one line per package (from mingo.pacchetti import quotidiano): PyInstaller sees plain imports.
-ALL = [quotidiano]
+ALL = [quotidiano, periferiche]
 
 
 def on(core) -> list:
@@ -23,9 +23,9 @@ def find(core, name: str):
 
 
 def switched_off(core, name: str) -> str | None:
-    """The message for a function that exists only in a package switched off; None otherwise."""
+    """The message for a function or a problem (its id) that exists only in a package switched off; None otherwise."""
     for p in ALL:
-        if p not in on(core) and hasattr(p, name):
+        if p not in on(core) and (hasattr(p, name) or any(e["id"] == name for e in getattr(p, "PROBLEMS", []))):
             return f"Questo è nel pacchetto {p.TITLE}, spento: accendilo da Impostazioni → Pacchetti"
     return None
 

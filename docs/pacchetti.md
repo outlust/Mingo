@@ -75,7 +75,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 
 ## Esempio minimo da copiare
 
-Un pacchetto vero, con README completo: [mingo/pacchetti/quotidiano](../mingo/pacchetti/quotidiano/README.md).
+Un pacchetto vero, con README completo: [mingo/pacchetti/quotidiano](../mingo/pacchetti/quotidiano/README.md); un pacchetto problema, con `PROBLEMS` e `windows.py`: [mingo/pacchetti/periferiche](../mingo/pacchetti/periferiche/README.md).
 
 ```python
 """Meteo di prova: dice che tempo fa. Leggi README.md."""

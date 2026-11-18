@@ -11,13 +11,7 @@ import re
 # before=True: checked before the older rules, which would take it for something else («la finestra è fuori dallo
 # schermo» is not the resolution, «la barra delle applicazioni è bloccata» is not a program that froze).
 GUIDES = [
-    # the keyboard only: «il mouse wireless non va» is answered by the mouse check, the pairing by the Bluetooth one
-    ("wireless_input", r"\btastiera\s+(?:wireless|senza\s+fili|bluetooth|bt)\b",
-     r"^(?!.*\b(?:abbin|accoppi|colleg|connett)\w*).*(?:\bnon\s+\w+|mort\w*|spent\w*|impazzit\w*|rott\w*|niente|ko\b)",
-     "Per un mouse o una tastiera senza fili: 1) controlla l'interruttore ON/OFF sotto; 2) cambia le pile (o mettilo "
-     "in carica); 3) stacca e riattacca la chiavetta USB del ricevitore, meglio in un'altra porta. Se è Bluetooth, "
-     "controlla che il Bluetooth del PC sia acceso.",
-     {"do": ("Accendi il Bluetooth", "pc_do", None, {"action": "bluetooth_on"})}, True),
+    # wireless_input, usb_eject, overwrite_mode: in the periferiche package (mingo/pacchetti/periferiche)
     ("offscreen_window", r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
                          r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
      r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
@@ -75,11 +69,6 @@ GUIDES = [
      "L'audio da un lato solo è quasi sempre il bilanciamento destra/sinistra spostato: lo rimetto al centro io. "
      "Se resta, controlla che «Audio spaziale» (Impostazioni › Audio) sia spento.",
      {"do": ("Rimetti l'audio al centro", "fix_balance", None, {})}, True),
-    ("usb_eject", r"\b(?:chiavetta|usb|pennetta|disco\s+esterno|hard\s+disk|scheda\s+sd)\b",
-     r"espell\w*|rimuov\w*\s+in\s+sicurezza|rimozione\s+sicura|dispositivo\s+in\s+uso",
-     "Windows non la espelle se qualcosa la sta usando: chiudi le finestre di Esplora file aperte sulla chiavetta e "
-     "i file aperti da lì, aspetta che l'antivirus finisca, poi riprova. Se nessuna copia è in corso, staccarla "
-     "una volta non fa danni, ma non farlo sempre.", None, True),
     ("long_path", r"\b(?:file|cartella|cartelle|percorso|nome)\b",
      r"percorso\s+(?:e\s+)?troppo\s+lung\w*|nome\s+(?:del\s+file\s+|della\s+cartella\s+)?(?:e\s+)?troppo\s+lung\w*|"
      r"troppo\s+lung\w*\s+per",
@@ -138,12 +127,6 @@ GUIDES = [
      "la scheda del browser in cui l'avevi aperto, poi riprova. Se non basta, riavvio io Esplora risorse.",
      {"do": ("Riavvia Esplora risorse", "restart_explorer", "Riavvio Esplora risorse: le cartelle aperte si chiudono.", {})},
      False),
-    ("overwrite_mode", r"\b(?:scrivo|scrivendo|scrive|lettere|testo|cursore|parole)\b",
-     r"cancell\w*\s+(?:le\s+)?(?:lettere|parole)\s+(?:dopo|avanti|successiv\w*)|mangia\w*|sovrascri\w*|"
-     r"si\s+mangia|sostitui\w*\s+(?:le\s+)?lettere|si\s+cancellano\s+(?:le\s+)?(?:lettere|parole)|"
-     r"(?:lettere|parole)\s+(?:dopo\s+)?si\s+cancell\w*",
-     "È la «sovrascrittura»: premi una volta il tasto Ins (su alcuni portatili Fn+Ins). Le lettere nuove torneranno "
-     "a spingere avanti quelle dopo invece di cancellarle.", None, False),
     ("boot_slow", r"\b(?:pc|computer|portatile|windows|accension\w*|all\s+avvio)\b",
      r"(?:avvi|accend|accension|parte|partire)\w*\b.*\b(?:lent\w*|tanto|minuti|una\s+vita|un\s+sacco|un\s+eternita)|"
      r"ci\s+mette\s+(?:tanto|una\s+vita|minuti|un\s+sacco|un\s+eternita)\s+(?:ad?\s+)?(?:avviarsi|accendersi|partire)|"

@@ -249,11 +249,15 @@ def _vocab() -> set[str]:
         from mingo.tools import fixit, howto, pcdo
 
         # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files
-        # (quotidiano: everyday, compose); not a package's __init__: its answers' texts are not words people say
+        # (quotidiano: everyday, compose); not a package's __init__ nor its windows.py: their answers' texts are not
+        # words people say. Of a package's PROBLEMS, the regexes of the checks (they were fixit's); the guides' words
+        # were never read (pcguide is not in this list).
         modules = [router, problemi, fixit, pcdo, howto]
+        problems = []
         for p in pacchetti.ALL:
             files = [m for m in vars(p).values() if isinstance(m, types.ModuleType)]
-            modules += [m for m in files if m.__name__.startswith(p.__name__ + ".")]
+            modules += [m for m in files if m.__name__.startswith(p.__name__ + ".") and not m.__name__.endswith(".windows")]
+            problems += [(e["di_cosa"], e["cosa_non_va"]) for e in getattr(p, "PROBLEMS", []) if "risolvi" in e]
 
         def strings(code):
             for c in code.co_consts:
@@ -277,13 +281,15 @@ def _vocab() -> set[str]:
                     yield from walk(k, depth + 1)
                     yield from walk(v, depth + 1)
 
+        values = list(walk(problems))
         for module in modules:
             for key, value in vars(module).items():
                 # Python's own names (__file__, __builtins__...) and functions imported from elsewhere are not words said
                 if key.startswith("__") or isinstance(value, types.FunctionType) and value.__module__ != module.__name__:
                     continue
-                for text in walk(value):
-                    _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
+                values += walk(value)
+        for text in values:
+            _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
         _VOCAB.update(_TECH)
     return _VOCAB
 

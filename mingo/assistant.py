@@ -22,7 +22,6 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.pacchetti.periferiche import windows as periferiche
 from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, review,
                          security, study, system, winsearch, writing)
 from mingo import speech
@@ -907,6 +906,9 @@ class Assistant:
         entry = entry and problemi.entry(entry.get("come", problem))  # cert_error is answered by the time check
         if entry is None:
             return reply("Non conosco ancora questo problema: dimmi meglio cosa succede.", kind="warn")
+        off = pacchetti.switched_off(self, entry["id"])
+        if off:
+            return reply(off, kind="warn")
         if entry.get("guida"):
             return self._from_guide(entry)
         if not fixit.IS_WINDOWS:
@@ -1209,22 +1211,6 @@ class Assistant:
                                                      btn("Luminosità 40%", "fix_brightness", {"percent": 40}),
                                                      self._settings_btn("Luce notturna", "night_light")]})
 
-    # the things plugged into the PC are in the periferiche package
-    def _fix_bluetooth(self) -> dict:
-        return periferiche.risolvi_bluetooth(self)
-
-    def _fix_printer(self) -> dict:
-        return periferiche.risolvi_printer(self)
-
-    def _fix_keyboard(self) -> dict:
-        return periferiche.risolvi_keyboard(self)
-
-    def _fix_mouse(self) -> dict:
-        return periferiche.risolvi_mouse(self)
-
-    def _fix_usb(self) -> dict:
-        return periferiche.risolvi_usb(self)
-
     def _fix_updates(self) -> dict:
         return reply("Gli aggiornamenti bloccati di solito ripartono così: 1) riavvia il PC; 2) nella pagina che ti apro "
                      "premi «Verifica disponibilità aggiornamenti»; 3) lascia il PC acceso e collegato alla corrente. Se è "
@@ -1260,9 +1246,9 @@ class Assistant:
         """«Alza il volume», «fammi uno screenshot», «blocca il PC»: done at once; what cannot be undone is asked."""
         if not pcdo.IS_WINDOWS and action not in ("battery_level", "ip_address", "pc_info"):
             return reply("Questo lo posso fare solo su Windows.", kind="warn")
-        handler = getattr(self, f"_do_{action}", None)
+        handler = getattr(self, f"_do_{action}", None) or pacchetti.find(self, f"act_{action}")  # «accendi il Bluetooth»
         if handler is None:
-            return reply("Non so ancora farlo.", kind="warn")
+            return reply(pacchetti.switched_off(self, f"act_{action}") or "Non so ancora farlo.", kind="warn")
         try:
             return handler(**detail)
         except Exception:
@@ -1363,12 +1349,6 @@ class Assistant:
             return reply("Ho spento il Wi-Fi. Per riaccenderlo dimmi «accendi il Wi-Fi».", kind="ok")
         return reply("Windows non mi lascia spegnere il Wi-Fi: fallo dall'icona della rete in basso a destra.",
                      {"type": "buttons", "buttons": [self._settings_btn("Wi-Fi", "wifi")]}, kind="warn")
-
-    def _do_bluetooth_on(self) -> dict:
-        return periferiche.bluetooth(self, True)
-
-    def _do_bluetooth_off(self) -> dict:
-        return periferiche.bluetooth(self, False)
 
     def _do_lock(self) -> dict:
         threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
@@ -1487,9 +1467,6 @@ class Assistant:
             return reply(f"Luminosità al {int(percent)}%.", kind="ok")
         return reply("Questo schermo non si regola da qui (un monitor esterno ha i suoi pulsanti).",
                      {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]}, kind="warn")
-
-    def act_fix_print_queue(self, name: str) -> dict:
-        return periferiche.act_fix_print_queue(self, name)
 
     def do_pc_security(self) -> dict:
         """Is this PC protected? What Windows' own Security Center says, in plain words."""

@@ -29,6 +29,23 @@ def test_a_guide_and_a_check_answer_through_the_engine(monkeypatch):
     out = Assistant().do_fix_pc("offscreen_window")
     assert out["kind"] == "info" and out["blocks"][0]["buttons"][0]["style"] == "primary"
     monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
-    monkeypatch.setattr(Assistant, "_fix_printer", lambda self: {"text": "stampante ok"})
-    assert Assistant().do_fix_pc("printer")["text"] == "stampante ok"
+    monkeypatch.setattr(Assistant, "_fix_battery", lambda self: {"text": "batteria ok"})
+    assert Assistant().do_fix_pc("battery")["text"] == "batteria ok"
     assert "Non conosco" in Assistant().do_fix_pc("nothing_like_this")["text"]
+
+
+def test_a_problem_of_a_package_switched_off(monkeypatch):
+    from mingo.pacchetti.periferiche import windows
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr("mingo.tools.pcdo.IS_WINDOWS", True)
+    monkeypatch.setattr(windows, "service_running", lambda name: None)
+    monkeypatch.setattr(windows, "printers", lambda: [])
+    monkeypatch.setattr(windows, "bluetooth", lambda core, on: {"text": f"bluetooth {on}"})
+    a = Assistant()
+    assert "stampante" in a.handle("la stampante non stampa")["text"].lower()
+    assert a.handle("accendi il bluetooth")["text"] == "bluetooth True"
+    a.settings.packages["periferiche"] = False
+    off = "Questo è nel pacchetto Periferiche, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("la stampante non stampa", "non riesco a espellere la chiavetta", "accendi il bluetooth"):
+        assert a.handle(said)["text"] == off, said
