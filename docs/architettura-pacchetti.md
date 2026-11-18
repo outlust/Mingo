@@ -185,7 +185,7 @@ mingo/
     __init__.py      ALL, on, find, tool, switched_off + catalogo per il modello
     internet/        __init__.py  windows.py  README.md   (fatto)
     audio_video/     __init__.py  windows.py  README.md   (fatto)
-    screen/          __init__.py  windows.py  README.md
+    screen/          __init__.py  windows.py  README.md   (fatto)
     devices/         __init__.py  windows.py  README.md   (fatto)
     pc/              __init__.py  windows.py  README.md
     files/           __init__.py  organize.py  README.md
@@ -213,12 +213,13 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Primo pacchetto problema `devices` con `PROBLEMS` e README | c'è |
 | Pacchetto problema `internet` (Wi-Fi, rete, browser; `wifi_on`/`wifi_off`) con `PROBLEMS` e README | c'è |
 | Pacchetto problema `audio_video` (audio, microfono, webcam, bilanciamento; volume e musica) con `PROBLEMS` e README | c'è |
+| Pacchetto problema `screen` (schermo girato, risoluzione, secondo monitor, luminosità, finestre fuori schermo o bianche, sfarfallio, schermo nero; luminosità a comando) con `PROBLEMS` e README | c'è |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
-| Gli altri 7 pacchetti | mancano |
+| Gli altri 6 pacchetti | mancano |
 
 ## 13. Ordine di lavoro
 

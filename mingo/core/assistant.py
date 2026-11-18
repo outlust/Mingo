@@ -967,13 +967,6 @@ class Assistant:
             buttons.append(settings_btn("Apri le impostazioni", entry["settings"]))
         return reply(entry["guide"], {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
 
-    def act_fix_offscreen(self) -> dict:
-        moved = fixit.windows_off_screen()
-        if moved:
-            return reply(f"Fatto: ho riportato {'una finestra' if moved == 1 else f'{moved} finestre'} nello schermo.", kind="ok")
-        return reply("Non trovo finestre fuori dallo schermo. Se una non si vede, cliccala nella barra in basso e premi "
-                     "Alt+Spazio, poi M, e muovila con le frecce.", kind="info")
-
     def act_restart_explorer(self) -> dict:
         if fixit.restart_explorer():
             return reply("Ho riavviato Esplora risorse: barra delle applicazioni, Start e desktop ripartono tra un attimo.",
@@ -984,56 +977,6 @@ class Assistant:
         if fixit.show_desktop_icons():
             return reply("Fatto: le icone del desktop sono di nuovo visibili.", kind="ok")
         return reply("Non ci sono riuscito: tasto destro sul desktop › Visualizza › «Mostra icone del desktop».", kind="warn")
-
-    def _fix_display_rotated(self) -> dict:
-        turned = [s for s in fixit.screens() if s["angle"]]
-        if not turned:
-            return reply("Lo schermo risulta già dritto. Se lo vedi storto, prova Ctrl+Alt+Freccia su.",
-                         {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]})
-        fixed = [s for s in turned if fixit.straighten(s["device"])]
-        if fixed:
-            return reply("Fatto: ho raddrizzato lo schermo." + ("" if len(fixed) == len(turned) else
-                         " Uno schermo non si è lasciato girare: usa Ctrl+Alt+Freccia su."), kind="ok")
-        return reply("Non sono riuscito a girarlo: premi Ctrl+Alt+Freccia su, oppure scegli «Orizzontale» nella pagina "
-                     "che ti apro.", {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]},
-                     kind="warn")
-
-    def _fix_display_resolution(self) -> dict:
-        rows, buttons = [], []
-        for s in fixit.screens():
-            best = s["best"]
-            ok = (s["width"], s["height"]) == best or (s["height"], s["width"]) == best
-            rows.append((ok, f"{s['name']}: {s['width']}×{s['height']}" + ("" if ok else f" (consigliata {best[0]}×{best[1]})")))
-            if not ok:
-                buttons.append(btn(f"Rimetti {best[0]}×{best[1]}", "fix_resolution", {"device": s["device"]}, style="primary"))
-        buttons.append(settings_btn("Ridimensiona testo e icone", "display"))
-        if len(buttons) > 1:
-            return reply("Lo schermo non è alla sua risoluzione: per questo è sgranato o sproporzionato. Rimetto quella "
-                         "giusta?", checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn")
-        return reply("La risoluzione è già quella giusta. Se testo e icone sono troppo grandi o piccoli, cambia "
-                     "«Ridimensionamento» (di solito 100%, 125% o 150%) nella pagina che ti apro.", checks(rows),
-                     {"type": "buttons", "buttons": buttons})
-
-    def _fix_second_monitor(self) -> dict:
-        before = fixit.monitor_count()
-        fixit.extend_screens()
-        time.sleep(3)
-        after = fixit.monitor_count()
-        if after > 1:
-            return reply(f"Fatto: ora uso {after} schermi, estesi uno accanto all'altro. Per duplicare l'immagine "
-                         "premi Win+P e scegli «Duplica».", kind="ok")
-        return reply("Windows non vede il secondo schermo. Controlla che sia acceso e sull'ingresso giusto (HDMI 1, "
-                     "HDMI 2…), stacca e riattacca il cavo, poi premi Win+P e scegli «Estendi».",
-                     {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]},
-                     kind="warn" if before <= 1 else "info")
-
-    def _fix_brightness(self) -> dict:
-        return reply("Per la luminosità: sul portatile usa i tasti col sole (spesso con Fn), oppure il cursore nella "
-                     "pagina che ti apro; un monitor esterno ha i suoi pulsanti. Se lo schermo è giallo la sera è la "
-                     "«Luce notturna»: la puoi spegnere.",
-                     {"type": "buttons", "buttons": [btn("Luminosità 80%", "fix_brightness", {"percent": 80}, style="primary"),
-                                                     btn("Luminosità 40%", "fix_brightness", {"percent": 40}),
-                                                     settings_btn("Luce notturna", "night_light")]})
 
     def _fix_updates(self) -> dict:
         return reply("Gli aggiornamenti bloccati di solito ripartono così: 1) riavvia il PC; 2) nella pagina che ti apro "
@@ -1078,21 +1021,6 @@ class Assistant:
         except Exception:
             log.exception("PC action %s", action)
             return reply("Non ci sono riuscito questa volta.", kind="warn")
-
-    def _brightness(self, level: int) -> dict:
-        if fixit.set_brightness(level):
-            return reply(f"Luminosità al {level}%.", kind="ok")
-        return reply("Questo schermo non si regola da qui: usa i tasti col sole (o i pulsanti del monitor).",
-                     {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]}, kind="warn")
-
-    def _do_brightness_set(self, level: int) -> dict:
-        return self._brightness(level)
-
-    def _do_brightness_up(self) -> dict:
-        return self._brightness(90)
-
-    def _do_brightness_down(self) -> dict:
-        return self._brightness(40)
 
     def _do_screenshot(self) -> dict:
         path = pcdo.screenshot(user_folders()["Immagini"] / "Screenshot")
@@ -1216,17 +1144,6 @@ class Assistant:
         if fixit.open_settings(page):
             return reply("Ti ho aperto la pagina giusta.", kind="ok") | {"silent": True}
         return reply("Questa pagina si apre solo su Windows.", kind="warn")
-
-    def act_fix_resolution(self, device: str) -> dict:
-        if fixit.best_resolution(device):
-            return reply("Fatto: ho rimesso la risoluzione giusta.", kind="ok")
-        return reply("Non sono riuscito a cambiarla: sceglila nella pagina dello schermo.", kind="warn")
-
-    def act_fix_brightness(self, percent: int) -> dict:
-        if fixit.set_brightness(int(percent)):
-            return reply(f"Luminosità al {int(percent)}%.", kind="ok")
-        return reply("Questo schermo non si regola da qui (un monitor esterno ha i suoi pulsanti).",
-                     {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]}, kind="warn")
 
     def do_pc_security(self) -> dict:
         """Is this PC protected? What Windows' own Security Center says, in plain words."""

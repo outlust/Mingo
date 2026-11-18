@@ -1,0 +1,103 @@
+"""Schermo: schermo girato o sgranato, secondo monitor, luminosità, finestre sparite o bianche. Leggi README.md."""
+from mingo.understanding.problems import _BROKEN
+
+from . import windows
+from .windows import act_fix_brightness, act_fix_offscreen, act_fix_resolution  # noqa: F401  the buttons of the checks and guides
+
+NAME = "screen"
+TITLE = "Schermo"
+EXAMPLES = ["lo schermo è girato", "lo schermo è sgranato", "il secondo monitor non si vede",
+            "lo schermo è troppo scuro", "alza la luminosità"]
+SETTINGS = {}
+JOBS = {}
+TOOLS = {}
+USES = []
+FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
+
+# The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
+# fixit._RULES and pcguide.GUIDES, moved as they were.
+PROBLEMS = [
+    {"id": "second_monitor",
+     "about": r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
+              r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
+     "broken": _BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend|mandar\w*|proiett\w*|trasmett\w*",
+     # «il monitor che ho attaccato resta nero»: the other screen, said by what was done to it
+     "also": [(r"\b(?:monitor|schermo|display)\s+che\s+ho\s+(?:attaccato|collegato|messo|aggiunto)\b",
+               r"\b(?:nero|non\s+\w+|niente|spento|segnale|resta)\b")],
+     "examples": ["il secondo monitor non si vede", "il proiettore non funziona", "il monitor che ho attaccato resta nero"],
+     "fix": windows.fix_second_monitor},
+    {"id": "display_rotated",
+     "about": r"\b(?:schermo|monitor|display|desktop|immagine|video|pc|computer|portatile|tutto)\b",
+     "broken": r"\b(?:girat\w*|capovolt\w*|ruotat\w*|al\s+contrario|sottosopra|sotto\s+sopra|storto|in\s+verticale|di\s+lato|"
+               r"a\s+testa\s+in\s+giu|ribaltat\w*|rovesciat\w*|di\s+traverso|in\s+orizzontale\s+storto|girato\s+di\s+lato)\b",
+     "examples": ["lo schermo è girato", "il monitor è capovolto", "lo schermo è sottosopra"],
+     "fix": windows.fix_display_rotated},
+    {"id": "display_resolution",
+     "about": r"\b(?:schermo|monitor|display|desktop|tutto|scritte|testo|testi|icone|immagine|immagini|"
+              r"risoluzione|caratteri|finestre)\b",
+     "broken": r"\b(?:sgranat\w*|sfocat\w*|pixelat\w*|a\s+quadretti|enorm\w*|gigant\w*|troppo\s+(?:grand\w*|piccol\w*)|"
+               r"piccolissim\w*|minuscol\w*|sfuocat\w*|ingrandit\w*|zoomat\w*|tagliat\w*|non\s+entra|esce\s+fuori|sborda\w*|risoluzione|"
+               r"stirat\w*|allungat\w*|schiacciat\w*|deformat\w*|non\s+(?:si\s+)?legg\w*|illeggibil\w*|"
+               r"tutto\s+(?:grand\w*|piccol\w*|ingrandit\w*)|grandissim\w*|esc\w*\s+fuori|fuori\s+dallo\s+schermo)\b",
+     "examples": ["lo schermo è sgranato", "le icone sono enormi", "le scritte sono troppo piccole"],
+     "fix": windows.fix_display_resolution},
+    {"id": "brightness",
+     "about": r"\b(?:luminosita|schermo|monitor|display|luce\s+dello\s+schermo)\b",
+     "broken": r"\b(?:troppo\s+)?(?:scuro|scurissimo|buio|chiar\w*|luminos\w*|accecante|abbagliante|luminosita|giall\w*|"
+               r"arancion\w*|caldo|scurit\w*)\b",
+     "examples": ["lo schermo è troppo scuro", "lo schermo è giallo", "il monitor è accecante"],
+     "fix": windows.fix_brightness},
+    {"id": "offscreen_window",
+     "about": r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
+              r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
+     "broken": r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
+               r"non\s+vedo\s+(?:la\s+)?finestr\w*|finestr\w*\s+(?:invisibil\w*|sparit\w*|che\s+non\s+si\s+vede)|"
+               r"apert\w*\s+ma\s+non\s+(?:lo\s+|la\s+)?vedo|apert\w*\s+ma\s+(?:la\s+finestra\s+)?non\s+si\s+vede|nell\s+altro\s+schermo|"
+               r"finestra\s+non\s+si\s+vede|(?:staccat\w*|scollegat\w*|tolto)\s+(?:il\s+)?(?:secondo\s+|altro\s+)?(?:monitor|schermo)\b"
+               r".*\bnon\s+(?:si\s+)?(?:vede|vedo|trovo|compare)",
+     "examples": ["la finestra di word è fuori dallo schermo", "excel è aperto ma non lo vedo",
+                  "ho staccato il secondo monitor e la finestra non si vede"],
+     "guide": "Succede quando si stacca un secondo monitor: la finestra resta dove c'era lui. La riporto io qui sotto. "
+              "A mano: clicca il programma nella barra in basso, premi Alt+Spazio, poi M, e muovila con le frecce.",
+     "button": ("Riporta le finestre nello schermo", "fix_offscreen", None, {}),
+     "first": True},
+    {"id": "blank_window",
+     "about": r"\b(?:programma|app|applicazione|discord|spotify|teams|team|outlook|posta|finestra|whatsapp|steam)\b",
+     "broken": r"tutt[oa]\s+bianc\w*|schermata\s+bianca|finestra\s+bianca|resta\s+bianc\w*|e\s+bianc[oa]\b|"
+               r"bianc[oa]\s+e\s+vuot\w*|tutt[oa]\s+ner[oa]\b.*\bapr|si\s+apre\s+ma\s+(?:e\s+)?(?:bianc|ner|vuot)\w*",
+     "examples": ["spotify si apre ma è bianco", "la finestra di teams resta bianca", "outlook è tutto bianco"],
+     "guide": "Chiudi del tutto il programma (anche dall'icona vicino all'orologio, o da Ctrl+Maiusc+Esc › Termina attività) "
+              "e riaprilo. Se resta bianco, nelle sue impostazioni spegni «Accelerazione hardware».",
+     "first": True},
+    {"id": "graphics_glitch",
+     "about": r"\b(?:schermo|finestre|finestra|menu|grafica|immagine|monitor|display)\b",
+     "broken": r"sfarfall\w*|lampegg\w*|\bscie\b|tremol\w*|glitch\w*|artefatt\w*|pezzi\s+neri|trasparent\w*|righe\s+colorate",
+     "examples": ["lo schermo sfarfalla", "le finestre lasciano le scie", "il monitor lampeggia"],
+     "guide": "Di solito è il driver della scheda video: aggiorna Windows (e il programma della scheda video: NVIDIA, AMD o "
+              "Intel), poi riavvia il PC.",
+     "settings": "update",
+     "first": True},
+    {"id": "black_screen",
+     "about": r"\b(?:schermo|monitor|display)\b",
+     "broken": r"nessun\s+segnale|no\s+signal|non\s+(?:da|ha|c\s+e)\s+segnale|"
+               r"(?:si\s+accende|acces\w*|ventol\w*|spi[ae]|luci)\b.*\b(?:ner[oa]|spent[oa]|non\s+si\s+vede\s+niente|buio)",
+     "examples": ["il monitor dice nessun segnale", "il pc si accende ma lo schermo resta nero", "lo schermo dice no signal"],
+     "guide": "Se il PC è acceso ma lo schermo resta nero: 1) premi il tasto di accensione del monitor; 2) controlla il cavo "
+              "di corrente; 3) stacca e riattacca il cavo video (HDMI o DisplayPort) da tutte e due le parti; 4) sul PC fisso "
+              "con scheda video, il cavo va nella scheda video (in basso), non nell'uscita della scheda madre (in alto).",
+     "first": False},
+]
+
+
+# «alza la luminosità», «luminosità al 50»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>).
+# They were the Assistant's _do_<action>.
+def act_brightness_up(core) -> dict:
+    return windows.brightness(core, 90)
+
+
+def act_brightness_down(core) -> dict:
+    return windows.brightness(core, 40)
+
+
+def act_brightness_set(core, level: int) -> dict:
+    return windows.brightness(core, level)

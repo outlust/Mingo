@@ -258,7 +258,8 @@ def _vocab() -> set[str]:
         for p in packages.ALL:
             files = [m for m in vars(p).values() if isinstance(m, types.ModuleType)]
             modules += [m for m in files if m.__name__.startswith(p.__name__ + ".") and not m.__name__.endswith(".windows")]
-            pairs += [(e["about"], e["broken"]) for e in getattr(p, "PROBLEMS", []) if "fix" in e]
+            # with the other ways of saying it («also»: «il monitor che ho attaccato»)
+            pairs += [pair for e in getattr(p, "PROBLEMS", []) if "fix" in e for pair in [(e["about"], e["broken"])] + e.get("also", [])]
 
         def strings(code):
             for c in code.co_consts:

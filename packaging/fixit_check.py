@@ -18,6 +18,7 @@ from mingo.core.assistant import Assistant  # noqa: E402
 from mingo.packages.audio_video import windows as audio_video  # noqa: E402
 from mingo.packages.devices import windows as devices  # noqa: E402
 from mingo.packages.internet import windows as internet  # noqa: E402
+from mingo.packages.screen import windows as screen  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
 
 ok = True
@@ -57,8 +58,8 @@ check("bluetooth service", lambda: devices.service_running("bthserv"))
 check("usb drives", devices.removable_drives)
 check("frozen programs", fixit.frozen_programs)
 check("mic privacy", lambda: audio_video.privacy_blocked("microphone"))
-check("monitors", fixit.monitor_count)
-check("windows off screen brought back", fixit.windows_off_screen)
+check("monitors", screen.monitor_count)
+check("windows off screen brought back", screen.windows_off_screen)
 
 
 def maximized_is_not_full_screen():
@@ -104,16 +105,16 @@ check("local ip", pcdo.local_ip)
 check("battery", pcdo.battery)
 shot = check("screenshot", lambda: pcdo.screenshot(Path(os.environ.get("RUNNER_TEMP", ".")) / "shots"))
 ok &= bool(shot and Path(shot).stat().st_size > 1000)
-screens = check("screens", fixit.screens) or []
+screens = check("screens", screen.screens) or []
 if screens:
     dev = screens[0]["device"]
-    turned = fixit.rotate(dev, 180)
+    turned = screen.rotate(dev, 180)
     time.sleep(1)
-    upside = fixit.screens()[0]["angle"]
+    upside = screen.screens()[0]["angle"]
     print(f"  turned upside down: {turned}, angle now {upside}")
     out = Assistant().do_fix_pc("display_rotated")
     time.sleep(1)
-    angle = fixit.screens()[0]["angle"]
+    angle = screen.screens()[0]["angle"]
     print(f"  Mingo: «{out['text']}» → angle {angle}")
     if turned and upside == 180:
         ok &= angle == 0
