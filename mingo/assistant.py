@@ -588,8 +588,8 @@ class Assistant:
     def act_copy_text(self, text: str) -> dict:
         ok = False
         if IS_WINDOWS:
-            user32, kernel32 = clickfix._dlls()
-            ok = clickfix.write_clipboard(user32, kernel32, text)
+            user32, kernel32 = winsys._dlls()
+            ok = winsys.write_clipboard(user32, kernel32, text)
         return reply("Copiato: incollalo con Ctrl+V." if ok else f"«{text}»", kind="ok" if ok else "info")
 
     def do_spell(self, text: str) -> dict:
@@ -1958,8 +1958,8 @@ class Assistant:
     def _correct_selection(self, from_menu: bool) -> None:
         if from_menu:
             self.foreground.focus_last()
-        user32, kernel32 = clickfix._dlls()
-        saved = clickfix.read_clipboard(user32, kernel32)
+        user32, kernel32 = winsys._dlls()
+        saved = winsys.read_clipboard(user32, kernel32)
         seq = user32.GetClipboardSequenceNumber()
         winsys.press_ctrl("c")
         try:  # whatever happens, the user gets back what they had copied
@@ -1969,14 +1969,14 @@ class Assistant:
             self.notify("Non riesco a correggere", "Qualcosa è andato storto: riprova tra poco.")
         finally:
             if saved is not None and user32.GetClipboardSequenceNumber() != seq:
-                clickfix.write_clipboard(user32, kernel32, saved)
+                winsys.write_clipboard(user32, kernel32, saved)
 
     def _correct_copied(self, user32, kernel32, seq: int) -> None:
         for _ in range(40):  # the program needs a moment to copy
             if user32.GetClipboardSequenceNumber() != seq:
                 break
             time.sleep(0.025)
-        text = clickfix.read_clipboard(user32, kernel32) if user32.GetClipboardSequenceNumber() != seq else None
+        text = winsys.read_clipboard(user32, kernel32) if user32.GetClipboardSequenceNumber() != seq else None
         if not text or not text.strip():
             self.notify("Niente da correggere", "Seleziona prima il testo (anche solo una frase), poi premi Ctrl+Alt+C.")
             return
@@ -1992,7 +1992,7 @@ class Assistant:
         if not changed:
             self.notify("Nessun errore", "Il testo selezionato mi sembra già corretto.")
         else:
-            clickfix.write_clipboard(user32, kernel32, fixed)
+            winsys.write_clipboard(user32, kernel32, fixed)
             winsys.press_ctrl("v")
             time.sleep(0.5)  # let the program paste before giving the clipboard back
             self.notify("Testo corretto", f"Ho sistemato {changed} {'parola' if changed == 1 else 'parole'}. "

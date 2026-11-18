@@ -128,9 +128,9 @@ def test_correct_the_selected_text_in_any_program(monkeypatch):
         else:
             pasted.append(clip["text"])
 
-    monkeypatch.setattr(assistant_module.clickfix, "_dlls", lambda: (User32(), None))
-    monkeypatch.setattr(assistant_module.clickfix, "read_clipboard", lambda u, k: clip["text"])
-    monkeypatch.setattr(assistant_module.clickfix, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
+    monkeypatch.setattr(assistant_module.winsys, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(assistant_module.winsys, "read_clipboard", lambda u, k: clip["text"])
+    monkeypatch.setattr(assistant_module.winsys, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
     monkeypatch.setattr(assistant_module.winsys, "press_ctrl", press)
     monkeypatch.setattr(assistant_module.writing, "rewrite",
                         lambda llm, text, mode: "Domani vado al lavoro in bici, perché fa bel tempo")
@@ -150,8 +150,8 @@ def test_nothing_selected_is_said(monkeypatch):
         def GetClipboardSequenceNumber(self):
             return 7  # nothing was copied
 
-    monkeypatch.setattr(assistant_module.clickfix, "_dlls", lambda: (User32(), None))
-    monkeypatch.setattr(assistant_module.clickfix, "read_clipboard", lambda u, k: "vecchio")
+    monkeypatch.setattr(assistant_module.winsys, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(assistant_module.winsys, "read_clipboard", lambda u, k: "vecchio")
     monkeypatch.setattr(assistant_module.winsys, "press_ctrl", lambda letter: None)
     monkeypatch.setattr(assistant_module.time, "sleep", lambda s: None)
     a.notify = lambda title, text: notes.append(title)
@@ -170,9 +170,9 @@ def test_the_clipboard_comes_back_when_the_ai_fails(monkeypatch):
     def timeout(llm, text, mode):
         raise TimeoutError("the AI took too long")
 
-    monkeypatch.setattr(assistant_module.clickfix, "_dlls", lambda: (User32(), None))
-    monkeypatch.setattr(assistant_module.clickfix, "read_clipboard", lambda u, k: clip["text"])
-    monkeypatch.setattr(assistant_module.clickfix, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
+    monkeypatch.setattr(assistant_module.winsys, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(assistant_module.winsys, "read_clipboard", lambda u, k: clip["text"])
+    monkeypatch.setattr(assistant_module.winsys, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
     monkeypatch.setattr(assistant_module.winsys, "press_ctrl",
                         lambda letter: clip.update(text="testo selezionato", seq=clip["seq"] + 1))
     monkeypatch.setattr(assistant_module.writing, "rewrite", timeout)

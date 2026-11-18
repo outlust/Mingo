@@ -76,7 +76,7 @@ def _plain(s: str) -> str:
 
 def _misheard_create(text: str) -> str | None:
     """The rest of «Prea un file chiamato …» (the recogniser got «crea» wrong), None if it is something else."""
-    from mingo.tools.review import _distance
+    from mingo.tools.finder import _distance
 
     m = _LOOSE_HEAD.match(text.strip())
     if not m or not _NEW_FILE_HINTS.search(m.group("rest")):
@@ -93,7 +93,7 @@ def _misheard_create(text: str) -> str | None:
 
 
 def _close_to_write(word: str) -> bool:
-    from mingo.tools.review import _distance
+    from mingo.tools.finder import _distance
 
     word = _plain(word)
     return len(word) >= 4 and min(_distance(word, w) for w in ("scrivi", "scrivici", "scrivere")) <= 2

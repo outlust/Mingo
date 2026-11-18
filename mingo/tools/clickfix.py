@@ -84,75 +84,7 @@ def assess(text: str) -> tuple[bool, list[str]]:
 
 # ---- clipboard (Windows) -------------------------------------------------------------------
 
-CF_UNICODETEXT = 13
-GMEM_MOVEABLE = 0x0002
-
-
-def _dlls():
-    from ctypes import wintypes
-
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-    user32.OpenClipboard.argtypes = [wintypes.HWND]
-    user32.GetClipboardData.restype = ctypes.c_void_p
-    user32.GetClipboardData.argtypes = [wintypes.UINT]
-    user32.SetClipboardData.restype = ctypes.c_void_p
-    user32.SetClipboardData.argtypes = [wintypes.UINT, ctypes.c_void_p]
-    user32.GetClipboardOwner.restype = wintypes.HWND
-    user32.GetClipboardSequenceNumber.restype = wintypes.DWORD
-    user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
-    kernel32.GlobalLock.restype = ctypes.c_void_p
-    kernel32.GlobalLock.argtypes = [ctypes.c_void_p]
-    kernel32.GlobalUnlock.argtypes = [ctypes.c_void_p]
-    kernel32.GlobalAlloc.restype = ctypes.c_void_p
-    kernel32.GlobalAlloc.argtypes = [wintypes.UINT, ctypes.c_size_t]
-    kernel32.GlobalFree.argtypes = [ctypes.c_void_p]
-    return user32, kernel32
-
-
-def _open(user32) -> bool:
-    for _ in range(10):  # another program may hold the clipboard for a moment
-        if user32.OpenClipboard(None):
-            return True
-        time.sleep(0.03)
-    return False
-
-
-def read_clipboard(user32, kernel32) -> str | None:
-    if not _open(user32):
-        return None
-    try:
-        handle = user32.GetClipboardData(CF_UNICODETEXT)
-        if not handle:
-            return None
-        ptr = kernel32.GlobalLock(handle)
-        if not ptr:
-            return None
-        try:
-            return ctypes.wstring_at(ptr)
-        finally:
-            kernel32.GlobalUnlock(handle)
-    finally:
-        user32.CloseClipboard()
-
-
-def write_clipboard(user32, kernel32, text: str) -> bool:
-    data = ctypes.create_unicode_buffer(text)
-    size = ctypes.sizeof(data)
-    if not _open(user32):
-        return False
-    try:
-        user32.EmptyClipboard()
-        handle = kernel32.GlobalAlloc(GMEM_MOVEABLE, size)
-        ptr = kernel32.GlobalLock(handle)
-        ctypes.memmove(ptr, data, size)
-        kernel32.GlobalUnlock(handle)
-        if not user32.SetClipboardData(CF_UNICODETEXT, handle):
-            kernel32.GlobalFree(handle)
-            return False
-        return True
-    finally:
-        user32.CloseClipboard()
+from mingo.winsys import _dlls, read_clipboard, write_clipboard  # moved to winsys: re-exported for old importers
 
 
 def clipboard_owner_process(user32) -> str:

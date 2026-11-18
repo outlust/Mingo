@@ -12,7 +12,6 @@ import tkinter as tk
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from mingo import winsys  # noqa: E402
-from mingo.tools import clickfix  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")  # the CI console is cp1252: "✓" could not be printed
 EXPECTED = "Ciao, è già pronto: «perché» ✓\nSeconda riga"
@@ -226,14 +225,14 @@ def scenario():
     results["type_text + backspace"] = got == EXPECTED
 
     on_ui(lambda: (text.tag_add("sel", "1.0", "1.4"), text.focus_set()))
-    user32, kernel32 = clickfix._dlls()
+    user32, kernel32 = winsys._dlls()
     seq = user32.GetClipboardSequenceNumber()
     winsys.press_ctrl("c")
     for _ in range(40):
         if user32.GetClipboardSequenceNumber() != seq:
             break
         time.sleep(0.05)
-    copied = clickfix.read_clipboard(user32, kernel32)
+    copied = winsys.read_clipboard(user32, kernel32)
     print("copied:", repr(copied))
     results["press_ctrl(c) copies the selection"] = copied == "Ciao"
 
