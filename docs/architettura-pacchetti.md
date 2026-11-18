@@ -257,4 +257,4 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 6. **Catalogo per il modello** da `FOR_AI`, con la sua fotografia; via `LLM_INTENTS` scritto a mano.
 7. Pulizia: via `fixit.py`, `pcguide.py`, `pcdo.py`, `howto.py` e gli alias; documenti aggiornati.
 
-Ogni passo: un ramo, test verdi (solo i 3 fallimenti noti di Windows), fotografia identica, commit a nome di Marco.
+Ogni passo: un ramo, test verdi (anche su Windows), fotografia identica, commit a nome di Marco.

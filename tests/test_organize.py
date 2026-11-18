@@ -142,7 +142,7 @@ def test_remembered_place_wins():
     memory = Memory()
     memory.remember_place("bollette", Path("/srv/casa/Bollette"))
     plan = organize.plan_by_topic(downloads, memory=memory)
-    assert plan["items"][0]["dest"] == "/srv/casa/Bollette"
+    assert Path(plan["items"][0]["dest"]) == Path("/srv/casa/Bollette")  # Windows writes \srv\casa
 
 
 def test_only_a_place_with_the_same_name_wins(tmp_path):

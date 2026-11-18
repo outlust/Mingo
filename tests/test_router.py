@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from mingo.understanding.router import intent_from_llm, route
@@ -72,6 +74,7 @@ def test_fixing_problems_is_not_tidying():
     assert intent is None or intent.name != "organize"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="starts and closes a real program: on Windows tests never do")
 def test_closing_a_program_by_its_name():
     """«chiudi lo sleep»: found among all open programs (not only the heavy ones) and closed without a click."""
     import subprocess
