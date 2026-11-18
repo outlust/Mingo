@@ -1,6 +1,5 @@
 import json
 import logging
-import mimetypes
 import secrets
 import threading
 import time
@@ -13,9 +12,9 @@ from mingo.core.assistant import Assistant
 
 log = logging.getLogger(__name__)
 UI_DIR = Path(__file__).resolve().parents[1] / "ui"
-mimetypes.add_type("image/webp", ".webp")
-mimetypes.add_type("text/javascript", ".js")
-mimetypes.add_type("text/css", ".css")
+# the few kinds of file in mingo/ui: the mimetypes module would read the whole Windows registry at start
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+         ".png": "image/png", ".webp": "image/webp"}
 MAX_BODY = 2 * 1024 * 1024
 
 
@@ -235,9 +234,7 @@ class MingoServer:
                 target = (UI_DIR / rel).resolve()
                 if UI_DIR not in target.parents or not target.is_file():
                     return self._send(404, b"not found", "text/plain")
-                ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
-                if ctype.startswith("text/") or ctype.endswith("javascript"):
-                    ctype += "; charset=utf-8"
+                ctype = TYPES.get(target.suffix.lower(), "application/octet-stream")
                 self._send(200, target.read_bytes(), ctype)
 
         return Handler
