@@ -1,10 +1,9 @@
 import re
 from dataclasses import dataclass, field  # unused, but heard._vocab() reads their words: removing it changes heard
-from datetime import date
 
 from mingo.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.memory import normalize
-from mingo.tools import everyday
+from mingo.pacchetti import quotidiano
 
 URL_RE = re.compile(
     r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
@@ -113,41 +112,6 @@ def route_documents(raw: str, n: str) -> Intent | None:
             or re.fullmatch(r"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
                             r"il mio testo|tutto)(?: per favore)?", n):
         return Intent("doc_work", {"mode": "correct"})
-    return None
-
-
-def route_everyday(raw: str, n: str) -> Intent | None:
-    """Time, dates, weather, timers, sums: questions from everyday life, not about the PC."""
-    if re.match(r"(?:mingo,?\s+)?(trova|trovami|cerca|cercami|apri|aprimi|dove)\b", n):
-        return None  # "trova la foto della pioggia" is a file search
-    if re.search(r"\b(quali|che|quanti) (promemoria|timer|sveglie)\b|\bi miei promemoria\b", n):
-        return Intent("reminders_list")
-    if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
-        return Intent("reminders_cancel")
-    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
-            and everyday.parse_reminder(raw):
-        return Intent("reminder", {"text": raw})
-    m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
-    if m:
-        return Intent("set_city", {"city": (m.group(1) or m.group(2)).strip(" .!?")})
-    if re.search(r"\b(meteo|che tempo|tempo fara|tempo fa oggi|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
-                 r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di))\b", n):
-        return Intent("weather", {"text": raw})
-    if re.search(r"\bfara (domani|oggi|stasera|dopodomani|nel weekend|questo weekend)\b", n) and everyday.find_city(raw):
-        return Intent("weather", {"text": raw})  # "(che) tempo farà domani a Milano", even if "tempo" was misheard
-    if re.search(r"\bche or[ae]\b.*\b(sono|e|è)\b|\bche ora\b|\bl['’ ]?ora esatta\b|\b(?:dimmi|mi dici|sai) l['’ ]?ora\b", n) \
-            or re.fullmatch(r"(?:l['’ ]?)?or[ae]\s*\??|orario\s*\??", n):  # «ore?», «ora?»
-        return Intent("time")
-    if re.search(r"\b(quanti giorni|quante settimane|quanto) manca(no)?\b", n) and everyday.find_date(raw, date.today()):
-        return Intent("countdown", {"text": raw})
-    if re.search(r"\b(che giorno|che data|in che giorno|giorno della settimana|di che giorno|che settimana|"
-                 r"(?:che giorno|quando) cade)\b", n) or re.fullmatch(r"(?:giorno|data|data di oggi|oggi che giorno)\s*\??", n):
-        return Intent("date", {"text": raw})
-    if re.search(r"\b(quanto fa|quanto fanno|calcola|calcolami|radice quadrata)\b|\d\s*(%|per ?cento)\s*(di|su)\b|"
-                 r"^\s*\d[\d.,]*\s*(\+|-|\*|x|per|diviso|piu|meno)\s*\d", n) and everyday.calculate(raw):
-        return Intent("calc", {"text": raw})
-    if re.search(r"\b(converti|quanti|quante|quanto|in)\b", n) and everyday.convert(raw):
-        return Intent("convert", {"text": raw})
     return None
 
 
@@ -313,17 +277,6 @@ def rule_how_are_you(raw, n, said, original):
         return Intent("how_are_you")
 
 
-def rule_create_file(raw, n, said, original):
-    # «crea un file sul desktop chiamato test e dentro scrivi …» (before the rest: the text may say anything)
-    from mingo.tools import compose
-
-    # the words to write are taken as said («scrivi dentro dentro la scatola…» is not a repeat)
-    made = (original and original != said and compose.parse_create(original)) or compose.parse_create(said) \
-        or compose.parse_create(raw)
-    if made and (made["content"] or made["name"] != "Nota di Mingo"):
-        return Intent("create_file", made)
-
-
 def rule_lesson(raw, n, said, original):
     # «come faccio a…», «mi insegni a…»: the how-to guide first (not the action, not the IT check)
     from mingo.tools import howto
@@ -381,10 +334,6 @@ def rule_study(raw, n, said, original):
 def rule_help(raw, n, said, original):
     if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion\w*|help)\b", n):
         return Intent("help")
-
-
-def rule_everyday(raw, n, said, original):
-    return route_everyday(raw, n)
 
 
 def rule_send_to_phone(raw, n, said, original):
@@ -447,27 +396,10 @@ def rule_url_check(raw, n, said, original):
         return Intent("check_url", {"url": url})
 
 
-def rule_url_open(raw, n, said, original):
-    url = _url(raw)
-    if url:
-        if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
-            return Intent("read_page", {"url": url})
-        if re.search(r"\b(apri|vai|portami|visita)", n):
-            return Intent("open_site", {"url": url})
-
-
 def rule_url_any(raw, n, said, original):
     url = _url(raw)
     if url:
         return Intent("check_url", {"url": url})
-
-
-def rule_web_search(raw, n, said, original):
-    m = re.search(r"\b(?:cerca|cercami|trova|trovami)\s+(?:su internet|online|sul web|in rete|su google|in internet)\s+(.+)", raw, re.I) \
-        or re.search(r"\b(?:cerca|cercami)\s+(.+?)\s+(?:su internet|online|sul web|in rete|su google)\s*$", raw, re.I) \
-        or re.match(r"(?:google|googla)\s+(.+)", raw, re.I)
-    if m:
-        return Intent("web_search", {"query": m.group(1).strip(" ?.")})
 
 
 def rule_duplicates(raw, n, said, original):
@@ -566,7 +498,7 @@ RULES = [
     ("nucleo", rule_greeting),
     ("nucleo", rule_thanks),
     ("nucleo", rule_how_are_you),
-    ("quotidiano", rule_create_file),
+    ("quotidiano", quotidiano.rule_create_file),
     ("aiuto_pc", rule_lesson),
     ("aiuto_pc", rule_pc_do),
     ("aiuto_pc", rule_fix_pc),
@@ -575,7 +507,7 @@ RULES = [
     ("documenti", rule_documents),
     ("studio", rule_study),
     ("nucleo", rule_help),
-    ("quotidiano", rule_everyday),
+    ("quotidiano", quotidiano.rule_everyday),
     ("telefono", rule_send_to_phone),
     ("telefono", rule_drive_upload),
     ("nucleo", rule_remember_place),
@@ -584,9 +516,9 @@ RULES = [
     ("nucleo", rule_recall),
     ("nucleo", rule_where_is),
     ("sicurezza", rule_url_check),
-    ("quotidiano", rule_url_open),
+    ("quotidiano", quotidiano.rule_url_open),
     ("sicurezza", rule_url_any),
-    ("quotidiano", rule_web_search),
+    ("quotidiano", quotidiano.rule_web_search),
     ("riordino", rule_duplicates),
     ("riordino", rule_organize),
     ("sicurezza", rule_pc_security),
