@@ -96,6 +96,30 @@ def test_the_audio_video_package_switched_off(monkeypatch):
     assert a.act("fix_balance", {})["text"] == off
 
 
+def test_the_screen_package_switched_off(monkeypatch):
+    from mingo.packages.screen import windows
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr("mingo.tools.pcdo.IS_WINDOWS", True)
+    monkeypatch.setattr(windows, "screens", lambda: [])
+    monkeypatch.setattr(windows, "set_brightness", lambda percent: True)
+    monkeypatch.setattr(windows, "windows_off_screen", lambda: 1)
+    a = Assistant()
+    assert "già dritto" in a.handle("lo schermo è girato")["text"]
+    assert a.handle("alza la luminosità")["text"] == "Luminosità al 90%."
+    assert "Alt+Spazio" in a.handle("la finestra di word è fuori dallo schermo")["text"]
+    assert a.act("fix_offscreen", {})["kind"] == "ok"
+    assert a.act("fix_brightness", {"percent": 80})["text"] == "Luminosità al 80%."
+    a.settings.packages["screen"] = False
+    off = "Questo è nel pacchetto Schermo, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("lo schermo è girato", "lo schermo è sgranato", "il secondo monitor non si vede", "lo schermo è troppo scuro",
+                 "la finestra di word è fuori dallo schermo", "spotify si apre ma è bianco", "lo schermo sfarfalla",
+                 "il monitor dice nessun segnale", "alza la luminosità", "abbassa la luminosità"):
+        assert a.handle(said)["text"] == off, said
+    for name, args in (("fix_offscreen", {}), ("fix_brightness", {"percent": 80}), ("fix_resolution", {"device": "x"})):
+        assert a.act(name, args)["text"] == off, name
+
+
 def test_related_problems_are_checked_in_cascade(monkeypatch):
     """«non mi si collegano le cuffie»: the sound and the Bluetooth, both checked, in one answer."""
     from mingo.core.answer import btn, reply

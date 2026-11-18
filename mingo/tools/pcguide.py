@@ -15,16 +15,7 @@ GUIDES = [
     # browser_zoom, browser_cache, browser_only, cert_error, dns_error, browser_popups, browser_passwords: in the
     # internet package (mingo/packages/internet)
     # audio_balance: in the audio_video package (mingo/packages/audio_video)
-    ("offscreen_window", r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
-                         r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
-     r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
-     r"non\s+vedo\s+(?:la\s+)?finestr\w*|finestr\w*\s+(?:invisibil\w*|sparit\w*|che\s+non\s+si\s+vede)|"
-     r"apert\w*\s+ma\s+non\s+(?:lo\s+|la\s+)?vedo|apert\w*\s+ma\s+(?:la\s+finestra\s+)?non\s+si\s+vede|nell\s+altro\s+schermo|"
-     r"finestra\s+non\s+si\s+vede|(?:staccat\w*|scollegat\w*|tolto)\s+(?:il\s+)?(?:secondo\s+|altro\s+)?(?:monitor|schermo)\b"
-     r".*\bnon\s+(?:si\s+)?(?:vede|vedo|trovo|compare)",
-     "Succede quando si stacca un secondo monitor: la finestra resta dove c'era lui. La riporto io qui sotto. "
-     "A mano: clicca il programma nella barra in basso, premi Alt+Spazio, poi M, e muovila con le frecce.",
-     {"do": ("Riporta le finestre nello schermo", "fix_offscreen", None, {})}, True),
+    # offscreen_window, blank_window, graphics_glitch, black_screen: in the screen package (mingo/packages/screen)
     ("taskbar", r"\bbarra\s+(?:delle\s+applicazioni|di\s+windows|in\s+basso|degli\s+strumenti\s+in\s+basso)\b|\btaskbar\b|"
                 r"\bicone\s+(?:fantasma|vicino\s+all\s+orologio)\b|\borologio\b.*\bicone\b|\barea\s+di\s+notifica\b",
      r"bloccat\w*|congelat\w*|non\s+(?:risponde|funziona|va|si\s+apre|si\s+clicca)|fantasma|residu\w*|"
@@ -50,22 +41,6 @@ GUIDES = [
      r"troppo\s+lung\w*\s+per",
      "Windows ha un limite alla lunghezza dei percorsi. Sposta la cartella più esterna direttamente in C:\\ (così il "
      "percorso si accorcia), poi cancellala o rinominala da lì.", None, True),
-    ("blank_window", r"\b(?:programma|app|applicazione|discord|spotify|teams|team|outlook|posta|finestra|whatsapp|steam)\b",
-     r"tutt[oa]\s+bianc\w*|schermata\s+bianca|finestra\s+bianca|resta\s+bianc\w*|e\s+bianc[oa]\b|"
-     r"bianc[oa]\s+e\s+vuot\w*|tutt[oa]\s+ner[oa]\b.*\bapr|si\s+apre\s+ma\s+(?:e\s+)?(?:bianc|ner|vuot)\w*",
-     "Chiudi del tutto il programma (anche dall'icona vicino all'orologio, o da Ctrl+Maiusc+Esc › Termina attività) "
-     "e riaprilo. Se resta bianco, nelle sue impostazioni spegni «Accelerazione hardware».", None, True),
-    ("graphics_glitch", r"\b(?:schermo|finestre|finestra|menu|grafica|immagine|monitor|display)\b",
-     r"sfarfall\w*|lampegg\w*|\bscie\b|tremol\w*|glitch\w*|artefatt\w*|pezzi\s+neri|trasparent\w*|righe\s+colorate",
-     "Di solito è il driver della scheda video: aggiorna Windows (e il programma della scheda video: NVIDIA, AMD o "
-     "Intel), poi riavvia il PC.", {"settings": "update"}, True),
-    ("black_screen", r"\b(?:schermo|monitor|display)\b",
-     r"nessun\s+segnale|no\s+signal|non\s+(?:da|ha|c\s+e)\s+segnale|"
-     r"(?:si\s+accende|acces\w*|ventol\w*|spi[ae]|luci)\b.*\b(?:ner[oa]|spent[oa]|non\s+si\s+vede\s+niente|buio)",
-     "Se il PC è acceso ma lo schermo resta nero: 1) premi il tasto di accensione del monitor; 2) controlla il cavo "
-     "di corrente; 3) stacca e riattacca il cavo video (HDMI o DisplayPort) da tutte e due le parti; 4) sul PC fisso "
-     "con scheda video, il cavo va nella scheda video (in basso), non nell'uscita della scheda madre (in alto).",
-     None, False),
     ("uninstall_blocked", r"\b(?:disinstall\w*|rimuover\w*\s+(?:un\s+|il\s+)?programma|togliere\s+(?:un\s+|il\s+)?programma|"
                           r"cancellare\s+(?:un\s+|il\s+)?programma)\b",
      r"non\s+(?:riesco|si\s+puo|mi\s+fa|me\s+lo\s+fa|va|parte)|errore|in\s+uso|bloccat\w*|non\s+si\s+disinstall\w*",

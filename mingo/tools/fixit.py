@@ -24,25 +24,7 @@ from mingo.understanding.problems import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE
 # ---- what the problem is ---------------------------------------------------------------------------------
 
 _RULES = [
-    # the most specific first
-    ("second_monitor", r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
-                       r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
-     _BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend|mandar\w*|proiett\w*|trasmett\w*"),
-    # «il monitor che ho attaccato resta nero»: the other screen, said by what was done to it
-    ("second_monitor", r"\b(?:monitor|schermo|display)\s+che\s+ho\s+(?:attaccato|collegato|messo|aggiunto)\b",
-     r"\b(?:nero|non\s+\w+|niente|spento|segnale|resta)\b"),
-    ("display_rotated", r"\b(?:schermo|monitor|display|desktop|immagine|video|pc|computer|portatile|tutto)\b",
-     r"\b(?:girat\w*|capovolt\w*|ruotat\w*|al\s+contrario|sottosopra|sotto\s+sopra|storto|in\s+verticale|di\s+lato|"
-     r"a\s+testa\s+in\s+giu|ribaltat\w*|rovesciat\w*|di\s+traverso|in\s+orizzontale\s+storto|girato\s+di\s+lato)\b"),
-    ("display_resolution", r"\b(?:schermo|monitor|display|desktop|tutto|scritte|testo|testi|icone|immagine|immagini|"
-                           r"risoluzione|caratteri|finestre)\b",
-     r"\b(?:sgranat\w*|sfocat\w*|pixelat\w*|a\s+quadretti|enorm\w*|gigant\w*|troppo\s+(?:grand\w*|piccol\w*)|"
-     r"piccolissim\w*|minuscol\w*|sfuocat\w*|ingrandit\w*|zoomat\w*|tagliat\w*|non\s+entra|esce\s+fuori|sborda\w*|risoluzione|"
-     r"stirat\w*|allungat\w*|schiacciat\w*|deformat\w*|non\s+(?:si\s+)?legg\w*|illeggibil\w*|"
-     r"tutto\s+(?:grand\w*|piccol\w*|ingrandit\w*)|grandissim\w*|esc\w*\s+fuori|fuori\s+dallo\s+schermo)\b"),
-    ("brightness", r"\b(?:luminosita|schermo|monitor|display|luce\s+dello\s+schermo)\b",
-     r"\b(?:troppo\s+)?(?:scuro|scurissimo|buio|chiar\w*|luminos\w*|accecante|abbagliante|luminosita|giall\w*|"
-     r"arancion\w*|caldo|scurit\w*)\b"),
+    # second_monitor, display_rotated, display_resolution, brightness: in the screen package (mingo/packages/screen)
     ("updates", r"\b(?:aggiornament\w*|windows\s+update|update|aggiorn\w*\s+(?:il\s+)?(?:windows|pc|computer|sistema))\b|"
                 r"\bwindows\b.*\baggiorn\w*|\b(?:pc|computer|portatile)\b.*\bnon\s+si\s+aggiorn\w*",
      _BROKEN + r"|bloccat\w*|fallit\w*|infinit\w*|non\s+finisce|si\s+ferma|ferm\w*|percentuale|riavvi\w*|come\s+si|"
@@ -146,150 +128,6 @@ def set_radio(kind: str, on: bool) -> bool | None:
     return None if not got else got["on"] == on
 
 
-# ---- screens -----------------------------------------------------------------------------------------------
-
-class DEVMODEW(ctypes.Structure):
-    _fields_ = [
-        ("dmDeviceName", ctypes.c_wchar * 32), ("dmSpecVersion", ctypes.c_ushort), ("dmDriverVersion", ctypes.c_ushort),
-        ("dmSize", ctypes.c_ushort), ("dmDriverExtra", ctypes.c_ushort), ("dmFields", ctypes.c_uint32),
-        ("dmPositionX", ctypes.c_long), ("dmPositionY", ctypes.c_long), ("dmDisplayOrientation", ctypes.c_uint32),
-        ("dmDisplayFixedOutput", ctypes.c_uint32), ("dmColor", ctypes.c_short), ("dmDuplex", ctypes.c_short),
-        ("dmYResolution", ctypes.c_short), ("dmTTOption", ctypes.c_short), ("dmCollate", ctypes.c_short),
-        ("dmFormName", ctypes.c_wchar * 32), ("dmLogPixels", ctypes.c_ushort), ("dmBitsPerPel", ctypes.c_uint32),
-        ("dmPelsWidth", ctypes.c_uint32), ("dmPelsHeight", ctypes.c_uint32), ("dmDisplayFlags", ctypes.c_uint32),
-        ("dmDisplayFrequency", ctypes.c_uint32), ("dmICMMethod", ctypes.c_uint32), ("dmICMIntent", ctypes.c_uint32),
-        ("dmMediaType", ctypes.c_uint32), ("dmDitherType", ctypes.c_uint32), ("dmReserved1", ctypes.c_uint32),
-        ("dmReserved2", ctypes.c_uint32), ("dmPanningWidth", ctypes.c_uint32), ("dmPanningHeight", ctypes.c_uint32)]
-
-
-class DISPLAY_DEVICEW(ctypes.Structure):
-    _fields_ = [("cb", ctypes.c_uint32), ("DeviceName", ctypes.c_wchar * 32), ("DeviceString", ctypes.c_wchar * 128),
-                ("StateFlags", ctypes.c_uint32), ("DeviceID", ctypes.c_wchar * 128), ("DeviceKey", ctypes.c_wchar * 128)]
-
-
-DM_ORIENTATION, DM_WIDTH, DM_HEIGHT, DM_FREQ = 0x80, 0x80000, 0x100000, 0x400000
-ANGLES = {0: 0, 1: 90, 2: 180, 3: 270}
-
-
-def screens() -> list[dict]:
-    """The screens in use: [{"device", "name", "width", "height", "hz", "angle", "best": (w, h)}]."""
-    if not IS_WINDOWS:
-        return []
-    user32 = ctypes.windll.user32
-    out, i = [], 0
-    while True:
-        dd = DISPLAY_DEVICEW()
-        dd.cb = ctypes.sizeof(dd)
-        if not user32.EnumDisplayDevicesW(None, i, ctypes.byref(dd), 0):
-            break
-        i += 1
-        if not dd.StateFlags & 1:  # DISPLAY_DEVICE_ATTACHED_TO_DESKTOP
-            continue
-        cur = DEVMODEW()
-        cur.dmSize = ctypes.sizeof(cur)
-        if not user32.EnumDisplaySettingsW(dd.DeviceName, -1, ctypes.byref(cur)):
-            continue
-        best, k = (0, 0), 0
-        while True:
-            m = DEVMODEW()
-            m.dmSize = ctypes.sizeof(m)
-            if not user32.EnumDisplaySettingsW(dd.DeviceName, k, ctypes.byref(m)):
-                break
-            k += 1
-            if m.dmPelsWidth * m.dmPelsHeight > best[0] * best[1]:
-                best = (m.dmPelsWidth, m.dmPelsHeight)
-        w, h = cur.dmPelsWidth, cur.dmPelsHeight
-        if cur.dmDisplayOrientation in (1, 3):
-            w, h = h, w  # the modes are listed upright
-        out.append({"device": dd.DeviceName, "name": dd.DeviceString, "width": w, "height": h,
-                    "hz": cur.dmDisplayFrequency, "angle": ANGLES.get(cur.dmDisplayOrientation, 0), "best": best})
-    return out
-
-
-def _apply(device: str, mode: DEVMODEW) -> bool:
-    return ctypes.windll.user32.ChangeDisplaySettingsExW(device, ctypes.byref(mode), None, 1, None) == 0  # update registry
-
-
-def straighten(device: str) -> bool:
-    """The screen back upright (as Ctrl+Alt+↑ on many PCs)."""
-    cur = DEVMODEW()
-    cur.dmSize = ctypes.sizeof(cur)
-    if not ctypes.windll.user32.EnumDisplaySettingsW(device, -1, ctypes.byref(cur)):
-        return False
-    if cur.dmDisplayOrientation == 0:
-        return True
-    if cur.dmDisplayOrientation in (1, 3):
-        cur.dmPelsWidth, cur.dmPelsHeight = cur.dmPelsHeight, cur.dmPelsWidth
-    cur.dmDisplayOrientation = 0
-    cur.dmFields = DM_ORIENTATION | DM_WIDTH | DM_HEIGHT
-    return _apply(device, cur)
-
-
-def rotate(device: str, angle: int) -> bool:
-    """For the checks: turn a screen (0, 90, 180, 270)."""
-    cur = DEVMODEW()
-    cur.dmSize = ctypes.sizeof(cur)
-    ctypes.windll.user32.EnumDisplaySettingsW(device, -1, ctypes.byref(cur))
-    new = {0: 0, 90: 1, 180: 2, 270: 3}[angle]
-    if (cur.dmDisplayOrientation in (1, 3)) != (new in (1, 3)):
-        cur.dmPelsWidth, cur.dmPelsHeight = cur.dmPelsHeight, cur.dmPelsWidth
-    cur.dmDisplayOrientation = new
-    cur.dmFields = DM_ORIENTATION | DM_WIDTH | DM_HEIGHT
-    return _apply(device, cur)
-
-
-def best_resolution(device: str) -> bool:
-    """The screen's own resolution (the sharpest), keeping how it is turned."""
-    cur = DEVMODEW()
-    cur.dmSize = ctypes.sizeof(cur)
-    user32 = ctypes.windll.user32
-    if not user32.EnumDisplaySettingsW(device, -1, ctypes.byref(cur)):
-        return False
-    best, k = None, 0
-    while True:
-        m = DEVMODEW()
-        m.dmSize = ctypes.sizeof(m)
-        if not user32.EnumDisplaySettingsW(device, k, ctypes.byref(m)):
-            break
-        k += 1
-        if best is None or (m.dmPelsWidth * m.dmPelsHeight, m.dmDisplayFrequency) > (best.dmPelsWidth * best.dmPelsHeight,
-                                                                                    best.dmDisplayFrequency):
-            best = m
-    if best is None:
-        return False
-    w, h = best.dmPelsWidth, best.dmPelsHeight
-    if cur.dmDisplayOrientation in (1, 3):
-        w, h = h, w
-    cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency = w, h, best.dmDisplayFrequency
-    cur.dmFields = DM_WIDTH | DM_HEIGHT | DM_FREQ
-    return _apply(device, cur)
-
-
-def extend_screens() -> bool:
-    """Use the second screen too (as Win+P → Estendi)."""
-    if not IS_WINDOWS:
-        return False
-    try:
-        subprocess.Popen(["DisplaySwitch.exe", "/extend"], creationflags=NO_WINDOW)
-        return True
-    except OSError:
-        return False
-
-
-def monitor_count() -> int:
-    return ctypes.windll.user32.GetSystemMetrics(80) if IS_WINDOWS else 1  # SM_CMONITORS
-
-
-def set_brightness(percent: int) -> bool:
-    """Laptop screens (an external monitor has its own buttons)."""
-    if not IS_WINDOWS:
-        return False
-    out = _ps("$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop; "
-              f"Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{{Timeout=1; Brightness={int(percent)}}} "
-              "| Out-Null; 'ok'")
-    return "ok" in out
-
-
 # ---- frozen programs ----------------------------------------------------------------------------------------
 
 
@@ -319,35 +157,6 @@ def frozen_programs() -> list[str]:
 
 
 # ---- what Mingo can fix by itself, from the team's list ----------------------------------------------------
-
-def windows_off_screen() -> int:
-    """Brings back to the main screen the windows that are on no screen (left where a second monitor was)."""
-    if not IS_WINDOWS:
-        return 0
-    from ctypes import wintypes
-
-    user32 = ctypes.WinDLL("user32", use_last_error=True)
-    user32.MonitorFromWindow.restype = ctypes.c_void_p
-    user32.MonitorFromWindow.argtypes = (wintypes.HWND, wintypes.DWORD)
-    moved = []
-    proc_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-
-    def each(hwnd, _):
-        if not user32.IsWindowVisible(hwnd) or user32.IsIconic(hwnd) or user32.GetWindowTextLengthW(hwnd) == 0:
-            return True
-        if user32.GetWindow(hwnd, 4):  # owned windows (dialogs) follow their owner
-            return True
-        if not user32.MonitorFromWindow(hwnd, 0):  # MONITOR_DEFAULTTONULL: on no screen at all
-            moved.append(hwnd)
-        return True
-
-    user32.EnumWindows(proc_type(each), 0)
-    for i, hwnd in enumerate(moved):
-        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-        user32.SetWindowPos(hwnd, 0, 80 + 30 * i, 80 + 30 * i, 0, 0, 0x0001 | 0x0004)  # NOSIZE | NOZORDER
-        user32.SetForegroundWindow(hwnd)
-    return len(moved)
-
 
 def restart_explorer() -> bool:
     """Restarts Esplora risorse (the taskbar, the Start menu, the desktop): open folders close, programs do not."""
