@@ -92,7 +92,7 @@ class ActionLog:
         if row[1]:
             raise ValueError("Questa azione è già stata annullata.")
         ops = json.loads(row[0])
-        restored, problems = 0, []
+        restored, problems, failed = 0, [], []
         for op in reversed(ops):
             try:
                 if op["op"] == "move":
@@ -117,8 +117,15 @@ class ActionLog:
                         folder.rmdir()
             except OSError as exc:
                 problems.append(f"{Path(op.get('dst', op.get('path', '?'))).name}: {exc}")
+                failed.append(op)
         with self._lock:
-            self._db.execute("UPDATE actions SET undone = 1 WHERE id = ?", (action_id,))
+            if failed:
+                # A file open in Word stays here, so «Annulla» can be pressed again later;
+                # its folders are kept too, to be removed once it is moved back.
+                left = [op for op in ops if op in failed or (op["op"] == "mkdir" and Path(op["path"]).is_dir())]
+                self._db.execute("UPDATE actions SET ops = ? WHERE id = ?", (json.dumps(left), action_id))
+            else:
+                self._db.execute("UPDATE actions SET undone = 1 WHERE id = ?", (action_id,))
             self._db.commit()
         return restored, problems
 
