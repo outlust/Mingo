@@ -17,19 +17,19 @@ FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
 # fixit._RULES and pcguide.GUIDES, moved as they were.
 PROBLEMS = [
-    {"id": "bluetooth",
+    {"id": "bluetooth", "group": "Bluetooth",
      "about": r"\b(?:bluetooth|blutooth|bluetoot|blue\s+tooth|bluethoot|bluetuth)\b",
      "broken": None,
      "examples": ["le cuffie bluetooth non si accoppiano", "il bluetooth non funziona", "il bluetotoh non trova niente"],
      "fix": windows.fix_bluetooth,
      "related": ["audio"]},  # headphones that «do not connect» may be paired but muted
-    {"id": "printer",
+    {"id": "printer", "group": "Stampante",
      "about": r"\b(?:stampant\w*|stampa\w*|stampo|stamparl\w*|coda\s+di\s+stampa)\b",
      "broken": _BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore",
      "examples": ["la stampante non stampa", "la stampante è collegata ma non stampa niente", "problema stampante"],
      "fix": windows.fix_printer,
      "related": ["internet"]},  # a network printer needs the network
-    {"id": "keyboard",
+    {"id": "keyboard", "group": "Tastiera e mouse",
      "about": r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
                 r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
      "broken": _BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|"
@@ -40,20 +40,20 @@ PROBLEMS = [
      "examples": ["non riesco a fare la chiocciola", "tastiera rotta", "la tastiera scrive lettere sbagliate"],
      "fix": windows.fix_keyboard,
      "related": ["bluetooth"]},
-    {"id": "mouse",
+    {"id": "mouse", "group": "Tastiera e mouse",
      "about": r"\b(?:mouse|touchpad|touch\s+pad|trackpad|cursore|puntatore|freccina|freccetta|tappetino)\b",
      "broken": _BROKEN + r"|scatt\w*|sparit\w*|impazzit\w*|fermo|non\s+si\s+muove|da\s+solo|trema",
      "examples": ["la freccia del mouse è sparita", "mouse morto", "il touchpad non funziona"],
      "fix": windows.fix_mouse,
      "related": ["bluetooth"]},
-    {"id": "usb",
+    {"id": "usb", "group": "Chiavetta USB",
      "about": r"\b(?:chiavetta|chiavette|pennetta|pendrive|pen\s+drive|chiave\s+usb|usb|hard\s+disk\s+esterno|"
                 r"disco\s+esterno|ssd\s+esterno|scheda\s+sd|micro\s+sd|sd\s+card|memoria\s+esterna)\b",
      "broken": _BROKEN + r"|vede|legge|compare|appare|non\s+viene\s+(?:vist|lett|rilevat|riconosciut|trovat)\w*",
      "examples": ["il pc non vede l'hard disk esterno", "chiavetta ko", "la chiavetta non si vede"],
      "fix": windows.fix_usb},
     # the keyboard only: «il mouse wireless non va» is answered by the mouse check, the pairing by the Bluetooth one
-    {"id": "wireless_input",
+    {"id": "wireless_input", "group": "Tastiera e mouse",
      "about": r"\btastiera\s+(?:wireless|senza\s+fili|bluetooth|bt)\b",
      "broken": r"^(?!.*\b(?:abbin|accoppi|colleg|connett)\w*).*(?:\bnon\s+\w+|mort\w*|spent\w*|impazzit\w*|rott\w*|"
                     r"niente|ko\b)",
@@ -63,7 +63,7 @@ PROBLEMS = [
               "è Bluetooth, controlla che il Bluetooth del PC sia acceso.",
      "button": ("Accendi il Bluetooth", "pc_do", None, {"action": "bluetooth_on"}),
      "first": True},
-    {"id": "usb_eject",
+    {"id": "usb_eject", "group": "Chiavetta USB",
      "about": r"\b(?:chiavetta|usb|pennetta|disco\s+esterno|hard\s+disk|scheda\s+sd)\b",
      "broken": r"espell\w*|rimuov\w*\s+in\s+sicurezza|rimozione\s+sicura|dispositivo\s+in\s+uso",
      "examples": ["non riesco a espellere la chiavetta", "la chiavetta non si espelle",
@@ -72,7 +72,7 @@ PROBLEMS = [
               "chiavetta e i file aperti da lì, aspetta che l'antivirus finisca, poi riprova. Se nessuna copia è in "
               "corso, staccarla una volta non fa danni, ma non farlo sempre.",
      "first": True},
-    {"id": "overwrite_mode",
+    {"id": "overwrite_mode", "group": "Tastiera e mouse",
      "about": r"\b(?:scrivo|scrivendo|scrive|lettere|testo|cursore|parole)\b",
      "broken": r"cancell\w*\s+(?:le\s+)?(?:lettere|parole)\s+(?:dopo|avanti|successiv\w*)|mangia\w*|sovrascri\w*|"
                     r"si\s+mangia|sostitui\w*\s+(?:le\s+)?lettere|si\s+cancellano\s+(?:le\s+)?(?:lettere|parole)|"

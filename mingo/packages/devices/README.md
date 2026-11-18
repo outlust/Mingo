@@ -6,6 +6,12 @@ Aiuta con le cose collegate al PC: stampante, tastiera, mouse e touchpad, chiave
 Per stampante, Bluetooth e chiavetta guarda il PC (servizio di stampa, coda delle stampe, servizio Bluetooth, chiavette viste da Windows) e propone il pulsante che sistema; per tastiera e mouse spiega i passi e apre la pagina giusta di Windows.
 Accende e spegne il Bluetooth quando lo chiedi.
 
+I problemi, per gruppo (`group` in `PROBLEMS`):
+- **Stampante**: `printer`
+- **Bluetooth**: `bluetooth`
+- **Tastiera e mouse**: `keyboard`, `mouse`, `wireless_input`, `overwrite_mode`
+- **Chiavetta USB**: `usb`, `usb_eject`
+
 È il primo **pacchetto problema**: non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. È l'esempio da copiare per gli altri pacchetti problema; il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
 ## Frasi che capisce

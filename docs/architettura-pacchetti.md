@@ -34,6 +34,8 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 
 Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come «ho un problema con …», è un'area; se l'area esiste già, il problema è **una voce** in quel pacchetto, non un pacchetto nuovo.
 
+**Un solo livello di pacchetti, con i gruppi dentro.** Non ci sono pacchetti dentro i pacchetti: un pacchetto grande divide i suoi problemi in **gruppi** con la chiave `group` delle voci di `PROBLEMS` (in `devices`: Stampante, Bluetooth, Tastiera e mouse, Chiavetta USB). Il motore ignora i gruppi: servono a ordinare il README e, più avanti, la pagina delle impostazioni. Così ci sono meno interruttori per chi usa Mingo e meno regole per gli studenti che scrivono un pacchetto. Quando un gruppo diventa un'area a sé si fa un pacchetto nuovo, come `updates`, `battery` e `desktop` usciti da `pc`.
+
 ## 3. Il nucleo: cosa c'è sempre
 
 - Finestre (isola, chat, menu), server, impostazioni, voce e dettatura.
@@ -165,7 +167,7 @@ flowchart LR
 
 ## 10. I test che obbligano la forma
 
-- `tests/test_packages.py`: campi obbligatori, nomi unici e bloccati, nessun import tra pacchetti, ogni `USES` esiste, README con tutti i titoli.
+- `tests/test_packages.py`: campi obbligatori, nomi unici e bloccati, nessun import tra pacchetti, ogni `USES` esiste, README con tutti i titoli, gruppi tutti o nessuno.
 - `tests/test_problems.py` (nuovo): per ogni pacchetto problema, ogni voce ha `fix` o `guide`, almeno 3 `examples`, e ogni esempio porta al suo problema.
 - Le fotografie di router, vocabolario di `heard` e catalogo per il modello.
 
@@ -223,6 +225,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetto problema `pc` (ora, programmi bloccati, avvio lento, password di Windows, disinstallare, lingua dei programmi) con `PROBLEMS` e README | c'è |
 | Pacchetti problema `desktop` (barra, Start, icone del desktop), `updates` (aggiornamenti), `battery` (batteria), divisi da `pc`, con `PROBLEMS` e README | ci sono |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
+| Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices` | ci sono (la pagina delle impostazioni non li mostra ancora) |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |

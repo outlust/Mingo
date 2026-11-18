@@ -5,6 +5,11 @@
 Aiuta con le parti di Windows che si vedono sempre: la barra delle applicazioni bloccata, il menu Start o la ricerca di Windows che non si aprono, le icone del desktop sparite.
 Per la barra e Start offre il pulsante che riavvia Esplora risorse; per le icone del desktop le rimette visibili con un pulsante. Sono guide: Mingo non guarda il PC prima di rispondere.
 
+I problemi, per gruppo (`group` in `PROBLEMS`):
+- **Barra delle applicazioni**: `taskbar`
+- **Start**: `start_menu`
+- **Icone del desktop**: `desktop_icons`
+
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5). Prima era una parte del pacchetto [pc](../pc/README.md).
 
 ## Frasi che capisce

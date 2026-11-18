@@ -57,6 +57,14 @@ def test_files_of_a_package(p):
         assert any(line.startswith(heading) for line in readme), f"README.md has no «{heading}»"
 
 
+@pytest.mark.parametrize("p", packages.ALL, ids=lambda p: p.__name__)
+def test_groups_of_a_package(p):
+    entries = getattr(p, "PROBLEMS", [])
+    if any("group" in e for e in entries):  # groups are all or nothing in a package
+        for e in entries:
+            assert isinstance(e.get("group"), str) and e["group"].strip(), f"{e['id']} has no group"
+
+
 def fake_package(name="prova", title="Prova"):
     p = types.ModuleType(f"mingo.packages.{name}", "A package used only by these tests.")
     p.NAME, p.TITLE, p.EXAMPLES, p.SETTINGS, p.JOBS, p.USES = name, title, ["prova"], {}, {}, []

@@ -16,7 +16,7 @@ FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
 # fixit._RULES and pcguide.GUIDES, moved as they were.
 PROBLEMS = [
-    {"id": "internet",
+    {"id": "internet", "group": "Wi-Fi e rete",
      "about": r"\b(?:internet|wifi|wi\s+fi|wi\s+fy|wireless|wlan|rete|connessione|connessioni|online|router|"
               r"modem|hotspot|ethernet|cavo\s+di\s+rete|navigare|navigo|sito|siti|pagina|pagine|youtube|google|fibra|adsl|"
               r"linea|wi)\b|non\s+(?:mi\s+)?(?:connette|collega|naviga)|sono\s+offline|senza\s+connessione|"
@@ -29,7 +29,7 @@ PROBLEMS = [
      "examples": ["mi si è staccato internet e non torna più", "il pc dice connesso ma senza internet",
                   "netflix non carica, il wifi è collegato"],
      "fix": windows.fix_internet},
-    {"id": "browser_zoom",
+    {"id": "browser_zoom", "group": "Browser",
      "about": r"\b(?:sito|siti|browser|chrome|edge|firefox|scheda|youtube|gmail|esplora\s+file|"
               r"pagin[ae]\s+(?:web|internet|del\s+sito|dei\s+siti|di\s+\w+))\b",
      "broken": r"gigant\w*|enorm\w*|minuscol\w*|ingrandit\w*|rimpicciolit\w*|troppo\s+(?:grand|piccol)\w*|zoom\w*|"
@@ -38,7 +38,7 @@ PROBLEMS = [
      "guide": "È lo zoom della pagina: premi Ctrl+0 (zero) e torna al 100%. Succede girando la rotellina del mouse tenendo "
               "premuto Ctrl. Se è tutto il PC a essere grande o piccolo, dimmi «lo schermo è sgranato».",
      "first": True},
-    {"id": "browser_cache",
+    {"id": "browser_cache", "group": "Browser",
      "about": r"\b(?:sito|siti|pagina|pagine|browser|chrome|edge|firefox)\b",
      "broken": r"vecchi\w*|non\s+si\s+aggiorn\w*|senza\s+(?:immagini|grafica|stile|colori)|formattat\w*\s+male|"
                r"solo\s+(?:il\s+)?testo|grafica\s+sballata|non\s+carica\s+(?:le\s+)?immagini|si\s+vede\s+male|"
@@ -48,7 +48,7 @@ PROBLEMS = [
               "momento il blocco pubblicità (AdBlock, uBlock) o cancella «Immagini e file nella cache» nelle impostazioni "
               "del browser.",
      "first": True},
-    {"id": "browser_only",
+    {"id": "browser_only", "group": "Browser",
      "about": r"\b(?:chrome|edge|firefox|browser|opera)\b",
      "broken": r"\bsolo\s+(?:su|con|in)\s+(?:chrome|edge|firefox|opera|un\s+browser)|"
                r"(?:va|funziona)\s+(?:su|con|in)\s+\w+\s+(?:ma|e)\s+non\s+(?:su|con|in)|altri\s+programmi\s+(?:vanno|funzionano)|"
@@ -60,7 +60,7 @@ PROBLEMS = [
               "(soprattutto proxy e blocco pubblicità), poi cancella cookie e dati dei siti che non si aprono.",
      "first": True},
     # answered by the time check (in the pc package): certificates depend on the PC's date
-    {"id": "cert_error",
+    {"id": "cert_error", "group": "Browser",
      "about": r"\bconnessione\s+non\s+(?:e\s+)?privata\b|\berr\s+cert\w*|\bnet\s+err\s+cert\w*|"
               r"\b(?:errore|errori)\s+(?:di\s+|del\s+)?certificat\w*|"
               r"\bcertificat\w*\s+(?:di\s+sicurezza|non\s+valid\w*|scadut\w*|ssl|del\s+sito|dei\s+siti)",
@@ -69,13 +69,13 @@ PROBLEMS = [
                   "il certificato del sito è scaduto"],
      "guide": "", "same_as": "time", "first": True},
     # answered by the internet check (it empties the DNS memory)
-    {"id": "dns_error",
+    {"id": "dns_error", "group": "Wi-Fi e rete",
      "about": r"\berr\s+name\s+not\s+resolved\b|\berr\s+connection\s+(?:reset|refused|timed\s+out|closed)\b|"
               r"\bdns\s+probe\w*|\bdns\b.*\b(?:errore|non)\b",
      "broken": None,
      "examples": ["chrome dice err name not resolved", "esce dns probe finished nxdomain", "errore err connection reset"],
      "guide": "", "same_as": "internet", "first": True},
-    {"id": "browser_popups",
+    {"id": "browser_popups", "group": "Browser",
      "about": r"\b(?:pop\s*up|popup|notifiche|notifica|avvisi|finestrelle|messaggi)\b",
      "broken": r"virus|infett\w*|pubblicit\w*|fastidios\w*|di\s+continuo|continuamente|ogni\s+(?:secondo|minuto)|truff\w*|"
                r"strani|strane",
@@ -85,7 +85,7 @@ PROBLEMS = [
               "sicurezza › Impostazioni sito › Notifiche, e rimuovi i siti che non conosci. Non cliccare quegli avvisi e "
               "non chiamare i numeri che mostrano.",
      "first": True},
-    {"id": "browser_passwords",
+    {"id": "browser_passwords", "group": "Browser",
      "about": r"\b(?:password|credenziali|accessi)\b",
      "broken": r"compil\w*|autocompil\w*|non\s+(?:mi\s+|me\s+le\s+|le\s+)?(?:ricorda|salva|mette|inserisce|propone)\w*|"
                r"non\s+ci\s+sono\s+piu|salvate\s+non",

@@ -6,6 +6,11 @@ Aiuta quando non si sente, quando in chiamata non ti sentono o non ti vedono, e 
 Per l'audio guarda il PC: quali uscite vede Windows, dove va il suono, se è muto, a che volume. Sistema da solo quello che è sicuro: sposta il suono sulle cuffie se andava sulle casse, toglie il muto, porta un volume quasi a zero al 50%. Per il microfono guarda il permesso di Windows (privacy), toglie il muto e alza un livello troppo basso; per la webcam guarda il permesso e dà i passi. Per il suono da un lato solo rimette il bilanciamento al centro con un pulsante.
 Alza, abbassa e azzera il volume, mette in pausa e fa ripartire la musica, passa alla canzone dopo o prima quando lo chiedi.
 
+I problemi, per gruppo (`group` in `PROBLEMS`):
+- **Audio**: `audio`, `audio_balance`
+- **Microfono**: `mic`
+- **Webcam**: `webcam`
+
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
 ## Frasi che capisce
