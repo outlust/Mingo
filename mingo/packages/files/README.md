@@ -121,7 +121,7 @@ Ultima misura (2026-11-18, spostamento nel pacchetto): `intent_corpus` e `fixit_
 
 ## Limiti noti
 
-- Spento il pacchetto, smettono anche i pulsanti «Apri» e «Mostra» del resto di Mingo e i tre lavori automatici; l'elenco dei file si rifà solo all'avvio se è vecchio (`start_background`), e lo usa anche «correggi il file».
+- Spento il pacchetto, smettono anche i pulsanti «Apri» e «Mostra» del resto di Mingo e i tre lavori automatici; l'elenco dei file si rifà solo quando lo si usa ed è vecchio (`FileIndex.search`), e lo usa anche «correggi il file».
 - Le due voci della pagina Impostazioni restano visibili anche a pacchetto spento: la pagina non legge ancora i `SETTINGS` dei pacchetti.
 - Le regole sono ancora in `router.py`, non in questo pacchetto.
 - `restart_explorer` (pulsante di `file_in_use`) e `empty_bin` restano nel nucleo.

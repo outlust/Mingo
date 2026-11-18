@@ -64,6 +64,8 @@ class News:
 
 
 def _pc_is_busy() -> bool:
+    if time.time() - psutil.boot_time() < 600:
+        return True  # Windows is still starting: on an old disk the CPU looks idle while the disk is full
     battery = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
     if battery and not battery.power_plugged and battery.percent < 30:
         return True

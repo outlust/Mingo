@@ -77,7 +77,7 @@ Thread dei motori: core − 1, dimezzati a batteria, massimo 8.
 2. Flag: `--server-only`, `--background` (avvio automatico), `--no-model`.
 3. Istanza singola: se `instance.json` punta a un processo vivo, gli chiede di mostrare la chat ed esce.
 4. Crea `Assistant` (impostazioni, memoria, registro, LLM e Whisper solo come oggetti, voce, Drive, indice file).
-5. `start_background()`: indice se vecchio, svuota la quarantena vecchia, sorveglianza download e ClickFix, promemoria.
+5. `start_background()`: svuota la quarantena vecchia (l'indice lo rifà il lavoro `index_refresh` del pacchetto files dopo 2 minuti, e i lavori pesanti aspettano 10 minuti dall'accensione del PC), sorveglianza download e ClickFix, promemoria.
 6. Scarica in background i modelli mancanti (LLM solo se ci sono più di 5 GB liberi).
 7. Avvia `MingoServer` e scrive `instance.json`.
 8. Controlla WebView2 e lo installa se manca.
