@@ -246,7 +246,8 @@ def _vocab() -> set[str]:
         import types
 
         from mingo import router
-        from mingo.tools import compose, everyday, fixit, howto, pcdo
+        from mingo.pacchetti.quotidiano import compose, everyday
+        from mingo.tools import fixit, howto, pcdo
 
         def strings(code):
             for c in code.co_consts:
@@ -272,8 +273,8 @@ def _vocab() -> set[str]:
 
         for module in (router, fixit, pcdo, howto, everyday, compose):
             for key, value in vars(module).items():
-                if value is router.RULES:  # its rules are read one by one anyway; the owners' names are not words said
-                    continue
+                if value is router.RULES:  # the rules, also those in packages; the owners' names are not words said
+                    value = [rule for _, rule in value]
                 if key in ("__file__", "__cached__", "__name__", "__package__") and ".pacchetti." in module.__name__:
                     value = module.__name__.rsplit(".", 1)[-1]  # its folder names («pacchetti»…) are not words said
                 for text in walk(value):
