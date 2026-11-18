@@ -16,6 +16,7 @@ import ctypes  # noqa: E402
 ctypes.windll.user32.SetProcessDPIAware()
 from mingo.core.assistant import Assistant  # noqa: E402
 from mingo.packages.devices import windows as devices  # noqa: E402
+from mingo.packages.internet import windows as internet  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
 
 ok = True
@@ -33,22 +34,22 @@ def check(name, fn):
         return None
 
 
-check("network", fixit.network_state)
-check("gateways", fixit.gateways)
-check("wifi details", fixit.wifi_details)
-check("airplane mode", fixit.airplane_mode)
-cards = check("network cards", fixit.adapters)
+check("network", internet.network_state)
+check("gateways", internet.gateways)
+check("wifi details", internet.wifi_details)
+check("airplane mode", internet.airplane_mode)
+cards = check("network cards", internet.adapters)
 ok &= isinstance(cards, list) and bool(cards)  # a CI machine has at least its Ethernet card
-check("cable plugged", fixit.cable_plugged)
-check("known wifi in range", fixit.known_networks_in_range)
+check("cable plugged", internet.cable_plugged)
+check("known wifi in range", internet.known_networks_in_range)
 check("wifi radio", fixit._radios)
 check("bluetooth radio", lambda: fixit._radios("bluetooth"))
-gw = check("router answers", lambda: fixit.ping((fixit.gateways() or ["127.0.0.1"])[0]))
+gw = check("router answers", lambda: internet.ping((internet.gateways() or ["127.0.0.1"])[0]))
 internet = check("Mingo on internet", lambda: Assistant().do_fix_pc("internet"))
 ok &= bool(internet and internet["text"].startswith("Internet funziona"))  # the runner is online: no false alarm
-check("internet", fixit.internet_works)
-check("can reach", fixit.can_reach)
-check("names", fixit.names_work)
+check("internet", internet.internet_works)
+check("can reach", internet.can_reach)
+check("names", internet.names_work)
 check("printers", devices.printers)
 check("spooler", lambda: devices.service_running("spooler"))
 check("bluetooth service", lambda: devices.service_running("bthserv"))

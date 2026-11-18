@@ -4,6 +4,7 @@ import pytest
 from mingo.understanding import router
 from mingo.core.assistant import Assistant
 from mingo.packages.devices import windows as devices
+from mingo.packages.internet import windows as internet
 from mingo.tools import fixit
 
 HELD_OUT = [  # said differently from packaging/fixit_corpus.py
@@ -52,7 +53,7 @@ class FakeNet:
         for name in ("gateways", "wifi_details", "airplane_mode", "turn_wifi_on", "known_networks_in_range",
                      "connect_wifi", "wait_for_network", "adapters", "enable_adapter", "ping", "internet_works",
                      "can_reach", "names_work", "flush_dns", "renew_address", "network_state"):
-            monkeypatch.setattr(fixit, name, getattr(self, name))
+            monkeypatch.setattr(internet, name, getattr(self, name))
 
     def gateways(self):
         return ["192.168.1.1"] if (self.connected and self.radio_on and self.wifi) or getattr(self, "cable", False) else []

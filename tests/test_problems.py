@@ -22,8 +22,8 @@ def test_package_problems_have_examples_that_lead_to_them():
     for p in packages.ALL:
         for e in getattr(p, "PROBLEMS", []):
             assert len(e["examples"]) >= 3, e["id"]
-            for example in e["examples"]:
-                assert problems.match(example) == e["id"], (p.NAME, example)
+            for example in e["examples"]:  # cert_error leads to the time check (same_as)
+                assert problems.match(example) == e.get("same_as", e["id"]), (p.NAME, example)
 
 
 def test_a_guide_and_a_check_answer_through_the_engine(monkeypatch):
@@ -50,6 +50,28 @@ def test_a_problem_of_a_package_switched_off(monkeypatch):
     off = "Questo è nel pacchetto Periferiche, spento: accendilo da Impostazioni → Pacchetti"
     for said in ("la stampante non stampa", "non riesco a espellere la chiavetta", "accendi il bluetooth"):
         assert a.handle(said)["text"] == off, said
+
+
+def test_the_internet_package_switched_off(monkeypatch):
+    from mingo.packages.internet import windows
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr("mingo.tools.pcdo.IS_WINDOWS", True)
+    monkeypatch.setattr(windows, "fix_internet", lambda core: {"text": "internet ok"})
+    monkeypatch.setitem(problems.entry("internet"), "fix", windows.fix_internet)
+    monkeypatch.setattr(windows, "wifi_off", lambda core: {"text": "wifi spento"})
+    a = Assistant()
+    assert a.handle("non mi va internet")["text"] == "internet ok"
+    assert a.handle("chrome dice err name not resolved")["text"] == "internet ok"  # dns_error is answered as internet
+    assert a.handle("spegni il wifi")["text"] == "wifi spento"
+    assert "Ctrl+0" in a.handle("la pagina web è diventata gigante")["text"]
+    a.settings.packages["internet"] = False
+    off = "Questo è nel pacchetto Internet, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("non mi va internet", "chrome dice err name not resolved", "la pagina web è diventata gigante",
+                 "spegni il wifi", "accendi il wifi"):
+        assert a.handle(said)["text"] == off, said
+    # cert_error is answered by the time check, still in the core: it works with the package off
+    assert "Data e ora" in str(a.handle("i siti danno errore connessione non privata"))
 
 
 def test_related_problems_are_checked_in_cascade(monkeypatch):

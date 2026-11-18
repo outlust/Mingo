@@ -8,11 +8,9 @@ The checks and fixes are Windows calls without administrator rights; elsewhere t
 import ctypes
 import logging
 import re
-import socket
 import subprocess
 import time
 import sys
-import urllib.request
 
 from mingo.tools import pcguide
 
@@ -72,15 +70,7 @@ _RULES = [
               r"non\s+sento|non\s+si\s+sente",
      _BROKEN + r"|non\s+ha\b|basso|bassissimo|gracchi\w*|disturbat\w*|frusci\w*|dalle\s+casse|dal\s+pc\s+invece|non\s+sento|"
      r"collegat\w*|attaccat\w*|inserit\w*|suona|rumore"),
-    ("internet", r"\b(?:internet|wifi|wi\s+fi|wi\s+fy|wireless|wlan|rete|connessione|connessioni|online|router|"
-                 r"modem|hotspot|ethernet|cavo\s+di\s+rete|navigare|navigo|sito|siti|pagina|pagine|youtube|google|fibra|adsl|"
-                 r"linea|wi)\b|non\s+(?:mi\s+)?(?:connette|collega|naviga)|sono\s+offline|senza\s+connessione|"
-                 r"\b(?:mi|si|ti)\s+connett\w*|\bconnetter\w*|\bconnesso\b|\bsi\s+collega\b|\b(?:pc|computer|portatile)\s+e\s+offline|"
-                 r"\bcampo\b|modalita\s+aereo|mappamondo",
-     _BROKEN + r"|lent\w*|cade|caduta|caduto|salta\w*|scarso|debol\w*|pers[oa]\b|non\s+carica\w*|"
-     r"non\s+ho\s+(?:piu\s+)?(?:internet|connessione|rete|campo)|spent\w*|spegn\w*|grigi\w*|croce|"
-     r"\bno\b|offline|aereo|mappamondo|non\s+(?:mi\s+)?(?:riesco\s+a\s+)?conn\w*|a\s+scatti|aggancia\w*|"
-     r"(?:funziona|va)\s+(?:sul|col|con\s+il)\s+(?:telefono|cellulare)\s+ma\s+non"),
+    # internet: in the internet package (mingo/packages/internet)
 ]
 _COMPILED = [(pid, re.compile(subj), re.compile(sym) if sym else None) for pid, subj, sym in _RULES]
 
@@ -124,74 +114,7 @@ def _ps(script: str, timeout: float = 20) -> str:
                  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script], timeout)
 
 
-# ---- internet ---------------------------------------------------------------------------------------------
-
-def network_state() -> dict:
-    """What the PC knows about its connection: adapters with an address, Wi-Fi name and signal."""
-    import psutil
-
-    stats, addrs = psutil.net_if_stats(), psutil.net_if_addrs()
-    up, apipa = [], []
-    for name, st in stats.items():
-        if not st.isup or re.search(r"loopback|vethernet|virtual|vmware|hyper-v|bluetooth|tap|vpn", name, re.I):
-            continue
-        for a in addrs.get(name, []):
-            if a.family == socket.AF_INET and not a.address.startswith("127."):
-                (apipa if a.address.startswith("169.254.") else up).append(name)
-    wifi = {}
-    if IS_WINDOWS:
-        out = _run(["netsh", "wlan", "show", "interfaces"])
-        ssid = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.M)
-        signal = re.search(r"(\d{1,3})\s*%", out)
-        if ssid:
-            wifi = {"ssid": ssid.group(1).strip(), "signal": int(signal.group(1)) if signal else None}
-    return {"up": sorted(set(up)), "apipa": sorted(set(apipa) - set(up)), "wifi": wifi}
-
-
-def gateways() -> list[str]:
-    """The routers the PC can send to (its default gateways): none means it is not on any network."""
-    if not IS_WINDOWS:
-        return []
-    out, found = _run(["ipconfig"]).splitlines(), []
-    for i, line in enumerate(out):
-        if "gateway" not in line.lower():
-            continue
-        rest = [line] + [ln for ln in out[i + 1:i + 3] if ln.startswith(" " * 20) and ":" not in ln.split("%")[0][:30]]
-        for chunk in rest:
-            for ip in re.findall(r"\b(\d{1,3}(?:\.\d{1,3}){3})\b", chunk):
-                if ip != "0.0.0.0":
-                    found.append(ip)
-    return sorted(set(found))
-
-
-def wifi_details() -> dict:
-    """What Windows says about the Wi-Fi: {"present", "radio_on", "hardware_off", "connected", "ssid", "signal"}."""
-    if not IS_WINDOWS:
-        return {"present": False}
-    out = _run(["netsh", "wlan", "show", "interfaces"])
-    if not re.search(r"^\s*(?:Name|Nome)\s*:", out, re.M):
-        return {"present": False}  # no Wi-Fi card, or the WLAN service is off
-    low = out.lower()
-    software_off = bool(re.search(r"software\s*(?:off|disattivat\w*|spent\w*|disabilitat\w*)", low))
-    hardware_off = bool(re.search(r"hardware\s*(?:off|disattivat\w*|spent\w*|disabilitat\w*)", low))
-    ssid = re.search(r"^\s*SSID\s*:\s*(.+)$", out, re.M)
-    signal = re.search(r"(\d{1,3})\s*%", out)
-    return {"present": True, "radio_on": not (software_off or hardware_off), "hardware_off": hardware_off,
-            "connected": bool(ssid), "ssid": ssid.group(1).strip() if ssid else "",
-            "signal": int(signal.group(1)) if signal and ssid else None}
-
-
-def airplane_mode() -> bool:
-    if not IS_WINDOWS:
-        return False
-    import winreg
-
-    try:
-        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\RadioManagement\SystemRadioState") as k:
-            return int(winreg.QueryValueEx(k, "")[0]) == 1
-    except OSError:
-        return False
-
+# ---- the Wi-Fi and Bluetooth radios (the internet and devices packages use them) ---------------------
 
 def _radios(kind: str = "wifi", turn: bool | None = None) -> dict:
     """The Wi-Fi or Bluetooth radio through Windows' own switch (as the buttons in the quick settings).
@@ -230,124 +153,6 @@ def set_radio(kind: str, on: bool) -> bool | None:
         return None
     got = _radios(kind, on)
     return None if not got else got["on"] == on
-
-
-def turn_wifi_on() -> bool:
-    return bool(set_radio("wifi", True))
-
-
-def known_networks_in_range() -> list[str]:
-    """Wi-Fi networks this PC has used before and can see now (it can join them without a password)."""
-    if not IS_WINDOWS:
-        return []
-    profiles = set(re.findall(r"^\s+[^:\n]*(?:Profile|Profilo)[^:\n]*:\s*(.+?)\s*$", _run(["netsh", "wlan", "show", "profiles"]), re.M))
-    visible = re.findall(r"^SSID\s+\d+\s*:\s*(.+?)\s*$", _run(["netsh", "wlan", "show", "networks"]), re.M)
-    return [s for s in visible if s in profiles]
-
-
-def connect_wifi(name: str) -> bool:
-    return IS_WINDOWS and bool(_run(["netsh", "wlan", "connect", f"name={name}"]))
-
-
-def wait_for_network(seconds: float = 12.0) -> bool:
-    import time as _time
-
-    end = _time.time() + seconds
-    while _time.time() < end:
-        if gateways():
-            return True
-        _time.sleep(1)
-    return False
-
-
-def adapters() -> list[dict]:
-    """The real network cards (no virtual ones): [{"name", "status", "wifi", "wired"}]. Status is Windows' own
-    word in English whatever the language: Up, Disconnected, Disabled, Not Present."""
-    if not IS_WINDOWS:
-        return []
-    import json
-
-    out = _ps("Get-NetAdapter -Physical | Select-Object Name,Status,PhysicalMediaType,InterfaceDescription | "
-              "ConvertTo-Json -Compress")
-    try:
-        rows = json.loads(out) if out.strip() else []
-    except ValueError:
-        return []
-    found = []
-    for r in rows if isinstance(rows, list) else [rows]:
-        kind = f"{r.get('PhysicalMediaType') or ''} {r.get('InterfaceDescription') or ''}"
-        if re.search(r"bluetooth", kind, re.I):
-            continue
-        wifi = bool(re.search(r"802\.11|wireless|wi-?fi|wlan", kind, re.I))
-        found.append({"name": r.get("Name") or "", "status": str(r.get("Status") or ""), "wifi": wifi,
-                      "wired": not wifi and bool(re.search(r"802\.3|ethernet|gbe|lan", kind, re.I))})
-    return found
-
-
-def enable_adapter(name: str) -> bool:
-    """Switch a disabled network card back on. It needs the administrator: Windows asks the person for it."""
-    if not IS_WINDOWS or not re.fullmatch(r"[\w\- .()#]+", name):
-        return False
-    cmd = f"Enable-NetAdapter -Name '{name}' -Confirm:$false"
-    _ps(cmd)
-    if any(a["name"] == name and a["status"] != "Disabled" for a in adapters()):
-        return True
-    _ps(f"Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-Command',\"{cmd}\"",
-        timeout=90)
-    return any(a["name"] == name and a["status"] != "Disabled" for a in adapters())
-
-
-def cable_plugged(cards: list[dict] | None = None) -> bool | None:
-    """Is a network cable in? None when the PC has no cable port, or none of them is switched on."""
-    wired = [a for a in (adapters() if cards is None else cards) if a["wired"] and a["status"] != "Disabled"]
-    if not wired:
-        return None
-    return any(a["status"] == "Up" for a in wired)
-
-
-def ping(host: str) -> bool:
-    if not IS_WINDOWS or not re.fullmatch(r"[\d.]+", host):
-        return False
-    try:
-        return subprocess.run(["ping", "-n", "2", "-w", "1000", host], capture_output=True, timeout=8,
-                              creationflags=NO_WINDOW).returncode == 0
-    except (OSError, subprocess.SubprocessError):
-        return False
-
-
-def can_reach(host: str = "1.1.1.1", port: int = 443, timeout: float = 3.0) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=timeout):
-            return True
-    except OSError:
-        return False
-
-
-def names_work() -> bool:
-    """Do site names turn into addresses (DNS)?"""
-    try:
-        socket.getaddrinfo("www.msftconnecttest.com", 80)
-        return True
-    except OSError:
-        return False
-
-
-def internet_works(timeout: float = 4.0) -> bool:
-    """The page Windows itself uses to know if it is online."""
-    try:
-        with urllib.request.urlopen("http://www.msftconnecttest.com/connecttest.txt", timeout=timeout) as r:
-            return b"Microsoft Connect Test" in r.read(200)
-    except Exception:
-        return False
-
-
-def flush_dns() -> bool:
-    return IS_WINDOWS and bool(_run(["ipconfig", "/flushdns"]))
-
-
-def renew_address() -> None:
-    if IS_WINDOWS:
-        _run(["ipconfig", "/renew"], timeout=30)
 
 
 # ---- sound: Windows' Core Audio through COM (no extra library) --------------------------------------------
