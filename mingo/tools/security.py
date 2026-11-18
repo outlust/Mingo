@@ -63,6 +63,8 @@ MULTI_SUFFIXES = {"gov.it", "co.uk", "com.au", "co.jp", "com.br", "org.uk", "ac.
 RISKY_EXT = {
     ".exe", ".msi", ".scr", ".bat", ".cmd", ".com", ".pif", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
     ".ps1", ".hta", ".jar", ".lnk", ".iso", ".img", ".vhd", ".cpl", ".reg", ".msix", ".appx",
+    ".url", ".chm", ".one", ".xll", ".scf", ".msc", ".settingcontent-ms", ".appref-ms", ".vhdx", ".inf", ".sct",
+    ".wsc", ".py", ".pyw",
 }
 MACRO_EXT = {".docm", ".xlsm", ".pptm"}
 DOC_LOOKING = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt", ".mp4", ".mp3", ".zip"}
