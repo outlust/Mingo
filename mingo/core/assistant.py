@@ -128,7 +128,8 @@ class Assistant:
                       "value": s.ai_correction})
         items.append({"key": "island_autohide", "label": "Nascondi l'isola: compare portando il mouse in alto",
                       "value": s.island_autohide})
-        return {"items": items, "memory": str(self.memory.root), "google": self.google_status(),
+        phone_on = any(p.NAME == "phone" for p in packages.on(self))  # «Collega» is the phone package's
+        return {"items": items, "memory": str(self.memory.root), "google": self.google_status() if phone_on else None,
                 "performance": self.performance_view()}
 
     # ---- how much of the PC Mingo uses (mingo/engines/machine.py) ---------------------------
