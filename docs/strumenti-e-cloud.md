@@ -32,7 +32,7 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 - **Accesso:** OAuth per app desktop con PKCE, redirect su `127.0.0.1`. Permessi solo `drive.file` e `drive.appdata`. Client generato in build dai secret `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 - **Token:** `google_token.bin`, cifrato con DPAPI per l'utente Windows. La disconnessione lo revoca presso Google.
 - **Drive:** cartella «Mingo», upload riprendibile a pezzi da 8 MB.
-- **Ponte** (`bridge.py`): messaggi JSON mai modificati `msg_<ts>_<device>_<uuid>.json` nella cartella nascosta `appDataFolder`; tipi `task`, `note`, `memory`, `reply`; polling ogni 60 s (il lavoro `drive_bridge` del pacchetto `phone`, solo a pacchetto acceso); i propri messaggi più vecchi di 7 giorni vengono cancellati.
+- **Ponte** (`bridge.py`): messaggi JSON mai modificati `msg_<ts>_<device>_<uuid>.json` nella cartella nascosta `appDataFolder`; tipi `task`, `note`, `memory`, `reply`; polling ogni 60 s (il lavoro `drive_bridge` del pacchetto `phone`, solo a pacchetto acceso); una volta al giorno cancella i propri messaggi più vecchi di 7 giorni (l'ora dell'ultima pulizia è in `bridge.json`).
 - **Comandi remoti:** solo `REMOTE_INTENTS` (ricerca, memoria, controlli, `drive_upload`), solo regole, mai LLM.
 
 ### Cosa esce dal PC
