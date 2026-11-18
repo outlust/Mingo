@@ -133,3 +133,11 @@ def test_settings_and_home_tiles_of_a_package_switched_off_are_hidden():
     a.settings.packages["files"] = False
     assert not {"tidy_downloads", "duplicate_scan"} & {i["key"] for i in a.settings_view()["items"]}
     assert not any(t["package"] == "files" for t in a.home()["tasks"])
+
+
+def test_the_google_drive_section_needs_the_phone_package():
+    from mingo.core.assistant import Assistant
+    a = Assistant()
+    assert a.settings_view()["google"] is not None
+    a.settings.packages["phone"] = False
+    assert a.settings_view()["google"] is None  # menu.js googleRow shows nothing
