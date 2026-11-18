@@ -164,11 +164,15 @@ class WordDoc:
 
     def apply(self, start: int, before: str, after: str, spans: list[tuple[int, int, str]]) -> None:
         """Turns the text `before` at `start` into `after`, word by word (the formatting stays), and highlights
-        each span of `after` with its comment."""
+        each span of `after` with its comment. An edit whose words are no longer there is skipped."""
+        skipped = False
         for a, b, new in review.edits(before, after):
             x, y = start + wlen(before[:a]), start + wlen(before[:b])
+            if patient(lambda: str(self.doc.Range(x, y).Text)) != before[a:b]:
+                skipped = True  # you typed here meanwhile: writing now would land in the wrong place
+                continue
             patient(lambda: setattr(self.doc.Range(x, y), "Text", new))
-        for a, b, comment in spans:
+        for a, b, comment in [] if skipped else spans:
             x, y = start + wlen(after[:a]), start + wlen(after[:b])
             patient(lambda: setattr(self.doc.Range(x, y), "HighlightColorIndex", WD_YELLOW))
             try:

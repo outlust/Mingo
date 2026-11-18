@@ -591,3 +591,9 @@ def test_only_sure_corrections_by_default():
     assert a._fix("Tutto giusto qui.") is None
     a.set_setting("ai_correction", True)
     assert a.settings.ai_correction and any(i["key"] == "ai_correction" and i["value"] for i in a.settings_view()["items"])
+
+
+def test_an_edit_is_skipped_if_you_typed_there_meanwhile():
+    w, doc = word("XIl sole e una stella.")  # "X" typed after the sentence was read: the places moved
+    w.apply(0, "Il sole e una stella.", "Il Sole è una stella.", [(3, 7, "nome proprio")])
+    assert doc.text == "XIl sole e una stella.\r" and doc.highlights == [] and doc.comments == []
