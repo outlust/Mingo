@@ -38,7 +38,7 @@ def open_settings(page: str) -> bool:
     return True
 
 
-def _run(cmd: list[str], timeout: float = 15) -> str:
+def run(cmd: list[str], timeout: float = 15) -> str:
     try:
         out = subprocess.run(cmd, capture_output=True, timeout=timeout, creationflags=NO_WINDOW)
         return out.stdout.decode("utf-8", "replace") if out.stdout else ""
@@ -46,8 +46,8 @@ def _run(cmd: list[str], timeout: float = 15) -> str:
         return ""
 
 
-def _ps(script: str, timeout: float = 20) -> str:
-    return _run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+def ps(script: str, timeout: float = 20) -> str:
+    return run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
                  "[Console]::OutputEncoding=[Text.Encoding]::UTF8; " + script], timeout)
 
 
@@ -98,7 +98,7 @@ def restart_explorer() -> bool:
     """Restarts Esplora risorse (the taskbar, the Start menu, the desktop): open folders close, programs do not."""
     if not IS_WINDOWS:
         return False
-    _run(["taskkill", "/f", "/im", "explorer.exe"])
+    run(["taskkill", "/f", "/im", "explorer.exe"])
     time.sleep(1.5)
     if not any(p.info["name"] and p.info["name"].lower() == "explorer.exe" for p in __import__("psutil").process_iter(["name"])):
         subprocess.Popen(["explorer.exe"], creationflags=NO_WINDOW)  # Windows restarts it by itself; if not, we do

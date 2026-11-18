@@ -96,7 +96,7 @@ def printers() -> list[dict]:
     """[{"name", "default", "offline", "jobs", "errors"}]."""
     if not fixit.IS_WINDOWS:
         return []
-    out = fixit._ps("Get-CimInstance Win32_Printer | ForEach-Object { $j = @(Get-PrintJob -PrinterName $_.Name -ErrorAction "
+    out = fixit.ps("Get-CimInstance Win32_Printer | ForEach-Object { $j = @(Get-PrintJob -PrinterName $_.Name -ErrorAction "
                     "SilentlyContinue); [pscustomobject]@{name=$_.Name; default=$_.Default; offline=$_.WorkOffline; "
                     "jobs=$j.Count; errors=@($j | Where-Object { $_.JobStatus -match 'Error|Blocked|Paused' }).Count} } "
                     "| ConvertTo-Json -Compress")
@@ -113,13 +113,13 @@ def clear_print_queue(name: str) -> bool:
     if not fixit.IS_WINDOWS:
         return False
     safe = name.replace("'", "''")
-    return "ok" in fixit._ps(f"Get-PrintJob -PrinterName '{safe}' | Remove-PrintJob; 'ok'")
+    return "ok" in fixit.ps(f"Get-PrintJob -PrinterName '{safe}' | Remove-PrintJob; 'ok'")
 
 
 def service_running(name: str) -> bool | None:
     if not fixit.IS_WINDOWS:
         return None
-    out = fixit._run(["sc", "query", name])
+    out = fixit.run(["sc", "query", name])
     if not out:
         return None
     return "RUNNING" in out

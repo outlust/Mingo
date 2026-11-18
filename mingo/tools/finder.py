@@ -120,7 +120,7 @@ TOPICS: dict[str, list[str]] = {
 }
 
 
-def _distance(a: str, b: str) -> int:
+def distance(a: str, b: str) -> int:
     """Letters added, dropped, changed or swapped to go from one word to the other."""
     d = [[i + j if not i * j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
     for i in range(1, len(a) + 1):

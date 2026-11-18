@@ -1,7 +1,7 @@
 """Audio e video: suono, cuffie, microfono, webcam, volume e musica. Leggi README.md."""
 from mingo.core.answer import reply
 from mingo.tools import pcdo
-from mingo.understanding.problems import _BROKEN
+from mingo.understanding.problems import BROKEN
 
 from . import windows
 from .windows import act_fix_balance  # noqa: F401  the «Rimetti l'audio al centro» button of the audio_balance guide
@@ -37,7 +37,7 @@ PROBLEMS = [
               r"suono|suoni|volume|jack|musica|sonoro)\b|non\s+(?:si\s+)?sent\w*\s+(?:niente|nulla|piu|bene)|"
               r"\b(?:pc|computer|portatile)\s+e\s+muto\b|\bnon\s+(?:mi\s+)?suona\b|non\s+fa\s+(?:piu\s+)?(?:rumore|suoni)\b|"
               r"non\s+sento|non\s+si\s+sente",
-     "broken": _BROKEN + r"|non\s+ha\b|basso|bassissimo|gracchi\w*|disturbat\w*|frusci\w*|dalle\s+casse|dal\s+pc\s+invece|non\s+sento|"
+     "broken": BROKEN + r"|non\s+ha\b|basso|bassissimo|gracchi\w*|disturbat\w*|frusci\w*|dalle\s+casse|dal\s+pc\s+invece|non\s+sento|"
                r"collegat\w*|attaccat\w*|inserit\w*|suona|rumore",
      "examples": ["le cuffie non si sentono", "audio rotto", "le casse sono collegate ma non suonano"],
      "fix": windows.fix_audio,
