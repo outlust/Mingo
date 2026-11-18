@@ -10,7 +10,7 @@ Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle rego
 | --- | --- |
 | `mingo/app.py` | Avvio, istanza singola, cablaggio dei componenti |
 | `mingo/desktop/server.py` | `MingoServer`: API HTTP locale su 127.0.0.1, porta casuale, token |
-| `mingo/core/assistant.py` | `Assistant` (~2650 righe): chat, pulsanti, voce, isola, documenti; `EventBus` |
+| `mingo/core/assistant.py` | `Assistant` (~730 righe): la macchina che smista richieste e pulsanti ai pacchetti, voce, isola, Annulla, impostazioni; `EventBus` |
 | `mingo/understanding/router.py`, `heard.py` | Regole testo → `Intent`; pulizia del parlato |
 | `mingo/engines/llm.py`, `engine.py` | Client di llama-server; `ManagedServer` che avvia e spegne i motori, `Download` con sha256 |
 | `mingo/engines/machine.py`, `config.py` | Profilo hardware (`plan()`), modelli, percorsi, `Settings` |

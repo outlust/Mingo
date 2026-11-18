@@ -139,7 +139,7 @@ def rule_weather(raw, n, said, original):          # «che tempo fa»
 
 def do_weather_demo(core):
     city = core.settings.city or "Roma"
-    return {"text": TOOLS["meteo"](city), "blocks": [], "kind": "info"}
+    return {"text": TOOLS["meteo"](core, city), "blocks": [], "kind": "info"}
 ```
 
 ## Titoli del README.md
