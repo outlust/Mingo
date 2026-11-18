@@ -133,3 +133,12 @@ def test_an_interrupted_batch_can_be_undone():
     # Mingo is closed here: commit() never runs.
     restored, problems = ActionLog(log.db_path).undo(log.recent(1)[0]["id"])
     assert restored >= 49 and not problems  # saved every 50 operations, the new folder is one
+
+
+def test_very_big_duplicates_are_not_preselected(monkeypatch):
+    monkeypatch.setattr(files, "FULL_HASH_LIMIT", 50_000)  # stands for 256 MB: above it only samples are compared
+    docs = user_folders()["Documenti"]
+    _old(docs / "backup1.img", b"A" * 100_000)
+    _old(docs / "backup2.img", b"A" * 100_000)
+    groups = files.find_duplicates([docs])
+    assert len(groups) == 1 and all(f["keep"] for f in groups[0])

@@ -356,9 +356,10 @@ def _describe_group(paths: list[Path], size: int) -> list[dict]:
         return (downloads in p.parents, copy_marker, st.st_mtime, len(p.name))
 
     ordered = sorted(paths, key=keep_rank)
+    sampled = size > FULL_HASH_LIMIT  # compared only by samples: two different backups can look the same
     return [
         {"path": str(p), "name": p.name, "folder": str(p.parent), "bytes": size,
-         "size": human_size(size), "keep": i == 0}
+         "size": human_size(size), "keep": i == 0 or sampled}
         for i, p in enumerate(ordered)
     ]
 
