@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import machine, office, router, textdocs, winsys
+from mingo import machine, office, pacchetti, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
@@ -178,6 +178,7 @@ class Assistant:
         self.clipboard_guard: clickfix.ClipboardGuard | None = None
         self.command_sentinel: clickfix.CommandSentinel | None = None
         self.notify = lambda title, text: None
+        self.state: dict = {}  # each package keeps its own things here, under its NAME
 
     def start_background(self) -> None:
         if self.index.is_stale():
@@ -507,9 +508,10 @@ class Assistant:
                 intent = self._llm_route(text)
             if intent is None:
                 return self._not_understood(text)
-            handler = getattr(self, f"do_{intent.name}", None)
+            handler = getattr(self, f"do_{intent.name}", None) or pacchetti.find(self, f"do_{intent.name}")
             if not handler:
-                return self._not_understood(text)
+                off = pacchetti.switched_off(self, f"do_{intent.name}")
+                return reply(off, kind="warn") if off else self._not_understood(text)
             return handler(**intent.args) if intent.name != "chat" else self.do_chat(text)
         except EngineUnavailable as exc:
             return self._llm_missing(str(exc))
@@ -2389,9 +2391,10 @@ class Assistant:
     # ---- button actions -----------------------------------------------------
 
     def act(self, name: str, args: dict) -> dict:
-        handler = getattr(self, f"act_{name}", None)
+        handler = getattr(self, f"act_{name}", None) or pacchetti.find(self, f"act_{name}")
         if not handler:
-            return reply("Azione sconosciuta.", kind="error")
+            off = pacchetti.switched_off(self, f"act_{name}")
+            return reply(off, kind="warn") if off else reply("Azione sconosciuta.", kind="error")
         try:
             return handler(**args)
         except EngineUnavailable as exc:
@@ -2401,6 +2404,10 @@ class Assistant:
         except Exception as exc:
             log.exception("action %s failed", name)
             return reply(f"Qualcosa è andato storto: {exc}", kind="error")
+
+    def tool(self, name: str):
+        """A tool of another package, or None when that package is off."""
+        return pacchetti.tool(self, name)
 
     def act_chat(self, text: str) -> dict:
         return self.handle(text)
