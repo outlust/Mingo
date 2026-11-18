@@ -27,7 +27,7 @@ ALL = [meteo_prova]
 | `TITLE` | nome nel menu |
 | `EXAMPLES` | 3-5 frasi vere che il pacchetto capisce |
 | `SETTINGS` | `{chiave: etichetta}` delle impostazioni sì/no che sono sue (anche vuoto) |
-| `JOBS` | lavori periodici `{nome: {"every": secondi, "heavy": False}}`, il lavoro è `job_<nome>(core)` (anche vuoto) |
+| `JOBS` | lavori periodici `{nome: {"every": secondi, "heavy": False, "setting": None}}`, il lavoro è `job_<nome>(core)` (anche vuoto). `setting`, facoltativo: la chiave di `Settings.jobs` che lo spegne. Li esegue `engines/background.py`, solo a pacchetto acceso |
 | `TOOLS` | strumenti offerti agli altri pacchetti: `{"nome": funzione}` (anche vuoto) |
 | `USES` | nomi degli strumenti di altri pacchetti che usa (anche vuoto) |
 
@@ -48,7 +48,7 @@ PROBLEMS = [
 ```
 
 - Ogni voce ha `fix(core)` **oppure** `guide` (i passi a mano) con, se serve, `button` = `(etichetta, azione, conferma, argomenti)` o `settings` = la pagina di Windows.
-- `"first": True` la prova prima degli altri problemi, `"first": False` dopo (come `before` in `pcguide.GUIDES`).
+- `"first": True` la prova prima degli altri problemi, `"first": False` dopo (come il vecchio `before` di `pcguide.GUIDES`).
 - `related`: i problemi vicini che possono essere la causa vera, o una causa in più. Mingo controlla prima il problema, poi i vicini in ordine, e dà **una sola risposta** con tutto quello che ha guardato e sistemato (`answer.together`): «le cuffie non si collegano» guarda l'audio **e** il Bluetooth. Si eseguono solo i vicini con `fix` (non le guide) e si saltano quelli di un pacchetto spento.
 - Almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
 - `group`: un nome breve in italiano per chi usa Mingo («Stampante», «Browser», «Start»). Serve solo a ordinare il README («Cosa fa» elenca i problemi per gruppo) e, più avanti, la pagina delle impostazioni: il motore lo ignora. In un pacchetto o ce l'hanno **tutte** le voci o nessuna (`tests/test_packages.py`); un pacchetto con una sola area non ne ha bisogno.
@@ -66,7 +66,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 
 ## Cosa può usare del nucleo
 
-`core.settings` (e `core.settings.save()`), `core.news`, `core.events`, `core.log`, `core.plans`, `core.memory`, `core.state`, `core.tool()`, `core.notify()`, `core.speaker`, `core.llm`. Per le risposte: `btn`, `reply`, `settings_btn` (pulsante che apre una pagina delle impostazioni di Windows) e `checks` (la lista ✓/✗ di cosa Mingo ha controllato) da `mingo.core.answer`. Gli attrezzi comuni (`mingo.tools.files`, `finder`, `italian`, `textract`…) si importano normalmente.
+`core.settings` (e `core.settings.save()`), `core.news`, `core.events`, `core.log`, `core.plans`, `core.memory`, `core.state`, `core.tool()`, `core.notify()`, `core.speaker`, `core.llm`. Per i file (li usa il pacchetto `files`): `core.index` (l'elenco dei file), `core.roots()` (le cartelle personali), `core.resolve_folder()`, `core.make_plan()` / `core.take_plan()` (una proposta da confermare con un pulsante), `core.quarantine()` (mette da parte, annullabile), `core.reindex_moves()`, `core.llm_if_ready()` (l'IA solo se è già accesa), `core.voice_mode`, `core.last_files` (i file dell'ultimo elenco, per «aprilo»), `core.google`. Per le risposte: `btn`, `reply`, `settings_btn` (pulsante che apre una pagina delle impostazioni di Windows), `checks` (la lista ✓/✗ di cosa Mingo ha controllato) e `undo_block` (il pulsante «Annulla») da `mingo.core.answer`. Gli attrezzi comuni (`mingo.tools.files`, `finder`, `italian`, `textract`…) si importano normalmente.
 
 ## Regole
 

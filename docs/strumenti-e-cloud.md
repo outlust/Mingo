@@ -7,7 +7,7 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 | Modulo | Cosa fa | Esempio |
 | --- | --- | --- |
 | `fixit.py` | Riconosce un problema del PC, lo controlla e lo ripara se è sicuro (rete, Wi-Fi, modalità aereo, adattatori, audio, schermo…) | «non mi va internet» |
-| `pcguide.py` | Guide ai problemi scritte dal team, con pulsante di riparazione | «una finestra è fuori dallo schermo» |
+| `pcguide.py` | Solo `SAME_AS`: le guide ai problemi scritte dal team sono ora nei `PROBLEMS` dei pacchetti | — |
 | `howto.py` | ~60 risposte «come faccio…» scritte a mano | «come faccio uno screenshot?» |
 | `pcdo.py` | Volume, screenshot, tema scuro, blocco, spegnimento, cestino, app, batteria; conferma ciò che non si annulla | «alza il volume» |
 | `everyday.py` | Ora, date, feste, conti alla rovescia, calcoli, conversioni, meteo (Open-Meteo), timer | «quanti giorni mancano a Natale?» |

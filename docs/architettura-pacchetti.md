@@ -176,7 +176,7 @@ flowchart LR
 ```
 mingo/
   app.py  __main__.py                                     avvio
-  core/          assistant.py (handle, act, memoria, ricerca file, Annulla)
+  core/          assistant.py (handle, act, memoria, Annulla, quarantena)
                  answer.py  intent.py  config.py  memory.py  actions.py
   understanding/ router.py (RULES: l'ordine di tutte le regole)  heard.py  classifier.py
                  problems.py (il motore dei quattro passi + il confronto unico delle frasi)
@@ -196,7 +196,7 @@ mingo/
     updates/         __init__.py  windows.py  README.md   (fatto)
     battery/         __init__.py  windows.py  README.md   (fatto)
     pc/              __init__.py  windows.py  README.md   (fatto)
-    files/           __init__.py  organize.py  README.md
+    files/           __init__.py  README.md                (fatto)
     security/        __init__.py  clickfix.py  README.md
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
     documents/       __init__.py  office.py  textdocs.py  review.py  docfix.py  README.md
@@ -224,13 +224,15 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetto problema `screen` (schermo girato, risoluzione, secondo monitor, luminosità, finestre fuori schermo o bianche, sfarfallio, schermo nero; luminosità a comando) con `PROBLEMS` e README | c'è |
 | Pacchetto problema `pc` (ora, programmi bloccati, avvio lento, password di Windows, disinstallare, lingua dei programmi) con `PROBLEMS` e README | c'è |
 | Pacchetti problema `desktop` (barra, Start, icone del desktop), `updates` (aggiornamenti), `battery` (batteria), divisi da `pc`, con `PROBLEMS` e README | ci sono |
+| Pacchetto `files` (trova e apri i file, «aprilo», riordino, doppioni, spazio; 5 guide sui file in `PROBLEMS`; i lavori `index_refresh`, `tidy_downloads`, `duplicate_scan`) con README | c'è; `pcguide.GUIDES` è vuoto e non c'è più |
+| `JOBS` dei pacchetti eseguiti da `engines/background.py` | c'è (solo a pacchetto acceso) |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
-| Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices` | ci sono (la pagina delle impostazioni non li mostra ancora) |
+| Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
-| Gli altri 5 pacchetti | mancano |
+| Gli altri 4 pacchetti (`security`, `documents`, `study`, `phone`) | mancano |
 
 ## 13. Ordine di lavoro
 

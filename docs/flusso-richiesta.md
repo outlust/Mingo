@@ -47,7 +47,7 @@ I comandi dal telefono (ponte Drive, `cloud/bridge.py`) usano solo `router.route
 | 3 | `create_file` (`compose.py`) | «crea spesa.txt nei documenti e scrivi…» |
 | 4 | `howto` lezione | «come faccio uno screenshot» |
 | 5 | `pc_do` (`pcdo.py`) | «alza il volume», «spegni il pc tra un'ora», «quanta batteria ho» |
-| 6 | `fix_pc` (`fixit.py` + `pcguide.py`) | «non mi va internet», «le cuffie non si sentono», «la stampante non stampa» |
+| 6 | `fix_pc` (`problems.py` + i `PROBLEMS` dei pacchetti) | «non mi va internet», «le cuffie non si sentono», «la stampante non stampa» |
 | 7 | `type_here`, `spell` | «scrivimi Chanel», «come si scrive Chanel» |
 | 8 | documenti | «correggi il documento aperto», «schematizza gli appunti», «correggimi mentre scrivo» |
 | 9 | studio | «trascrivi la lezione», «interrogami», «cosa vuol dire entropia» |

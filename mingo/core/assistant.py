@@ -3,7 +3,6 @@ import logging
 import os
 import re
 import shutil
-import subprocess
 import threading
 import time
 import uuid
@@ -18,7 +17,7 @@ from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.core.actions import ActionLog
-from mingo.core.answer import btn, checks, reply, say_date, settings_btn, together, url_block
+from mingo.core.answer import btn, checks, reply, say_date, settings_btn, together, undo_block, url_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -26,8 +25,8 @@ from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, da
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
-from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, review,
-                         security, study, system, winsearch, writing)
+from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, pcdo, review, security, study, system,
+                         writing)
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
 from mingo.audio.voice import Recorder, Whisper, voice_message
@@ -87,16 +86,6 @@ CHAT_SYSTEM = (
 ISLAND_LISTEN = {"max_seconds": 180, "silence_after_speech": 60, "wait_for_speech": 15}
 
 
-def _short_folder(folder: str) -> str:
-    """«C:\\Users\\Ada\\Documents\\Bollette» -> «Documenti, Bollette»: how a folder is said aloud."""
-    home = str(Path.home())
-    rest = folder[len(home):].strip("\\/") if folder.lower().startswith(home.lower()) else folder
-    names = {"documents": "Documenti", "downloads": "Download", "desktop": "Desktop", "pictures": "Immagini",
-             "music": "Musica", "videos": "Video"}
-    parts = [names.get(p.lower(), p) for p in re.split(r"[\\/]", rest) if p]
-    return ", ".join(parts[-3:]) or folder
-
-
 def spoken(text: str) -> str:
     """The first sentences of an answer, without lists and symbols: what Mingo says aloud."""
     text = re.sub(r"[*_#`•→]", " ", text.split("\n")[0])
@@ -112,12 +101,6 @@ def _lesson_title(text: str) -> str:
         return "Trascrizione"
     title = (m.group(1) + (m.group(2) or "")).strip()
     return title[0].upper() + title[1:]
-
-
-def _folder_names(paths: list[Path]) -> str:
-    """«Download», «Desktop» e «Documenti»"""
-    names = [f"«{organize.friendly_path(p)}»" for p in paths]
-    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " e " + names[-1]
 
 
 class EventBus:
@@ -470,20 +453,20 @@ class Assistant:
             return {"error": "Non ho capito bene. Puoi ripetere?"}
         return {"text": text}
 
-    def _plan(self, kind: str, **data) -> str:
+    def make_plan(self, kind: str, **data) -> str:
         now = time.time()
         self.plans = {k: v for k, v in self.plans.items() if now - v["ts"] < 3600}
         pid = uuid.uuid4().hex[:12]
         self.plans[pid] = {"kind": kind, "ts": now, **data}
         return pid
 
-    def _take_plan(self, pid: str, kind: str) -> dict:
+    def take_plan(self, pid: str, kind: str) -> dict:
         plan = self.plans.pop(pid, None)
         if not plan or plan["kind"] != kind:
             raise ValueError("Questa proposta è scaduta. Chiedimelo di nuovo e la rifaccio.")
         return plan
 
-    def _resolve_folder(self, label: str | None) -> Path:
+    def resolve_folder(self, label: str | None) -> Path:
         folders = user_folders()
         if label and label in folders:
             return folders[label]
@@ -593,13 +576,6 @@ class Assistant:
         return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
                      {"type": "chips", "items": HELP_EXAMPLES[:6]})
 
-    def do_open_shown(self, n: int = 1, where: bool = False) -> dict:
-        """«Aprilo», «apri il secondo», «fammi vedere dov'è»: a file of the last answer."""
-        if not 1 <= n <= len(self.last_files):
-            return reply(f"Ti ho mostrato {len(self.last_files)} file: quale apro?", kind="warn")
-        path = self.last_files[n - 1]
-        return self.act_open_location(path) if where else self.act_open_file(path)
-
     def do_type_here(self, text: str) -> dict:
         """«Scrivimi Chanel»: the word goes where you were writing (Word, the browser, a chat), not into Mingo."""
         word = text.strip().strip(" .!?«»\"'")
@@ -650,61 +626,8 @@ class Assistant:
                 return self.act_undo(item["id"])
         return reply("Non c'è niente da annullare.")
 
-    def do_find_file(self, query: str) -> dict:
-        place = self.memory.find_place(query)
-        priority = [place[1]] if place else []
-        priority += [p for p in self.memory.places().values() if p not in priority]
-        results = self.index.search(query, priority=priority)
-        if not results:  # no name matches: what is written inside, from the index Windows already keeps
-            inside = winsearch.search(query, self.roots())
-            if inside:
-                return reply(f"Nessun nome corrisponde, ma {len(inside)} file parlano di «{query}» al loro interno:",
-                             self._file_list([self._file_row(p) for p in inside]))
-        if not results and self.index.building:
-            return reply("Sto ancora imparando dove sono i tuoi file (succede solo la prima volta). Riprova tra un minuto.")
-        if not results:
-            return reply(
-                f"Non ho trovato file che corrispondono a «{query}». Prova con un'altra parola del nome, "
-                "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».", kind="warn")
-        if self.voice_mode:  # said aloud: open where the best one is, and say it in a few words
-            top = results[0]
-            self._file_list(results)  # «aprilo», «la seconda» keep working
-            self.act_open_location(top["path"])
-            others = f" Ne ho trovati altri {len(results) - 1}: li vedi nella chat." if len(results) > 1 else ""
-            return reply(f"Trovato «{top['name']}» in {_short_folder(top['folder'])}: ti ho aperto la cartella.{others}",
-                         self._file_list(results), kind="ok")
-        return reply(f"Ho trovato {len(results)} file:", self._file_list(results))
-
-    @staticmethod
-    def _file_row(p: Path) -> dict:
-        st = p.stat()
-        return {"path": str(p), "name": p.name, "folder": str(p.parent), "size": files.human_size(st.st_size),
-                "modified": time.strftime("%d/%m/%Y", time.localtime(st.st_mtime))}
-
-    def _file_list(self, results: list[dict]) -> dict:
-        self.last_files = [r["path"] for r in results]  # "aprilo", "apri il secondo": what was just shown
-        items = []
-        for r in results:
-            buttons = [btn("Mostra", "open_location", {"path": r["path"]})]
-            if Path(r["path"]).suffix.lower() not in security.RISKY_EXT:
-                buttons.insert(0, btn("Apri", "open_file", {"path": r["path"]}, style="primary"))
-            if Path(r["path"]).suffix.lower() in docfix.SUPPORTED:
-                buttons.append(btn("Correggi", "correct_file", {"path": r["path"]}))
-            if self.google.connected:
-                buttons.append(btn("Drive", "drive_upload", {"path": r["path"]}))
-            items.append({"title": r["name"], "subtitle": f"{r['folder']} · {r['size']} · {r['modified']}", "buttons": buttons})
-        return {"type": "list", "items": items}
-
-    def do_where_is(self, query: str) -> dict:
-        place = self.memory.find_place(query)
-        if place:
-            name, path = place
-            return reply(f"Mi avevi detto che «{name}» sono qui: {path}",
-                         {"type": "buttons", "buttons": [btn("Apri la cartella", "open_location", {"path": str(path)}, style="primary")]})
-        return self.do_find_file(query)
-
     def do_remember_place(self, name: str, path: str) -> dict:
-        folder = self._resolve_folder(path) if path in user_folders() else Path(os.path.expandvars(os.path.expanduser(path)))
+        folder = self.resolve_folder(path) if path in user_folders() else Path(os.path.expandvars(os.path.expanduser(path)))
         self.memory.remember_place(name, folder)
         note = "" if folder.exists() else " (attenzione: questa cartella ora non esiste)"
         self.index.build_async()
@@ -755,111 +678,8 @@ class Assistant:
             return reply(f"Non ho niente in memoria su «{query}».")
         return reply("Ecco cosa ricordo:", {"type": "list", "items": [{"title": t, "subtitle": f"da {src}"} for src, t in hits]})
 
-    def do_duplicates(self, folder: str | None = None) -> dict:
-        roots = [self._resolve_folder(folder)] if folder else self.roots()
-        groups = files.find_duplicates(roots)
-        if not groups:
-            where = folder or "nelle tue cartelle"
-            return reply(f"Nessun file doppio trovato {('in ' + where) if folder else where}.", kind="ok")
-        to_move = [f["path"] for g in groups for f in g if not f["keep"]]
-        wasted = sum(g[0]["bytes"] * (len(g) - 1) for g in groups)
-        pid = self._plan("duplicates", paths=to_move)
-        items = []
-        for g in groups[:25]:
-            keep = next(f for f in g if f["keep"])
-            others = [f for f in g if not f["keep"]]
-            items.append({
-                "title": f"{keep['name']} · {keep['size']}",
-                "subtitle": f"Tengo: {keep['folder']}\nCopie da togliere: " + "; ".join(o["folder"] for o in others)
-                if others else "File molto grande, confrontato solo in parte: decidi tu quale tenere.",
-            })
-        return reply(
-            f"Ho trovato {len(groups)} file con copie identiche: liberando le copie recuperi {files.human_size(wasted)}. "
-            "Tengo l'originale (quello più vecchio e fuori da Download) e metto le copie da parte: "
-            "puoi annullare in qualsiasi momento.",
-            {"type": "list", "items": items},
-            {"type": "buttons", "buttons": [btn(f"Togli {len(to_move)} copie", "dup_apply", {"plan": pid}, style="primary")]},
-        )
-
-    def do_organize(self, folder: str = "Download", folders: list[str] | None = None) -> dict:
-        paths = [self._resolve_folder(f) for f in (folders or [folder])]
-        paths = list(dict.fromkeys(paths))
-        roots = self.roots()
-        if not all(files.is_allowed(p, roots) for p in paths):
-            return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
-        desktop = user_folders()["Desktop"]
-        llm = self._llm_if_ready()
-        deadline, ai_left = time.time() + 90, 25  # shared by all the folders
-        plan = {"items": [], "left": [], "installers": 0}
-        per_folder = []
-        for path in paths:
-            part = organize.plan_by_topic(path, memory=self.memory, llm=llm, ai_budget=ai_left,
-                                          time_budget=max(5.0, deadline - time.time()), group_in_place=path == desktop)
-            ai_left = max(0, ai_left - part["ai_calls"])
-            for key in ("items", "left"):
-                plan[key] += part[key]
-            plan["installers"] += part["installers"]
-            per_folder.append((path, len(part["items"])))
-        where = _folder_names(paths)
-        notes = []
-        left, inst = len(plan["left"]), plan["installers"]
-        if left:
-            notes.append("1 file lo lascio dov'è perché non sono sicuro di cosa sia." if left == 1 else
-                         f"{left} file li lascio dove sono perché non sono sicuro di cosa siano.")
-        if inst:
-            notes.append(("C'è 1 programma di installazione" if inst == 1 else f"Ci sono {inst} programmi di installazione")
-                         + ": se vuoi li metto da parte con «Libera spazio».")
-        if not plan["items"]:
-            return reply(f"In {where} non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
-        pid = self._plan("organize", folders=[str(p) for p in paths], items=plan["items"])
-        rows = organize.summarize(plan)
-        if len(paths) > 1:
-            counts = ", ".join(f"{organize.friendly_path(p)} {n}" for p, n in per_folder if n)
-            how = f"divisi per argomento ({counts})"
-            if desktop in paths:
-                how += ". Quelli del desktop li raggruppo in cartelle sul desktop stesso"
-        elif paths[0] == desktop:
-            how = "li raggruppo in cartelle sul desktop stesso, divisi per argomento"
-        else:
-            how = "divisi per argomento"
-        return reply(
-            f"Ecco come metterei in ordine {where}: {len(plan['items'])} file, {how}. "
-            "Collegamenti e programmi restano dove sono. Non cancello niente e puoi annullare. " + " ".join(notes),
-            {"type": "list", "items": [{
-                "icon": "folder",
-                "title": f"{r['label']} · {r['count']} file",
-                "subtitle": f"→ {r['dest']}\n" + ", ".join(r["examples"]) + (" …" if r["count"] > 3 else "")
-                            + (f"\n(riconosciuti con l'IA: {r['ai']})" if r["ai"] else ""),
-            } for r in rows]},
-            {"type": "buttons", "buttons": [btn("Metti in ordine", "organize_apply", {"plan": pid}, style="primary")]},
-        )
-
-    def _llm_if_ready(self):
+    def llm_if_ready(self):
         return self.llm if self.llm.status()["state"] in ("ready", "running") else None
-
-    def do_space(self) -> dict:
-        report = files.folder_report(self.roots())
-        perf = system.performance_report()
-        blocks = [{"type": "stats", "items": [
-            {"label": "Spazio libero", "value": f"{perf['disk_free']} su {perf['disk_total']}",
-             "level": "alta" if perf["disk_free_percent"] < 10 else "media" if perf["disk_free_percent"] < 20 else "ok"},
-            {"label": "File temporanei", "value": perf["temp"], "level": "ok"},
-        ] + [{"label": f["name"], "value": f["size"], "level": "ok"} for f in report["folders"][:4]]}]
-        if report["old_installers"]:
-            total = sum(f["bytes"] for f in report["old_installers"])
-            pid = self._plan("quarantine", paths=[f["path"] for f in report["old_installers"]], reason="Vecchi file di installazione")
-            blocks.append({"type": "list", "title": f"Programmi di installazione vecchi ({files.human_size(total)})",
-                           "items": [{"title": f["name"], "subtitle": f"{f['folder']} · {f['size']}"} for f in report["old_installers"][:8]]})
-            blocks.append({"type": "buttons", "buttons": [btn("Metti da parte i vecchi installer", "quarantine_apply", {"plan": pid}, style="primary")]})
-        if report["big_files"]:
-            blocks.append({"type": "list", "title": "I file più grandi",
-                           "items": [{"title": f["name"], "subtitle": f"{f['folder']} · {f['size']}",
-                                      "buttons": [btn("Mostra", "open_location", {"path": f["path"]})]} for f in report["big_files"]]})
-        blocks.append({"type": "buttons", "buttons": [
-            btn("Trova i file doppi", "chat", {"text": "trova i file doppi"}),
-            btn("Apri Pulizia disco di Windows", "open_tool", {"tool": "cleanup"}),
-        ]})
-        return reply("Ecco dove se ne va lo spazio:", *blocks)
 
     def do_performance(self) -> dict:
         perf = system.performance_report()
@@ -1826,29 +1646,8 @@ class Assistant:
         self.news.dismiss(float(ts))
         return {"text": "", "blocks": [], "silent": True}
 
-    def act_open_location(self, path: str, **_) -> dict:
-        p = Path(path)
-        if not p.exists():
-            return reply("Questo file non esiste più.", kind="warn")
-        if IS_WINDOWS:
-            if p.is_dir():
-                subprocess.Popen(["explorer.exe", str(p)])
-            else:
-                subprocess.Popen(["explorer.exe", "/select,", str(p)])
-        return reply(f"Ho aperto la cartella di «{p.name}».", kind="ok") | {"silent": True}
-
-    def act_open_file(self, path: str) -> dict:
-        p = Path(path)
-        if p.suffix.lower() in security.RISKY_EXT | security.MACRO_EXT:
-            raise PermissionError("Questo è un programma: per sicurezza non lo avvio io. Usa «Mostra» per vederlo nella cartella.")
-        if not p.exists():
-            return reply("Questo file non esiste più.", kind="warn")
-        if IS_WINDOWS:
-            os.startfile(str(p))
-        return reply(f"Ho aperto «{p.name}».", kind="ok") | {"silent": True}
-
     def act_open_vault(self) -> dict:
-        return self.act_open_location(str(self.memory.root))
+        return self.act("open_location", {"path": str(self.memory.root)})  # the files package's button
 
     def act_open_tool(self, tool: str) -> dict:
         if system.open_windows_tool(tool):
@@ -1862,31 +1661,14 @@ class Assistant:
         handler = packages.find(self, "do_open_site")  # lives in the everyday package
         return handler(url) if handler else reply(packages.switched_off(self, "do_open_site"), kind="warn")
 
-    def act_organize_apply(self, plan: str) -> dict:
-        data = self._take_plan(plan, "organize")
-        folders = [Path(f) for f in data["folders"]]
-        roots = self.roots()
-        if not all(files.is_allowed(f, roots) for f in folders):
-            raise PermissionError("Questa cartella non la tocco.")
-        items = [i for i in data["items"] if files.is_allowed(Path(i["dest"]), roots)]
-        where = _folder_names(folders)
-        summary = f"Ho messo in ordine {where}: {len(items)} file divisi per argomento"
-        action_id, moved = files.apply_plan(self.log, folders, items, summary)
-        self.reindex_moves(action_id)
-        return reply(f"Fatto! Ho sistemato {moved} file di {where} per argomento.", self._undo_block(action_id), kind="ok")
-
-    def act_dup_apply(self, plan: str) -> dict:
-        data = self._take_plan(plan, "duplicates")
-        return self._quarantine([Path(p) for p in data["paths"]], "Ho tolto i file doppi")
-
     def act_quarantine_apply(self, plan: str) -> dict:
-        data = self._take_plan(plan, "quarantine")
-        return self._quarantine([Path(p) for p in data["paths"]], data["reason"])
+        data = self.take_plan(plan, "quarantine")
+        return self.quarantine([Path(p) for p in data["paths"]], data["reason"])
 
     def act_quarantine_file(self, path: str) -> dict:
-        return self._quarantine([Path(path)], "Ho messo da parte un file sospetto")
+        return self.quarantine([Path(path)], "Ho messo da parte un file sospetto")
 
-    def _quarantine(self, paths: list[Path], reason: str) -> dict:
+    def quarantine(self, paths: list[Path], reason: str) -> dict:
         roots = self.roots()
         safe = [p for p in paths if p.exists() and files.is_allowed(p, roots)]
         if not safe:
@@ -1896,15 +1678,10 @@ class Assistant:
         return reply(
             f"Fatto: {moved} file messi da parte, {files.human_size(freed)} liberati da dove erano. "
             "Restano in un'area sicura per 30 giorni, poi vanno nel Cestino.",
-            self._undo_block(action_id), kind="ok")
+            undo_block(action_id), kind="ok")
 
     def reindex_moves(self, action_id: int | None) -> None:
         self.index.apply_moves(self.log.moves(action_id), keep_under=self.roots())
-
-    def _undo_block(self, action_id: int | None) -> dict | None:
-        if not action_id:
-            return None
-        return {"type": "buttons", "buttons": [btn("Annulla", "undo", {"id": action_id})]}
 
     def act_undo(self, id: int) -> dict:
         if self.guard:
@@ -1975,7 +1752,7 @@ class Assistant:
         new_bytes, changes = docfix.correct_file(p, self._fix, concepts=concepts)
         if not changes:
             return reply(f"Ho riletto «{p.name}»: non ho trovato errori da correggere.", kind="ok")
-        pid = self._plan("docfix", path=str(p), data=new_bytes, mtime=p.stat().st_mtime)
+        pid = self.make_plan("docfix", path=str(p), data=new_bytes, mtime=p.stat().st_mtime)
         shown = changes[:8]
         block = {"type": "changes", "title": f"{len(changes)} paragrafi da correggere",
                  "items": [writing.diff_html(before, after) for before, after in shown]}
@@ -1990,7 +1767,7 @@ class Assistant:
         )
 
     def act_apply_file_fix(self, plan: str) -> dict:
-        data = self._take_plan(plan, "docfix")
+        data = self.take_plan(plan, "docfix")
         p = Path(data["path"])
         if not p.exists() or abs(p.stat().st_mtime - data["mtime"]) > 1:
             return reply("Il file è cambiato da quando l'ho letto: chiedimi di nuovo di correggerlo.", kind="warn")

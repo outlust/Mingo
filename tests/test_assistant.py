@@ -52,14 +52,16 @@ def test_memory_finds_by_meaning():
 
 
 def test_what_follows_a_list_of_files(tmp_path, monkeypatch):
+    from mingo.packages import files as files_package
+
     a = Assistant()
     files = [tmp_path / "bolletta marzo.pdf", tmp_path / "bolletta aprile.pdf"]
     for f in files:
         f.write_text("x")
-    a.reply_files = a._file_list([a._file_row(f) for f in files])
+    a.reply_files = files_package.file_list(a, [files_package.file_row(f) for f in files])
     opened = []
-    monkeypatch.setattr(a, "act_open_file", lambda path: opened.append(("file", path)) or {"text": "ok"})
-    monkeypatch.setattr(a, "act_open_location", lambda path: opened.append(("folder", path)) or {"text": "ok"})
+    monkeypatch.setattr(files_package, "act_open_file", lambda core, path: opened.append(("file", path)) or {"text": "ok"})
+    monkeypatch.setattr(files_package, "act_open_location", lambda core, path: opened.append(("folder", path)) or {"text": "ok"})
     a.handle("apri la seconda")
     a.handle("aprilo")
     a.handle("fammi vedere dov'è")
@@ -69,14 +71,15 @@ def test_what_follows_a_list_of_files(tmp_path, monkeypatch):
 
 def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypatch):
     from mingo.core import assistant as assistant_module
+    from mingo.packages import files as files_package
 
     a = Assistant()
     bill = tmp_path / "bolletta luce marzo.pdf"
     bill.write_text("x")
     said, opened = [], []
     monkeypatch.setattr(a, "listen", lambda quick=False: {"text": "trovami la bolletta della luce"})
-    monkeypatch.setattr(a.index, "search", lambda q, priority=None: [a._file_row(bill)])
-    monkeypatch.setattr(a, "act_open_location", lambda path: opened.append(path) or {"text": "ok"})
+    monkeypatch.setattr(a.index, "search", lambda q, priority=None: [files_package.file_row(bill)])
+    monkeypatch.setattr(files_package, "act_open_location", lambda core, path: opened.append(path) or {"text": "ok"})
     monkeypatch.setattr(a.speaker, "say", lambda text: said.append(text) or True)
     a.voice_turn()
     assert opened == [str(bill)] and a.last_files == [str(bill)]  # the folder opened, «aprilo» still works

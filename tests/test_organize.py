@@ -149,7 +149,7 @@ def test_organize_command_and_undo():
     downloads = user_folders()["Download"]
     _old(downloads / "bolletta_enel.pdf")
     assistant = Assistant()
-    reply = assistant.do_organize("Download")
+    reply = assistant.handler("organize")("Download")
     assert "Bollette" in reply["blocks"][0]["items"][0]["title"]
     plan_id = reply["blocks"][-1]["buttons"][0]["args"]["plan"]
     done = assistant.act("organize_apply", {"plan": plan_id})

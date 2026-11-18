@@ -6,19 +6,18 @@ from pathlib import Path
 
 import psutil
 
-from mingo.core.config import data_dir, user_folders
-from mingo.tools import files, organize, system
+from mingo import packages
+from mingo.core.config import data_dir
+from mingo.tools import system
 
 log = logging.getLogger(__name__)
 
 HOUR = 3600
 DAY = 24 * HOUR
 
+# the core's jobs; the packages' ones are in their JOBS (index_refresh, tidy_downloads, duplicate_scan: files)
 JOBS = {
-    "index_refresh": {"every": 6 * HOUR, "heavy": True, "setting": None},
     "health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"},
-    "tidy_downloads": {"every": DAY, "heavy": True, "setting": "tidy_downloads"},
-    "duplicate_scan": {"every": 7 * DAY, "heavy": True, "setting": "duplicate_scan"},
     "drive_bridge": {"every": 60, "heavy": False, "setting": None},
 }
 
@@ -93,12 +92,20 @@ class Background:
     def stop(self) -> None:
         self._stop.set()
 
+    def jobs(self) -> dict:
+        """The core's jobs and those of the packages that are on."""
+        out = dict(JOBS)
+        for p in packages.on(self.assistant):
+            out.update(p.JOBS)
+        return out
+
     def _loop(self) -> None:
         if self._stop.wait(self.start_delay):
             return
         while not self._stop.is_set():
+            jobs = self.jobs()
             for name in self.due():
-                if JOBS[name]["heavy"] and _pc_is_busy():
+                if jobs[name]["heavy"] and _pc_is_busy():
                     continue
                 self.run(name)
             self._stop.wait(60)
@@ -106,15 +113,17 @@ class Background:
     def due(self) -> list[str]:
         now = time.time()
         return [
-            name for name, job in JOBS.items()
-            if (not job["setting"] or self.assistant.settings.job(job["setting"]))
+            name for name, job in self.jobs().items()
+            if (not job.get("setting") or self.assistant.settings.job(job["setting"]))
             and now - self.last_run.get(name, 0) >= job["every"]
         ]
 
     def run(self, name: str) -> None:
         started = time.time()
         try:
-            getattr(self, f"job_{name}")()
+            job = getattr(self, f"job_{name}", None) or packages.find(self.assistant, f"job_{name}")
+            if job:  # None: its package was switched off
+                job()
         except Exception:
             log.exception("background job %s failed", name)
         log.info("background job %s done in %.1fs", name, time.time() - started)
@@ -144,44 +153,6 @@ class Background:
             self.assistant.news.add("cloud", "Il collegamento con Google Drive è scaduto: ricollegalo dalle impostazioni.",
                                     [{"label": "Ricollega", "action": "google_connect", "args": {}, "style": "primary"}],
                                     key="drive_expired")
-
-    def job_index_refresh(self) -> None:
-        if self.assistant.index.is_stale(max_age=5 * HOUR):
-            self.assistant.index.build()
-
-    def job_tidy_downloads(self) -> None:
-        folder = user_folders()["Download"]
-        if not folder.exists():
-            return
-        days = self.assistant.settings.tidy_after_days
-        plan = organize.plan_by_topic(folder, memory=self.assistant.memory, llm=self.assistant._llm_if_ready(),
-                                      min_age_seconds=days * DAY, ai_budget=10, time_budget=60)
-        roots = self.assistant.roots()
-        items = [i for i in plan["items"] if files.is_allowed(Path(i["dest"]), roots)]
-        if not items:
-            return
-        summary = f"Ho messo in ordine {len(items)} file vecchi di Download"
-        action_id, moved = files.apply_plan(self.assistant.log, [folder], items, summary)
-        if not moved:
-            return
-        self.assistant.reindex_moves(action_id)
-        topics = ", ".join(r["label"] for r in organize.summarize({"items": items})[:4])
-        self.assistant.news.add(
-            "tidy", f"{summary} (più vecchi di {days} giorni), per argomento: {topics}.",
-            [{"label": "Annulla", "action": "undo", "args": {"id": action_id}, "style": "ghost"},
-             {"label": "Apri Download", "action": "open_location", "args": {"path": str(folder)}, "style": "ghost"}],
-        )
-        self.notify("Download in ordine", f"{summary}. Se vuoi, puoi annullare da Mingo.")
-
-    def job_duplicate_scan(self) -> None:
-        groups = files.find_duplicates(self.assistant.roots(), time_budget=120)
-        copies = sum(len(g) - 1 for g in groups)
-        wasted = sum(g[0]["bytes"] * (len(g) - 1) for g in groups)
-        if copies < 3 and wasted < 50 * 1024**2:
-            return
-        text = f"Ho trovato {copies} copie di file identici: togliendole recuperi {files.human_size(wasted)}."
-        self.assistant.news.add("copy", text, [{"label": "Vedi e sistema", "action": "chat", "args": {"text": "trova i file doppi"}, "style": "primary"}], key="duplicates")
-        self.notify("File doppi", text)
 
     def job_health_watch(self) -> None:
         report = system.performance_report(include_temp=False)

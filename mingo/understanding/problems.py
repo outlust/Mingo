@@ -3,7 +3,7 @@ and says how it is answered. See docs/architettura-pacchetti.md, sections 5 and 
 
 Every problem is an entry with the same keys: id, about and broken (the two regexes), examples, and either
 fix(core) (Mingo looks and fixes) or guide (the steps by hand) with button or settings. They come from the
-problem packages (their PROBLEMS) and, until they move there, from pcguide.GUIDES (_legacy).
+problem packages (their PROBLEMS).
 """
 import functools
 import re
@@ -148,7 +148,7 @@ def _simple(n: str) -> str | None:
 
 
 # The order the problems are tried in, after the simplest ways of saying them (_simple): the first one that fits
-# wins. In it, first=True problems go before the others and first=False after them (pcguide's before flag).
+# wins. In it, first=True problems go before the others and first=False after them (the old pcguide «before» flag).
 ORDER = [
     # the team's guides checked first: «la finestra è fuori dallo schermo» is not the resolution
     "wireless_input", "offscreen_window", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
@@ -166,25 +166,12 @@ ORDER = [
 # heard.py reads the strings of this module as words people say: so comments instead of docstrings below, and
 # dict(...) instead of {"key": ...}, keep the engine's own words out of it.
 
-# the problems not moved to a package yet, as entries
-def _legacy() -> list[dict]:
-    from mingo.tools import pcguide
-
-    out = []
-    for gid, subject, symptom, answer, extra, before in pcguide.GUIDES:
-        extra = extra or {}
-        out.append(dict(id=gid, about=subject, broken=symptom, guide=answer, button=extra.get("do"),
-                        settings=extra.get("settings"), first=before))
-    return out
-
-
-
-# every known problem: the packages' PROBLEMS, then the ones not moved yet
+# every known problem: the packages' PROBLEMS
 @functools.cache
 def entries() -> list[dict]:
     from mingo import packages
 
-    return [e for p in packages.ALL for e in getattr(p, "PROBLEMS", [])] + _legacy()
+    return [e for p in packages.ALL for e in getattr(p, "PROBLEMS", [])]
 
 
 def entry(pid: str) -> dict | None:
