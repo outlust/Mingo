@@ -522,3 +522,97 @@ flowchart TB
 - *l'alias `sys.modules` usato insieme a `monkeypatch` non l'ho provato.*
 
 *Rischio principale: il passo 2 (`_route` trasformato in `RULES`) può cambiare le risposte senza farsi notare. Va approvato solo se la fotografia e i conteggi dei corpora restano identici.*
+
+---
+
+## 13. Decisioni prese (2026-11-18)
+
+Ho confrontato le tre proposte e ho ricontrollato sul codice i fatti su cui si basano le scelte.
+
+| Punto | Decisione | Perché (una riga) |
+|---|---|---|
+| D1 Nomi | Le cartelle sono in italiano dentro `mingo/pacchetti/`: `aiuto_pc`, `riordino`, `quotidiano`, `documenti`, `studio`, `sicurezza`, `telefono`. Campi, funzioni, intent e commit restano in inglese. I moduli dentro la cartella tengono il nome di oggi (`quotidiano/everyday.py`). I `NAME` si fissano al passo 1 e un test li blocca, perché sono chiavi di `settings.json`: rinominarli riaccenderebbe un pacchetto spento. | Tutto in inglese avrebbe perso: chi apre il progetto è uno studente italiano, che cerca «quotidiano» e non «everyday». Con i moduli che tengono il nome, grep trova lo stesso il codice. |
+| D2 Ricerca file | Resta nel nucleo, con `files.py`, `finder.py` e `winsearch.py`. Restano nel nucleo anche gli attrezzi usati da più parti: `system.py`, `security.py`, `browser.py`, `writing.py`. `organize.TOPICS` e `review._distance` salgono in `finder.py`. Non si crea `testo.py`. | `finder.py:109` importa `organize.TOPICS`, `router.py:209` e `compose.py:79` importano `review._distance`, `background.py:10` importa `files`, `organize` e `system`. Con `testo.py` ci sarebbe stato un file in più senza un motivo. |
+| D3 Ordine regole | Una sola lista `RULES` in `router.py`, letta dall'alto in basso: vince la prima regola che risponde. Nessun numero dentro i pacchetti. | Con i numeri l'ordine sarebbe sparso in 7 cartelle e potrebbero esserci pareggi. Oggi l'ordine è la catena di `_route` più il ripiego `howto` dentro `route()`. |
+| D4 Acceso/spento | Vale **al riavvio** e il menu lo dice («vale dal prossimo avvio»). Le regole di un pacchetto spento **girano lo stesso**. `handle`/`act` rispondono «Questo è nel pacchetto X, spento: accendilo da Impostazioni → Pacchetti». Di quel pacchetto non partono `start`, `JOBS` e guardie. Il prompt IA (`LLM_INTENTS`/`LLM_SYSTEM`) resta un testo fisso. Gli interruttori interni ai pacchetti (le guardie) restano a caldo, come oggi in `set_setting`. | «Subito» avrebbe perso: bisognerebbe ricostruire a caldo regole, prompt e lavori, ed è proprio lì che nascono i bug. Saltare le regole dei pacchetti spenti farebbe finire le loro frasi su `find_file`, che è l'ultima regola. |
+| D5 Caricamento pigro | No: tutti i pacchetti si importano all'avvio. Si misura la RAM al passo 0 e in ogni PR di pacchetto, e se ne riparla solo se sale di più di circa 20 MB. **Il campo `NEEDS` si toglie.** | Gli import pesanti sono già dentro le funzioni. Lo spegnimento automatico «senza IA» non scatterebbe mai: `machine.plan` sceglie sempre `"small"` o `"large"` (`machine.py:68-69`) e `pc_plan()` non esiste. |
+| D6 Quiz e follow-up | Restano due casi speciali del nucleo. `route_followup` e `last_files` sono del nucleo. `handle` tiene `if self.quiz`, ma chiama `packages.find(self, "quiz_answer")`, che restituisce `None` se la frase è un comando di studio. Al passo 0 la chiamata entra nel `try` (bug 10). | Un aggancio generico «prima del router» avrebbe perso: lo userebbe un solo pacchetto. |
+| D7 Ordine di migrazione | Rete, scheletro, attrezzi comuni, `RULES`, macOS di Pietro. Poi `quotidiano` (con crea_file e web), `sicurezza`, `telefono`, `studio`, `documenti`, `riordino`, `aiuto_pc`, pulizia. Le correzioni 13, 14 e 19 vengono dopo, in PR proprie. | `studio` come secondo avrebbe perso: serviva a provare `NEEDS ai`, che è stato tolto. `sicurezza` va seconda perché è la prima che usa `start`/`stop`, con le guardie. |
+| D8 Ramo stabile | `main` diventa il ramo stabile e predefinito, protetto con PR e CI verde. Si apre una PR `dev-marco` → `main`, che è un fast-forward (verificato: 0 commit dietro, 3 avanti). L'account proprietario del repo (`outlust`) imposta `main` come predefinito e lo protegge. `claude/compassionate-meitner-t9iwuh` riceve il tag `archive/claude-meitner` e si cancella: il suo unico commit in più, `cc099c3`, è già in `dev-marco`. `dev-marco` resta il ramo personale di Marco. | Due rami stabili avrebbero perso: sarebbe solo confusione. Marco da solo non può cambiare il ramo predefinito. |
+| D9 CODEOWNERS | Più avanti: il giorno in cui un'altra persona fa PR con regolarità. | Oggi c'è un solo revisore. Le protezioni vere sono la protezione di `main` e il controllo dell'autore in CI. |
+| D10 macOS di Pietro | Rientra come lavoro del **nucleo**, non come pacchetto, subito dopo il passo `RULES` e prima di spostare i pacchetti. Pietro fa due PR dal suo ramo, ribasato su `main`: (a) `platforms.py`, `macos.py`, le modifiche ad `app.py`, `config.py`, `speech.py` e `assistant.py`, e `test_macos.py`; (b) il nuovo aspetto della chat e la mascotte, con `mascot-3d.png` (1,4 MB) rimpicciolito. Se servirà nascondere su Mac i pacchetti solo Windows, il campo si aggiunge nella PR (a). | Dopo gli spostamenti avrebbe perso: `fe8ba7a` cambia 22 righe di `assistant.py` (16 file, +419 righe), quindi i conflitti crescerebbero a ogni pacchetto spostato. |
+| D11 Corpora in CI | A ogni PR gira solo pytest con le «fotografie»: circa 2000 frasi → intent, il vocabolario di `heard` e l'impronta di `LLM_SYSTEM`. I corpora completi si lanciano in locale prima e dopo ogni PR di pacchetto, e i conteggi vanno nella descrizione della PR. Ogni PR che sposta un file aggiorna nello stesso commit i filtri `paths:` che lo nominano. | Un workflow nuovo per i corpora avrebbe perso: oggi nessun workflow fa girare i corpora delle regole, e un giro lungo verrebbe saltato. `windows-check.yml:6` nomina `mingo/office.py`: dopo lo spostamento quel check smetterebbe di partire senza che nessuno se ne accorga. |
+| D12 Pacchetti | Restano **7** pacchetti (erano 10). crea_file e web entrano in `quotidiano`. La dettatura va nel nucleo con la voce. La voce resta nucleo. Niente `_esempio`. Il contratto si riduce (vedi sotto). | `web` dentro `sicurezza` avrebbe perso: `security.py` resta nel nucleo, quindi non serve. Una cartella `scrittura` con la dettatura avrebbe perso: la dettatura parte da un tasto rapido (`app.py:185`), non ha regole nel router e usa lo stesso registratore della voce. |
+
+### Pacchetti definitivi
+
+| Cartella | Titolo | File di oggi che ci vanno | NEEDS | Ordine di migrazione |
+|---|---|---|---|---|
+| `mingo/pacchetti/quotidiano` | Quotidiano | `tools/everyday.py`, `tools/compose.py`. Da `assistant.py`: `do_time/date/countdown/calc/convert/set_city/weather/reminder/reminders_list/reminders_cancel`, `act_reminder_cancel`, `_on_reminder`, `do_create_file`, `_fill_info`, `do_web_search`, `do_open_site`, `do_read_page`. Lo stato `weather` e `reminders` va in `start(core)`. Regole: crea (prima in `RULES`), `route_everyday`, `web_search`, apri/leggi URL | — (campo tolto; in pratica serve internet per il meteo) | 1° |
+| `mingo/pacchetti/sicurezza` | Sicurezza | `tools/clickfix.py` (solo guardie e controlli). Da `assistant.py`: `set_download_guard`, `set_clickfix_guard` (diventano `start`/`stop`), `_on_clickfix_*`, `_on_download_alert`, `act_clickfix_allow`, `act_restore_clipboard`, `act_defender_scan`, `do_pc_security`, `do_check_downloads`, `do_check_url`. Regole: `check_url` (anche l'URL senza altre parole), `pc_security`, `check_downloads`. Correzioni 2 e 3 | — (Windows) | 2° |
+| `mingo/pacchetti/telefono` | Telefono e Drive | `cloud/bridge.py` (con `REMOTE_INTENTS` fisso, come oggi), `cloud/google.py`, `cloud/secret_store.py`. Da `assistant.py`: la creazione di Google e Drive in `__init__` (va in `start`), `do_drive_upload`, `act_drive_upload`, `do_send_to_phone`, `act_google_connect`, `act_google_disconnect`. Il lavoro `drive_bridge`. Regole: `send_to_phone`, `drive_upload`. Aggancio `file_buttons` (pulsante «Drive»). Correzioni 1 e 5 | — (internet, account Google) | 3° |
+| `mingo/pacchetti/studio` | Studio | `live.py`, `tools/study.py`. Da `assistant.py`: `do_live_start`, `act_live_start`, `_on_live_end`, `do_live_stop`, `act_live_stop`, `do_live_summary`, `do_quiz_start`, `_quiz_answer` (diventa `quiz_answer`), `do_explain`. Regola `route_study` | — | 4° |
+| `mingo/pacchetti/documenti` | Documenti | `office.py`, `textdocs.py`, `tools/review.py` (senza `_distance`), `tools/docfix.py`. Da `assistant.py`: `do_doc_work`, `act_doc_pick`, `act_doc_run`, `do_doc_live_stop`, `act_doc_live_stop`, `do_correct_file`, `act_correct_file`, `act_apply_file_fix`, `do_write`, `act_write`, `act_correct_selection`, `act_save_note`. Regole: `route_documents`, `correct_file`, modi di `write`. Aggancio `file_buttons` (pulsante «Correggi»). Filtro di `windows-check.yml` | — (Windows) | 5° |
+| `mingo/pacchetti/riordino` | Riordino | `tools/organize.py` (senza `TOPICS`). Da `assistant.py`: `do_organize`, `do_duplicates`, `do_space`, `act_organize_apply`, `act_dup_apply`, `act_quarantine_apply`. Da `background.py`: i lavori `tidy_downloads` e `duplicate_scan`. Regole: `duplicates`, `organize`, `space` | — | 6° |
+| `mingo/pacchetti/aiuto_pc` | Aiuto PC | `tools/fixit.py`, `tools/pcdo.py`, `tools/pcguide.py`, `tools/howto.py`. Da `assistant.py`: `do_fix_pc` con tutti i `_fix_*` e gli `act_fix_*` collegati, `do_pc_do` con tutti i `_do_*`, `act_power`, `act_empty_bin`, `act_pc_do`, `do_howto`, `do_performance`, `do_close_program`, `act_close_program`. Da `background.py`: il lavoro `health_watch`. Regole: lezione, `pc_do`, `fix` (in alto), `performance`, `close_program`, il ripiego `howto` (in fondo) | — (Windows) | 7°, in un momento concordato |
+
+### Resta nel nucleo
+
+- Ingresso e uscita: `mingo/app.py`, `__main__.py`, `shell.py`, `island_native.py`, `tray.py`, `server.py`, `ui/`.
+- Voce e dettatura: `voice.py`, `speech.py`, `heard.py`, `dictation.py`. Da `assistant.py`: `do_type_here`, `act_type_here`, `do_spell`, `act_copy_text`, `act_dictation_toggle`, `act_last_answer`, `voice_turn`, `island_*`.
+- `router.py`: `normalize`, `clean`, `route`, `route_followup`, la lista `RULES` e le regole del nucleo (annulla, saluti, `type_here`, `spell`, aiuto, `remember_*`, `recall`, `where_is`, `find_file` per ultima). Poi `LLM_INTENTS`/`LLM_SYSTEM`, che restano un testo fisso, `intent_from_llm` ed `EVERYDAY_INTENTS`.
+- `intent.py` (nuovo): solo la classe `Intent`, reimportata da `router.py`.
+- `assistant.py`: `handle` (con il quiz e `route_followup`), `act`, `set_setting`, `home`, `start_background`, Annulla, memoria, `do_find_file`, `do_where_is`, `do_open_shown`, `_file_list` (che chiede `file_buttons` ai pacchetti), `do_chat`, `act_open_*`, `act_quarantine_file`, `act_dismiss_news`, `act_download_model`, `act_download_voice`, saluti e aiuto.
+- Servizi: `config.py` (+ `Settings.packages`, dove una chiave che manca vale «acceso»), `memory.py`, `actions.py`, `background.py` (scheduler, `News`, `index_refresh`), `engine.py`, `llm.py`, `machine.py`, `winsys.py` (+ `_dlls`, `read_clipboard`, `write_clipboard` presi da `clickfix`).
+- Attrezzi comuni: `tools/files.py`, `tools/finder.py` (+ `TOPICS`, + `_distance`), `tools/winsearch.py`, `tools/italian.py`, `hunspell/`, `omofoni.json.gz`, `tools/textract.py`, `tools/ocr.py`, `tools/security.py`, `tools/browser.py`, `tools/writing.py`, `tools/system.py`.
+- `mingo/pacchetti/__init__.py`: `ALL` scritto a mano, `on(core)` e `find(core, nome)`.
+- Test: `test_pacchetti.py` e le tre fotografie (router, vocabolario di `heard`, impronta di `LLM_SYSTEM`).
+
+### Ordine di lavoro del refactor
+
+Ogni passo è una PR verso `main`, con i test verdi. Un commit sposta **oppure** modifica, mai le due cose insieme.
+
+0. **Rete di sicurezza e correzioni.** Nessun cambio di comportamento oltre ai bug corretti.
+   1. Una PR `dev-marco` → `main` (fast-forward). L'account `outlust` rende `main` il ramo predefinito e lo protegge. Si mette il tag `archive/claude-meitner` e si cancella `claude/compassionate-meitner-t9iwuh`.
+   2. `refactor/00-autore`: un controllo in CI che fallisce se un commit della PR ha un autore diverso da Marchy02 o Pietro.
+   3. `fix/06-annulla`, `fix/07-salvataggi`, `fix/08-riordino-interrotto`, `fix/09-doppioni-grandi`, `fix/10-quiz-try`, `fix/11-word-live`, `fix/12-file-live`: una PR per correzione, ognuna con il suo test.
+   4. `refactor/00-rete`: la fotografia di circa 2000 frasi → intent, presa dai corpora e con anche i casi di follow-up. Poi la fotografia del vocabolario di `heard._vocab()`, l'impronta del testo di `LLM_SYSTEM` e la RAM all'avvio. In locale si lanciano i corpora completi e si annotano conteggi e tempi.
+1. **`refactor/01-scheletro`:** `intent.py`, `pacchetti/__init__.py` con `ALL = []`, `on`, `find`, la riga di ripiego in `handle` e `act` con il messaggio «pacchetto spento», `core.state`, `Settings.packages`, `test_pacchetti.py` e `docs/pacchetti.md`. Il quiz passa da `packages.find` con un ripiego sul metodo di oggi.
+2. **`refactor/02-attrezzi`:** solo spostamenti, con un re-export di una riga dal posto vecchio. Le funzioni degli appunti vanno da `clickfix` a `winsys`, `TOPICS` va in `finder`, `_distance` va in `finder`.
+3. **`refactor/03-rules`:** `_route` diventa `RULES` con le funzioni di oggi, in una PR da sola. Le tre fotografie e i conteggi dei corpora devono restare identici.
+4. **Pietro, ramo `dev-pietro`:** PR (a) per la piattaforma macOS nel nucleo, poi PR (b) per l'aspetto della chat e la mascotte.
+5. **`pacchetto/quotidiano`:** everyday, compose e web. `router.py:6` smette di importare `everyday`. `heard._vocab` e `heard.py:29` leggono i nuovi percorsi: è l'unica eccezione ammessa, scritta in `test_pacchetti.py`. In `tools/` resta l'alias di una riga. Il README di questo pacchetto fa da esempio da copiare.
+6. **`pacchetto/sicurezza`:** le guardie passano in `start`/`stop`. Le correzioni 2 e 3 vanno in commit separati, dopo lo spostamento.
+7. **`pacchetto/telefono`:** sparisce `cloud/` e nasce l'aggancio `file_buttons`. Correzioni 1 e 5.
+8. **`pacchetto/studio`.**
+9. **`pacchetto/documenti`:** nello stesso commit si aggiorna il filtro di `windows-check.yml`.
+10. **`pacchetto/riordino`.**
+11. **`pacchetto/aiuto-pc`:** in un momento concordato. Prima e dopo si lanciano tutti i corpora e `fixit_check` su Windows.
+12. **`refactor/12-pulizia`:** si tolgono gli alias e i re-export, si aggiornano gli import di test e `packaging/` e le `datas` di `mingo.spec`, si aggiorna `docs/flusso-richiesta.md` e si mette il tag `v0.N`.
+13. **Dopo il refactor, una PR ciascuna con la differenza della fotografia spiegata:** `fix/13-fixit-largo`, `fix/14-regole`, `fix/19-folder-words` (usa `router.FOLDER_WORDS`), `fix/04-dettatura`.
+
+### Cosa cambia rispetto alla proposta
+
+- **Sezioni 1 e 6:** i pacchetti scendono da 10 a 7. `crea_file` e `web` entrano in `quotidiano`, `dettatura` finisce nel nucleo, `telefono_cloud` diventa `telefono`. Spariscono `_esempio` e `tools/testo.py`.
+- **Sezione 2:** nel nucleo ci sono anche `dictation.py`, `system.py`, `browser.py`, `writing.py` e le funzioni degli appunti in `winsys.py`. `system.py` non va più in `aiuto_pc` e `writing.py` non va più in `dettatura`.
+- **Sezione 3:** il contratto si riduce a `NAME`, `TITLE`, docstring, `EXAMPLES`, `SETTINGS`, `JOBS`, `rule_*`, `do_*`, `act_*`, `job_*`, più `start`/`stop` e `file_buttons(core, path)` facoltativi, e il README. Si tolgono `NEEDS`, `USES`, `TOOLS`, `LLM`, `REMOTE` e l'evento generico `card`.
+- **Sezione 4** (strumenti di un altro pacchetto): **si toglie tutta**. Non esistono `core.tool` né `USES`. La regola diventa: «un pacchetto importa solo il nucleo; quello che serve a due pacchetti sale nel nucleo».
+- **Sezione 5:** `route()` non salta le regole dei pacchetti spenti, perché ci pensa il messaggio di `handle`/`act`. `usable()` e lo spegnimento automatico sui PC da 4 GB spariscono. Il prompt IA non si costruisce dai pacchetti accesi e `LLM_INTENTS` resta fisso: si annulla la riga «`LLM_INTENTS` fisso sparisce» del passo 9. `REMOTE_INTENTS` resta una lista fissa in `bridge.py`.
+- **Sezione 7:** dallo schema del README si tolgono «Strumenti offerti», «Strumenti usati» e «Requisiti».
+- **Sezione 8:** `main` è deciso, `claude/...` va archiviato con un tag e cancellato, CODEOWNERS si rimanda. I corpora completi non girano in CI: si lanciano in locale e i conteggi vanno nella PR. Il controllo in CI di `USES` sparisce. Si aggiungono le fotografie del vocabolario di `heard` e dell'impronta di `LLM_SYSTEM`. Il test «uno spento alla volta» diventa «ogni frase di un pacchetto spento dà il messaggio di pacchetto spento».
+- **Sezione 9:** nuovo ordine (quotidiano, sicurezza, telefono, studio, documenti, riordino, aiuto_pc). C'è un passo in più per gli attrezzi comuni prima di `RULES`, e il lavoro macOS rientra subito dopo `RULES`. La correzione 4 (dettatura) non è più legata a un pacchetto.
+- **Sezione 10:** dal diagramma si tolgono `core.tool`, `TOOLS: meteo`, `USES: meteo` e `NEEDS: ai`.
+- **Sezione 11:** nuovo rischio. `heard._vocab()` legge le stringhe dei moduli delle regole (`heard.py:249-275`), quindi spostare le regole cambia in silenzio la pulizia del parlato. Lo copre la fotografia del vocabolario.
+
+*Non ho eseguito né i test né i corpora. I numeri di riga dei gestori di `assistant.py` li ho ricontrollati solo in parte. L'alias `sys.modules` insieme a `monkeypatch` resta da provare al passo 5.*
+
+### Correzione di Marco alle decisioni: gli strumenti tra pacchetti restano
+
+L'arbitro aveva tolto `core.tool`, `TOOLS` e `USES` (sezione 4). Marco li ha chiesti esplicitamente: ogni pacchetto espone i suoi strumenti e gli altri li possono usare. Restano, nella forma più semplice:
+
+- `TOOLS = {"meteo": funzione}`: gli strumenti che il pacchetto offre (anche vuoto).
+- `USES = ["meteo"]`: gli strumenti di altri pacchetti che usa (anche vuoto); un test controlla che ogni nome esista.
+- `core.tool("meteo")` restituisce la funzione, oppure `None` se il pacchetto che la offre è spento: chi la usa deve andare avanti senza.
+- Un pacchetto non importa mai un altro pacchetto. Quello che serve a tanti sale nel nucleo; quello che appartiene a un pacchetto si espone con `TOOLS`.
+
+Contratto finale: `NAME`, `TITLE`, docstring, `EXAMPLES`, `SETTINGS`, `JOBS`, `TOOLS`, `USES`, `rule_*`, `do_*`, `act_*`, `job_*`, `start`/`stop` e `file_buttons(core, path)` facoltativi, `README.md`.
