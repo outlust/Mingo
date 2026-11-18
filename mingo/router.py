@@ -1,7 +1,8 @@
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field  # unused, but heard._vocab() reads their words: removing it changes heard
 from datetime import date
 
+from mingo.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.memory import normalize
 from mingo.tools import everyday
 
@@ -36,13 +37,6 @@ LLM_INTENTS = [
 ]
 # Everyday questions: their handlers read the whole sentence (dates, places, numbers...).
 EVERYDAY_INTENTS = {"time", "date", "countdown", "weather", "reminder", "calc", "convert"}
-
-
-@dataclass
-class Intent:
-    name: str
-    args: dict = field(default_factory=dict)
-    confidence: float = 1.0
 
 
 def find_folder_word(text: str) -> str | None:

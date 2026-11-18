@@ -1,0 +1,106 @@
+"""The package contract (docs/pacchetti.md), checked on every package in pacchetti.ALL."""
+import importlib
+import json
+import re
+import types
+from pathlib import Path
+
+import pytest
+
+from mingo import pacchetti, router
+from mingo.assistant import Assistant
+from mingo.intent import Intent
+
+FIELDS = ("NAME", "TITLE", "EXAMPLES", "SETTINGS", "JOBS", "TOOLS", "USES")
+README = ["# ", "## Cosa fa", "## Frasi che capisce", "## Frasi che NON deve prendere",
+          "## Regole e posizione in RULES", "## Intent e pulsanti", "## Uso dell'IA", "## Strumenti offerti",
+          "## Strumenti usati", "## Impostazioni e lavori automatici", "## Novità ed eventi",
+          "## Cosa si può annullare", "## Telefono", "## Test, corpus e check su Windows", "## Limiti noti"]
+
+
+def problems(packages) -> list[str]:
+    """What breaks the contract, in words; [] when all is right."""
+    out = []
+    names = [getattr(p, "NAME", None) for p in packages]
+    out += [f"NAME {n} is used twice" for n in set(names) if names.count(n) > 1]
+    offered = {t for p in packages for t in getattr(p, "TOOLS", {})}
+    seen = {}
+    for p in packages:
+        out += [f"{p.__name__} has no {f}" for f in FIELDS if not hasattr(p, f)]
+        if not (p.__doc__ or "").strip():
+            out.append(f"{p.__name__} has no docstring")
+        out += [f"{p.__name__} uses {t}, which no package offers" for t in getattr(p, "USES", []) if t not in offered]
+        for fn in dir(p):
+            if fn.startswith(("do_", "act_")):
+                if hasattr(Assistant, fn):  # the Assistant method would win without anyone noticing
+                    out.append(f"{p.__name__}.{fn} has the name of an Assistant method")
+                if fn in seen:
+                    out.append(f"{fn} is in both {seen[fn]} and {p.__name__}")
+                seen[fn] = p.__name__
+    return out
+
+
+def test_every_package_keeps_the_contract():
+    assert problems(pacchetti.ALL) == []
+
+
+@pytest.mark.parametrize("p", pacchetti.ALL, ids=lambda p: p.__name__)
+def test_files_of_a_package(p):
+    importlib.import_module(p.__name__)  # imports on Linux too: no Windows-only import at module level
+    folder = Path(p.__file__).parent
+    for f in folder.rglob("*.py"):
+        for other in re.findall(r"mingo\.pacchetti\.(\w+)", f.read_text(encoding="utf-8")):
+            assert other == p.__name__.split(".")[-1], f"{f.name} imports the package {other}: ask core.tool() instead"
+    readme = (folder / "README.md").read_text(encoding="utf-8").splitlines()
+    for heading in README:
+        assert any(line.startswith(heading) for line in readme), f"README.md has no «{heading}»"
+
+
+def fake_package(name="prova", title="Prova"):
+    p = types.ModuleType(f"mingo.pacchetti.{name}", "A package used only by these tests.")
+    p.NAME, p.TITLE, p.EXAMPLES, p.SETTINGS, p.JOBS, p.USES = name, title, ["prova"], {}, {}, []
+    p.TOOLS = {"saluta": lambda who: f"ciao {who}"}
+    p.do_demo_hello = lambda core, who="Ada": {"text": f"ciao {who}", "blocks": [], "kind": "info"}
+    p.act_demo_hello = p.do_demo_hello
+    return p
+
+
+def test_the_checks_see_a_broken_package():
+    good, bad = fake_package(), fake_package()
+    bad.USES = ["meteo"]
+    bad.act_chat = lambda core: None
+    found = problems([good, bad])
+    assert "NAME prova is used twice" in found
+    assert any("uses meteo" in f for f in found)
+    assert any("act_chat has the name of an Assistant method" in f for f in found)
+    assert any("do_demo_hello is in both" in f for f in found)
+    assert problems([good]) == []
+
+
+def test_handle_and_act_reach_a_package_and_say_when_it_is_off(monkeypatch):
+    monkeypatch.setattr(pacchetti, "ALL", [fake_package()])
+    monkeypatch.setattr(router, "route", lambda text: Intent("demo_hello", {"who": "Bruno"}))
+    a = Assistant()
+    assert a.handle("saluta Bruno")["text"] == "ciao Bruno"
+    assert a.act("demo_hello", {})["text"] == "ciao Ada"
+    assert a.tool("saluta")("Ada") == "ciao Ada"
+    assert a.tool("meteo") is None
+
+    a.settings.packages["prova"] = False
+    off = "Questo è nel pacchetto Prova, spento: accendilo da Impostazioni → Pacchetti"
+    assert a.handle("saluta Bruno")["text"] == off
+    assert a.act("demo_hello", {})["text"] == off
+    assert a.tool("saluta") is None
+    assert a.act("demo_nothing", {})["text"] == "Azione sconosciuta."
+
+
+def test_an_old_settings_file_loads_the_same():
+    from mingo.config import Settings, data_dir
+
+    data_dir().mkdir(parents=True, exist_ok=True)
+    (data_dir() / "settings.json").write_text(json.dumps({"city": "Bologna", "speak_replies": True}), encoding="utf-8")
+    s = Settings.load()
+    assert (s.city, s.speak_replies, s.packages) == ("Bologna", True, {})
+    s.packages["prova"] = False
+    s.save()
+    assert Settings.load().packages == {"prova": False}
