@@ -226,3 +226,19 @@ def test_the_name_is_the_name_and_the_text_is_the_text(said):
     assert intent and intent.name == "create_file", said
     a = intent.args
     assert (a["name"].lower(), a["ext"], a["folder"], a["content"].strip(" .").lower()) == ("test", ".txt", "Desktop", "ciao a tutti")
+
+
+def test_live_correction_does_not_rewrite_files_of_editors_that_save_only_with_ctrl_s(monkeypatch, tmp_path):
+    import mingo.assistant as assistant_module
+    from mingo import office, textdocs, winsys
+
+    a = Assistant()
+    note = tmp_path / "relazione.md"
+    note.write_text("x", encoding="utf-8")
+    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
+    monkeypatch.setattr(office, "targets", lambda history: [office.Target(1, "relazione.md - Visual Studio Code", False)])
+    monkeypatch.setattr(winsys, "window_program", lambda hwnd: "code.exe")
+    monkeypatch.setattr(textdocs, "find_open_file", lambda title, program, by_name: note)
+    assert a.act_doc_pick("live")["kind"] == "warn"  # VS Code keeps unsaved text: nothing live
+    assert "Lavoro direttamente sul file" not in a.act_doc_pick("correct")["text"]

@@ -2106,8 +2106,8 @@ class Assistant:
                 found.append((t, path, program, reloads))
         if not found:
             if mode == "live":
-                return reply("La correzione mentre scrivi funziona in Word e nei programmi che ricaricano il file da soli "
-                             "(Obsidian, Visual Studio Code, Notepad++, Typora): apri il documento, scrivi qualcosa e "
+                return reply("La correzione mentre scrivi funziona in Word e nei programmi che salvano e ricaricano il file da soli "
+                             "(Obsidian, Typora, MarkText): apri il documento, scrivi qualcosa e "
                              "riprova. Negli altri programmi usa «Correggi il file aperto» quando hai finito.", kind="warn")
             return reply("Non vedo nessun documento aperto. Apri il file su cui stai lavorando (Word, Obsidian, Blocco "
                          "note…), fai clic dentro, poi riprova.", kind="warn")
@@ -2319,7 +2319,7 @@ class Assistant:
             self.live_fix = office.LiveCorrector(target, self._fix, self._on_live_fix, self._on_live_fix_end,
                                                  on_ready=self._on_live_fix_ready)
         else:
-            return reply("La correzione mentre scrivi funziona in Word, Obsidian, Visual Studio Code, Notepad++ e Typora.",
+            return reply("La correzione mentre scrivi funziona in Word, Obsidian, Typora e MarkText.",
                          kind="warn")
         self.live_fix.start()
         self.events.push({"type": "doc_live", "active": True, "name": target.name})

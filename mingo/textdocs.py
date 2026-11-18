@@ -1,10 +1,11 @@
 """Text documents open in an editor (Obsidian, VS Code, Notepad++...): which file it is, and the live correction
 that works on the file itself.
 
-These editors write the file as you type (Obsidian every couple of seconds) or when you save, and reload it by
-themselves when another program changes it. So Mingo watches the file: when it stops changing for a moment, the
-finished sentences you changed are corrected in the file and the editor shows them. Markdown keeps its markup.
-Programs that do not reload (Notepad) would overwrite the correction: they are not followed live.
+Some editors (Obsidian, Typora, MarkText) save the file as you type and reload it by themselves when another
+program changes it. So Mingo watches the file: when it stops changing for a moment, the finished sentences you
+changed are corrected in the file and the editor shows them. Markdown keeps its markup.
+Editors that save only with Ctrl+S (VS Code, Notepad++, Notepad) would lose the text not saved yet: they are not
+followed live.
 """
 import logging
 import os
@@ -19,14 +20,14 @@ from mingo.tools import docfix, review
 log = logging.getLogger(__name__)
 
 TEXT_TYPES = {".md", ".markdown", ".txt"}
-# program -> (name, reloads a file changed by another program, extension when the title has none)
+# program -> (name, saves by itself and reloads a file changed by another program, extension when the title has none)
 EDITORS = {
     "obsidian.exe": ("Obsidian", True, ".md"),
-    "code.exe": ("Visual Studio Code", True, None),
-    "notepad++.exe": ("Notepad++", True, None),
+    "code.exe": ("Visual Studio Code", False, None),
+    "notepad++.exe": ("Notepad++", False, None),
     "typora.exe": ("Typora", True, ".md"),
-    "sublime_text.exe": ("Sublime Text", True, None),
-    "zed.exe": ("Zed", True, None),
+    "sublime_text.exe": ("Sublime Text", False, None),
+    "zed.exe": ("Zed", False, None),
     "marktext.exe": ("MarkText", True, ".md"),
     "notepad.exe": ("Blocco note", False, None),
 }
