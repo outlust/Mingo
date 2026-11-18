@@ -1960,6 +1960,16 @@ class Assistant:
         saved = clickfix.read_clipboard(user32, kernel32)
         seq = user32.GetClipboardSequenceNumber()
         winsys.press_ctrl("c")
+        try:  # whatever happens, the user gets back what they had copied
+            self._correct_copied(user32, kernel32, seq)
+        except Exception:
+            log.exception("correcting the selection failed")
+            self.notify("Non riesco a correggere", "Qualcosa è andato storto: riprova tra poco.")
+        finally:
+            if saved is not None and user32.GetClipboardSequenceNumber() != seq:
+                clickfix.write_clipboard(user32, kernel32, saved)
+
+    def _correct_copied(self, user32, kernel32, seq: int) -> None:
         for _ in range(40):  # the program needs a moment to copy
             if user32.GetClipboardSequenceNumber() != seq:
                 break
@@ -1985,8 +1995,6 @@ class Assistant:
             time.sleep(0.5)  # let the program paste before giving the clipboard back
             self.notify("Testo corretto", f"Ho sistemato {changed} {'parola' if changed == 1 else 'parole'}. "
                                           "Se non ti piace, premi Ctrl+Z nel programma.")
-        if saved is not None:
-            clickfix.write_clipboard(user32, kernel32, saved)
 
     # ---- the document you are working on: correct it, turn it into study notes, correct while you write ------
 

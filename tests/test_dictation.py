@@ -157,3 +157,26 @@ def test_nothing_selected_is_said(monkeypatch):
     a.notify = lambda title, text: notes.append(title)
     a._correct_selection(from_menu=False)
     assert notes == ["Niente da correggere"]
+
+
+def test_the_clipboard_comes_back_when_the_ai_fails(monkeypatch):
+    a = Assistant()
+    clip, notes = {"text": "appunti di prima", "seq": 1}, []
+
+    class User32:
+        def GetClipboardSequenceNumber(self):
+            return clip["seq"]
+
+    def timeout(llm, text, mode):
+        raise TimeoutError("the AI took too long")
+
+    monkeypatch.setattr(assistant_module.clickfix, "_dlls", lambda: (User32(), None))
+    monkeypatch.setattr(assistant_module.clickfix, "read_clipboard", lambda u, k: clip["text"])
+    monkeypatch.setattr(assistant_module.clickfix, "write_clipboard", lambda u, k, t: clip.update(text=t) or True)
+    monkeypatch.setattr(assistant_module.winsys, "press_ctrl",
+                        lambda letter: clip.update(text="testo selezionato", seq=clip["seq"] + 1))
+    monkeypatch.setattr(assistant_module.writing, "rewrite", timeout)
+    monkeypatch.setattr(assistant_module.time, "sleep", lambda s: None)
+    a.notify = lambda title, text: notes.append(title)
+    a._correct_selection(from_menu=False)
+    assert clip["text"] == "appunti di prima" and notes == ["Non riesco a correggere"]
