@@ -572,10 +572,9 @@ def intent_from_llm(data: dict) -> Intent | None:
     if name in ("find_file", "where_is", "web_search", "close_program", "recall", "remember_fact", "explain") and not arg:
         return None
     if name == "fix_pc":
-        from mingo.tools import fixit
         from mingo.understanding import problems
 
-        problem = problems.match(arg) or (arg if arg in fixit.PROBLEMS else None)
+        problem = problems.match(arg) or (arg if arg in problems.for_ai() else None)
         return Intent("fix_pc", {"problem": problem}, confidence=0.6) if problem else None
     if name == "create_file":
         from mingo.tools import compose

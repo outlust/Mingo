@@ -69,14 +69,14 @@ PROBLEMS = [
      "broken": None,
      "examples": ["i siti danno errore connessione non privata", "chrome dice net err cert date invalid",
                   "il certificato del sito è scaduto"],
-     "guide": "", "same_as": "time", "first": True},
+     "same_as": "time", "first": True},
     # answered by the internet check (it empties the DNS memory)
     {"id": "dns_error", "group": "Wi-Fi e rete",
      "about": r"\berr\s+name\s+not\s+resolved\b|\berr\s+connection\s+(?:reset|refused|timed\s+out|closed)\b|"
               r"\bdns\s+probe\w*|\bdns\b.*\b(?:errore|non)\b",
      "broken": None,
      "examples": ["chrome dice err name not resolved", "esce dns probe finished nxdomain", "errore err connection reset"],
-     "guide": "", "same_as": "internet", "first": True},
+     "same_as": "internet", "first": True},
     {"id": "browser_popups", "group": "Browser",
      "about": r"\b(?:pop\s*up|popup|notifiche|notifica|avvisi|finestrelle|messaggi)\b",
      "broken": r"virus|infett\w*|pubblicit\w*|fastidios\w*|di\s+continuo|continuamente|ogni\s+(?:secondo|minuto)|truff\w*|"

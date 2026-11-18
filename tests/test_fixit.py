@@ -1,7 +1,7 @@
 """Mingo as an IT helper: the problem recognised however it is said, the checks, and what it fixes by itself."""
 import pytest
 
-from mingo.understanding import router
+from mingo.understanding import problems, router
 from mingo.core.assistant import Assistant
 from mingo.packages.audio_video import windows as audio_video
 from mingo.packages.devices import windows as devices
@@ -244,7 +244,7 @@ def test_every_problem_has_an_answer(windows, monkeypatch):
     monkeypatch.setattr(screen, "monitor_count", lambda: 1)
     monkeypatch.setattr("time.sleep", lambda s: None)
     a = Assistant()
-    for problem in fixit.PROBLEMS:
+    for problem in problems.for_ai():
         out = a.do_fix_pc(problem)
         assert out["text"] and "Non sono riuscito a controllare" not in out["text"], problem
 
