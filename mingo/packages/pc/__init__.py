@@ -11,7 +11,7 @@ NAME = "pc"
 TITLE = "PC e Windows"
 EXAMPLES = ["l'ora del pc è sbagliata", "word si è bloccato", "il pc ci mette tanto ad accendersi",
             "windows non accetta la password", "word è in inglese"]
-SETTINGS = {}
+SETTINGS = {"health_watch": "Avvisami se il PC è in difficoltà"}
 JOBS = {"health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"}}
 TOOLS = {}
 USES = []

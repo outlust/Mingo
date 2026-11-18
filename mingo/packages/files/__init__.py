@@ -13,7 +13,7 @@ NAME = "files"
 TITLE = "File e cartelle"
 EXAMPLES = ["trovami il pdf del contratto", "metti in ordine la cartella Download", "trova i file doppi",
             "libera spazio sul disco", "il percorso è troppo lungo"]
-SETTINGS = {}  # «Metti in ordine Download ogni giorno», «Cerca file doppi ogni settimana»: still in the core's SETTING_LABELS
+SETTINGS = {"tidy_downloads": "Metti in ordine Download ogni giorno", "duplicate_scan": "Cerca file doppi ogni settimana"}
 # "setting": the yes/no in Settings.jobs that switches the job off (None: always on)
 JOBS = {"index_refresh": {"every": 6 * 3600, "heavy": True, "setting": None},
         "tidy_downloads": {"every": 24 * 3600, "heavy": True, "setting": "tidy_downloads"},

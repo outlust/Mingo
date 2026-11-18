@@ -122,3 +122,14 @@ def test_the_old_tools_names_are_the_moved_modules():
     from mingo.packages.everyday import compose, everyday
 
     assert mingo.tools.everyday is everyday and mingo.tools.compose is compose
+
+
+def test_settings_and_home_tiles_of_a_package_switched_off_are_hidden():
+    from mingo.core.assistant import Assistant
+    a = Assistant()
+    keys = {i["key"] for i in a.settings_view()["items"]}
+    assert {"tidy_downloads", "duplicate_scan", "health_watch", "download_guard", "clickfix_guard"} <= keys
+    assert any(t["text"] == "trova i file doppi" for t in a.home()["tasks"])
+    a.settings.packages["files"] = False
+    assert not {"tidy_downloads", "duplicate_scan"} & {i["key"] for i in a.settings_view()["items"]}
+    assert not any(t["package"] == "files" for t in a.home()["tasks"])

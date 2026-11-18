@@ -92,7 +92,7 @@ Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.index` (l'elenco dei
 | `tidy_downloads`: mette in ordine i file di Download più vecchi di `Settings.tidy_after_days` (7) giorni | 1 giorno | sì | `tidy_downloads` |
 | `duplicate_scan`: avvisa se ci sono almeno 3 copie o 50 MB sprecati | 7 giorni | sì | `duplicate_scan` |
 
-I lavori pesanti saltano il giro se il PC è occupato o a batteria sotto il 30%. `SETTINGS = {}`: le due voci «Metti in ordine Download ogni giorno» e «Cerca file doppi ogni settimana» sono ancora in `SETTING_LABELS` del nucleo, nello stesso posto della pagina Impostazioni.
+I lavori pesanti saltano il giro se il PC è occupato o a batteria sotto il 30%. `SETTINGS` ha le due voci «Metti in ordine Download ogni giorno» e «Cerca file doppi ogni settimana»: la pagina Impostazioni le mostra solo se il pacchetto è acceso.
 
 ## Novità ed eventi
 
