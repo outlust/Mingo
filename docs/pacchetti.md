@@ -43,7 +43,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 
 ## Cosa può usare del nucleo
 
-`core.settings`, `core.news`, `core.events`, `core.log`, `core.plans`, `core.memory`, `core.state`, `core.tool()`. Gli attrezzi comuni (`mingo.tools.files`, `finder`, `italian`, `textract`…) si importano normalmente.
+`core.settings` (e `core.settings.save()`), `core.news`, `core.events`, `core.log`, `core.plans`, `core.memory`, `core.state`, `core.tool()`, `core.notify()`, `core.speaker`, `core.llm`. Gli attrezzi comuni (`mingo.tools.files`, `finder`, `italian`, `textract`…) si importano normalmente.
 
 ## Regole
 
@@ -67,7 +67,7 @@ TITLE = "Meteo di prova"
 EXAMPLES = ["che tempo fa"]
 SETTINGS = {}
 JOBS = {}
-TOOLS = {"meteo": lambda city: f"A {city} c'è il sole."}
+TOOLS = {"meteo": lambda core, city: f"A {city} c'è il sole."}  # a tool always gets core first
 USES = []
 
 
