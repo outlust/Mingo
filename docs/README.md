@@ -9,5 +9,7 @@ Aggiornata al 2026-11-18. I diagrammi sono in Mermaid: si vedono su GitHub e in 
 | [strumenti-e-cloud.md](strumenti-e-cloud.md) | I 21 moduli di `mingo/tools/` e il ponte Google Drive |
 | [build-e-test.md](build-e-test.md) | Build dell'installer, CI, benchmark, modelli e numeri misurati |
 | [piani/pc-4gb.md](piani/pc-4gb.md) | Piano per far girare Mingo su un PC da 4 GB |
+| [piani/pacchetti.md](piani/pacchetti.md) | Mingo come nucleo piccolo più pacchetti: contratto, cartelle, git, piano di migrazione |
+| [piani/analisi-problemi.md](piani/analisi-problemi.md) | 20 problemi trovati nel codice, in ordine di gravità, con la correzione |
 
 Nuovi piani e analisi vanno in `piani/` e si aggiungono a questa tabella.
