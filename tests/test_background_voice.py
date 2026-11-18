@@ -27,7 +27,7 @@ def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
     notes = []
     assistant = Assistant()
     assistant.notify = lambda title, text: notes.append((title, text))  # the files package's job tells through core.notify
-    bg = Background(assistant, notify=lambda title, text: notes.append((title, text)), start_delay=0)
+    bg = Background(assistant, start_delay=0)
 
     bg.run("tidy_downloads")
 
@@ -46,7 +46,7 @@ def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
 
 def test_due_jobs_respect_settings_and_schedule():
     assistant = Assistant()
-    bg = Background(assistant, notify=lambda *a: None, start_delay=0)
+    bg = Background(assistant, start_delay=0)
     assert "tidy_downloads" in bg.due()
     assistant.settings.jobs["tidy_downloads"] = False
     assert "tidy_downloads" not in bg.due()

@@ -157,7 +157,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         except Exception:
             log.exception("island unavailable: Mingo stays in the tray")
     server.island = island
-    background = Background(assistant, notify=lambda t, m: None)
+    background = Background(assistant)
     assistant.throttled = background.throttled  # the packages' jobs say a thing once in a while (pc: health_watch)
 
     def quit_app():
@@ -174,13 +174,13 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     tray = None if island else Tray(assistant, bar, on_quit=quit_app, menu=menu)
     server.on_quit = quit_app
     if tray:
-        assistant.notify = background.notify = tray.notify
+        assistant.notify = tray.notify
         tray.start()
         assistant.on_dictation = tray.set_recording
     else:
         def island_notify(title: str, text: str) -> None:
             assistant.island_say(f"{title}: {text}" if text else title, seconds=12)
-        assistant.notify = background.notify = island_notify
+        assistant.notify = island_notify
     background.start()
     assistant.foreground.start()
     keys = winsys.start_hotkeys({
