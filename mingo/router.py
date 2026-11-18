@@ -1,5 +1,4 @@
 import re
-from dataclasses import dataclass, field  # unused, but heard._vocab() reads their words: removing it changes heard
 
 from mingo.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.memory import normalize

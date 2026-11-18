@@ -245,9 +245,15 @@ def _vocab() -> set[str]:
     if not _VOCAB:
         import types
 
-        from mingo import router
-        from mingo.pacchetti.quotidiano import compose, everyday
+        from mingo import pacchetti, router
         from mingo.tools import fixit, howto, pcdo
+
+        # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files
+        # (quotidiano: everyday, compose); not a package's __init__: its answers' texts are not words people say
+        modules = [router, fixit, pcdo, howto]
+        for p in pacchetti.ALL:
+            files = [m for m in vars(p).values() if isinstance(m, types.ModuleType)]
+            modules += [m for m in files if m.__name__.startswith(p.__name__ + ".")]
 
         def strings(code):
             for c in code.co_consts:
@@ -271,12 +277,11 @@ def _vocab() -> set[str]:
                     yield from walk(k, depth + 1)
                     yield from walk(v, depth + 1)
 
-        for module in (router, fixit, pcdo, howto, everyday, compose):
+        for module in modules:
             for key, value in vars(module).items():
-                if value is router.RULES:  # the rules, also those in packages; the owners' names are not words said
-                    value = [rule for _, rule in value]
-                if key in ("__file__", "__cached__", "__name__", "__package__") and ".pacchetti." in module.__name__:
-                    value = module.__name__.rsplit(".", 1)[-1]  # its folder names («pacchetti»…) are not words said
+                # Python's own names (__file__, __builtins__...) and functions imported from elsewhere are not words said
+                if key.startswith("__") or isinstance(value, types.FunctionType) and value.__module__ != module.__name__:
+                    continue
                 for text in walk(value):
                     _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
         _VOCAB.update(_TECH)

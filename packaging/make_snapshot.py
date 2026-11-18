@@ -12,7 +12,6 @@ Usage: python packaging/make_snapshot.py           rewrites tests/data/router_sn
        py -3.12 packaging/make_snapshot.py --heard  updates this Python's entry in tests/data/heard_snapshot.json
 Run it only when a change is wanted, and explain the differences in the commit.
 """
-import builtins
 import hashlib
 import json
 import os
@@ -77,8 +76,7 @@ def heard_now() -> tuple[str, dict]:
     from mingo import heard
 
     heard._VOCAB.clear()  # the cached words may come from a module a test had patched
-    # without Python's built-in names, which _vocab also reads: they differ between Windows and Linux (WindowsError)
-    words = sorted(heard._vocab() - {name.lower() for name in dir(builtins)})
+    words = sorted(heard._vocab())
     return f"{sys.version_info.major}.{sys.version_info.minor}", {"size": len(words), "sha256": sha256("\n".join(words))}
 
 

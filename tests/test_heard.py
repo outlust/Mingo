@@ -96,3 +96,9 @@ def test_stop_a_shutdown_by_saying_not_to():
 ])
 def test_pause_words_that_mean_something_stay(said, kept):
     assert kept in heard.fix(said)
+
+
+def test_vocabulary_is_only_mingos_words():
+    words = heard._vocab()
+    assert {"stampante", "nevica"} <= words  # read from the rules
+    assert not {"builtins", "dataclass", "pycache", "windowserror"} & words  # not Python's names, not the folder
