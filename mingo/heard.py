@@ -271,9 +271,11 @@ def _vocab() -> set[str]:
                     yield from walk(v, depth + 1)
 
         for module in (router, fixit, pcdo, howto, everyday, compose):
-            for value in vars(module).values():
+            for key, value in vars(module).items():
                 if value is router.RULES:  # its rules are read one by one anyway; the owners' names are not words said
                     continue
+                if key in ("__file__", "__cached__", "__name__", "__package__") and ".pacchetti." in module.__name__:
+                    value = module.__name__.rsplit(".", 1)[-1]  # its folder names («pacchetti»…) are not words said
                 for text in walk(value):
                     _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
         _VOCAB.update(_TECH)
