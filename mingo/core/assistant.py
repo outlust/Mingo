@@ -29,22 +29,16 @@ from mingo.audio.voice import Recorder, Whisper, voice_message
 
 log = logging.getLogger(__name__)
 
-SETTING_LABELS = [
-    ("download_guard", "Sorveglia i file che scarichi"),
-    ("tidy_downloads", "Metti in ordine Download ogni giorno"),
-    ("duplicate_scan", "Cerca file doppi ogni settimana"),
-    ("health_watch", "Avvisami se il PC è in difficoltà"),
-    ("clickfix_guard", "Blocca i comandi truffa copiati dai siti (ClickFix)"),
-]
-
+# the home's tiles, each with the package that answers it: a package switched off hides its tiles
 QUICK_TASKS = [
-    {"icon": "search", "label": "Trova un file", "hint": "anche se ricordi solo una parola", "text": "trova "},
-    {"icon": "tidy", "label": "Metti in ordine i file", "hint": "Download, Desktop e Documenti, per argomento", "text": "metti in ordine download, desktop e documenti"},
-    {"icon": "gauge", "label": "Il PC è lento?", "hint": "cosa pesa e come velocizzarlo", "text": "il pc è lento"},
-    {"icon": "disk", "label": "Libera spazio", "hint": "file grandi e vecchi installer", "text": "libera spazio"},
-    {"icon": "copy", "label": "File doppi", "hint": "copie identiche da togliere", "text": "trova i file doppi"},
-    {"icon": "pen", "label": "Correggi un testo o un file", "hint": "anche dentro un documento Word", "text": "correggi un testo"},
-    {"icon": "shield", "label": "Controlla i download", "hint": "file sospetti e virus", "text": "controlla i download"},
+    {"icon": "search", "label": "Trova un file", "hint": "anche se ricordi solo una parola", "text": "trova ", "package": "files"},
+    {"icon": "tidy", "label": "Metti in ordine i file", "hint": "Download, Desktop e Documenti, per argomento", "text": "metti in ordine download, desktop e documenti", "package": "files"},
+    {"icon": "gauge", "label": "Il PC è lento?", "hint": "cosa pesa e come velocizzarlo", "text": "il pc è lento", "package": "pc"},
+    {"icon": "disk", "label": "Libera spazio", "hint": "file grandi e vecchi installer", "text": "libera spazio", "package": "files"},
+    {"icon": "copy", "label": "File doppi", "hint": "copie identiche da togliere", "text": "trova i file doppi", "package": "files"},
+    {"icon": "pen", "label": "Correggi un testo o un file", "hint": "anche dentro un documento Word", "text": "correggi un testo", "package": "documents"},
+    {"icon": "shield", "label": "Controlla i download", "hint": "file sospetti e virus", "text": "controlla i download", "package": "security"},
+    {"icon": "cloud", "label": "Carica su Drive", "hint": "nella cartella Mingo del tuo Drive", "text": "carica su drive ", "package": "phone"},
 ]
 
 
@@ -125,7 +119,7 @@ class Assistant:
 
     def settings_view(self) -> dict:
         s = self.settings
-        items = [{"key": k, "label": label, "value": s.job(k)} for k, label in SETTING_LABELS]
+        items = [{"key": k, "label": label, "value": s.job(k)} for p in packages.on(self) for k, label in p.SETTINGS.items()]
         if winsys.exe_command():
             items.append({"key": "autostart", "label": "Avvia Mingo quando accendi il PC", "value": winsys.autostart_enabled()})
         items.append({"key": "speak_replies", "label": "Leggi le risposte ad alta voce", "value": s.speak_replies,
@@ -232,7 +226,7 @@ class Assistant:
 
     def set_setting(self, key: str, value: bool) -> dict:
         s = self.settings
-        if key in s.jobs or key in dict(SETTING_LABELS):
+        if key in s.jobs or any(key in p.SETTINGS for p in packages.ALL):
             s.jobs[key] = bool(value)
             for p in packages.on(self):  # the package whose guard this is starts or stops it
                 if key in p.SETTINGS and hasattr(p, "start"):
@@ -260,8 +254,9 @@ class Assistant:
     def home(self) -> dict:
         news = self.news.recent()
         in_news = {b["args"].get("id") for n in news for b in n.get("buttons", []) if b.get("action") == "undo"}
+        on = {p.NAME for p in packages.on(self)}
         return {
-            "tasks": QUICK_TASKS + ([{"icon": "cloud", "label": "Carica su Drive", "hint": "nella cartella Mingo del tuo Drive", "text": "carica su drive "}] if self.google.connected else []),
+            "tasks": [t for t in QUICK_TASKS if t["package"] in on and (t["package"] != "phone" or self.google.connected)],
             "news": news,
             "actions": [a for a in self.log.recent(4) if not a["undone"] and a["id"] not in in_news][:3],
             "llm": self.llm.status(),

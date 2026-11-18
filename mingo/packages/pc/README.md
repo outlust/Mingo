@@ -67,7 +67,7 @@ Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`b
 
 ## Impostazioni e lavori automatici
 
-`SETTINGS = {}`. `JOBS = {"health_watch": ogni 5 minuti}`, spento dall'impostazione «Avvisami se il PC è in difficoltà» (`Settings.jobs["health_watch"]`, in Impostazioni con le altre del nucleo). Era in `engines/background.py`. Stato: `core.state["pc"]["ram_high"]`, quante volte di fila la memoria era piena (avvisa alla seconda). Nessun `start`/`stop`.
+`SETTINGS = {"health_watch": "Avvisami se il PC è in difficoltà"}`, mostrata in Impostazioni se il pacchetto è acceso. `JOBS = {"health_watch": ogni 5 minuti}`, spento da quell'impostazione (`Settings.jobs["health_watch"]`). Era in `engines/background.py`. Stato: `core.state["pc"]["ram_high"]`, quante volte di fila la memoria era piena (avvisa alla seconda). Nessun `start`/`stop`.
 
 ## Novità ed eventi
 

@@ -11,7 +11,7 @@ NAME = "security"
 TITLE = "Sicurezza"
 EXAMPLES = ["questo sito è sicuro? www.poste-italiane-verifica.com", "controlla i download", "il mio pc è protetto?",
             "l'antivirus è attivo?"]
-# the yes/no of the two guards: still shown by the core's SETTING_LABELS; when one changes, the core calls start()
+# the yes/no of the two guards, shown in Impostazioni; when one changes, the core calls start()
 SETTINGS = {"download_guard": "Sorveglia i file che scarichi",
             "clickfix_guard": "Blocca i comandi truffa copiati dai siti (ClickFix)"}
 JOBS = {}

@@ -70,7 +70,7 @@ Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.quarantine()`, `core
 | `download_guard` | «Sorveglia i file che scarichi» | `DownloadGuard` (watchdog sulla cartella Download) |
 | `clickfix_guard` | «Blocca i comandi truffa copiati dai siti (ClickFix)» | `ClipboardGuard` (appunti, 3 volte al secondo) e `CommandSentinel` (i programmi nuovi, ogni mezzo secondo), solo su Windows |
 
-`SETTINGS` dichiara le due chiavi. Quando una cambia, `set_setting` del nucleo richiama `start(core)` dei pacchetti accesi che la dichiarano, e `start` accende o spegne ogni guardia come dicono le impostazioni. Le due voci sono ancora scritte in `SETTING_LABELS` del nucleo, nello stesso posto della pagina Impostazioni.
+`SETTINGS` dichiara le due chiavi. Quando una cambia, `set_setting` del nucleo richiama `start(core)` dei pacchetti accesi che la dichiarano, e `start` accende o spegne ogni guardia come dicono le impostazioni. La pagina Impostazioni mostra le due voci solo se il pacchetto è acceso.
 
 ## Novità ed eventi
 
