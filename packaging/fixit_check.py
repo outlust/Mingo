@@ -15,6 +15,7 @@ import ctypes  # noqa: E402
 
 ctypes.windll.user32.SetProcessDPIAware()
 from mingo.core.assistant import Assistant  # noqa: E402
+from mingo.packages.audio_video import windows as audio_video  # noqa: E402
 from mingo.packages.devices import windows as devices  # noqa: E402
 from mingo.packages.internet import windows as internet  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
@@ -55,7 +56,7 @@ check("spooler", lambda: devices.service_running("spooler"))
 check("bluetooth service", lambda: devices.service_running("bthserv"))
 check("usb drives", devices.removable_drives)
 check("frozen programs", fixit.frozen_programs)
-check("mic privacy", lambda: fixit.privacy_blocked("microphone"))
+check("mic privacy", lambda: audio_video.privacy_blocked("microphone"))
 check("monitors", fixit.monitor_count)
 check("windows off screen brought back", fixit.windows_off_screen)
 
@@ -79,16 +80,16 @@ def maximized_is_not_full_screen():
 
 
 check("maximized window is not full screen", maximized_is_not_full_screen)
-check("sound balance centred", fixit.center_balance)  # None on a machine without a sound card
+check("sound balance centred", audio_video.center_balance)  # None on a machine without a sound card
 
 
 def audio():
     try:
-        a = fixit.Audio()
+        a = audio_video.Audio()
     except OSError as exc:  # a CI machine may have no sound card at all
         return f"no audio here ({exc})"
     try:
-        return {"outputs": a.devices(fixit.RENDER), "default": a.default(fixit.RENDER), "level": a.level(fixit.RENDER)}
+        return {"outputs": a.devices(audio_video.RENDER), "default": a.default(audio_video.RENDER), "level": a.level(audio_video.RENDER)}
     finally:
         a.close()
 

@@ -985,97 +985,6 @@ class Assistant:
             return reply("Fatto: le icone del desktop sono di nuovo visibili.", kind="ok")
         return reply("Non ci sono riuscito: tasto destro sul desktop › Visualizza › «Mostra icone del desktop».", kind="warn")
 
-    def act_fix_balance(self) -> dict:
-        done = fixit.center_balance()
-        if done:
-            return reply("Fatto: destra e sinistra sono di nuovo allo stesso volume.", kind="ok")
-        if done is None:
-            return reply("Non trovo l'uscita audio. Se sono cuffie con il filo, staccale e riattaccale bene.", kind="warn")
-        return reply("Non sono riuscito a cambiarlo: Impostazioni › Audio › il tuo dispositivo › Bilanciamento.",
-                     {"type": "buttons", "buttons": [settings_btn("Impostazioni audio", "sound")]}, kind="warn")
-
-    def _fix_audio(self) -> dict:
-        audio = fixit.Audio()
-        try:
-            outs = audio.devices(fixit.RENDER)
-            current = audio.default(fixit.RENDER)
-            done, rows = [], []
-            if not outs:
-                return reply("Windows non vede nessuna uscita audio. Se le cuffie sono Bluetooth, accendile e accoppiale; "
-                             "se hanno il filo, staccale e riattaccale bene (prova anche l'altra presa).",
-                             {"type": "buttons", "buttons": [settings_btn("Bluetooth", "bluetooth"),
-                                                             settings_btn("Impostazioni audio", "sound")]}, kind="warn")
-            phones = [d for d in outs if fixit.HEADPHONE_WORDS.search(d["name"])]
-            if phones and current and not any(p["id"] == current["id"] for p in phones):
-                if audio.set_default(phones[0]["id"]):
-                    done.append(f"il suono andava su «{current['name']}»: l'ho spostato su «{phones[0]['name']}»")
-                    current = audio.default(fixit.RENDER)
-            level = audio.level(fixit.RENDER)
-            if level:
-                muted, vol = level
-                if muted:
-                    audio.set_level(fixit.RENDER, muted=False)
-                    done.append("l'audio era muto: l'ho riattivato")
-                if vol < 0.15:
-                    audio.set_level(fixit.RENDER, volume=0.5)
-                    done.append(f"il volume era al {round(vol * 100)}%: l'ho portato al 50%")
-            rows.append((True, f"Il suono esce da: {current['name'] if current else '?'}"))
-            rows += [(None, f"Disponibile: {d['name']}") for d in outs if not current or d["id"] != current["id"]]
-        finally:
-            audio.close()
-        buttons = {"type": "buttons", "buttons": [settings_btn("Scegli l'uscita audio", "sound")]}
-        if done:
-            return reply("Fatto: " + "; ".join(done) + ". Prova adesso.", checks(rows), buttons, kind="ok")
-        if not phones:
-            return reply("Le cuffie non risultano collegate: Windows vede solo " +
-                         ", ".join(f"«{d['name']}»" for d in outs) + ". Se sono Bluetooth accoppiale; se hanno il filo, "
-                         "staccale e riattaccale fino in fondo.", checks(rows),
-                         {"type": "buttons", "buttons": [settings_btn("Bluetooth", "bluetooth"),
-                                                         settings_btn("Impostazioni audio", "sound")]}, kind="warn")
-        return reply("L'audio è acceso, non è muto e va sull'uscita giusta. Se ancora non senti, controlla il volume "
-                     "del programma (YouTube, Spotify…) e prova a riavviarlo.", checks(rows), buttons)
-
-    def _fix_mic(self) -> dict:
-        rows, done = [], []
-        if fixit.privacy_blocked("microphone"):
-            return reply("Windows ha bloccato il microfono per le app (privacy). Attiva «Accesso al microfono» nella "
-                         "pagina che ti apro.", {"type": "buttons", "buttons": [settings_btn("Permessi microfono", "mic_privacy")]},
-                         kind="warn")
-        audio = fixit.Audio()
-        try:
-            mics = audio.devices(fixit.CAPTURE)
-            current = audio.default(fixit.CAPTURE)
-            if not mics:
-                return reply("Windows non vede nessun microfono: ricollega le cuffie (o il microfono) e riprova.",
-                             {"type": "buttons", "buttons": [settings_btn("Impostazioni audio", "sound")]}, kind="warn")
-            level = audio.level(fixit.CAPTURE)
-            if level:
-                muted, vol = level
-                if muted:
-                    audio.set_level(fixit.CAPTURE, muted=False)
-                    done.append("il microfono era disattivato: l'ho riattivato")
-                if vol < 0.3:
-                    audio.set_level(fixit.CAPTURE, volume=0.8)
-                    done.append(f"era al {round(vol * 100)}%: l'ho alzato all'80%")
-            rows.append((True, f"Microfono in uso: {current['name'] if current else '?'}"))
-        finally:
-            audio.close()
-        tip = " Nel programma della chiamata (Teams, Zoom, Meet…) controlla anche di non essere in muto e di aver scelto questo microfono."
-        if done:
-            return reply("Fatto: " + "; ".join(done) + "." + tip, checks(rows), kind="ok")
-        return reply("Il microfono è acceso e permesso." + tip, checks(rows),
-                     {"type": "buttons", "buttons": [settings_btn("Impostazioni audio", "sound")]})
-
-    def _fix_webcam(self) -> dict:
-        if fixit.privacy_blocked("webcam"):
-            return reply("Windows ha bloccato la fotocamera per le app (privacy). Attiva «Accesso alla fotocamera» nella "
-                         "pagina che ti apro.", {"type": "buttons", "buttons": [settings_btn("Permessi fotocamera", "cam_privacy")]},
-                         kind="warn")
-        return reply("La fotocamera è permessa. Controlla: 1) che nessun altro programma la stia usando (chiudilo); "
-                     "2) se il portatile ha una tendina o un tasto con la fotocamera barrata; 3) nel programma della chiamata, "
-                     "di aver scelto la fotocamera giusta.",
-                     {"type": "buttons", "buttons": [settings_btn("Permessi fotocamera", "cam_privacy")]})
-
     def _fix_display_rotated(self) -> dict:
         turned = [s for s in fixit.screens() if s["angle"]]
         if not turned:
@@ -1170,24 +1079,6 @@ class Assistant:
             log.exception("PC action %s", action)
             return reply("Non ci sono riuscito questa volta.", kind="warn")
 
-    def _volume(self, change=None, level=None, muted=None) -> dict:
-        audio = fixit.Audio()
-        try:
-            now = audio.level(fixit.RENDER)
-            if now is None:
-                return reply("Non trovo nessuna uscita audio.", kind="warn")
-            if muted is not None:
-                audio.set_level(fixit.RENDER, muted=muted)
-            else:
-                vol = max(0, min(100, level)) / 100 if level is not None else max(0.0, min(1.0, now[1] + change))
-                audio.set_level(fixit.RENDER, muted=False if vol > 0 else None, volume=vol)  # a volume asked is a volume heard
-            final = audio.level(fixit.RENDER)
-        finally:
-            audio.close()
-        if final and final[0]:
-            return reply("Audio in muto.", kind="ok")
-        return reply(f"Volume al {round((final or now)[1] * 100)}%.", kind="ok")
-
     def _brightness(self, level: int) -> dict:
         if fixit.set_brightness(level):
             return reply(f"Luminosità al {level}%.", kind="ok")
@@ -1202,37 +1093,6 @@ class Assistant:
 
     def _do_brightness_down(self) -> dict:
         return self._brightness(40)
-
-    def _do_volume_up(self) -> dict:
-        return self._volume(change=0.1)
-
-    def _do_volume_down(self) -> dict:
-        return self._volume(change=-0.1)
-
-    def _do_volume_set(self, level: int) -> dict:
-        return self._volume(level=level)
-
-    def _do_mute(self) -> dict:
-        return self._volume(muted=True)
-
-    def _do_unmute(self) -> dict:
-        return self._volume(muted=False)
-
-    def _do_media_pause(self) -> dict:
-        pcdo.media("play_pause")
-        return reply("Pausa.", kind="ok")
-
-    def _do_media_play(self) -> dict:
-        pcdo.media("play_pause")
-        return reply("Riparte.", kind="ok")
-
-    def _do_media_next(self) -> dict:
-        pcdo.media("next")
-        return reply("Prossima.", kind="ok")
-
-    def _do_media_prev(self) -> dict:
-        pcdo.media("prev")
-        return reply("Precedente.", kind="ok")
 
     def _do_screenshot(self) -> dict:
         path = pcdo.screenshot(user_folders()["Immagini"] / "Screenshot")

@@ -3,6 +3,7 @@ import pytest
 
 from mingo.understanding import router
 from mingo.core.assistant import Assistant
+from mingo.packages.audio_video import windows as audio_video
 from mingo.packages.devices import windows as devices
 from mingo.packages.internet import windows as internet
 from mingo.tools import fixit
@@ -204,7 +205,7 @@ class FakeAudio:
 
 def test_headphones_get_the_sound_unmuted_and_audible(windows, monkeypatch):
     fake = FakeAudio()
-    monkeypatch.setattr(fixit, "Audio", lambda: fake)
+    monkeypatch.setattr(audio_video, "Audio", lambda: fake)
     out = Assistant().do_fix_pc("audio")
     assert fake.default_id == "hp" and (False, None) in fake.calls and (None, 0.5) in fake.calls
     assert out["kind"] == "ok" and "Jabra" in out["text"]
@@ -228,10 +229,11 @@ def test_frozen_programs_offered_to_close(windows, monkeypatch):
 def test_every_problem_has_an_answer(windows, monkeypatch):
     """Whatever the PC says, each problem ends in words and, where useful, a button (never an error)."""
     FakeNet(monkeypatch, internet=False)
-    for name in ("screens", "frozen_programs", "privacy_blocked", "monitor_count"):
+    for name in ("screens", "frozen_programs", "monitor_count"):
         monkeypatch.setattr(fixit, name, lambda *a, **k: None)
+    monkeypatch.setattr(audio_video, "privacy_blocked", lambda what: None)
     monkeypatch.setattr(devices, "service_running", lambda name: None)
-    monkeypatch.setattr(fixit, "Audio", FakeAudio)
+    monkeypatch.setattr(audio_video, "Audio", FakeAudio)
     monkeypatch.setattr(fixit, "screens", lambda: [])
     monkeypatch.setattr(devices, "printers", lambda: [])
     monkeypatch.setattr(devices, "removable_drives", lambda: [])

@@ -74,12 +74,34 @@ def test_the_internet_package_switched_off(monkeypatch):
     assert "Data e ora" in str(a.handle("i siti danno errore connessione non privata"))
 
 
+def test_the_audio_video_package_switched_off(monkeypatch):
+    from mingo.packages.audio_video import windows
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr("mingo.tools.pcdo.IS_WINDOWS", True)
+    monkeypatch.setitem(problems.entry("mic"), "related", [])  # the Bluetooth check is not what this test looks at
+    monkeypatch.setitem(problems.entry("mic"), "fix", lambda core: {"text": "microfono ok"})
+    monkeypatch.setattr(windows, "volume", lambda core, **how: {"text": f"volume {how}"})
+    monkeypatch.setattr(windows, "center_balance", lambda: True)
+    a = Assistant()
+    assert a.handle("il microfono non funziona")["text"] == "microfono ok"
+    assert a.handle("alza il volume")["text"] == "volume {'change': 0.1}"
+    assert "lato solo" in a.handle("sento solo da una cuffia")["text"]
+    assert a.act("fix_balance", {})["kind"] == "ok"
+    a.settings.packages["audio_video"] = False
+    off = "Questo è nel pacchetto Audio e video, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("il microfono non funziona", "le cuffie non si sentono", "la webcam non va", "sento solo da una cuffia",
+                 "alza il volume", "muto"):
+        assert a.handle(said)["text"] == off, said
+    assert a.act("fix_balance", {})["text"] == off
+
+
 def test_related_problems_are_checked_in_cascade(monkeypatch):
     """«non mi si collegano le cuffie»: the sound and the Bluetooth, both checked, in one answer."""
     from mingo.core.answer import btn, reply
 
     monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
-    monkeypatch.setattr(Assistant, "_fix_audio", lambda self: reply(
+    monkeypatch.setitem(problems.entry("audio"), "fix", lambda core: reply(
         "Fatto: l'audio era muto.", {"type": "buttons", "buttons": [btn("Impostazioni audio", "fix_settings")]}, kind="ok"))
     monkeypatch.setitem(problems.entry("bluetooth"), "fix", lambda core: reply(
         "Le cuffie non risultano collegate.", {"type": "buttons", "buttons": [

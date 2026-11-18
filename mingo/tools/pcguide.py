@@ -14,6 +14,7 @@ GUIDES = [
     # wireless_input, usb_eject, overwrite_mode: in the devices package (mingo/packages/devices)
     # browser_zoom, browser_cache, browser_only, cert_error, dns_error, browser_popups, browser_passwords: in the
     # internet package (mingo/packages/internet)
+    # audio_balance: in the audio_video package (mingo/packages/audio_video)
     ("offscreen_window", r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
                          r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
      r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
@@ -44,13 +45,6 @@ GUIDES = [
      "Le icone del desktop si nascondono con un clic: tasto destro sul desktop › Visualizza › «Mostra icone del "
      "desktop». Le rimetto io qui sotto.",
      {"do": ("Mostra le icone", "show_desktop_icons", None, {})}, True),
-    ("audio_balance", r"\b(?:audio|suono|cuffi\w*|auricolar\w*|casse|cassa|altoparlant\w*|musica)\b|\bsento\s+solo\b|"
-                      r"\bsi\s+sente\s+solo\b",
-     r"(?:da\s+)?un\s+(?:solo\s+)?lato|solo\s+(?:a\s+|da\s+)?(?:destra|sinistra)|una\s+(?:sola\s+)?(?:cuffia|cassa)|"
-     r"un\s+(?:solo\s+)?(?:orecchio|auricolare|altoparlante)|sbilanciat\w*|bilanciament\w*",
-     "L'audio da un lato solo è quasi sempre il bilanciamento destra/sinistra spostato: lo rimetto al centro io. "
-     "Se resta, controlla che «Audio spaziale» (Impostazioni › Audio) sia spento.",
-     {"do": ("Rimetti l'audio al centro", "fix_balance", None, {})}, True),
     ("long_path", r"\b(?:file|cartella|cartelle|percorso|nome)\b",
      r"percorso\s+(?:e\s+)?troppo\s+lung\w*|nome\s+(?:del\s+file\s+|della\s+cartella\s+)?(?:e\s+)?troppo\s+lung\w*|"
      r"troppo\s+lung\w*\s+per",

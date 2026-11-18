@@ -293,6 +293,8 @@ def _vocab() -> set[str]:
             _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
         _VOCAB.update(_TECH)
         _VOCAB.add("profilo")  # it was read from the Wi-Fi checks, now in the internet package's windows.py
+        # read from the names of headphones (HEADPHONE_WORDS), now in the audio_video package's windows.py
+        _VOCAB.update(("vivavoce", "jabra", "sennheiser", "logitech", "razer", "corsair", "hyperx", "beats", "steelseries"))
     return _VOCAB
 
 
