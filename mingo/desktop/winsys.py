@@ -393,10 +393,6 @@ def _safe(callback) -> None:
         log.exception("hotkey callback failed")
 
 
-def start_hotkey(callback, key: str = "M") -> bool:
-    return start_hotkeys({key: callback}).get(key, False)
-
-
 # ---- typing into the program in front -----------------------------------------------------------
 
 INPUT_KEYBOARD, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE = 1, 0x0002, 0x0004

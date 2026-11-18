@@ -68,7 +68,7 @@ Nessuno (`TOOLS = {}`).
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `reply`), `fixit.set_radio`, `fixit.ps`, `fixit.run` e i metodi `core._settings_btn` e `core._checks`.
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`btn`, `checks`, `reply`, `settings_btn`), `fixit.set_radio`, `fixit.ps` e `fixit.run`.
 
 ## Impostazioni e lavori automatici
 
@@ -101,6 +101,5 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
-- `fix_*` usa ancora i metodi privati del nucleo `_settings_btn` e `_checks`.
 - `fixit.printers`, `clear_print_queue`, `service_running`, `removable_drives` sono alias di una riga verso `windows.py` (per `packaging/fixit_check.py`): si tolgono nella pulizia finale.
 - Nessuna azione «espelli la chiavetta»: c'è solo la guida.

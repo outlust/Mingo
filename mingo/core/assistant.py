@@ -14,7 +14,7 @@ from mingo import packages
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.core.actions import ActionLog
-from mingo.core.answer import HELP_EXAMPLES, btn, checks, reply, settings_btn, together, undo_block
+from mingo.core.answer import HELP_EXAMPLES, btn, reply, settings_btn, together, undo_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount

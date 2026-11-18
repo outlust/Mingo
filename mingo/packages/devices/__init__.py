@@ -15,8 +15,8 @@ TOOLS = {}
 USES = []
 FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
-# The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
-# fixit._RULES and pcguide.GUIDES, moved as they were.
+# The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
+# as they were from the old fixit and pcguide.
 PROBLEMS = [
     {"id": "bluetooth", "group": "Bluetooth",
      "about": r"\b(?:bluetooth|blutooth|bluetoot|blue\s+tooth|bluethoot|bluetuth)\b",
