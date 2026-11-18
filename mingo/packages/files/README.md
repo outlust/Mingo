@@ -72,7 +72,7 @@ Le cinque guide le prova il motore dei problemi (`rule_fix_pc`, in alto): `long_
 
 ## Uso dell'IA
 
-Facoltativa. `organize` chiede all'IA (`core.llm_if_ready()`, solo se è già pronta) l'argomento dei file che le regole non riconoscono, con un limite di 25 domande e 90 secondi (10 e 60 nel riordino automatico); senza IA quei file restano dove sono. Il ripiego IA del router può scegliere `find_file`, `where_is`, `duplicates`, `organize`, `space` (`router.LLM_INTENTS`). `FOR_AI = {}`: il catalogo per il modello arriva più avanti.
+Facoltativa. `organize` chiede all'IA (`core.llm_if_ready()`, solo se è già pronta) l'argomento dei file che le regole non riconoscono, con un limite di 25 domande e 90 secondi (10 e 60 nel riordino automatico, che la usa solo se è già accesa: non la fa partire da solo); senza IA quei file restano dove sono. Il ripiego IA del router può scegliere `find_file`, `where_is`, `duplicates`, `organize`, `space` (`router.LLM_INTENTS`). `FOR_AI = {}`: il catalogo per il modello arriva più avanti.
 
 ## Strumenti offerti
 

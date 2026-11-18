@@ -179,3 +179,16 @@ def test_precise_voice_measured_too_slow_moves_to_the_light_one(monkeypatch):
     assert "veloce" in assistant.news.recent()[0]["text"]
     # the choice survives a restart, even on a PC with many cores
     assert config.Settings.load().voice_model["file"] == "ggml-small-q5_1.bin"
+
+
+def test_tidy_downloads_never_starts_the_ai(monkeypatch):
+    from mingo.packages.files import job_tidy_downloads
+    from mingo.tools import organize
+    _aged(user_folders()["Download"] / "scan0001.pdf", 20)
+    assistant = Assistant()
+    asked = []
+    monkeypatch.setattr(organize, "plan_by_topic", lambda folder, **k: asked.append(k["llm"]) or {"items": []})
+    for state, llm in (("ready", None), ("running", assistant.llm)):  # ready = only on the disk
+        monkeypatch.setattr(assistant.llm, "status", lambda state=state: {"state": state})
+        job_tidy_downloads(assistant)
+        assert asked[-1] is llm, state

@@ -321,7 +321,8 @@ def job_tidy_downloads(core) -> None:
     if not folder.exists():
         return
     days = core.settings.tidy_after_days
-    plan = organize.plan_by_topic(folder, memory=core.memory, llm=core.llm_if_ready(),
+    llm = core.llm if core.llm.status()["state"] == "running" else None  # never starts the AI nobody asked for
+    plan = organize.plan_by_topic(folder, memory=core.memory, llm=llm,
                                   min_age_seconds=days * 24 * 3600, ai_budget=10, time_budget=60)
     roots = core.roots()
     items = [i for i in plan["items"] if files.is_allowed(Path(i["dest"]), roots)]
