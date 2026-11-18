@@ -17,7 +17,7 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 | `organize.py` | Riordino per argomento: nome, contenuto, poi **IA** per gli incerti | «metti in ordine i download» |
 | `system.py` | Processi pesanti, chiusura programmi, avvio, temporanei, prestazioni | «il pc è lento» |
 | `security.py` | Siti sosia (Levenshtein), file scaricati (Zone.Identifier, Defender), `DownloadGuard` | «è sicuro poste-ita1iane.com?» |
-| `clickfix.py` | `ClipboardGuard` sostituisce i comandi pericolosi negli appunti; `CommandSentinel` li blocca da Esegui/Terminale | automatico |
+| `packages/security/windows.py` (era `clickfix.py`) | `ClipboardGuard` sostituisce i comandi pericolosi negli appunti; `CommandSentinel` li blocca da Esegui/Terminale | automatico |
 | `italian.py` | Correzione senza IA: errori comuni, accenti, omofoni, hunspell | prima passata di «correggi» |
 | `docfix.py` | Correzioni dentro .docx/.odt/.pptx/.md/.txt mantenendo la formattazione | «correggi il file relazione» |
 | `compose.py` | Crea un file con nome, cartella e testo dettato | «crea spesa.txt nei documenti» |

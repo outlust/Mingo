@@ -60,7 +60,7 @@ PROBLEMS = [
 - `do_<intent>(core, **args)`: il gestore di un intent. Restituisce la risposta come i `do_` di `assistant.py`.
 - `act_<nome>(core, **args)`: un pulsante.
 - `job_<nome>(core)`: un lavoro di `JOBS`.
-- `start(core)` / `stop(core)`, facoltativi: creano lo stato e avviano o fermano le guardie.
+- `start(core)` / `stop(core)`, facoltativi: creano lo stato e avviano o fermano le guardie. `start` si richiama anche quando cambia una chiave di `SETTINGS` del pacchetto (da Impostazioni): deve accendere o spegnere ogni guardia come dicono le impostazioni, senza rifare quelle già giuste (esempio: [mingo/packages/security](../mingo/packages/security/README.md)). `stop` lo chiama `app.py` alla chiusura.
 
 Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di un altro pacchetto: lo controlla il test.
 

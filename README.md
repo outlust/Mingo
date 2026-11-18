@@ -114,11 +114,11 @@ mingo/
 │   ├── tray.py · winsys.py     icona vicino all'orologio · chiamate a Windows (appunti, tasti)
 │   └── server.py               API locale su 127.0.0.1 con token segreto per sessione
 ├── cloud/                      Google Drive e ponte tra due IA
-├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files), vedi docs/pacchetti.md
+├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security), vedi docs/pacchetti.md
 ├── tools/
 │   ├── fixit.py · pcguide.py   assistente IT: diagnosi e soluzioni
 │   ├── pcdo.py · howto.py      azioni sul PC · guide «come si fa»
-│   ├── clickfix.py · security.py   truffe ClickFix, download e siti pericolosi
+│   ├── security.py             download e siti pericolosi (il blocco ClickFix è nel pacchetto security)
 │   ├── files.py · finder.py · winsearch.py · organize.py   trovare, ordinare, doppioni
 │   ├── compose.py · writing.py · docfix.py · review.py      creare file, scrivere, correggere
 │   ├── office.py · textdocs.py il documento aperto (Word, editor di testo)

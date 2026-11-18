@@ -197,7 +197,7 @@ mingo/
     battery/         __init__.py  windows.py  README.md   (fatto)
     pc/              __init__.py  windows.py  README.md   (fatto)
     files/           __init__.py  README.md                (fatto)
-    security/        __init__.py  clickfix.py  README.md
+    security/        __init__.py  windows.py  README.md    (fatto)
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
     documents/       __init__.py  office.py  textdocs.py  review.py  docfix.py  README.md
     study/           __init__.py  live.py  study.py  README.md
@@ -225,6 +225,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetto problema `pc` (ora, programmi bloccati, avvio lento, password di Windows, disinstallare, lingua dei programmi) con `PROBLEMS` e README | c'è |
 | Pacchetti problema `desktop` (barra, Start, icone del desktop), `updates` (aggiornamenti), `battery` (batteria), divisi da `pc`, con `PROBLEMS` e README | ci sono |
 | Pacchetto `files` (trova e apri i file, «aprilo», riordino, doppioni, spazio; 5 guide sui file in `PROBLEMS`; i lavori `index_refresh`, `tidy_downloads`, `duplicate_scan`) con README | c'è; `pcguide.GUIDES` è vuoto e non c'è più |
+| Pacchetto `security` (link e download sospetti, «il PC è protetto?», «Mettilo da parte», Defender; le guardie dei download e ClickFix in `start`/`stop`, `tools/clickfix.py` ora è il suo `windows.py`) con README | c'è; `set_setting` richiama `start` del pacchetto che dichiara la chiave in `SETTINGS` |
 | `JOBS` dei pacchetti eseguiti da `engines/background.py` | c'è (solo a pacchetto acceso) |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |
@@ -232,7 +233,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
-| Gli altri 4 pacchetti (`security`, `documents`, `study`, `phone`) | mancano |
+| Gli altri 3 pacchetti (`documents`, `study`, `phone`) | mancano |
 
 ## 13. Ordine di lavoro
 

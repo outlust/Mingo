@@ -210,6 +210,12 @@ def act_dup_apply(core, plan: str) -> dict:
     return core.quarantine([Path(p) for p in data["paths"]], "Ho tolto i file doppi")
 
 
+def act_quarantine_apply(core, plan: str) -> dict:
+    """«Metti da parte i vecchi installer» of the space answer."""
+    data = core.take_plan(plan, "quarantine")
+    return core.quarantine([Path(p) for p in data["paths"]], data["reason"])
+
+
 def do_organize(core, folder: str = "Download", folders: list[str] | None = None) -> dict:
     paths = [core.resolve_folder(f) for f in (folders or [folder])]
     paths = list(dict.fromkeys(paths))
