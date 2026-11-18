@@ -42,8 +42,13 @@ class ActionLog:
     def begin(self, kind: str, summary: str) -> "Batch":
         return Batch(self, kind, summary)
 
-    def _store(self, kind: str, summary: str, ops: list[dict]) -> int:
+    def _store(self, action_id: int | None, kind: str, summary: str, ops: list[dict]) -> int:
         with self._lock:
+            if action_id:
+                self._db.execute("UPDATE actions SET summary = ?, ops = ? WHERE id = ?",
+                                 (summary, json.dumps(ops), action_id))
+                self._db.commit()
+                return action_id
             cur = self._db.execute(
                 "INSERT INTO actions (ts, kind, summary, ops) VALUES (?, ?, ?, ?)",
                 (time.time(), kind, summary, json.dumps(ops)),
@@ -134,6 +139,7 @@ class Batch:
     def __init__(self, log: ActionLog, kind: str, summary: str):
         self.log, self.kind, self.summary = log, kind, summary
         self.ops: list[dict] = []
+        self.id: int | None = None
 
     def mkdir(self, path: Path) -> None:
         if not path.exists():
@@ -145,6 +151,9 @@ class Batch:
         dst = unique_path(dst_dir / src.name)
         shutil.move(str(src), str(dst))
         self.ops.append({"op": "move", "src": str(src), "dst": str(dst)})
+        # Saved at the first move and every 50: if Mingo or the PC stops halfway, the moves done can be undone.
+        if self.id is None or len(self.ops) % 50 == 0:
+            self.id = self.log._store(self.id, self.kind, self.summary, self.ops)
         return dst
 
     def replace_file(self, path: Path, data: bytes) -> None:
@@ -159,4 +168,5 @@ class Batch:
     def commit(self, summary: str | None = None) -> int | None:
         if not self.ops:
             return None
-        return self.log._store(self.kind, summary or self.summary, self.ops)
+        self.id = self.log._store(self.id, self.kind, summary or self.summary, self.ops)
+        return self.id
