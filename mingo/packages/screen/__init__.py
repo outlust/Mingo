@@ -17,7 +17,7 @@ FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
 # fixit._RULES and pcguide.GUIDES, moved as they were.
 PROBLEMS = [
-    {"id": "second_monitor",
+    {"id": "second_monitor", "group": "Secondo monitor",
      "about": r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
               r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
      "broken": _BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend|mandar\w*|proiett\w*|trasmett\w*",
@@ -26,13 +26,13 @@ PROBLEMS = [
                r"\b(?:nero|non\s+\w+|niente|spento|segnale|resta)\b")],
      "examples": ["il secondo monitor non si vede", "il proiettore non funziona", "il monitor che ho attaccato resta nero"],
      "fix": windows.fix_second_monitor},
-    {"id": "display_rotated",
+    {"id": "display_rotated", "group": "Schermo",
      "about": r"\b(?:schermo|monitor|display|desktop|immagine|video|pc|computer|portatile|tutto)\b",
      "broken": r"\b(?:girat\w*|capovolt\w*|ruotat\w*|al\s+contrario|sottosopra|sotto\s+sopra|storto|in\s+verticale|di\s+lato|"
                r"a\s+testa\s+in\s+giu|ribaltat\w*|rovesciat\w*|di\s+traverso|in\s+orizzontale\s+storto|girato\s+di\s+lato)\b",
      "examples": ["lo schermo è girato", "il monitor è capovolto", "lo schermo è sottosopra"],
      "fix": windows.fix_display_rotated},
-    {"id": "display_resolution",
+    {"id": "display_resolution", "group": "Schermo",
      "about": r"\b(?:schermo|monitor|display|desktop|tutto|scritte|testo|testi|icone|immagine|immagini|"
               r"risoluzione|caratteri|finestre)\b",
      "broken": r"\b(?:sgranat\w*|sfocat\w*|pixelat\w*|a\s+quadretti|enorm\w*|gigant\w*|troppo\s+(?:grand\w*|piccol\w*)|"
@@ -41,13 +41,13 @@ PROBLEMS = [
                r"tutto\s+(?:grand\w*|piccol\w*|ingrandit\w*)|grandissim\w*|esc\w*\s+fuori|fuori\s+dallo\s+schermo)\b",
      "examples": ["lo schermo è sgranato", "le icone sono enormi", "le scritte sono troppo piccole"],
      "fix": windows.fix_display_resolution},
-    {"id": "brightness",
+    {"id": "brightness", "group": "Schermo",
      "about": r"\b(?:luminosita|schermo|monitor|display|luce\s+dello\s+schermo)\b",
      "broken": r"\b(?:troppo\s+)?(?:scuro|scurissimo|buio|chiar\w*|luminos\w*|accecante|abbagliante|luminosita|giall\w*|"
                r"arancion\w*|caldo|scurit\w*)\b",
      "examples": ["lo schermo è troppo scuro", "lo schermo è giallo", "il monitor è accecante"],
      "fix": windows.fix_brightness},
-    {"id": "offscreen_window",
+    {"id": "offscreen_window", "group": "Finestre",
      "about": r"\b(?:finestr\w*|programma|programmi|app|applicazione|word|excel|chrome|edge|firefox|spotify|"
               r"teams|team|outlook|zoom|discord|whatsapp|powerpoint|esplora\s+file)\b",
      "broken": r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
@@ -61,7 +61,7 @@ PROBLEMS = [
               "A mano: clicca il programma nella barra in basso, premi Alt+Spazio, poi M, e muovila con le frecce.",
      "button": ("Riporta le finestre nello schermo", "fix_offscreen", None, {}),
      "first": True},
-    {"id": "blank_window",
+    {"id": "blank_window", "group": "Finestre",
      "about": r"\b(?:programma|app|applicazione|discord|spotify|teams|team|outlook|posta|finestra|whatsapp|steam)\b",
      "broken": r"tutt[oa]\s+bianc\w*|schermata\s+bianca|finestra\s+bianca|resta\s+bianc\w*|e\s+bianc[oa]\b|"
                r"bianc[oa]\s+e\s+vuot\w*|tutt[oa]\s+ner[oa]\b.*\bapr|si\s+apre\s+ma\s+(?:e\s+)?(?:bianc|ner|vuot)\w*",
@@ -69,7 +69,7 @@ PROBLEMS = [
      "guide": "Chiudi del tutto il programma (anche dall'icona vicino all'orologio, o da Ctrl+Maiusc+Esc › Termina attività) "
               "e riaprilo. Se resta bianco, nelle sue impostazioni spegni «Accelerazione hardware».",
      "first": True},
-    {"id": "graphics_glitch",
+    {"id": "graphics_glitch", "group": "Schermo",
      "about": r"\b(?:schermo|finestre|finestra|menu|grafica|immagine|monitor|display)\b",
      "broken": r"sfarfall\w*|lampegg\w*|\bscie\b|tremol\w*|glitch\w*|artefatt\w*|pezzi\s+neri|trasparent\w*|righe\s+colorate",
      "examples": ["lo schermo sfarfalla", "le finestre lasciano le scie", "il monitor lampeggia"],
@@ -77,7 +77,7 @@ PROBLEMS = [
               "Intel), poi riavvia il PC.",
      "settings": "update",
      "first": True},
-    {"id": "black_screen",
+    {"id": "black_screen", "group": "Schermo",
      "about": r"\b(?:schermo|monitor|display)\b",
      "broken": r"nessun\s+segnale|no\s+signal|non\s+(?:da|ha|c\s+e)\s+segnale|"
                r"(?:si\s+accende|acces\w*|ventol\w*|spi[ae]|luci)\b.*\b(?:ner[oa]|spent[oa]|non\s+si\s+vede\s+niente|buio)",

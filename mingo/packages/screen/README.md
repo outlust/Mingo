@@ -6,6 +6,11 @@ Aiuta quando lo schermo è girato, sgranato o con le scritte troppo grandi o pic
 Per lo schermo girato guarda come è messo ogni schermo e lo raddrizza da solo. Per la risoluzione confronta quella in uso con quella dello schermo e offre un pulsante per rimetterla. Per il secondo monitor estende lo schermo (come Win+P › Estendi) e guarda se Windows ora ne vede due. Per la luminosità offre due pulsanti (80% e 40%) e la Luce notturna. Per le finestre fuori dallo schermo le riporta dentro con un pulsante. Finestra bianca, sfarfallio e schermo nero sono guide a mano.
 Alza, abbassa o mette a un numero la luminosità quando lo chiedi («alza la luminosità», «luminosità al 50»), sui portatili.
 
+I problemi, per gruppo (`group` in `PROBLEMS`):
+- **Schermo**: `display_rotated`, `display_resolution`, `brightness`, `graphics_glitch`, `black_screen`
+- **Secondo monitor**: `second_monitor`
+- **Finestre**: `offscreen_window`, `blank_window`
+
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
 ## Frasi che capisce

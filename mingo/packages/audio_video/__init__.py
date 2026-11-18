@@ -19,20 +19,20 @@ FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
 # fixit._RULES and pcguide.GUIDES, moved as they were.
 PROBLEMS = [
-    {"id": "mic",
+    {"id": "mic", "group": "Microfono",
      "about": r"\b(?:microfono|microfon\w*|mic|micro)\b|non\s+(?:mi\s+)?sentono|non\s+mi\s+sente\b|nessuno\s+mi\s+sente|"
               r"non\s+sentono\s+(?:quello\s+che\s+dico|la\s+mia\s+voce|cosa\s+dico)|la\s+mia\s+voce\s+non",
      "broken": None,
      "examples": ["non mi sentono in videochiamata", "il microfono non funziona", "nessuno mi sente su zoom"],
      "fix": windows.fix_mic,
      "related": ["bluetooth"]},  # a Bluetooth headset may be paired but not connected
-    {"id": "webcam",
+    {"id": "webcam", "group": "Webcam",
      "about": r"\b(?:webcam|web\s+cam|telecamera|fotocamera|videocamera|camera\s+del\s+(?:pc|portatile|computer))\b|"
               r"non\s+mi\s+vedono|non\s+mi\s+vede\s+nessuno",
      "broken": None,
      "examples": ["la webcam non va", "in videochiamata non mi vedono", "la fotocamera del portatile è nera"],
      "fix": windows.fix_webcam},
-    {"id": "audio",
+    {"id": "audio", "group": "Audio",
      "about": r"\b(?:voce\s+(?:dei|del|nei|nel)\s+(?:video|film)|cuffi\w*|auricolar\w*|airpods|airpod|headset|casse|cassa|cassette|altoparlant\w*|speaker|audio|"
               r"suono|suoni|volume|jack|musica|sonoro)\b|non\s+(?:si\s+)?sent\w*\s+(?:niente|nulla|piu|bene)|"
               r"\b(?:pc|computer|portatile)\s+e\s+muto\b|\bnon\s+(?:mi\s+)?suona\b|non\s+fa\s+(?:piu\s+)?(?:rumore|suoni)\b|"
@@ -42,7 +42,7 @@ PROBLEMS = [
      "examples": ["le cuffie non si sentono", "audio rotto", "le casse sono collegate ma non suonano"],
      "fix": windows.fix_audio,
      "related": ["bluetooth"]},  # headphones that «do not connect» may be the Bluetooth
-    {"id": "audio_balance",
+    {"id": "audio_balance", "group": "Audio",
      "about": r"\b(?:audio|suono|cuffi\w*|auricolar\w*|casse|cassa|altoparlant\w*|musica)\b|\bsento\s+solo\b|"
               r"\bsi\s+sente\s+solo\b",
      "broken": r"(?:da\s+)?un\s+(?:solo\s+)?lato|solo\s+(?:a\s+|da\s+)?(?:destra|sinistra)|una\s+(?:sola\s+)?(?:cuffia|cassa)|"

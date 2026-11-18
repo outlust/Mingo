@@ -6,6 +6,10 @@ Aiuta quando internet non va: guarda il PC dal più semplice al meno semplice (W
 Per i problemi del browser (pagina gigante, pagina vecchia, va solo in un browser, notifiche che sembrano virus, password non ricordate) dà i passi a mano.
 Accende e spegne il Wi-Fi quando lo chiedi.
 
+I problemi, per gruppo (`group` in `PROBLEMS`):
+- **Wi-Fi e rete**: `internet`, `dns_error`
+- **Browser**: `browser_zoom`, `browser_cache`, `browser_only`, `cert_error`, `browser_popups`, `browser_passwords`
+
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
 ## Frasi che capisce
