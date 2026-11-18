@@ -106,3 +106,19 @@ def test_a_failed_undo_can_be_retried(monkeypatch):
     assert (downloads / "aperto.docx").exists()
     assert not (user_folders()["Documenti"] / "Lavoro").exists()
     assert not log.recent(1)[0]["undoable"]
+
+
+def test_settings_survive_a_crash_while_saving(monkeypatch, caplog):
+    from mingo.config import Settings, data_dir
+
+    Settings(city="Bologna").save()
+    monkeypatch.setattr(os, "replace", lambda *a: (_ for _ in ()).throw(OSError("power cut")))
+    try:
+        Settings(city="Roma").save()
+    except OSError:
+        pass
+    assert Settings.load().city == "Bologna"
+
+    (data_dir() / "settings.json").write_text("{broken", encoding="utf-8")
+    assert Settings.load().city != "Bologna"
+    assert "settings.json" in caplog.text

@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import sys
 from dataclasses import dataclass, field, asdict
@@ -199,10 +200,16 @@ class Settings:
                 settings = cls(**known)
                 settings.apply_profile()  # a new PC, more RAM, a new version: the models follow
                 return settings
-            except (ValueError, TypeError):
-                pass
+            except (ValueError, TypeError) as exc:
+                logging.warning("settings.json is damaged, using the defaults: %s", exc)
         return cls()
 
     def save(self) -> None:
-        path = data_dir() / "settings.json"
-        path.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False), encoding="utf-8")
+        write_safely(data_dir() / "settings.json", json.dumps(asdict(self), indent=2, ensure_ascii=False))
+
+
+def write_safely(path: Path, text: str) -> None:
+    """A power cut while writing leaves the old file, never an empty one."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
