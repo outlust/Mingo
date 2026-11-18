@@ -17,8 +17,8 @@ TOOLS = {}
 USES = []
 FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
-# The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes are the ones of
-# fixit._RULES and pcguide.GUIDES, moved as they were. Updates, battery and the desktop are packages of their own.
+# The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
+# as they were from the old fixit and pcguide. Updates, battery and the desktop are packages of their own.
 PROBLEMS = [
     {"id": "time",
      "about": r"\b(?:ora|ore|orario|orologio|data|giorno)\b",

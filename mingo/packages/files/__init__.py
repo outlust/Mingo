@@ -23,7 +23,7 @@ USES = []
 FOR_AI = {}  # the catalogue for the AI comes later (docs/architettura-pacchetti.md, section 13)
 
 # The known problems about files, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The
-# regexes and the answers are the ones of pcguide.GUIDES, moved as they were; the examples are new.
+# regexes and the answers moved as they were from the old pcguide; the examples are new.
 PROBLEMS = [
     {"id": "long_path", "group": "Copiare, spostare, cancellare",
      "about": r"\b(?:file|cartella|cartelle|percorso|nome)\b",
