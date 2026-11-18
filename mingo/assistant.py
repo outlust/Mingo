@@ -10,7 +10,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-from mingo import machine, office, pacchetti, problemi, router, textdocs, winsys
+from mingo import classifier, machine, office, pacchetti, problemi, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
@@ -498,6 +498,8 @@ class Assistant:
             intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
             intent = intent or router.route(text)
             if intent is None:
+                intent = self._guess(text)
+            if intent is None:
                 intent = self._llm_route(text)
             if intent is None:
                 return self._not_understood(text)
@@ -532,16 +534,44 @@ class Assistant:
             log.exception("AI could not classify %r", text[:80])
             return None
 
+    def _guesses(self, text: str) -> list[tuple[str, float]]:
+        """The tiny model's best labels that Mingo may run on a guess (never the risky ones)."""
+        try:
+            return [(label, p) for label, p in classifier.top(text) if classifier.to_intent(label)]
+        except Exception:  # a missing or broken model file must not stop the chat
+            log.exception("tiny model failed on %r", text[:80])
+            return []
+
+    def _guess(self, text: str) -> router.Intent | None:
+        """«mio nipote dice che la stampamte non va»: the rules did not understand, the tiny model is sure."""
+        best = self._guesses(text)[:1]
+        return classifier.to_intent(best[0][0]) if best and best[0][1] >= classifier.SURE else None
+
+    def act_guess(self, label: str) -> dict:
+        """The «Intendi…?» button: run what the person picked."""
+        intent = classifier.to_intent(label)
+        handler = intent and self.handler(intent.name)
+        if not handler:
+            off = intent and pacchetti.switched_off(self, f"do_{intent.name}")
+            return reply(off or "Questo da qui non lo so fare.", kind="warn")
+        return handler(**intent.args)
+
     def _not_understood(self, text: str) -> dict:
         state = self.llm.status()["state"]
         suggestions = {"type": "chips", "items": HELP_EXAMPLES[:6]}
+        guesses = [g for g in self._guesses(text) if g[1] >= 0.05]
+        if guesses:  # «Intendi: la stampante non stampa?»: one click instead of saying it again
+            suggestions = {"type": "buttons", "buttons": [
+                btn(f"Intendi: {classifier.describe(label)}?", "guess", {"label": label})
+                for label, _ in guesses]}
         if state in ("missing", "download"):
             return reply(
                 "Non ho capito bene. Per ora capisco i comandi più comuni; scaricando il mio cervello IA "
                 "(una volta sola, poi funziona offline) capisco anche frasi più libere.",
                 suggestions, self._llm_download_block(),
             )
-        return reply("Non ho capito bene. Prova con una di queste:", suggestions)
+        return reply("Non ho capito bene. Intendi una di queste?" if guesses else
+                     "Non ho capito bene. Prova con una di queste:", suggestions)
 
     def _llm_download_block(self) -> dict:
         """A live progress bar while the AI model downloads, otherwise the button that starts it."""
