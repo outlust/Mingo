@@ -318,7 +318,7 @@ def find_duplicates(roots: list[Path], min_size: int = 1024, time_budget: float 
 
     groups = []
     for size in sorted(by_size, reverse=True):
-        paths = by_size[size]
+        paths = list(dict.fromkeys(by_size[size]))  # nested roots list a file twice: not a copy of itself
         if len(paths) < 2:
             continue
         if time.time() > deadline:
