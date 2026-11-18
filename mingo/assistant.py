@@ -2471,11 +2471,8 @@ class Assistant:
             "Restano in un'area sicura per 30 giorni, poi vanno nel Cestino.",
             self._undo_block(action_id), kind="ok")
 
-    def reindex_moves(self, action_id: int | None, undo: bool = False) -> None:
-        moves = self.log.moves(action_id)
-        if undo:
-            moves = [(dst, src) for src, dst in moves]
-        self.index.apply_moves(moves, keep_under=self.roots())
+    def reindex_moves(self, action_id: int | None) -> None:
+        self.index.apply_moves(self.log.moves(action_id), keep_under=self.roots())
 
     def _undo_block(self, action_id: int | None) -> dict | None:
         if not action_id:
@@ -2485,9 +2482,12 @@ class Assistant:
     def act_undo(self, id: int) -> dict:
         if self.guard:
             self.guard.ignore(self.log.paths_restored_by(int(id)))
+        moves = self.log.moves(int(id))  # read first: a partial undo keeps only the failed moves
         restored, problems = self.log.undo(int(id))
-        self.news.drop_action(int(id))
-        self.reindex_moves(int(id), undo=True)
+        if not problems:
+            self.news.drop_action(int(id))
+        back = [(dst, src) for src, dst in moves if not Path(dst).exists()]
+        self.index.apply_moves(back, keep_under=self.roots())
         text = f"Annullato: ho rimesso a posto {restored} file."
         if problems:
             text += " Alcuni non li ho potuti ripristinare: " + "; ".join(problems[:5])

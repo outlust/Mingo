@@ -1,4 +1,5 @@
 import os
+import shutil
 import time
 from pathlib import Path
 
@@ -83,3 +84,25 @@ def test_memory_is_plain_obsidian_markdown():
     assert mem.places() == {"fatture": Path("/tmp/Fatture2")}
     assert mem.recall("commercialista")[0][1].startswith("il commercialista si chiama Rossi")
     assert "[[Luoghi]]" in (mem.root / "Mingo.md").read_text(encoding="utf-8")
+
+
+def test_a_failed_undo_can_be_retried(monkeypatch):
+    downloads = user_folders()["Download"]
+    _old(downloads / "aperto.docx")
+    log = ActionLog()
+    batch = log.begin("organize", "test")
+    batch.move(downloads / "aperto.docx", user_folders()["Documenti"] / "Lavoro")
+    action_id = batch.commit()
+
+    real_move = shutil.move
+    monkeypatch.setattr(shutil, "move", lambda *a: (_ for _ in ()).throw(PermissionError("aperto in Word")))
+    restored, problems = log.undo(action_id)
+    assert restored == 0 and problems
+    assert log.recent(1)[0]["undoable"]
+
+    monkeypatch.setattr(shutil, "move", real_move)
+    restored, problems = log.undo(action_id)
+    assert restored == 1 and not problems
+    assert (downloads / "aperto.docx").exists()
+    assert not (user_folders()["Documenti"] / "Lavoro").exists()
+    assert not log.recent(1)[0]["undoable"]
