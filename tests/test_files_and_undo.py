@@ -122,3 +122,14 @@ def test_settings_survive_a_crash_while_saving(monkeypatch, caplog):
     (data_dir() / "settings.json").write_text("{broken", encoding="utf-8")
     assert Settings.load().city != "Bologna"
     assert "settings.json" in caplog.text
+
+
+def test_an_interrupted_batch_can_be_undone():
+    downloads = user_folders()["Download"]
+    log = ActionLog()
+    batch = log.begin("organize", "test")
+    for n in range(60):
+        batch.move(_old(downloads / f"f{n}.txt"), user_folders()["Documenti"] / "Riordino")
+    # Mingo is closed here: commit() never runs.
+    restored, problems = ActionLog(log.db_path).undo(log.recent(1)[0]["id"])
+    assert restored >= 49 and not problems  # saved every 50 operations, the new folder is one
