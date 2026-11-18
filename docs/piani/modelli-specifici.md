@@ -54,8 +54,6 @@ Così, su un PC vecchio e senza IA, Mingo capisce comunque quasi tutto.
 - Le regole restano il primo passo: il classificatore non le sostituisce.
 - Il classificatore diventa un pezzo del nucleo, usato da tutti i pacchetti (vedi [pacchetti.md](pacchetti.md)).
 
-## Valutazione
-
 ## Valutazione (2026-11-18)
 
 **In breve:** conviene costruire il **classificatore minuscolo in puro Python (naive Bayes)**, da usare solo quando le regole non capiscono, con soglia 0,8 e senza mai fargli fare azioni rischiose. Pesa 228 KB, occupa +6,6 MB di RAM e risponde in 1,6 ms a frase. Sulle 20.000 frasi di prova recupera 2 frasi in più delle regole e non aggiunge nessuna azione sbagliata. Il guadagno misurato è **piccolo**. Va costruito perché costa quasi niente e gira su qualsiasi PC. Gli LLM generali (0,6B e 1.7B) usati come oggi come instradatori sbagliano troppo: 1.7B azzecca 61 frasi su 200.
