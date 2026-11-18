@@ -17,7 +17,7 @@ from mingo.core.actions import ActionLog
 from mingo.core.answer import HELP_EXAMPLES, btn, checks, reply, settings_btn, together, undo_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
-from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
+from mingo.cloud.google import Drive, GoogleAccount
 from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
@@ -863,69 +863,6 @@ class Assistant:
         if stubborn:
             return reply("Il programma non voleva chiudersi, l'ho fermato con decisione.", kind="warn")
         return reply("Programma chiuso.", kind="ok")
-
-    # ---- Google Drive & the bridge to the other AI ---------------------------------------
-
-    def _drive_needed(self) -> dict:
-        if not self.google.configured:
-            return reply("Il collegamento a Google Drive non è ancora attivo in questa versione di Mingo.", kind="warn")
-        return reply("Prima devo collegarmi al tuo Google Drive (una volta sola).",
-                     {"type": "buttons", "buttons": [btn("Collega Google Drive", "google_connect", style="primary")]}, kind="warn")
-
-    def do_drive_upload(self, query: str) -> dict:
-        if not self.google.connected:
-            return self._drive_needed()
-        results = self.index.search(query)
-        if not results:
-            return reply(f"Non trovo file per «{query}». Prova con un'altra parola del nome.", kind="warn")
-        items = [{"title": r["name"], "subtitle": f"{r['folder']} · {r['size']}",
-                  "buttons": [btn("Carica su Drive", "drive_upload", {"path": r["path"]}, style="primary")]}
-                 for r in results[:5]]
-        return reply("Quale carico nella cartella «Mingo» del tuo Drive?", {"type": "list", "items": items})
-
-    def upload_to_drive(self, path: Path) -> dict:
-        if not path.is_file() or not files.is_allowed(path, self.roots()):
-            raise PermissionError("Posso caricare solo file delle tue cartelle personali.")
-        if path.stat().st_size > 2 * 1024**3:
-            raise PermissionError("Il file è più grande di 2 GB: meglio caricarlo a mano.")
-        info = self.drive.upload(path)
-        log.info("uploaded %s to Drive", path.name)
-        return info
-
-    def act_drive_upload(self, path: str) -> dict:
-        if not self.google.connected:
-            return self._drive_needed()
-        try:
-            info = self.upload_to_drive(Path(path))
-        except NotConnected:
-            return self._drive_needed()
-        except GoogleError as exc:
-            return reply(f"Drive non ha accettato il file: {exc}", kind="error")
-        buttons = [btn("Apri su Drive", "open_url", {"url": info["webViewLink"]})] if info.get("webViewLink") else []
-        return reply(f"Fatto: «{info.get('name', Path(path).name)}» è nella cartella «Mingo» del tuo Drive.",
-                     {"type": "buttons", "buttons": buttons}, kind="ok")
-
-    def do_send_to_phone(self, text: str) -> dict:
-        if not self.google.connected:
-            return self._drive_needed()
-        self.bridge.send("phone", "note", text)
-        return reply(f"Mandato al telefono: «{text}». Lo vedrà appena si collega.", kind="ok")
-
-    def act_google_connect(self, quiet: bool = False) -> dict:
-        if not self.google.configured:
-            return self._drive_needed()
-        self.google.start_connect()
-        if quiet:
-            return {"text": "", "blocks": [], "silent": True}
-        return reply("Ho aperto il browser: accedi con il tuo account Google e premi «Consenti». "
-                     "Mingo vedrà solo i file che crea lui, non il resto del tuo Drive.", kind="ok")
-
-    def act_google_disconnect(self, quiet: bool = False) -> dict:
-        self.google.disconnect()
-        self.drive.forget()
-        if quiet:
-            return {"text": "", "blocks": [], "silent": True}
-        return reply("Ho scollegato Google Drive.", kind="ok")
 
     def act_download_model(self) -> dict:
         self.llm.download.start()

@@ -163,6 +163,8 @@ def test_bridge_sends_files_on_request():
     pc.index.build()
     answer = pc.bridge.remote_task("mandami il contratto affitto")
     assert "drive.google.com" in answer
+    pc.settings.packages["phone"] = False
+    assert "spento" in pc.bridge.remote_task("mandami il contratto affitto")
 
 
 def test_router_understands_drive_and_phone_commands():

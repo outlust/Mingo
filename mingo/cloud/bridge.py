@@ -154,6 +154,9 @@ class Bridge:
         results = self.assistant.index.search(query)
         if not results:
             return f"Non ho trovato file per «{query}»."
+        upload = self.assistant.tool("upload_to_drive")  # in the phone package
+        if not upload:
+            return packages.switched_off(self.assistant, "do_drive_upload")
         best = Path(results[0]["path"])
-        info = self.assistant.upload_to_drive(best)
+        info = upload(self.assistant, best)
         return f"Ecco «{best.name}» su Drive: {info.get('webViewLink', '(link non disponibile)')}"

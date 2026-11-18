@@ -32,7 +32,7 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | `conversation` | ciao, grazie, «come stai?», «aiuto», la chiacchiera libera con l'IA (**già fatto**; «Non ho capito» e il pulsante `chat` restano nel nucleo) |
 | `documents` | correggere testi e documenti, correzione mentre scrivi, schemi, «come si scrive», dettatura (**già fatto**; il motore della dettatura e gli attrezzi `office`, `docfix`, `writing` restano condivisi) |
 | `study` | trascrivere lezioni, riassunti, interrogazioni |
-| `phone` | Google Drive e ponte con il telefono |
+| `phone` | Google Drive e ponte con il telefono (**già fatto**; il trasporto `mingo/cloud/` resta nel nucleo) |
 
 Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come «ho un problema con …», è un'area; se l'area esiste già, il problema è **una voce** in quel pacchetto, non un pacchetto nuovo.
 
@@ -205,7 +205,7 @@ mingo/
     documents/       __init__.py  README.md                (fatto)
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
     study/           __init__.py  README.md                (fatto; il motore audio/live.py resta nel nucleo)
-    phone/           __init__.py  bridge.py  google.py  secret_store.py  README.md
+    phone/           __init__.py  README.md                (fatto; il trasporto cloud/ resta nel nucleo)
 tests/
   test_packages.py  test_problems.py  test_snapshot_*.py  test_<area>.py …
 docs/
@@ -241,7 +241,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
 | Pacchetto `study` (trascrizione di lezioni e riunioni, riassunto, interrogazione, «cosa vuol dire») con README | c'è; stato in `core.state["study"]`, il nucleo legge `live` per il microfono e l'isola e chiede `do_quiz_answer` a ogni frase; il motore `audio/live.py` resta nel nucleo come la dettatura; i comandi all'IA di `tools/study.py` sono ora in `__init__.py` del pacchetto |
-| L'ultimo pacchetto (`phone`) | manca |
+| Pacchetto `phone` (carica su Drive, manda al telefono, collega e scollega Google, il lavoro `drive_bridge`) con README | c'è; `mingo/cloud/` (`google.py`, `bridge.py`, `secret_store.py`) resta nel nucleo come trasporto: `core.google`, `core.drive`, `core.bridge`; il ponte chiede `upload_to_drive` al pacchetto con `core.tool` |
 
 ## 13. Ordine di lavoro
 
