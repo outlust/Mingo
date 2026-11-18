@@ -2,8 +2,7 @@
 internet», «le cuffie non si sentono anche se sono collegate», «lo schermo è girato»), checked on the PC itself,
 fixed when it is safe to do it without asking, explained in a few plain steps otherwise.
 
-Here: the list of problems the AI can name (PROBLEMS), the Windows settings pages, and the Windows calls the
-packages' checks share (without administrator rights; elsewhere they say they cannot look). The problems themselves
+Here: the Windows settings pages and the Windows calls the packages' checks share (without administrator rights; elsewhere they say they cannot look). The problems themselves
 are in the packages' PROBLEMS; mingo/understanding/problems.py finds them in a request (match).
 """
 import logging
@@ -12,16 +11,9 @@ import subprocess
 import time
 import sys
 
-from mingo.tools import pcguide
-
 log = logging.getLogger(__name__)
 IS_WINDOWS = sys.platform == "win32"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-from mingo.understanding.problems import ORDER  # noqa: E402
-
-
-# every problem the AI can name, the packages' too; not the ones answered as another (pcguide.SAME_AS)
-PROBLEMS = [pid for pid in ORDER if pid not in pcguide.SAME_AS]
 
 
 # ---- the Windows settings pages, by problem ---------------------------------------------------------------

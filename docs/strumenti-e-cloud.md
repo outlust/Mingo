@@ -6,8 +6,7 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 
 | Modulo | Cosa fa | Esempio |
 | --- | --- | --- |
-| `fixit.py` | Riconosce un problema del PC, lo controlla e lo ripara se è sicuro (rete, Wi-Fi, modalità aereo, adattatori, audio, schermo…) | «non mi va internet» |
-| `pcguide.py` | Solo `SAME_AS`: le guide ai problemi scritte dal team sono ora nei `PROBLEMS` dei pacchetti | — |
+| `fixit.py` | Le pagine delle impostazioni di Windows e gli attrezzi di Windows che i controlli dei pacchetti usano (radio Wi-Fi e Bluetooth, comandi senza diritti di amministratore); i problemi sono nei `PROBLEMS` dei pacchetti e li riconosce `understanding/problems.py` | «non mi va internet» |
 | `howto.py` | Il motore delle 65 risposte «come faccio…» scritte a mano: le risposte sono nei `HOWTO` dei pacchetti, l'ordine in cui si provano è `howto.ORDER` | «come faccio uno screenshot?» |
 | `pcdo.py` | Il motore delle azioni sul PC (`match`, l'ordine `ORDER`) e gli attrezzi di Windows per farle (screenshot, tema, blocco, spegnimento, cestino, app, batteria, IP); le azioni e le loro risposte sono negli `ACTIONS` e negli `act_` dei pacchetti, che chiedono conferma per ciò che non si annulla | «alza il volume» |
 | `everyday.py` | Ora, date, feste, conti alla rovescia, calcoli, conversioni, meteo (Open-Meteo), timer | «quanti giorni mancano a Natale?» |

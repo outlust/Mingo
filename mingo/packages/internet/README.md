@@ -104,7 +104,7 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
-- `cert_error` risponde con il controllo dell'ora (`time`), che è nel pacchetto `pc`: con internet spento risponde lo stesso, con `pc` spento dice che è spento.
+- `cert_error` risponde con il controllo dell'ora (`time`), che è nel pacchetto `pc`: con internet o `pc` spento dice che è spento.
 - I modi semplici di dire internet in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando il motore viene diviso per area.
-- `pcguide.SAME_AS` tiene ancora `cert_error` e `dns_error`, solo perché `fixit.PROBLEMS` (i problemi che l'IA può nominare) li lasci fuori.
+- `cert_error` e `dns_error` hanno `same_as`: per questo `problems.for_ai()` (i problemi che l'IA può nominare) li lascia fuori.
 - `fixit.set_radio` resta nel nucleo perché lo usano internet (Wi-Fi) e devices (Bluetooth).

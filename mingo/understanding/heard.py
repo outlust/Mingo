@@ -252,7 +252,7 @@ def _vocab() -> set[str]:
         # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files
         # (everyday: everyday, compose); not a package's __init__ nor its windows.py: their answers' texts are not
         # words people say. Of a package's PROBLEMS, the regexes of the checks (they were fixit's); the guides' words
-        # were never read (pcguide is not in this list).
+        # were never read.
         modules = [router, problems, fixit, pcdo, howto]
         pairs = []
         for p in packages.ALL:

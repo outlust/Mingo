@@ -178,6 +178,12 @@ def entry(pid: str) -> dict | None:
     return next((e for e in entries() if e["id"] == pid), None)
 
 
+# every problem the AI can name, in ORDER: not the ones answered as another (same_as)
+@functools.cache
+def for_ai() -> list[str]:
+    return [pid for pid in ORDER if "same_as" not in entry(pid)]
+
+
 # (id, first, the (about, broken) pairs compiled) in ORDER
 @functools.cache
 def _checks() -> list[tuple]:

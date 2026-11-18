@@ -21,6 +21,7 @@ from mingo.packages.internet import windows as internet  # noqa: E402
 from mingo.packages.pc import windows as pc  # noqa: E402
 from mingo.packages.screen import windows as screen  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
+from mingo.understanding import problems  # noqa: E402
 
 ok = True
 
@@ -123,7 +124,7 @@ if screens:
         print("  (this test PC does not let its screen turn: nothing to straighten)")
 
 a = Assistant()
-for problem in fixit.PROBLEMS:
+for problem in problems.for_ai():
     if problem == "second_monitor":
         continue  # it switches the screens of the test PC
     out = check(f"answer for {problem}", lambda: a.do_fix_pc(problem))
