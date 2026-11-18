@@ -25,7 +25,8 @@ a = Analysis(
     pathex=[str(ROOT)],
     binaries=binaries,
     datas=[(str(ROOT / "mingo" / "ui"), "mingo/ui"), (str(words_it), "spellchecker/resources"),
-           (str(ROOT / "mingo" / "tools" / "hunspell"), "mingo/tools/hunspell")] + silero
+           (str(ROOT / "mingo" / "tools" / "hunspell"), "mingo/tools/hunspell"),
+           (str(ROOT / "mingo" / "data" / "classifier"), "mingo/data/classifier")] + silero
     + ([(str(ROOT / "mingo" / "tools" / "omofoni.json.gz"), "mingo/tools")]
        if (ROOT / "mingo" / "tools" / "omofoni.json.gz").exists() else [])
     + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
