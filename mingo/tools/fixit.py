@@ -669,9 +669,6 @@ def set_brightness(percent: int) -> bool:
 
 # ---- frozen programs ----------------------------------------------------------------------------------------
 
-# moved to the periferiche package; the old names stay for packaging/fixit_check.py
-from mingo.pacchetti.periferiche.windows import clear_print_queue, printers, removable_drives, service_running  # noqa: E402,F401
-
 
 def frozen_programs() -> list[str]:
     """Programs whose window does not answer (Windows says «Non risponde»): their executable names."""

@@ -14,7 +14,7 @@ from mingo import machine, office, pacchetti, problemi, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
-from mingo.answer import btn, reply, say_date, url_block
+from mingo.answer import btn, checks, reply, say_date, settings_btn, url_block
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -896,9 +896,6 @@ class Assistant:
 
     # ---- Mingo as an IT helper (mingo/tools/fixit.py) -----------------------------------------------------
 
-    def _settings_btn(self, label: str, page: str) -> dict:
-        return btn(label, "fix_settings", {"page": page})
-
     def do_fix_pc(self, problem: str) -> dict:
         """«Non mi va internet», «le cuffie non si sentono»: Mingo looks, fixes what is safe to fix, and says the
         rest in a few plain steps, with the right Windows page one click away."""
@@ -926,7 +923,7 @@ class Assistant:
             label, action, confirm, args = entry["pulsante"]
             buttons.append(btn(label, action, args, style="primary", confirm=confirm))
         elif entry.get("impostazioni"):
-            buttons.append(self._settings_btn("Apri le impostazioni", entry["impostazioni"]))
+            buttons.append(settings_btn("Apri le impostazioni", entry["impostazioni"]))
         return reply(entry["guida"], {"type": "buttons", "buttons": buttons} if buttons else None, kind="info")
 
     def act_fix_offscreen(self) -> dict:
@@ -954,19 +951,14 @@ class Assistant:
         if done is None:
             return reply("Non trovo l'uscita audio. Se sono cuffie con il filo, staccale e riattaccale bene.", kind="warn")
         return reply("Non sono riuscito a cambiarlo: Impostazioni › Audio › il tuo dispositivo › Bilanciamento.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
-
-    @staticmethod
-    def _checks(rows: list[tuple[bool | None, str]]) -> dict:
-        mark = {True: "✓", False: "✗", None: "•"}
-        return {"type": "list", "items": [{"title": f"{mark[ok]} {text}"} for ok, text in rows]}
+                     {"type": "buttons", "buttons": [settings_btn("Impostazioni audio", "sound")]}, kind="warn")
 
     def _fix_internet(self) -> dict:
         """From the most basic to the least: is the Wi-Fi on, is the card on, is the PC on a network, is the cable
         in, does the router answer, and only then the line, the names of the sites (DNS) and the provider."""
         rows: list[tuple[bool | None, str]] = []
-        wifi_btns = {"type": "buttons", "buttons": [self._settings_btn("Scegli la rete Wi-Fi", "wifi"),
-                                                    self._settings_btn("Modalità aereo", "airplane")]}
+        wifi_btns = {"type": "buttons", "buttons": [settings_btn("Scegli la rete Wi-Fi", "wifi"),
+                                                    settings_btn("Modalità aereo", "airplane")]}
         if not fixit.gateways():
             got = self._join_a_network(rows)
             if isinstance(got, dict):
@@ -974,7 +966,7 @@ class Assistant:
         gw = fixit.gateways()
         if not gw:
             return reply("Il PC non riesce a collegarsi a nessuna rete. Scegli la tua rete Wi-Fi qui sotto; se usi il cavo, "
-                         "staccalo e riattaccalo bene.", self._checks(rows), wifi_btns, kind="warn")
+                         "staccalo e riattaccalo bene.", checks(rows), wifi_btns, kind="warn")
         wifi = fixit.wifi_details()
         if wifi.get("connected"):
             sig = wifi.get("signal")
@@ -989,32 +981,32 @@ class Assistant:
                     if fixed else "Internet funziona.")
             tip = (" Il segnale è debole: avvicinati al router o metti il PC più in alto." if weak else
                    "" if fixed else " Se un sito non si apre, il problema è di quel sito o del programma: prova a riavviare il browser.")
-            return reply(head + tip, self._checks(rows), kind="warn" if weak else "ok")
+            return reply(head + tip, checks(rows), kind="warn" if weak else "ok")
         router_ok = fixit.ping(gw[0])
         rows.append((router_ok, "Il router risponde" if router_ok else "Il router non risponde"))
         if not router_ok and weak:
             return reply("Il PC è collegato al Wi-Fi ma il segnale è troppo debole e il router non risponde. Avvicinati al "
-                         "router; se sei vicino, spegnilo per 30 secondi e riaccendilo.", self._checks(rows), wifi_btns, kind="warn")
+                         "router; se sei vicino, spegnilo per 30 secondi e riaccendilo.", checks(rows), wifi_btns, kind="warn")
         if fixit.can_reach() and not fixit.names_work():
             fixit.flush_dns()
             rows.append((True, "Ho svuotato la memoria dei nomi dei siti (DNS)"))
             if fixit.internet_works():
                 return reply("Risolto: il PC non trovava gli indirizzi dei siti. Ho svuotato la memoria dei nomi (DNS) "
-                             "e ora internet va.", self._checks(rows), kind="ok")
+                             "e ora internet va.", checks(rows), kind="ok")
             return reply("Il PC raggiunge internet ma non trova gli indirizzi dei siti (DNS). Riavvia il router; se non "
-                         "basta, lo strumento di Windows qui sotto lo ripara.", self._checks(rows),
-                         {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
+                         "basta, lo strumento di Windows qui sotto lo ripara.", checks(rows),
+                         {"type": "buttons", "buttons": [settings_btn("Risoluzione problemi di rete", "network")]},
                          kind="warn")
         rows.append((False, "Internet non risponde"))
         return reply("Il PC è collegato al router, ma il router non va su internet. Spegni il modem/router, aspetta 30 "
                      "secondi e riaccendilo; se ancora niente, il problema è della linea: chiama il tuo gestore.",
-                     self._checks(rows),
-                     {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]}, kind="warn")
+                     checks(rows),
+                     {"type": "buttons", "buttons": [settings_btn("Risoluzione problemi di rete", "network")]}, kind="warn")
 
     def _join_a_network(self, rows: list) -> dict | None:
         """The PC is on no network: switch on what is off and join a network it knows. A reply when it cannot."""
-        wifi_btns = {"type": "buttons", "buttons": [self._settings_btn("Scegli la rete Wi-Fi", "wifi"),
-                                                    self._settings_btn("Modalità aereo", "airplane")]}
+        wifi_btns = {"type": "buttons", "buttons": [settings_btn("Scegli la rete Wi-Fi", "wifi"),
+                                                    settings_btn("Modalità aereo", "airplane")]}
         cards = fixit.adapters()
         for card in cards:
             if card["status"] == "Disabled" and (card["wifi"] or card["wired"]):
@@ -1024,8 +1016,8 @@ class Assistant:
                 else:
                     rows.append((False, f"La scheda {what} è disattivata"))
                     return reply(f"La scheda {what} di questo PC è disattivata e non sono riuscito a riaccenderla (serve il "
-                                 "permesso di amministratore). Aprila qui sotto e premi «Attiva».", self._checks(rows),
-                                 {"type": "buttons", "buttons": [self._settings_btn("Schede di rete", "adapters")]}, kind="warn")
+                                 "permesso di amministratore). Aprila qui sotto e premi «Attiva».", checks(rows),
+                                 {"type": "buttons", "buttons": [settings_btn("Schede di rete", "adapters")]}, kind="warn")
         wifi = fixit.wifi_details()
         airplane = fixit.airplane_mode()
         if airplane:
@@ -1034,7 +1026,7 @@ class Assistant:
             if wifi.get("hardware_off"):
                 rows.append((False, "Il Wi-Fi è spento dal tasto del PC"))
                 return reply("Il Wi-Fi è spento dal tasto del portatile: premi il tasto con l'antenna (spesso Fn + F2, F5 o "
-                             "F12) o l'interruttore sul lato, poi riprova.", self._checks(rows), wifi_btns, kind="warn")
+                             "F12) o l'interruttore sul lato, poi riprova.", checks(rows), wifi_btns, kind="warn")
             if fixit.turn_wifi_on():
                 rows.append((True, "Ho riacceso il Wi-Fi (era spento)"))
                 fixit.wait_for_network(15)
@@ -1042,10 +1034,10 @@ class Assistant:
                 rows.append((False, "Il Wi-Fi è spento"))
                 return reply("Il Wi-Fi è spento e Windows non mi lascia riaccenderlo. Premi l'icona del Wi-Fi in basso a "
                              "destra (vicino all'orologio) e accendilo" + (", poi togli la modalità aereo." if airplane else "."),
-                             self._checks(rows), wifi_btns, kind="warn")
+                             checks(rows), wifi_btns, kind="warn")
         elif airplane and not wifi.get("present"):
             return reply("La modalità aereo è attiva: per questo il PC non va su internet. Toglila qui sotto.",
-                         self._checks(rows), wifi_btns, kind="warn")
+                         checks(rows), wifi_btns, kind="warn")
         if fixit.gateways():
             return None
         wifi = fixit.wifi_details()
@@ -1058,15 +1050,15 @@ class Assistant:
             rows.append((False, "Il Wi-Fi è acceso ma non è collegato a nessuna rete"))
             if known:
                 return reply(f"Ho provato a collegarmi a «{known[0]}» ma non risponde. Spegni il router per 30 secondi e "
-                             "riaccendilo, poi scegli la rete qui sotto.", self._checks(rows), wifi_btns, kind="warn")
+                             "riaccendilo, poi scegli la rete qui sotto.", checks(rows), wifi_btns, kind="warn")
             return reply("Il Wi-Fi è acceso ma non vedo nessuna rete che il PC conosce. Scegli la tua rete qui sotto e "
                          "scrivi la password (è sotto il router). Se la tua rete non c'è, il router è spento.",
-                         self._checks(rows), wifi_btns, kind="warn")
+                         checks(rows), wifi_btns, kind="warn")
         plugged = fixit.cable_plugged(cards or None)
         if plugged is False and not wifi.get("present"):
             rows.append((False, "Il cavo di rete è scollegato"))
             return reply("Il cavo di rete non è collegato: controlla che sia ben inserito nel PC e nel router (deve fare "
-                         "«clic») e che le lucine vicino alla presa siano accese.", self._checks(rows), kind="warn")
+                         "«clic») e che le lucine vicino alla presa siano accese.", checks(rows), kind="warn")
         if fixit.network_state()["apipa"]:
             fixit.renew_address()
             if fixit.wait_for_network(8):
@@ -1074,8 +1066,8 @@ class Assistant:
                 return None
             rows.append((False, "Il router non dà un indirizzo al PC"))
             return reply("Il PC è collegato, ma il router non gli dà un indirizzo. Spegni il router (o il modem) per "
-                         "30 secondi e riaccendilo: quasi sempre basta.", self._checks(rows),
-                         {"type": "buttons", "buttons": [self._settings_btn("Risoluzione problemi di rete", "network")]},
+                         "30 secondi e riaccendilo: quasi sempre basta.", checks(rows),
+                         {"type": "buttons", "buttons": [settings_btn("Risoluzione problemi di rete", "network")]},
                          kind="warn")
         return None
 
@@ -1088,8 +1080,8 @@ class Assistant:
             if not outs:
                 return reply("Windows non vede nessuna uscita audio. Se le cuffie sono Bluetooth, accendile e accoppiale; "
                              "se hanno il filo, staccale e riattaccale bene (prova anche l'altra presa).",
-                             {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth"),
-                                                             self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
+                             {"type": "buttons", "buttons": [settings_btn("Bluetooth", "bluetooth"),
+                                                             settings_btn("Impostazioni audio", "sound")]}, kind="warn")
             phones = [d for d in outs if fixit.HEADPHONE_WORDS.search(d["name"])]
             if phones and current and not any(p["id"] == current["id"] for p in phones):
                 if audio.set_default(phones[0]["id"]):
@@ -1108,23 +1100,23 @@ class Assistant:
             rows += [(None, f"Disponibile: {d['name']}") for d in outs if not current or d["id"] != current["id"]]
         finally:
             audio.close()
-        buttons = {"type": "buttons", "buttons": [self._settings_btn("Scegli l'uscita audio", "sound")]}
+        buttons = {"type": "buttons", "buttons": [settings_btn("Scegli l'uscita audio", "sound")]}
         if done:
-            return reply("Fatto: " + "; ".join(done) + ". Prova adesso.", self._checks(rows), buttons, kind="ok")
+            return reply("Fatto: " + "; ".join(done) + ". Prova adesso.", checks(rows), buttons, kind="ok")
         if not phones:
             return reply("Le cuffie non risultano collegate: Windows vede solo " +
                          ", ".join(f"«{d['name']}»" for d in outs) + ". Se sono Bluetooth accoppiale; se hanno il filo, "
-                         "staccale e riattaccale fino in fondo.", self._checks(rows),
-                         {"type": "buttons", "buttons": [self._settings_btn("Bluetooth", "bluetooth"),
-                                                         self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
+                         "staccale e riattaccale fino in fondo.", checks(rows),
+                         {"type": "buttons", "buttons": [settings_btn("Bluetooth", "bluetooth"),
+                                                         settings_btn("Impostazioni audio", "sound")]}, kind="warn")
         return reply("L'audio è acceso, non è muto e va sull'uscita giusta. Se ancora non senti, controlla il volume "
-                     "del programma (YouTube, Spotify…) e prova a riavviarlo.", self._checks(rows), buttons)
+                     "del programma (YouTube, Spotify…) e prova a riavviarlo.", checks(rows), buttons)
 
     def _fix_mic(self) -> dict:
         rows, done = [], []
         if fixit.privacy_blocked("microphone"):
             return reply("Windows ha bloccato il microfono per le app (privacy). Attiva «Accesso al microfono» nella "
-                         "pagina che ti apro.", {"type": "buttons", "buttons": [self._settings_btn("Permessi microfono", "mic_privacy")]},
+                         "pagina che ti apro.", {"type": "buttons", "buttons": [settings_btn("Permessi microfono", "mic_privacy")]},
                          kind="warn")
         audio = fixit.Audio()
         try:
@@ -1132,7 +1124,7 @@ class Assistant:
             current = audio.default(fixit.CAPTURE)
             if not mics:
                 return reply("Windows non vede nessun microfono: ricollega le cuffie (o il microfono) e riprova.",
-                             {"type": "buttons", "buttons": [self._settings_btn("Impostazioni audio", "sound")]}, kind="warn")
+                             {"type": "buttons", "buttons": [settings_btn("Impostazioni audio", "sound")]}, kind="warn")
             level = audio.level(fixit.CAPTURE)
             if level:
                 muted, vol = level
@@ -1147,31 +1139,31 @@ class Assistant:
             audio.close()
         tip = " Nel programma della chiamata (Teams, Zoom, Meet…) controlla anche di non essere in muto e di aver scelto questo microfono."
         if done:
-            return reply("Fatto: " + "; ".join(done) + "." + tip, self._checks(rows), kind="ok")
-        return reply("Il microfono è acceso e permesso." + tip, self._checks(rows),
-                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni audio", "sound")]})
+            return reply("Fatto: " + "; ".join(done) + "." + tip, checks(rows), kind="ok")
+        return reply("Il microfono è acceso e permesso." + tip, checks(rows),
+                     {"type": "buttons", "buttons": [settings_btn("Impostazioni audio", "sound")]})
 
     def _fix_webcam(self) -> dict:
         if fixit.privacy_blocked("webcam"):
             return reply("Windows ha bloccato la fotocamera per le app (privacy). Attiva «Accesso alla fotocamera» nella "
-                         "pagina che ti apro.", {"type": "buttons", "buttons": [self._settings_btn("Permessi fotocamera", "cam_privacy")]},
+                         "pagina che ti apro.", {"type": "buttons", "buttons": [settings_btn("Permessi fotocamera", "cam_privacy")]},
                          kind="warn")
         return reply("La fotocamera è permessa. Controlla: 1) che nessun altro programma la stia usando (chiudilo); "
                      "2) se il portatile ha una tendina o un tasto con la fotocamera barrata; 3) nel programma della chiamata, "
                      "di aver scelto la fotocamera giusta.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Permessi fotocamera", "cam_privacy")]})
+                     {"type": "buttons", "buttons": [settings_btn("Permessi fotocamera", "cam_privacy")]})
 
     def _fix_display_rotated(self) -> dict:
         turned = [s for s in fixit.screens() if s["angle"]]
         if not turned:
             return reply("Lo schermo risulta già dritto. Se lo vedi storto, prova Ctrl+Alt+Freccia su.",
-                         {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]})
+                         {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]})
         fixed = [s for s in turned if fixit.straighten(s["device"])]
         if fixed:
             return reply("Fatto: ho raddrizzato lo schermo." + ("" if len(fixed) == len(turned) else
                          " Uno schermo non si è lasciato girare: usa Ctrl+Alt+Freccia su."), kind="ok")
         return reply("Non sono riuscito a girarlo: premi Ctrl+Alt+Freccia su, oppure scegli «Orizzontale» nella pagina "
-                     "che ti apro.", {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]},
+                     "che ti apro.", {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]},
                      kind="warn")
 
     def _fix_display_resolution(self) -> dict:
@@ -1182,12 +1174,12 @@ class Assistant:
             rows.append((ok, f"{s['name']}: {s['width']}×{s['height']}" + ("" if ok else f" (consigliata {best[0]}×{best[1]})")))
             if not ok:
                 buttons.append(btn(f"Rimetti {best[0]}×{best[1]}", "fix_resolution", {"device": s["device"]}, style="primary"))
-        buttons.append(self._settings_btn("Ridimensiona testo e icone", "display"))
+        buttons.append(settings_btn("Ridimensiona testo e icone", "display"))
         if len(buttons) > 1:
             return reply("Lo schermo non è alla sua risoluzione: per questo è sgranato o sproporzionato. Rimetto quella "
-                         "giusta?", self._checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn")
+                         "giusta?", checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn")
         return reply("La risoluzione è già quella giusta. Se testo e icone sono troppo grandi o piccoli, cambia "
-                     "«Ridimensionamento» (di solito 100%, 125% o 150%) nella pagina che ti apro.", self._checks(rows),
+                     "«Ridimensionamento» (di solito 100%, 125% o 150%) nella pagina che ti apro.", checks(rows),
                      {"type": "buttons", "buttons": buttons})
 
     def _fix_second_monitor(self) -> dict:
@@ -1200,7 +1192,7 @@ class Assistant:
                          "premi Win+P e scegli «Duplica».", kind="ok")
         return reply("Windows non vede il secondo schermo. Controlla che sia acceso e sull'ingresso giusto (HDMI 1, "
                      "HDMI 2…), stacca e riattacca il cavo, poi premi Win+P e scegli «Estendi».",
-                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]},
+                     {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]},
                      kind="warn" if before <= 1 else "info")
 
     def _fix_brightness(self) -> dict:
@@ -1209,25 +1201,25 @@ class Assistant:
                      "«Luce notturna»: la puoi spegnere.",
                      {"type": "buttons", "buttons": [btn("Luminosità 80%", "fix_brightness", {"percent": 80}, style="primary"),
                                                      btn("Luminosità 40%", "fix_brightness", {"percent": 40}),
-                                                     self._settings_btn("Luce notturna", "night_light")]})
+                                                     settings_btn("Luce notturna", "night_light")]})
 
     def _fix_updates(self) -> dict:
         return reply("Gli aggiornamenti bloccati di solito ripartono così: 1) riavvia il PC; 2) nella pagina che ti apro "
                      "premi «Verifica disponibilità aggiornamenti»; 3) lascia il PC acceso e collegato alla corrente. Se è "
                      "fermo da ore sulla stessa percentuale, spegnilo tenendo premuto il tasto e riaccendilo.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Windows Update", "update")]})
+                     {"type": "buttons", "buttons": [settings_btn("Windows Update", "update")]})
 
     def _fix_battery(self) -> dict:
         return reply("Per la batteria: controlla che il caricabatterie sia quello giusto e ben inserito (la spia si "
                      "accende?), poi attiva «Risparmio batteria» e abbassa la luminosità. Se resta ferma a una percentuale, "
                      "a volte è voluto: alcuni PC si fermano all'80% per proteggerla.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Batteria", "battery")]})
+                     {"type": "buttons", "buttons": [settings_btn("Batteria", "battery")]})
 
     def _fix_time(self) -> dict:
         return reply("Nella pagina che ti apro attiva «Imposta ora automaticamente» e «Fuso orario automaticamente», "
                      "poi premi «Sincronizza ora». Se i siti dicono «La connessione non è privata», è spesso proprio "
                      "l'ora sbagliata: i certificati dei siti dipendono dalla data del PC.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Data e ora", "time")]})
+                     {"type": "buttons", "buttons": [settings_btn("Data e ora", "time")]})
 
     def _fix_frozen_app(self) -> dict:
         stuck = fixit.frozen_programs()
@@ -1277,7 +1269,7 @@ class Assistant:
         if fixit.set_brightness(level):
             return reply(f"Luminosità al {level}%.", kind="ok")
         return reply("Questo schermo non si regola da qui: usa i tasti col sole (o i pulsanti del monitor).",
-                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]}, kind="warn")
+                     {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]}, kind="warn")
 
     def _do_brightness_set(self, level: int) -> dict:
         return self._brightness(level)
@@ -1348,7 +1340,7 @@ class Assistant:
         if done:
             return reply("Ho spento il Wi-Fi. Per riaccenderlo dimmi «accendi il Wi-Fi».", kind="ok")
         return reply("Windows non mi lascia spegnere il Wi-Fi: fallo dall'icona della rete in basso a destra.",
-                     {"type": "buttons", "buttons": [self._settings_btn("Wi-Fi", "wifi")]}, kind="warn")
+                     {"type": "buttons", "buttons": [settings_btn("Wi-Fi", "wifi")]}, kind="warn")
 
     def _do_lock(self) -> dict:
         threading.Timer(1.0, pcdo.lock).start()  # the answer first, then the lock screen
@@ -1466,7 +1458,7 @@ class Assistant:
         if fixit.set_brightness(int(percent)):
             return reply(f"Luminosità al {int(percent)}%.", kind="ok")
         return reply("Questo schermo non si regola da qui (un monitor esterno ha i suoi pulsanti).",
-                     {"type": "buttons", "buttons": [self._settings_btn("Impostazioni schermo", "display")]}, kind="warn")
+                     {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]}, kind="warn")
 
     def do_pc_security(self) -> dict:
         """Is this PC protected? What Windows' own Security Center says, in plain words."""
