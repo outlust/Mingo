@@ -192,3 +192,13 @@ def test_tidy_downloads_never_starts_the_ai(monkeypatch):
         monkeypatch.setattr(assistant.llm, "status", lambda state=state: {"state": state})
         job_tidy_downloads(assistant)
         assert asked[-1] is llm, state
+
+
+def test_heavy_jobs_wait_for_windows_to_finish_starting(monkeypatch):
+    from mingo.engines import background
+    monkeypatch.setattr(background.psutil, "cpu_percent", lambda interval: 5)
+    monkeypatch.setattr(background.psutil, "sensors_battery", lambda: None)
+    monkeypatch.setattr(background.psutil, "boot_time", lambda: time.time() - 60)
+    assert background._pc_is_busy()
+    monkeypatch.setattr(background.psutil, "boot_time", lambda: time.time() - 3600)
+    assert not background._pc_is_busy()
