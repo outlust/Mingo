@@ -69,3 +69,18 @@ def test_big_files_are_compared_by_samples(monkeypatch):
     groups = files.find_duplicates([docs])
     assert len(groups) == 1 and {f["name"] for f in groups[0]} == {"video.mp4", "video copia.mp4"}
     assert c.exists()
+
+
+def test_a_small_office_file_that_unpacks_huge_is_read_only_at_the_start(tmp_path):
+    import tracemalloc
+    import zipfile
+    from mingo.tools import textract
+
+    path = tmp_path / "conti.xlsx"
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/sharedStrings.xml", "<t>conto</t>" * 2_000_000)  # 24 MB unpacked, a few KB on the disk
+    tracemalloc.start()
+    text = textract._office(path, ["xl/sharedStrings.xml"])
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert "conto" in text and peak < 5_000_000
