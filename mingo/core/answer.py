@@ -6,6 +6,25 @@ MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio"
           "ottobre", "novembre", "dicembre"]
 
 
+# the examples shown by «aiuto», the greeting and «non ho capito» (core and conversation package)
+HELP_EXAMPLES = [
+    "Trovami il pdf del contratto",
+    "Metti in ordine la cartella Download",
+    "Trova i file doppi",
+    "Libera spazio sul disco",
+    "Il PC è lento",
+    "Correggi il file relazione.docx",
+    "Questo sito è sicuro? poste-ita1iane.com",
+    "Cerca su internet orari farmacia di turno",
+    "Ricorda che le fatture sono in C:\\Lavoro\\Fatture",
+    "Controlla i download",
+    "Che tempo fa domani?",
+    "Ricordami tra 10 minuti di togliere la pasta",
+    "Quanti giorni mancano a Natale?",
+    "Quanto fa il 22% di 350?",
+]
+
+
 def btn(label: str, action: str, args: dict | None = None, style: str = "ghost", confirm: str | None = None) -> dict:
     return {"label": label, "action": action, "args": args or {}, "style": style, "confirm": confirm}
 
@@ -56,7 +75,7 @@ def url_block(verdict: dict) -> dict:
             "reasons": verdict["reasons"]}
 
 
-# here and not in the everyday package: the chat (core) says today's date even with that package off
+# here and not in the everyday package: the chat (conversation package) says today's date even with that package off
 def say_date(d: date, today: date) -> str:
     text = f"{WEEKDAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}"
     return text if d.year == today.year else f"{text} {d.year}"
