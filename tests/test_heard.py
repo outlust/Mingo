@@ -80,6 +80,10 @@ def test_two_swapped_letters(said, meant):
     ("riavvia chrome", "restart"), ("riavvia il router", "restart"), ("chiudi la finestra", "shutdown"),
     ("spegni lo schermo", "shutdown"), ("come si spegne il computer", "shutdown"), ("il computer si spegne da solo", "shutdown"),
     ("ricordami di spegnere il computer alle sei", "shutdown"), ("ho svuotato il cestino per sbaglio", "empty_bin"),
+    # found by the elderly-phrases test (docs/piani/modelli-specifici.md)
+    ("metti a dormire il bambino", "sleep"), ("metti a dormire il cane", "sleep"),
+    ("la televisione ha detto spegni il computer", "shutdown"), ("dove si svuota il cestino", "empty_bin"),
+    ("quale tasto blocca il computer", "lock"),
 ])
 def test_never_the_wrong_action(said, forbidden):
     got = router.route(said)
@@ -88,6 +92,12 @@ def test_never_the_wrong_action(said, forbidden):
 
 def test_stop_a_shutdown_by_saying_not_to():
     assert router.route("non spegnere più il pc").args == {"action": "shutdown_cancel"}
+    assert router.route("metti a dormire il computer").args["action"] == "sleep"
+
+
+@pytest.mark.parametrize("said", ["non svuotare il cestino", "non abbassare la luminosità", "non spegnere il wifi"])
+def test_an_order_not_to_do_is_not_a_problem(said):
+    assert router.route(said) is None, said
 
 
 @pytest.mark.parametrize("said, kept", [

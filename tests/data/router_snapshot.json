@@ -15121,12 +15121,7 @@ null
 ],
 [
 "non svuotare il cestino",
-[
-"fix_pc",
-{
-"problem": "recycle_bin"
-}
-]
+null
 ],
 [
 "non alzare il volume",

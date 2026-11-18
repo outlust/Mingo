@@ -215,6 +215,9 @@ def match(text: str) -> str | None:
     n = _plain(text)
     n = re.sub(r"^(?:ehi\s+|ok\s+|allora\s+|senti\s+|scusa\s+|mingo\s+|aiuto\s+|aiutami\s+|help\s+|dai\s+|per\s+favore\s+|"
                r"perfavore\s+|ti\s+prego\s+|puoi\s+|potresti\s+)+", "", n)
+    # «non svuotare il cestino», «non abbassare la luminosità»: an order not to do something, not a problem
+    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti|piu)\s+)*\w+(?:are|ere|ire)(?:lo|la|li|le|mi|ci)?\b", n):
+        return None
     if not n or (_NOT_A_PROBLEM.search(n) and not re.search(r"\b(?:non|problema|aiut)\w*\b", n)):
         return None
     fixed = _fix_typos(n)
