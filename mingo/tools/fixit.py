@@ -2,8 +2,9 @@
 internet», «le cuffie non si sentono anche se sono collegate», «lo schermo è girato»), checked on the PC itself,
 fixed when it is safe to do it without asking, explained in a few plain steps otherwise.
 
-match() finds the problem in a request (tested on many thousands of sentences: packaging/fixit_corpus.py).
-The checks and fixes are Windows calls without administrator rights; elsewhere they say they cannot look.
+Here: the list of problems the AI can name (PROBLEMS), the Windows settings pages, and the Windows calls the
+packages' checks share (without administrator rights; elsewhere they say they cannot look). The problems themselves
+are in the packages' PROBLEMS; mingo/understanding/problems.py finds them in a request (match).
 """
 import logging
 import re
@@ -16,8 +17,7 @@ from mingo.tools import pcguide
 log = logging.getLogger(__name__)
 IS_WINDOWS = sys.platform == "win32"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-# the shared matching is in the core now; the old names stay here for the tests and the corpora
-from mingo.understanding.problems import ORDER, _BROKEN, _NOT_A_PROBLEM, _SIMPLE_BY_NOUN, VOCAB, _fix_typos, _plain, _simple, match  # noqa: E402,F401
+from mingo.understanding.problems import ORDER  # noqa: E402
 
 
 # every problem the AI can name, the packages' too; not the ones answered as another (pcguide.SAME_AS)
