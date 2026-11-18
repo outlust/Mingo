@@ -22,3 +22,13 @@ PROBLEMS = [
      "examples": ["gli aggiornamenti sono bloccati", "windows update non funziona", "il pc non si aggiorna"],
      "fix": windows.fix_updates},
 ]
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("update", r"aggiorn\w*\s+(?:windows|il\s+pc|il\s+computer)|windows\s+update|aggiornament\w*\s+(?:di\s+)?windows",
+     "Impostazioni › Windows Update › «Verifica disponibilità aggiornamenti», poi riavvia quando te lo chiede.",
+     {"settings": "ms-settings:windowsupdate"}),
+]

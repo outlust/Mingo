@@ -7,6 +7,8 @@ Non guarda il PC e non installa niente da solo.
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5). Prima era una parte del pacchetto [pc](../pc/README.md).
 
+Guide «come si fa» (`HOWTO`, 1): `update`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |
@@ -77,4 +79,4 @@ Ultima misura (2026-11-18, separato dal pacchetto `pc`): `fixit_corpus` e `inten
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - Chi aveva spento il pacchetto `pc` prima della divisione ritrova gli aggiornamenti accesi: è un pacchetto nuovo, acceso di serie.
 - Non guarda lo stato di Windows Update: dice i passi e apre la pagina.
-- La guida «come aggiorno windows» (`howto` `update`) e la pagina `update` di `fixit.SETTINGS` restano nel nucleo.
+- La pagina `update` di `fixit.SETTINGS` resta nel nucleo.

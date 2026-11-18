@@ -17,6 +17,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un pacchetto **extra** (regole, `do_`, `act_`, `job_`) con in più cinque `PROBLEMS` che prova il motore del nucleo (`mingo/understanding/problems.py`). Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md). Prima tutto questo era in `assistant.py`, `engines/background.py` e `tools/pcguide.py`.
 
+Guide «come si fa» (`HOWTO`, 9): `unzip`, `zip`, `rename`, `empty_bin`, `recover_deleted`, `backup`, `open_with`, `extensions`, `hidden_files`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Intent / problema | Risposta |

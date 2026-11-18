@@ -10,7 +10,7 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | Azioni sul PC (`pcdo`) | **16 su 31** | 15 | 5 restano nel nucleo apposta (spegni, riavvia, sospendi, blocca, annulla spegnimento) |
 | Richieste (`do_`) | **45** (everyday 14, files 6, security 3, memory 4, conversation 5, documents 6, study 5, phone 2) | 6 | ~8 sono del nucleo per scelta |
 | Pulsanti (`act_`) | **48** | 16 | |
-| Guide «come si fa» (`howto`) | 0 su 65 | 65 | un solo file, va diviso per area |
+| Guide «come si fa» (`howto`) | **65 su 65** | 0 | i dati nei `HOWTO` dei pacchetti; il nucleo tiene il motore (`howto.ORDER`, `do_howto`) |
 | Lavori automatici (`job_`) | 4 su 5 | 1 | `health_watch` (→ pc) |
 
 ## Già nei pacchetti
@@ -34,13 +34,14 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | **study** · Studio | trascrizione dal vivo di lezioni e riunioni (microfono, audio del PC o tutti e due), «ferma la trascrizione», riassunto con punti chiave e parole da sapere, «interrogami» con il giudizio delle risposte, «cosa vuol dire…»; il motore della trascrizione `audio/live.py` resta nel nucleo con il microfono |
 | **phone** · Telefono | «carica su drive…» (e i pulsanti «Carica su Drive» e «Drive»), «manda al telefono…», «Collega Google Drive» e «Scollega», il lavoro che ogni minuto legge cosa manda il telefono; il trasporto `mingo/cloud/` (account Google, Drive, ponte con `REMOTE_INTENTS`) resta nel nucleo |
 
+Guide «come si fa» (`HOWTO`): internet 11 (Wi-Fi, browser, schede, allegati), desktop 14 (screenshot, sfondo, tema, luce notturna, testo grande, finestre, tastiera, emoji, appunti, notifiche), pc 12 (installare e disinstallare, Gestione attività, blocca, password, utenti, modalità provvisoria, ripristino, versione, avvio, spegnimento programmato), files 9 (zip, rinomina, recupero, nascosti, estensioni, «apri con», backup, cestino), documents 7 (Word, PDF, Excel, dettatura), devices 6 (stampa, scanner, Bluetooth, chiavetta), screen 3 (registrare lo schermo, finestre affiancate, secondo schermo), audio_video 1 (condividere lo schermo in chiamata), updates 1, battery 1 (schermo e sospensione).
+
 ## Ancora nel nucleo, e dove andrebbe
 
 | Funzione | Dove è oggi | Pacchetto previsto |
 | --- | --- | --- |
 | PC lento, chiudi un programma | `do_performance`, `do_close_program`, `act_close_program`, `job_health_watch` | **pc** |
 | Screenshot, tema chiaro/scuro, apri app o cartella, mostra il desktop, batteria %, IP, info del PC | `pcdo` + `Assistant._do_<azione>` | **desktop** / **pc** / **battery** |
-| Guide «come si fa» (65) | `tools/howto.py` | divise per area tra i pacchetti |
 
 ## Nel nucleo per scelta
 
@@ -56,4 +57,4 @@ Restano qui perché servono a tutto il resto:
 
 ## Cosa manca, in ordine di grandezza
 
-1. **howto** e le azioni `pcdo` rimaste: vanno divise tra i pacchetti esistenti.
+1. Le azioni `pcdo` rimaste: vanno divise tra i pacchetti esistenti.

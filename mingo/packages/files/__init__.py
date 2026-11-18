@@ -350,3 +350,32 @@ def job_duplicate_scan(core) -> None:
     text = f"Ho trovato {copies} copie di file identici: togliendole recuperi {files.human_size(wasted)}."
     core.news.add("copy", text, [{"label": "Vedi e sistema", "action": "chat", "args": {"text": "trova i file doppi"}, "style": "primary"}], key="duplicates")
     core.notify("File doppi", text)
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("unzip", r"\bestra(?:rre|ggo|rlo|rla|rli|rle|i|e|endo)\b|scompatt\w*|decomprim\w*|apr\w*\s+(?:un\s+|il\s+|uno\s+)?(?:file\s+)?(?:zip|rar|7z)|unzip|\brar\b|\b7z\b",
+     "Tasto destro sul file ZIP › «Estrai tutto» › «Estrai». I RAR e 7z si aprono allo stesso modo su Windows 11; "
+     "su Windows 10 serve un programma come 7-Zip.", None),
+    ("zip", r"\bzip\w*|comprim\w*|compress\w*|archivio\s+zip|file\s+zip|cartella\s+compressa|ridurre\s+(?:il\s+)?peso\s+di\s+una\s+cartella",
+     "Tasto destro sulla cartella (o sui file) › «Comprimi in» › «File ZIP» (su Windows 10: «Invia a» › «Cartella "
+     "compressa»). Per aprire uno ZIP: tasto destro › «Estrai tutto».", None),
+    ("rename", r"rinomin\w*|cambiare\s+(?:il\s+)?nome\s+(?:a\s+|di\s+)?(?:un\s+)?(?:file|cartella)|cambio\s+nome\s+a\s+un\s+file",
+     "Clicca una volta sul file e premi F2, scrivi il nuovo nome e Invio.", None),
+    ("empty_bin", r"svuot\w*\s+(?:il\s+)?cestino",
+     "Tasto destro sul Cestino (sul desktop) › «Svuota cestino». Oppure dimmi «svuota il cestino».", {"do": "svuota il cestino"}),
+    ("recover_deleted", r"recuper\w*|ripristin\w*\s+(?:un\s+)?file|file\s+cancellat\w*|cancellato\s+(?:un\s+)?file|cestino",
+     "Apri il Cestino sul desktop, tasto destro sul file › «Ripristina»: torna dov'era. Se l'ho spostato io, dimmi «annulla».", None),
+    ("backup", r"backup|copia\s+di\s+sicurezza|salvare\s+tutti\s+i\s+(?:miei\s+)?file",
+     "Il modo più semplice: copia Documenti, Immagini e Desktop su un disco esterno. In automatico: Impostazioni › "
+     "Account › «Backup di Windows» (su OneDrive). Posso anche caricare io i file su Google Drive.",
+     {"settings": "ms-settings:backup"}),
+    ("open_with", r"aprire\s+(?:un\s+file\s+|i\s+file\s+)?con\s+(?:un\s+altro|un\s+altra|sempre)|programma\s+predefinit\w*|apri\s+con",
+     "Tasto destro sul file › «Apri con» › «Scegli un'altra app», selezionala e spunta «Usa sempre».", None),
+    ("extensions", r"estension\w*|vedere\s+(?:il\s+)?tipo\s+(?:di\s+)?file|\.pdf\s+alla\s+fine",
+     "In Esplora file: Visualizza › Mostra › «Estensioni nomi file» (su Windows 10: scheda Visualizza › spunta).", None),
+    ("hidden_files", r"file\s+nascost\w*|cartelle\s+nascost\w*|mostra\w*\s+(?:i\s+)?nascost\w*",
+     "In Esplora file: Visualizza › Mostra › «Elementi nascosti».", None),
+]

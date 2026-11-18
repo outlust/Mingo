@@ -92,3 +92,26 @@ def act_bluetooth_on(core) -> dict:
 
 def act_bluetooth_off(core) -> dict:
     return windows.bluetooth(core, False)
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("usb_copy", r"(?:copiare|mettere|salvare|spostare)\s+.*\b(?:chiavetta|pennetta|usb|disco\s+esterno)\b",
+     "Apri Esplora file, seleziona i file, Ctrl+C, poi apri la chiavetta (sotto «Questo PC») e Ctrl+V. Prima di "
+     "staccarla: icona USB vicino all'orologio › «Espelli».", None),
+    ("print", r"stampar\w*|stampa\s+(?:un|il|la|questo)|come\s+stampo",
+     "Ctrl+P nel programma aperto, scegli la stampante e premi «Stampa». Se la stampante non va, dimmi «la stampante non stampa».", None),
+    ("eject", r"espell\w*|(?:stacc|togl|rimuov)\w*\s+(?:la\s+)?(?:chiavetta|pennetta|usb)|rimozione\s+sicura|in\s+modo\s+sicuro",
+     "Clicca l'icona USB vicino all'orologio (o in Esplora file tasto destro sulla chiavetta) › «Espelli», poi staccala.", None),
+    ("pair_bluetooth", r"(?:collegar\w*|connett\w*|accoppi\w*|abbin\w*)\s+.*\b(?:bluetooth|cuffie|auricolari|airpods|cassa|mouse|tastiera)\b",
+     "Metti il dispositivo in accoppiamento (tieni premuto il tasto finché la luce lampeggia), poi Impostazioni › "
+     "Bluetooth e dispositivi › «Aggiungi dispositivo» › Bluetooth.", {"settings": "ms-settings:bluetooth"}),
+    ("add_printer", r"(?:aggiung\w*|install\w*|collegar\w*|configur\w*)\s+.*\bstampant\w*",
+     "Accendi la stampante e collegala (cavo o stesso Wi-Fi), poi Impostazioni › Bluetooth e dispositivi › "
+     "«Stampanti e scanner» › «Aggiungi dispositivo».", {"settings": "ms-settings:printers"}),
+    ("scan", r"scannerizz\w*|scansion\w*|scanner",
+     "Metti il foglio nello scanner, poi apri l'app «Scanner Windows» (o Stampanti e scanner › la tua › «Apri "
+     "scanner») e premi «Analizza».", {"settings": "ms-settings:printers"}),
+]

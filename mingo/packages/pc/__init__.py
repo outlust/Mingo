@@ -70,3 +70,43 @@ PROBLEMS = [
               "volta dopo un cambio di password.",
      "first": False},
 ]
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("install", r"install\w*\s+(?:un\s+|una\s+|le\s+|i\s+|gli\s+|dei\s+|delle\s+|nuov[ei]\s+)?(?:programm\w*|app|applicazion\w*|software|gioc\w*)|scaricare\s+(?:un\s+)?(?:programma|app)",
+     "Il modo più sicuro è il Microsoft Store: cerca l'app e premi «Installa». Altrimenti scaricala solo dal sito "
+     "ufficiale, apri il file da Download e segui «Avanti». Prima di aprirlo posso controllarlo io.",
+     {"settings": "ms-windows-store:"}),
+    ("uninstall", r"disinstall\w*|rimuov\w*\s+(?:un\s+)?(?:programma|app|applicazione|gioco)|eliminare\s+(?:un\s+)?(?:programma|app)|togliere\s+(?:un\s+)?programma|"
+                  r"(?:cancellar\w*|eliminar\w*|toglier\w*|rimuover\w*)\s+(?:un\s+|una\s+|i\s+|le\s+|gli\s+)?(?:programm\w*|app|applicazion\w*|gioc\w*)"
+                  r"(?!.*\b(?:avvio|accensione|automatic\w*|esecuzione))",
+     "Impostazioni › App › App installate › i tre puntini accanto al programma › «Disinstalla».",
+     {"settings": "ms-settings:appsfeatures"}),
+    ("task_manager", r"gestione\s+attivita|task\s+manager",
+     "Ctrl+Maiusc+Esc apre Gestione attività. Da lì vedi cosa pesa e puoi chiudere un programma bloccato.", {"do": "apri il task manager"}),
+    ("close_frozen", r"chiudere\s+un\s+programma\s+(?:bloccato|che\s+non\s+risponde)|programma\s+che\s+non\s+risponde|forzare\s+la\s+chiusura",
+     "Alt+F4 sulla finestra; se non va, Ctrl+Maiusc+Esc › clic sul programma › «Termina attività». Oppure dimmi «chiudi» e il nome.", None),
+    ("lock", r"blocc\w*\s+(?:lo\s+)?schermo|blocc\w*\s+il\s+(?:pc|computer)",
+     "Win+L blocca il PC subito (per tornare serve la password o il PIN). Oppure dimmi «blocca il PC».", {"do": "blocca il pc"}),
+    ("change_password", r"cambi\w*\s+(?:la\s+)?password|cambi\w*\s+(?:il\s+)?pin|password\s+del\s+pc",
+     "Premi Ctrl+Alt+Canc › «Cambia password». Per il PIN: Impostazioni › Account › Opzioni di accesso.",
+     {"settings": "ms-settings:signinoptions"}),
+    ("new_user", r"(?:nuovo|altro|aggiung\w*\s+(?:un\s+)?)\s*(?:utente|account)",
+     "Impostazioni › Account › «Altri utenti» › «Aggiungi account».", {"settings": "ms-settings:otherusers"}),
+    ("startup_apps", r"(?:programmi|app)\s+(?:che\s+partono\s+)?all\s+avvio|avvio\s+automatico|partono\s+da\s+soli",
+     "Ctrl+Maiusc+Esc › «App di avvio» › tasto destro › «Disabilita» su quello che non ti serve. Te lo apro?",
+     {"settings": "ms-settings:startupapps"}),
+    ("safe_mode", r"modalita\s+provvisoria|avvio\s+(?:in\s+)?sicuro|safe\s+mode",
+     "Impostazioni › Sistema › Ripristino › Avvio avanzato › «Riavvia ora», poi Risoluzione dei problemi › Opzioni "
+     "avanzate › Impostazioni di avvio › Riavvia › premi 4.", {"settings": "ms-settings:recovery"}),
+    ("reset_pc", r"(?:reimpost\w*|ripristin\w*|resett\w*|formatt\w*)\s+(?:il\s+)?(?:pc|computer|windows)|riportare\s+il\s+pc",
+     "Impostazioni › Sistema › Ripristino › «Reimposta il PC» › «Mantieni i miei file» (reinstalla Windows senza "
+     "cancellare i tuoi documenti). Fai prima un backup.", {"settings": "ms-settings:recovery"}),
+    ("windows_version", r"versione\s+di\s+windows|che\s+windows\s+ho|quale\s+windows",
+     "Dimmi «che PC ho» e te lo dico io; oppure Win+R, scrivi winver e Invio.", {"do": "che pc ho"}),
+    ("schedule_shutdown", r"spegn\w*\s+(?:da\s+solo|automaticamente|a\s+un\s+orario|tra|alle)|programmare\s+lo\s+spegnimento",
+     "Dimmi «spegni il PC tra un'ora» (o «alle 23») e lo programmo io; «annulla lo spegnimento» per fermarlo.", None),
+]

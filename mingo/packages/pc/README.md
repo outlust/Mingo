@@ -9,6 +9,8 @@ Aggiornamenti, batteria e barra/Start/icone del desktop erano qui: ora sono i pa
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
+Guide «come si fa» (`HOWTO`, 12): `install`, `uninstall`, `task_manager`, `close_frozen`, `lock`, `change_password`, `new_user`, `startup_apps`, `safe_mode`, `reset_pc`, `windows_version`, `schedule_shutdown`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |
@@ -92,6 +94,6 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - Spegnere `pc` non spegne più aggiornamenti, batteria, barra, Start e icone: sono pacchetti a parte (chi aveva spento `pc` li ritrova accesi).
 - Spegni, riavvia, sospendi e blocca il PC (`pcdo` `shutdown`, `restart`, `sleep`, `lock`, `shutdown_cancel`) restano nel nucleo con la loro conferma; anche `battery_level`, `pc_info`, `show_desktop` di `pcdo.RULES`.
-- I modi semplici di dirlo in `problems._SIMPLE_THINGS` e le guide «come faccio» vicine (`howto`: `uninstall`, `install`, `change_password`, `task_manager`, `close_frozen`, `startup_apps`, `windows_version`, `safe_mode`, `reset_pc`, `schedule_shutdown`) sono ancora nel nucleo: si spostano quando `pcdo.py`, `howto.py` e il motore vengono divisi per area.
+- I modi semplici di dirlo in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando il motore viene diviso per area.
 - Le pagine di Windows (`time`, `apps`, `startup`, `language`) restano in `fixit.SETTINGS`, che è di tutti.
 - `time` non guarda il PC: dice i passi e apre la pagina.

@@ -13,6 +13,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
+Guide «come si fa» (`HOWTO`, 3): `record_screen`, `split_screen`, `second_screen`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -99,7 +101,7 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore (e a `pcdo`) e Mingo risponde che il pacchetto è spento.
-- Le righe della luminosità di `pcdo.RULES`, i modi semplici di dire secondo schermo e luminosità in `problems._SIMPLE_THINGS` e le guide «come faccio» vicine (`howto`: `night_light`, `split_screen`, `record_screen`, `sleep_settings`) sono ancora nel nucleo: si spostano quando `pcdo.py`, `howto.py` e il motore vengono divisi per area.
+- Le righe della luminosità di `pcdo.RULES` e i modi semplici di dire secondo schermo e luminosità in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando `pcdo.py` e il motore vengono divisi per area. Le guide «come faccio» `night_light` e `sleep_settings` sono dei pacchetti [desktop](../desktop/README.md) e [battery](../battery/README.md).
 - La pagina di Windows `display` e `night_light` restano in `fixit.SETTINGS`, che è di tutti.
 - La luminosità si regola solo sugli schermi dei portatili (WMI): un monitor esterno ha i suoi pulsanti, e Mingo lo dice.
 - `fix_second_monitor` aspetta 3 secondi dopo Win+P › Estendi per contare i monitor.

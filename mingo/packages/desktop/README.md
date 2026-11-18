@@ -12,6 +12,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5). Prima era una parte del pacchetto [pc](../pc/README.md).
 
+Guide «come si fa» (`HOWTO`, 14): `screenshot`, `copy_paste`, `select_all`, `undo`, `wallpaper`, `switch_windows`, `emoji`, `clipboard`, `keyboard_language`, `special_chars`, `night_light`, `text_size`, `dark_mode`, `do_not_disturb`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |
@@ -87,4 +89,4 @@ Ultima misura (2026-11-18, separato dal pacchetto `pc`): `fixit_corpus` e `inten
 - Chi aveva spento il pacchetto `pc` prima della divisione ritrova questi problemi accesi: è un pacchetto nuovo, acceso di serie.
 - `act_restart_explorer` e `fixit.restart_explorer` restano nel nucleo: li usa anche la guida `file_in_use`. Spento il pacchetto, quel pulsante continua a funzionare.
 - `show_desktop` («mostra il desktop») resta in `pcdo` del nucleo.
-- Sfondo, colori e tema non ci sono ancora: oggi sono solo guide «come faccio» in `howto` (`wallpaper`).
+- Sfondo e colori Mingo non li cambia da solo: sono solo guide «come faccio» (`wallpaper`, `dark_mode`) in `HOWTO`.

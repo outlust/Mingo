@@ -284,6 +284,8 @@ def _vocab() -> set[str]:
                     yield from walk(v, depth + 1)
 
         values = list(walk(pairs))
+        for p in packages.ALL:  # the «come si fa» guides, theirs since they left howto.py: their words as before
+            values += walk(getattr(p, "HOWTO", []))
         for module in modules:
             for key, value in vars(module).items():
                 # Python's own names (__file__, __builtins__...) and functions imported from elsewhere are not words said

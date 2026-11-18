@@ -101,3 +101,19 @@ def act_brightness_down(core) -> dict:
 
 def act_brightness_set(core, level: int) -> dict:
     return windows.brightness(core, level)
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("record_screen", r"registr\w*\s+(?:lo\s+)?schermo|video\s+dello\s+schermo|registrazione\s+(?:dello\s+)?schermo",
+     "Apri lo Strumento di cattura, scegli la videocamera (Registra), seleziona la zona e premi Avvia. Con Win+Alt+R "
+     "registri il gioco o il programma aperto (Xbox Game Bar).", {"do": "apri lo strumento di cattura"}),
+    ("split_screen", r"due\s+finestre\s+(?:affiancate|vicine|insieme)|affianc\w*|divid\w*\s+lo\s+schermo|schermo\s+diviso|meta\s+schermo|"
+                     r"accanto\s+all\s+altra|una\s+accanto",
+     "Clicca sulla finestra e premi Win+Freccia sinistra: va a metà schermo; poi scegli l'altra finestra per la metà "
+     "destra. Su Windows 11 puoi anche passare sul quadratino in alto a destra della finestra.", None),
+    ("second_screen", r"(?:colleg\w*|us\w*|duplic\w*|estend\w*|attacc\w*)\s+.*\b(?:secondo\s+schermo|monitor|proiettore|tv|televisore)\b|win\s*\+?\s*p",
+     "Collega il cavo (HDMI), poi Win+P: «Duplica» per vedere lo stesso, «Estendi» per due schermi diversi.", None),
+]

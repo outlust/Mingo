@@ -545,3 +545,28 @@ def act_apply_file_fix(core, plan: str) -> dict:
     return reply(f"Fatto: ho corretto «{p.name}» direttamente nel file.",
                  {"type": "buttons", "buttons": [btn("Apri il file", "open_file", {"path": str(p)}, style="primary"),
                                                  btn("Annulla", "undo", {"id": action_id})]}, kind="ok")
+
+
+# The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
+# howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
+# {"do": request for Mingo}).
+HOWTO = [
+    ("page_numbers", r"numer\w*\s+(?:di\s+|alle\s+|le\s+)?pagin\w*|numerare\s+le\s+pagine",
+     "In Word: Inserisci › «Numero di pagina» e scegli dove (in basso al centro è il classico). Per non numerare la "
+     "prima pagina: doppio clic sul piè di pagina › «Diversa per la prima pagina».", None),
+    ("toc", r"sommario|indice\s+(?:automatico|in\s+word|del\s+documento)|indice\s+nella\s+tesi|indice\s+della\s+tesi",
+     "In Word: dai ai titoli lo stile «Titolo 1» (e «Titolo 2» ai sottotitoli), poi Riferimenti › «Sommario». Quando "
+     "cambi il testo: clic sul sommario › «Aggiorna sommario».", None),
+    ("save_pdf", r"(?:salv\w*|trasform\w*|convert\w*|esport\w*|fare)\s+.*\bpdf\b|\bin\s+pdf\b|\bpdf\s+da\s+word",
+     "Da Word (o Excel, PowerPoint): File › «Salva con nome» › come tipo scegli «PDF». Da qualsiasi programma: Ctrl+P "
+     "› stampante «Microsoft Print to PDF».", None),
+    ("excel_sum", r"(?:somm\w*|totale|sommare).*(?:excel|colonna|celle|foglio)|excel.*(?:somm\w*|totale)",
+     "In Excel: clicca sotto i numeri e premi Alt+= (somma automatica), poi Invio. Oppure scrivi =SOMMA(A1:A10).", None),
+    ("excel_percent", r"percentual\w*.*excel|excel.*percentual\w*",
+     "In Excel: =A1/B1 dà la parte sul totale; poi Home › «%» per vederla in percentuale. Per aggiungere il 22%: =A1*1,22.", None),
+    ("excel_freeze", r"blocc\w*\s+(?:la\s+)?(?:prima\s+)?riga|blocc\w*\s+(?:le\s+)?colonn\w*|blocca\s+riquadri|riga\s+fissa|"
+                     r"intestazione\s+ferma|ferm\w*\s+(?:l\s+)?intestazione",
+     "In Excel: Visualizza › «Blocca riquadri» › «Blocca riga superiore» (o «Blocca prima colonna»).", None),
+    ("dictation", r"dettatura|dettare|scrivere\s+(?:con|a)\s+voce|parlare\s+e\s+(?:lui\s+)?scrive",
+     "Premi Ctrl+Alt+D: detti e io scrivo nel programma aperto (o Win+H, la dettatura di Windows).", None),
+]
