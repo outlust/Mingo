@@ -259,6 +259,9 @@ def test_wifi_switched_off_and_bluetooth_on_by_voice(windows, monkeypatch):
     for said in ("spegni il wifi", "accendi il bluetooth"):
         intent = router.route(said)
         out = a.do_pc_do(**intent.args)
+        button = out["blocks"][0]["buttons"][0]["action"] if out["blocks"] else None
+        if button:  # switching off only asks: the button does it
+            out = a.act(button, {})
         assert out["kind"] == "ok"
     assert switched == [("wifi", False), ("bluetooth", True)]
 

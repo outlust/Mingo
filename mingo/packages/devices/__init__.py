@@ -1,4 +1,5 @@
 """Periferiche: stampante, tastiera, mouse, chiavetta USB e Bluetooth. Leggi README.md."""
+from mingo.core.answer import btn, reply
 from mingo.understanding.problems import _BROKEN
 
 from . import windows
@@ -91,6 +92,13 @@ def act_bluetooth_on(core) -> dict:
 
 
 def act_bluetooth_off(core) -> dict:
+    # only asks: with a Bluetooth mouse and keyboard there would be no way to switch it back on
+    return reply("Spengo il Bluetooth? Se il mouse o la tastiera sono senza fili, smetteranno di funzionare.",
+                 {"type": "buttons", "buttons": [btn("Spegni il Bluetooth", "bluetooth_off_now", style="danger")]},
+                 kind="warn")
+
+
+def act_bluetooth_off_now(core) -> dict:
     return windows.bluetooth(core, False)
 
 
