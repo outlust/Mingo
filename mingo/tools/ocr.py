@@ -2,7 +2,6 @@
 offline, nothing to download, in the languages of Windows (Italian on an Italian PC). Through pywinrt.
 Without it (another system, an old Windows) a picture simply has no text.
 """
-import asyncio
 import logging
 import threading
 from pathlib import Path
@@ -50,6 +49,7 @@ def read_image(path: Path) -> str:
     out = []
 
     def run():
+        import asyncio  # here, not at the top: it costs time at every start and OCR is rare
         try:
             out.append(asyncio.run(_read(path)))
         except Exception as exc:
