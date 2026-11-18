@@ -52,7 +52,7 @@ flowchart TB
     Assistant --> Llama & Whisper & Piper & Tools & Dati
 ```
 
-- Un solo processo Python con molti thread. llama-server, whisper-server e piper sono processi figli su 127.0.0.1.
+- Un solo processo Python con molti thread. llama-server, whisper-server e piper sono processi figli su 127.0.0.1. All'avvio Mingo chiude i suoi llama-server e whisper-server rimasti accesi da un crash o da una chiusura forzata (solo quelli nella sua cartella `bin`).
 - L'LLM si spegne dopo 120 / 300 / 600 s di inattività (profilo leggero / medio / forte, `machine.py`); Whisper dopo al massimo 300 s.
 - Le pagine web chiedono `?t=<token>`, le `/api/*` l'header `X-Mingo-Token`; Host ammesso solo 127.0.0.1 o localhost.
 - La chat legge `/api/status` e `/api/events` a polling; l'isola nativa chiama `Assistant.island_view()` direttamente circa due volte al secondo.

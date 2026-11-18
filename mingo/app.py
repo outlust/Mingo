@@ -14,6 +14,7 @@ from mingo import packages
 from mingo.desktop import winsys
 from mingo.core.assistant import Assistant
 from mingo.engines.background import Background
+from mingo.engines.engine import stop_leftovers
 from mingo.core.config import HOTKEY_LABEL, data_dir
 from mingo.desktop.server import MingoServer
 
@@ -67,6 +68,8 @@ def main() -> None:
 
     if not headless and _call_running_instance({"op": "show"}):
         return
+    if not headless:  # --server-only may run next to a desktop Mingo (tests, development): its engines stay
+        stop_leftovers()
 
     assistant = Assistant()
     assistant.start_background()

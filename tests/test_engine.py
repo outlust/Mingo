@@ -125,3 +125,22 @@ def test_download_that_stops_early_is_resumed(tmp_path, monkeypatch):
     server.shutdown()
     assert d.state["error"] is None
     assert dest.read_bytes() == body
+
+
+def test_engines_left_by_a_crash_are_stopped_but_not_the_users(monkeypatch):
+    stopped = []
+
+    class Proc:
+        def __init__(self, name, exe):
+            self.info = {"name": name, "exe": exe}
+
+        def terminate(self):
+            stopped.append(self.info["exe"])
+
+    ours = str(data_dir() / "bin" / "llama-server.exe")
+    whisper = str(data_dir() / "bin" / "whisper" / "whisper-server")
+    procs = [Proc("llama-server.exe", ours), Proc("whisper-server", whisper),
+             Proc("llama-server.exe", "C:/Users/Ada/llama/llama-server.exe"), Proc("notepad.exe", None)]
+    monkeypatch.setattr(engine_module.psutil, "process_iter", lambda attrs: procs)
+    engine_module.stop_leftovers()
+    assert stopped == [ours, whisper]
