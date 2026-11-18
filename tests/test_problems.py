@@ -22,8 +22,8 @@ def test_package_problems_have_examples_that_lead_to_them():
     for p in packages.ALL:
         for e in getattr(p, "PROBLEMS", []):
             assert len(e["examples"]) >= 3, e["id"]
-            for example in e["examples"]:  # cert_error leads to the time check (same_as)
-                assert problems.match(example) == e.get("same_as", e["id"]), (p.NAME, example)
+            for example in e["examples"]:
+                assert problems.match(example) == e["id"], (p.NAME, example)
 
 
 def test_a_guide_and_a_check_answer_through_the_engine(monkeypatch):
@@ -72,8 +72,8 @@ def test_the_internet_package_switched_off(monkeypatch):
     for said in ("non mi va internet", "chrome dice err name not resolved", "la pagina web è diventata gigante",
                  "spegni il wifi", "accendi il wifi"):
         assert a.handle(said)["text"] == off, said
-    # cert_error is answered by the time check, still in the core: it works with the package off
-    assert "Data e ora" in str(a.handle("i siti danno errore connessione non privata"))
+    # cert_error is answered by the time check of the pc package, but it is a problem of this package: off too
+    assert a.handle("i siti danno errore connessione non privata")["text"] == off
 
 
 def test_the_audio_video_package_switched_off(monkeypatch):

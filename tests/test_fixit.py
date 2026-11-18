@@ -306,13 +306,13 @@ def test_short_commands(said, action):
     ("non riesco a disinstallare un programma", "uninstall_blocked"), ("la barra delle applicazioni è bloccata", "taskbar"),
     ("il menu start non si apre", "start_menu"), ("chrome non compila più le password salvate", "browser_passwords"),
     ("i pdf si aprono con il programma sbagliato", "wrong_app"), ("non riesco a rinominare il file perché è in uso", "file_in_use"),
-    ("i siti danno errore connessione non privata", "time"), ("quando scrivo le lettere si cancellano", "overwrite_mode"),
+    ("i siti danno errore connessione non privata", "cert_error"), ("quando scrivo le lettere si cancellano", "overwrite_mode"),
     ("il pc ci mette tanto ad avviarsi", "boot_slow"), ("non riesco ad aprire un file rar", "archive"),
     ("compaiono pop-up che dicono che ho un virus", "browser_popups"), ("lo schermo sfarfalla", "graphics_glitch"),
     ("non riesco a svuotare il cestino", "recycle_bin"), ("word è in inglese", "app_language"),
     ("internet va solo su firefox ma non su chrome", "browser_only"), ("sento solo da una cuffia", "audio_balance"),
     ("non riesco a espellere la chiavetta", "usb_eject"), ("windows non accetta la mia password", "login_password"),
-    ("chrome dice err_name_not_resolved", "internet"), ("discord si apre ma è tutto bianco", "blank_window"),
+    ("chrome dice err_name_not_resolved", "dns_error"), ("discord si apre ma è tutto bianco", "blank_window"),
     ("il percorso è troppo lungo e non cancella la cartella", "long_path"), ("la tastiera wireless non scrive", "wireless_input"),
 ])
 def test_the_teams_list_of_problems(said, problem):
