@@ -30,7 +30,7 @@ def test_a_guide_and_a_check_answer_through_the_engine(monkeypatch):
     out = Assistant().do_fix_pc("offscreen_window")
     assert out["kind"] == "info" and out["blocks"][0]["buttons"][0]["style"] == "primary"
     monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
-    monkeypatch.setattr(Assistant, "_fix_battery", lambda self: {"text": "batteria ok"})
+    monkeypatch.setitem(problems.entry("battery"), "fix", lambda core: {"text": "batteria ok"})
     assert Assistant().do_fix_pc("battery")["text"] == "batteria ok"
     assert "Non conosco" in Assistant().do_fix_pc("nothing_like_this")["text"]
 
@@ -118,6 +118,30 @@ def test_the_screen_package_switched_off(monkeypatch):
         assert a.handle(said)["text"] == off, said
     for name, args in (("fix_offscreen", {}), ("fix_brightness", {"percent": 80}), ("fix_resolution", {"device": "x"})):
         assert a.act(name, args)["text"] == off, name
+
+
+def test_the_pc_package_switched_off(monkeypatch):
+    from mingo.packages.pc import windows
+
+    monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
+    monkeypatch.setattr(windows, "frozen_programs", lambda: [])
+    monkeypatch.setattr(windows, "show_desktop_icons", lambda: True)
+    monkeypatch.setattr("mingo.tools.fixit.restart_explorer", lambda: True)
+    a = Assistant()
+    assert "nessun programma risulta bloccato" in a.handle("word si è bloccato")["text"]
+    assert "Windows Update" in str(a.handle("gli aggiornamenti sono bloccati"))
+    assert "Esplora risorse" in a.handle("la barra delle applicazioni è bloccata")["text"]
+    assert a.act("show_desktop_icons", {})["kind"] == "ok"
+    a.settings.packages["pc"] = False
+    off = "Questo è nel pacchetto PC e Windows, spento: accendilo da Impostazioni → Pacchetti"
+    for said in ("gli aggiornamenti sono bloccati", "la batteria si scarica subito", "l'ora del pc è sbagliata",
+                 "word si è bloccato", "la barra delle applicazioni è bloccata", "il menu start non si apre",
+                 "le icone del desktop sono sparite", "non riesco a disinstallare un programma",
+                 "il pc ci mette tanto ad accendersi", "word è in inglese", "windows non accetta la password"):
+        assert a.handle(said)["text"] == off, said
+    assert a.act("show_desktop_icons", {})["text"] == off
+    # the file_in_use guide (not in this package) keeps its «Riavvia Esplora risorse» button working
+    assert a.act("restart_explorer", {})["text"] != off
 
 
 def test_related_problems_are_checked_in_cascade(monkeypatch):

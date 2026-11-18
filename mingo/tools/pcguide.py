@@ -16,37 +16,13 @@ GUIDES = [
     # internet package (mingo/packages/internet)
     # audio_balance: in the audio_video package (mingo/packages/audio_video)
     # offscreen_window, blank_window, graphics_glitch, black_screen: in the screen package (mingo/packages/screen)
-    ("taskbar", r"\bbarra\s+(?:delle\s+applicazioni|di\s+windows|in\s+basso|degli\s+strumenti\s+in\s+basso)\b|\btaskbar\b|"
-                r"\bicone\s+(?:fantasma|vicino\s+all\s+orologio)\b|\borologio\b.*\bicone\b|\barea\s+di\s+notifica\b",
-     r"bloccat\w*|congelat\w*|non\s+(?:risponde|funziona|va|si\s+apre|si\s+clicca)|fantasma|residu\w*|"
-     r"non\s+spariscono|impallat\w*|freez\w*",
-     "La barra delle applicazioni si sblocca riavviando Esplora risorse: lo faccio io qui sotto (le finestre di "
-     "Esplora file aperte si chiudono, i programmi no). A mano: Ctrl+Maiusc+Esc › Esplora risorse › Riavvia.",
-     {"do": ("Riavvia la barra", "restart_explorer", "Riavvio Esplora risorse: le cartelle aperte si chiudono.", {})},
-     True),
-    ("start_menu", r"\bstart\b|\bmenu\s+start\b|\bricerca\s+di\s+windows\b|\bbarra\s+di\s+ricerca\b|\bcerca\s+di\s+windows\b",
-     r"non\s+(?:si\s+apre|risponde|funziona|va|trova\s+niente|esce|compare|succede\s+niente)|bloccat\w*|non\s+parte",
-     "Il menu Start e la ricerca ripartono riavviando Esplora risorse: lo faccio io qui sotto. Se non basta, "
-     "riavvia il PC.",
-     {"do": ("Riavvia Start e ricerca", "restart_explorer", "Riavvio Esplora risorse: le cartelle aperte si chiudono.", {})},
-     True),
-    ("desktop_icons", r"\b(?:icone|icona|collegamenti|collegamento)\b.*\b(?:desktop|scrivania)\b|"
-                      r"\b(?:desktop|scrivania)\b.*\b(?:icone|collegamenti)\b|\b(?:desktop|scrivania)\s+(?:e\s+)?(?:tutto\s+)?vuot\w*",
-     r"sparit\w*|non\s+(?:si\s+)?ved\w*|vuot\w*|non\s+ci\s+sono|scompars\w*|non\s+(?:le\s+)?trovo",
-     "Le icone del desktop si nascondono con un clic: tasto destro sul desktop › Visualizza › «Mostra icone del "
-     "desktop». Le rimetto io qui sotto.",
-     {"do": ("Mostra le icone", "show_desktop_icons", None, {})}, True),
+    # taskbar, start_menu, desktop_icons, uninstall_blocked, boot_slow, app_language, login_password: in the pc package
+    # (mingo/packages/pc)
     ("long_path", r"\b(?:file|cartella|cartelle|percorso|nome)\b",
      r"percorso\s+(?:e\s+)?troppo\s+lung\w*|nome\s+(?:del\s+file\s+|della\s+cartella\s+)?(?:e\s+)?troppo\s+lung\w*|"
      r"troppo\s+lung\w*\s+per",
      "Windows ha un limite alla lunghezza dei percorsi. Sposta la cartella più esterna direttamente in C:\\ (così il "
      "percorso si accorcia), poi cancellala o rinominala da lì.", None, True),
-    ("uninstall_blocked", r"\b(?:disinstall\w*|rimuover\w*\s+(?:un\s+|il\s+)?programma|togliere\s+(?:un\s+|il\s+)?programma|"
-                          r"cancellare\s+(?:un\s+|il\s+)?programma)\b",
-     r"non\s+(?:riesco|si\s+puo|mi\s+fa|me\s+lo\s+fa|va|parte)|errore|in\s+uso|bloccat\w*|non\s+si\s+disinstall\w*",
-     "Se un programma non si disinstalla perché «in uso»: chiudilo del tutto, anche dall'icona vicino all'orologio "
-     "o da Ctrl+Maiusc+Esc › Termina attività, poi riprova da Impostazioni › App. Se ancora no, riavvia il PC e "
-     "disinstallalo appena acceso.", {"settings": "apps"}, False),
     ("wrong_app", r"\b(?:si\s+apr\w*|apr\w*|parte|partono)\b",
      r"programma\s+sbagliat\w*|app\s+sbagliat\w*|con\s+(?:il\s+)?browser|nel\s+browser|con\s+(?:un\s+)?altro\s+programma|"
      r"con\s+(?:edge|chrome|firefox|paint|il\s+blocco\s+note)\b",
@@ -59,13 +35,6 @@ GUIDES = [
      "la scheda del browser in cui l'avevi aperto, poi riprova. Se non basta, riavvio io Esplora risorse.",
      {"do": ("Riavvia Esplora risorse", "restart_explorer", "Riavvio Esplora risorse: le cartelle aperte si chiudono.", {})},
      False),
-    ("boot_slow", r"\b(?:pc|computer|portatile|windows|accension\w*|all\s+avvio)\b",
-     r"(?:avvi|accend|accension|parte|partire)\w*\b.*\b(?:lent\w*|tanto|minuti|una\s+vita|un\s+sacco|un\s+eternita)|"
-     r"ci\s+mette\s+(?:tanto|una\s+vita|minuti|un\s+sacco|un\s+eternita)\s+(?:ad?\s+)?(?:avviarsi|accendersi|partire)|"
-     r"si\s+aprono\s+(?:tanti|troppi|un\s+sacco\s+di)\s+programmi",
-     "All'accensione partono da soli tanti programmi. Apri «App di avvio» qui sotto (o Ctrl+Maiusc+Esc › App di "
-     "avvio) e disattiva quelli che non ti servono subito: non si disinstallano, smettono solo di partire da soli.",
-     {"settings": "startup"}, False),
     ("archive", r"\b(?:zip|rar|7z|archivio|archivi|file\s+compress\w*)\b",
      r"non\s+(?:riesco\s+ad?\s+)?apr\w*|non\s+si\s+apr\w*|danneggiat\w*|formato\s+sconosciuto|errore|non\s+va|"
      r"non\s+si\s+estra\w*",
@@ -78,18 +47,6 @@ GUIDES = [
      "Prova a dirmi «svuota il cestino». Se Windows dà ancora errore, il cestino è rovinato: apri il Prompt dei "
      "comandi come amministratore e scrivi  rd /s /q C:\\$Recycle.Bin  poi Invio (Windows lo ricrea pulito).",
      None, False),
-    ("app_language", r"\b(?:word|excel|powerpoint|office|chrome|edge|programma|app|applicazione|teams|team|spotify|outlook)\b",
-     r"in\s+(?:inglese|tedesco|francese|spagnolo|un\s+altra\s+lingua|lingua\s+straniera)|lingua\s+sbagliata|"
-     r"non\s+(?:e\s+)?in\s+italiano",
-     "Nelle impostazioni del programma cerca «Settings» o «Preferences» › «Language» e scegli Italiano. Se sono "
-     "tanti programmi insieme, controlla la lingua di Windows.", {"settings": "language"}, False),
-    ("login_password", r"\b(?:password|pin|accesso|login)\b.*\b(?:windows|pc|computer|blocco|accesso)\b|"
-                       r"\b(?:windows|pc|computer)\b.*\b(?:password|pin)\b",
-     r"non\s+(?:la\s+|lo\s+|mi\s+)?accett\w*|sbagliat\w*|errat\w*|non\s+(?:e\s+)?corrett\w*|non\s+entr\w*|"
-     r"non\s+riesco\s+ad?\s+(?:entrare|accedere)",
-     "Controlla che Bloc Maiusc e Bloc Num siano spenti (la password distingue maiuscole e minuscole), e prova "
-     "l'accesso con il PIN o l'impronta. Con un account Microsoft, il PC deve essere collegato a internet la prima "
-     "volta dopo un cambio di password.", None, False),
 ]
 _COMPILED = [(gid, re.compile(subject), re.compile(symptom) if symptom else None, before)
              for gid, subject, symptom, _, _, before in GUIDES]
