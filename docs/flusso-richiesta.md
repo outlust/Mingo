@@ -69,9 +69,9 @@ Fuori dal router: comandi di dettatura («a capo», «virgola», «fine dettatur
 | Dove | Scopo |
 | --- | --- |
 | `Assistant._llm_route` | scegliere l'azione (fallback) |
-| `Assistant.do_chat` | risposta libera (160 token a voce, 400 in chat) |
+| `do_chat` del pacchetto `conversation` | risposta libera (160 token a voce, 400 in chat) |
 | `everyday._fill_info` | riempire «scrivicelo tu» in un file nuovo |
-| `Assistant._recall_by_meaning` | ricordi per significato, se la ricerca per parole fallisce |
+| `recall_by_meaning` del pacchetto `memory` | ricordi per significato, se la ricerca per parole fallisce |
 | `everyday.do_read_page` | riassunto di una pagina web |
 | `organize._ask_ai` | classificare i file che le parole chiave non riconoscono |
 | `writing.rewrite` | riscrivere testo, Ctrl+Alt+C |
