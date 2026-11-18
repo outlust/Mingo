@@ -134,11 +134,11 @@ def test_an_interrupted_batch_can_be_undone():
     downloads = user_folders()["Download"]
     log = ActionLog()
     batch = log.begin("organize", "test")
-    for n in range(60):
+    for n in range(33):  # the PC switched off after 33 moves
         batch.move(_old(downloads / f"f{n}.txt"), user_folders()["Documenti"] / "Riordino")
     # Mingo is closed here: commit() never runs.
     restored, problems = ActionLog(log.db_path).undo(log.recent(1)[0]["id"])
-    assert restored >= 49 and not problems  # saved every 50 operations, the new folder is one
+    assert restored >= 30 and not problems  # saved every 5 moves
 
 
 def test_very_big_duplicates_are_not_preselected(monkeypatch):
