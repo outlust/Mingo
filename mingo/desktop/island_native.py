@@ -518,7 +518,8 @@ class NativeIsland:
             self._follow()
         gx, gy = self.gaze()
         cell = (round((gx + 1) / 2 * (GAZE_STEPS - 1)), round((gy + 1) / 2 * (GAZE_STEPS - 1)))
-        animated = self.state.get("kind") in ("mic", "think") or self.state.get("busy")
+        # only listening and thinking pulse: a download or a correction can last hours, redrawn 8 times a second
+        animated = self.state.get("kind") in ("mic", "think")
         pulse = 0.5 + 0.5 * math.cos(time.time() * 2 * math.pi / 1.2) if animated else 1.0
         self.state.update(gaze=cell, pulse=round(pulse, 1))
         self._decide()
