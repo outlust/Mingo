@@ -115,15 +115,6 @@ def test_an_old_settings_file_loads_the_same():
     assert Settings.load().packages == {"prova": False}
 
 
-def test_the_old_tools_names_are_the_moved_modules():
-    # monkeypatch, corpora and old imports must change the very module the package uses
-    import mingo.tools.compose
-    import mingo.tools.everyday
-    from mingo.packages.everyday import compose, everyday
-
-    assert mingo.tools.everyday is everyday and mingo.tools.compose is compose
-
-
 def test_settings_and_home_tiles_of_a_package_switched_off_are_hidden():
     from mingo.core.assistant import Assistant
     a = Assistant()

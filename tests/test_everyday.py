@@ -6,7 +6,7 @@ from mingo.core.assistant import Assistant
 from mingo.core.config import Settings
 from mingo.packages import everyday as everyday_package
 from mingo.understanding.router import route
-from mingo.tools import everyday
+from mingo.packages.everyday import everyday
 
 NOW = datetime(2026, 10, 25, 14, 32)  # a Sunday
 

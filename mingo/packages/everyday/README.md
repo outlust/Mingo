@@ -123,4 +123,3 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 - I promemoria suonano solo con Mingo acceso; quelli scaduti suonano al riavvio.
 - Le regole girano anche col pacchetto spento: la frase arriva qui e `handle` risponde che il pacchetto è spento.
 - Il riassunto di una pagina che chiede di accedere o è fatta solo di effetti non riesce.
-- `mingo/tools/everyday.py` e `mingo/tools/compose.py` sono ancora alias di una riga verso questa cartella: si tolgono nella pulizia finale.

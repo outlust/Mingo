@@ -178,7 +178,7 @@ def test_a_new_file_is_made_also_without_the_weather(monkeypatch):
 
 def test_create_a_file_when_the_recogniser_mishears_it():
     """What whisper made of real requests (packaging/voice_scenarios.py): the file is still created."""
-    from mingo.tools import compose
+    from mingo.packages.everyday import compose
 
     p = compose.parse_create("Prea un file sul desktop chiamato Test Informato Utilisti e all'interno scrivi. Oggi è "
                              "il 31. Sono a Verona. E la temperatura ret, non lo so Mingo, scrivi ce la tu")
@@ -196,7 +196,7 @@ def test_create_a_file_when_the_recogniser_mishears_it():
 
 
 def test_a_question_about_a_file_is_not_a_new_file():
-    from mingo.tools import compose
+    from mingo.packages.everyday import compose
 
     for question in ("che ha un file chiamato bollette?", "chi ha un file?", "che è un file chiamato test?"):
         assert compose.parse_create(question) is None, question
@@ -207,7 +207,7 @@ def test_a_question_about_a_file_is_not_a_new_file():
 
 
 def test_create_a_file_with_glued_words():
-    from mingo.tools import compose
+    from mingo.packages.everyday import compose
 
     p = compose.parse_create("Crea un file sul desktop chiamato TESTI FORMATOTESTI e all'interno scrivi ciao")
     assert (p["name"], p["content"]) == ("TESTI", "ciao")
