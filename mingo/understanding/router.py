@@ -342,6 +342,10 @@ def rule_remember_place(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?ricorda(?:ti)?\s+(?:che\s+)?(?:le |i |gli |la |il |lo |l')?(.+?)\s+(?:sono|è|e'|stanno|si trovano|si trova|li tengo|le tengo|lo tengo|la tengo|tengo)\s+(?:in|nella cartella|nel|nella|dentro|su)\s+(.+)$", raw, re.I)
     if m:
         place = m.group(2).strip(" .\"'«»")
+        sub = re.match(r"(?:(?:la\s+)?cartella\s+)?(\w+)\s*[\\/]\s*(.+)", place)
+        label = sub and FOLDER_WORDS.get(normalize(sub.group(1)))
+        if label:  # «Documenti\Bollette»: the sub-folder stays, the handler finds Documenti on this PC
+            return Intent("remember_place", {"name": m.group(1).strip(), "path": label + "\\" + sub.group(2)})
         path_m = PATH_RE.search(place)
         folder = find_folder_word(place) if not path_m else None
         if path_m or folder:
