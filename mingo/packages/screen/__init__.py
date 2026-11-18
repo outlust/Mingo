@@ -2,7 +2,8 @@
 from mingo.understanding.problems import _BROKEN
 
 from . import windows
-from .windows import act_fix_brightness, act_fix_offscreen, act_fix_resolution  # noqa: F401  the buttons of the checks and guides
+# the buttons of the checks and guides
+from .windows import act_fix_brightness, act_fix_offscreen, act_fix_resolution, act_keep_resolution  # noqa: F401
 
 NAME = "screen"
 TITLE = "Schermo"

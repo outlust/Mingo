@@ -4,6 +4,7 @@ fix_<id>(core) looks at the PC, fixes what is safe and answers; brightness(core,
 they use (user32 through ctypes, no extra library)."""
 import ctypes
 import subprocess
+import threading
 import time
 
 from mingo.core.answer import btn, checks, reply, settings_btn
@@ -70,8 +71,16 @@ def fix_brightness(core) -> dict:
 
 def act_fix_resolution(core, device: str) -> dict:
     if best_resolution(device):
-        return reply("Fatto: ho rimesso la risoluzione giusta.", kind="ok")
+        return reply(f"Ho cambiato la risoluzione. Si vede bene? Premi «Tieni»: se no, tra {TRY_SECONDS} secondi torno "
+                     "a quella di prima.", {"type": "buttons", "buttons": [btn("Tieni", "keep_resolution",
+                                                                              {"device": device}, style="primary")]})
     return reply("Non sono riuscito a cambiarla: sceglila nella pagina dello schermo.", kind="warn")
+
+
+def act_keep_resolution(core, device: str) -> dict:
+    if keep_resolution(device):
+        return reply("Fatto: tengo la nuova risoluzione.", kind="ok")
+    return reply("Era già tornata quella di prima: se vuoi riprova.", kind="info")
 
 
 def act_fix_brightness(core, percent: int) -> dict:
@@ -158,8 +167,9 @@ def screens() -> list[dict]:
     return out
 
 
-def _apply(device: str, mode: DEVMODEW) -> bool:
-    return ctypes.windll.user32.ChangeDisplaySettingsExW(device, ctypes.byref(mode), None, 1, None) == 0  # update registry
+def _apply(device: str, mode: DEVMODEW, flags: int = 1) -> bool:
+    # flags: 1 = change and save it in the registry, 0 = change until restart, 2 = only test that it is possible
+    return ctypes.windll.user32.ChangeDisplaySettingsExW(device, ctypes.byref(mode), None, flags, None) == 0
 
 
 def straighten(device: str) -> bool:
@@ -212,9 +222,31 @@ def best_resolution(device: str) -> bool:
     w, h = best.dmPelsWidth, best.dmPelsHeight
     if cur.dmDisplayOrientation in (1, 3):
         w, h = h, w
-    cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency = w, h, best.dmDisplayFrequency
     cur.dmFields = DM_WIDTH | DM_HEIGHT | DM_FREQ
-    return _apply(device, cur)
+    old = DEVMODEW.from_buffer_copy(cur)
+    cur.dmPelsWidth, cur.dmPelsHeight, cur.dmDisplayFrequency = w, h, best.dmDisplayFrequency
+    # Not saved yet: an old monitor may not show a mode its driver lists, and stay black. As Windows does, it
+    # goes back by itself unless «Tieni» is pressed (keep_resolution).
+    if not _apply(device, cur, 2) or not _apply(device, cur, 0):
+        return False
+    _trying[device] = (old, cur)
+    threading.Timer(TRY_SECONDS, _go_back, (device,)).start()
+    return True
+
+
+TRY_SECONDS = 15
+_trying: dict[str, tuple[DEVMODEW, DEVMODEW]] = {}  # device -> (mode before, mode tried), until «Tieni» or the timer
+
+
+def _go_back(device: str) -> None:
+    tried = _trying.pop(device, None)
+    if tried:
+        _apply(device, tried[0], 0)
+
+
+def keep_resolution(device: str) -> bool:
+    tried = _trying.pop(device, None)
+    return bool(tried) and _apply(device, tried[1])
 
 
 def extend_screens() -> bool:
