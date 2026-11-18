@@ -26,10 +26,10 @@ def _niente_thing(s: str) -> bool:
     m = _NIENTE_THING_RE.match(s)
     if not m or re.search(r"\b(?:on|off|si|sì|acceso|accesa|spento|spenta|su|giu|giù|alto|alta|basso|bassa)\W*$", s, re.I):
         return False  # «niente, wifi on»: a pause before a command
-    from mingo.tools import fixit
+    from mingo.understanding import problems
 
     word = re.sub(r"[^a-z]", "", m.group(1).lower().replace("à", "a"))
-    return any(noun.split()[0] == word for noun in fixit._SIMPLE_BY_NOUN)
+    return any(noun.split()[0] == word for noun in problems._SIMPLE_BY_NOUN)
 
 
 _OPENING_NOT_NIENTE_RE = re.compile(

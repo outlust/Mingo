@@ -297,11 +297,9 @@ def rule_pc_do(raw, n, said, original):
 
 def rule_fix_pc(raw, n, said, original):
     # «non mi va internet», «le cuffie non si sentono», «lo schermo è girato»: Mingo as an IT helper
-    from mingo.tools import fixit
+    from mingo.understanding import heard, problems
 
-    from mingo.understanding import heard
-
-    problem = fixit.match(heard.numbers(said))
+    problem = problems.match(heard.numbers(said))
     if problem:
         return Intent("fix_pc", {"problem": problem})
 
@@ -575,8 +573,9 @@ def intent_from_llm(data: dict) -> Intent | None:
         return None
     if name == "fix_pc":
         from mingo.tools import fixit
+        from mingo.understanding import problems
 
-        problem = fixit.match(arg) or (arg if arg in fixit.PROBLEMS else None)
+        problem = problems.match(arg) or (arg if arg in fixit.PROBLEMS else None)
         return Intent("fix_pc", {"problem": problem}, confidence=0.6) if problem else None
     if name == "create_file":
         from mingo.tools import compose
