@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from mingo import router
+from mingo import pacchetti, router
 from mingo.config import data_dir
 
 log = logging.getLogger(__name__)
@@ -144,8 +144,10 @@ class Bridge:
             return "Questo lo posso fare solo dal PC. Da qui posso cercare file, mandarteli su Drive, ricordare cose e controllare il PC."
         if intent.name == "drive_upload":
             return self._send_file(intent.args.get("query", ""))
-        reply = getattr(self.assistant, f"do_{intent.name}")(**intent.args)
-        return plain_text(reply)
+        handler = self.assistant.handler(intent.name)
+        if not handler:
+            return pacchetti.switched_off(self.assistant, f"do_{intent.name}") or "Questo da qui non lo so fare."
+        return plain_text(handler(**intent.args))
 
     def _send_file(self, query: str) -> str:
         results = self.assistant.index.search(query)
