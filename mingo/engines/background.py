@@ -14,9 +14,8 @@ log = logging.getLogger(__name__)
 HOUR = 3600
 DAY = 24 * HOUR
 
-# the core's jobs: none left; the packages' ones are in their JOBS (index_refresh, tidy_downloads, duplicate_scan: files;
-# drive_bridge: phone; health_watch: pc)
-JOBS = {}
+# the jobs are the packages' JOBS (index_refresh, tidy_downloads, duplicate_scan: files; drive_bridge: phone;
+# health_watch: pc); they tell through core.notify
 
 
 class News:
@@ -73,9 +72,8 @@ def _pc_is_busy() -> bool:
 
 
 class Background:
-    def __init__(self, assistant, notify, start_delay: float = 120):
+    def __init__(self, assistant, start_delay: float = 120):
         self.assistant = assistant
-        self.notify = notify
         self.start_delay = start_delay
         self.state_path = data_dir() / "background.json"
         try:
@@ -91,8 +89,8 @@ class Background:
         self._stop.set()
 
     def jobs(self) -> dict:
-        """The core's jobs and those of the packages that are on."""
-        out = dict(JOBS)
+        """The jobs of the packages that are on."""
+        out = {}
         for p in packages.on(self.assistant):
             out.update(p.JOBS)
         return out
@@ -119,7 +117,7 @@ class Background:
     def run(self, name: str) -> None:
         started = time.time()
         try:
-            job = getattr(self, f"job_{name}", None) or packages.find(self.assistant, f"job_{name}")
+            job = packages.find(self.assistant, f"job_{name}")
             if job:  # None: its package was switched off
                 job()
         except Exception:
