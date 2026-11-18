@@ -1,0 +1,47 @@
+# Build, test e misure
+
+## Build
+
+`powershell -ExecutionPolicy Bypass -File packaging\build.ps1`
+
+1. pip install e pytest.
+2. Scarica le build CPU di `llama-server.exe`, `whisper-server.exe` e Piper 2023.11.14-2.
+3. Prepara `google_client.json` dai secret.
+4. Ricompila il bootloader di PyInstaller (meno falsi positivi antivirus).
+5. PyInstaller (`mingo.spec`, cartella, niente UPX, llama e whisper in sottocartelle separate per le DLL) e Inno Setup (`mingo.iss`: per utente, senza admin, in `%LOCALAPPDATA%\Programs\Mingo`, avvio automatico opzionale, installa WebView2 se manca).
+
+## CI (`.github/workflows/`)
+
+- `build.yml`: pytest su Ubuntu con poche dipendenze, build su Windows, smoke test di server (`/api/status`, `/api/home`), desktop (nessun Traceback, barra agganciata) e appunti. Con un tag `v*` pubblica la release.
+- Un workflow per ogni benchmark e check, avviato a mano o quando il file cambia.
+
+## Test e benchmark
+
+| Script | Cosa misura | Uso |
+| --- | --- | --- |
+| `tests/` | pytest | `python -m pytest -q` |
+| `packaging/brain_bench.py` | Modelli GGUF: avvio, token/s, RAM del processo, 14 casi di concetti, errori comuni (`BENCH_SPELL=1`) | `python packaging/brain_bench.py <llama-server> <model.gguf>...` |
+| `packaging/intent_bench.py` | Router (e LLM); richiamo della memoria per significato (x/12) | `python packaging/intent_bench.py [llama-server model.gguf]` |
+| `packaging/*_corpus.py` | Frasi sintetiche: intent 10k, voice 100k, heldout 300k, simple 300k, fixit 50k, skills 50k, create 50k. Stampano «SBAGLIATA» e «non capita» | `python packaging/<x>.py [n] [--show N] [--seed S]` |
+| `packaging/italian_corpus.py` | Correzione italiana su Tatoeba; `train` genera `omofoni.json.gz` | `make`, `train`, `rules`, `languagetool`, `ai` |
+| `packaging/voice_accuracy.py`, `voice_bench.py`, `vad_check.py`, `voice_scenarios.py` | WER e tempi Whisper, VAD con rumore, voce end-to-end | Windows reale |
+| `packaging/island_check.py`, `windows_check.py`, `fixit_check.py`, `live_check.py`, `outline_bench.py` | Isola, integrazioni Windows, riparazioni, servizi online, schemi | Windows reale |
+
+## Modelli
+
+| Modello | Disco | RAM | Risultato | Motore |
+| --- | --- | --- | --- | --- |
+| Qwen3-4B-Instruct-2507 Q4_K_M (large) | 2,4 GB | 4,6 GB (dichiarata) | 14/14 concetti, 20/21 errori | llama-server |
+| Qwen3-1.7B Q4_K_M (small, default) | 1,1 GB | 2,4 GB (dichiarata) | 12/14 concetti | llama-server |
+| Whisper medium Q5_0 | 540 MB | non misurata | meno errori, ~3× più lento | whisper-server |
+| Whisper small Q5_1 | 190 MB | non misurata | — | whisper-server |
+| Piper «Paola» medium | 60 MB | non misurata | — | piper.exe, un processo per frase |
+| Silero VAD | ~2 MB | trascurabile | — | silero-vad-lite |
+
+Scartati in `brain_bench`: Gemma 3n E2B (10/14), Llama 3.2 3B (11/14).
+
+Manca una misura dell'app installata su un PC reale (tempi e RAM di picco): è nella lista «Da fare» del README.
+
+## Dipendenze
+
+Tutte bloccate in `requirements.txt`. Niente framework ML pesanti: il peso vero sono i binari inclusi (llama, whisper, piper) e i modelli scaricati al primo avvio. `requirements-dev.txt` aggiunge pytest e PyInstaller 6.22.3.

@@ -1,0 +1,13 @@
+# Documentazione di Mingo
+
+Aggiornata al 2026-11-18. I diagrammi sono in Mermaid: si vedono su GitHub e in VS Code (estensione Markdown Preview Mermaid).
+
+| File | Cosa trovi |
+| --- | --- |
+| [architettura.md](architettura.md) | Cos'è Mingo, cartelle, componenti, sequenza di avvio |
+| [flusso-richiesta.md](flusso-richiesta.md) | Come una frase (voce o testo) diventa una risposta: regole, LLM, strumenti |
+| [strumenti-e-cloud.md](strumenti-e-cloud.md) | I 21 moduli di `mingo/tools/` e il ponte Google Drive |
+| [build-e-test.md](build-e-test.md) | Build dell'installer, CI, benchmark, modelli e numeri misurati |
+| [piani/pc-4gb.md](piani/pc-4gb.md) | Piano per far girare Mingo su un PC da 4 GB |
+
+Nuovi piani e analisi vanno in `piani/` e si aggiungono a questa tabella.

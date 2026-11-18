@@ -1,0 +1,47 @@
+# Strumenti e cloud
+
+Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usano l'LLM.
+
+## `mingo/tools/`
+
+| Modulo | Cosa fa | Esempio |
+| --- | --- | --- |
+| `fixit.py` | Riconosce un problema del PC, lo controlla e lo ripara se è sicuro (rete, Wi-Fi, modalità aereo, adattatori, audio, schermo…) | «non mi va internet» |
+| `pcguide.py` | Guide ai problemi scritte dal team, con pulsante di riparazione | «una finestra è fuori dallo schermo» |
+| `howto.py` | ~60 risposte «come faccio…» scritte a mano | «come faccio uno screenshot?» |
+| `pcdo.py` | Volume, screenshot, tema scuro, blocco, spegnimento, cestino, app, batteria; conferma ciò che non si annulla | «alza il volume» |
+| `everyday.py` | Ora, date, feste, conti alla rovescia, calcoli, conversioni, meteo (Open-Meteo), timer | «quanti giorni mancano a Natale?» |
+| `files.py` | Indice SQLite, cartelle consentite, doppioni, quarantena 30 giorni, piani con Annulla, report spazio | «trova i file doppi» |
+| `finder.py` | Ricerca a parole libere: plurali, refusi, sinonimi (luce → enel), mesi e anni | «la bolletta della luce di marzo» |
+| `winsearch.py` | Indice di Windows Search per contenuto | «il documento che parla del preventivo» |
+| `organize.py` | Riordino per argomento: nome, contenuto, poi **IA** per gli incerti | «metti in ordine i download» |
+| `system.py` | Processi pesanti, chiusura programmi, avvio, temporanei, prestazioni | «il pc è lento» |
+| `security.py` | Siti sosia (Levenshtein), file scaricati (Zone.Identifier, Defender), `DownloadGuard` | «è sicuro poste-ita1iane.com?» |
+| `clickfix.py` | `ClipboardGuard` sostituisce i comandi pericolosi negli appunti; `CommandSentinel` li blocca da Esegui/Terminale | automatico |
+| `italian.py` | Correzione senza IA: errori comuni, accenti, omofoni, hunspell | prima passata di «correggi» |
+| `docfix.py` | Correzioni dentro .docx/.odt/.pptx/.md/.txt mantenendo la formattazione | «correggi il file relazione» |
+| `compose.py` | Crea un file con nome, cartella e testo dettato | «crea spesa.txt nei documenti» |
+| `review.py` | Correzione, modalità live, «schematizza» con **IA**; i concetti sbagliati vengono segnalati, mai cambiati | «correggi il file aperto» |
+| `writing.py` | Riscrittura con **IA** e diff HTML | «rendi più formale questo testo» |
+| `study.py` | Riassunti, domande, voti, spiegazioni con **IA**, a blocchi di ~3000 parole | «interrogami» |
+| `browser.py` | Apre siti, motore del browser predefinito, scarica il testo di una pagina (max 3 MB) | «riassumi https://…» |
+| `ocr.py` | OCR di Windows (winrt), offline | scontrini durante il riordino |
+| `textract.py` | Prime righe dei documenti, anche con OCR | usato da riordino e ricerca |
+
+## `mingo/cloud/` (Google Drive)
+
+- **Accesso:** OAuth per app desktop con PKCE, redirect su `127.0.0.1`. Permessi solo `drive.file` e `drive.appdata`. Client generato in build dai secret `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+- **Token:** `google_token.bin`, cifrato con DPAPI per l'utente Windows. La disconnessione lo revoca presso Google.
+- **Drive:** cartella «Mingo», upload riprendibile a pezzi da 8 MB.
+- **Ponte** (`bridge.py`): messaggi JSON mai modificati `msg_<ts>_<device>_<uuid>.json` nella cartella nascosta `appDataFolder`; tipi `task`, `note`, `memory`, `reply`; polling ogni 60 s; i propri messaggi più vecchi di 7 giorni vengono cancellati.
+- **Comandi remoti:** solo `REMOTE_INTENTS` (ricerca, memoria, controlli, `drive_upload`), solo regole, mai LLM.
+
+### Cosa esce dal PC
+
+- Su Drive: file caricati, note, risposte ai comandi remoti (anche elenchi di file con percorso).
+- Fuori da Drive: nome della città verso Open-Meteo, URL chieste dall'utente, un ping a `msftconnecttest.com` (`fixit.py`), download dei modelli da Hugging Face.
+
+### Punti aperti
+
+- Un messaggio `memory` da remoto scrive direttamente nella memoria locale, senza conferma.
+- `drive_upload` da remoto carica il primo file indicizzato che corrisponde alla ricerca, qualunque esso sia.

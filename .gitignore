@@ -8,3 +8,4 @@ dist/
 venv/
 *.gguf
 mingo/google_client.json
+CLAUDE.md
