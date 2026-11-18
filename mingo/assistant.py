@@ -14,7 +14,7 @@ from mingo import machine, office, pacchetti, router, textdocs, winsys
 from mingo.dictation import Dictation
 from mingo.live import SOURCES, LiveSession, loopback_available, stamp
 from mingo.actions import ActionLog
-from mingo.answer import btn, reply, url_block
+from mingo.answer import btn, reply, say_date, url_block
 from mingo.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount, GoogleError, NotConnected
@@ -22,7 +22,7 @@ from mingo.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_di
 from mingo.engine import EngineUnavailable
 from mingo.llm import LocalLLM, unavailable_message
 from mingo.memory import Memory
-from mingo.tools import (browser, clickfix, docfix, everyday, files, fixit, howto, organize, pcdo, pcguide, review,
+from mingo.tools import (browser, clickfix, docfix, files, fixit, howto, organize, pcdo, pcguide, review,
                          security, study, system, winsearch, writing)
 from mingo import speech
 from mingo.speech import Speaker
@@ -1571,7 +1571,7 @@ class Assistant:
 
     def do_chat(self, text: str) -> dict:
         now = datetime.now()
-        live = CHAT_LIVE.format(today=everyday.say_date(now.date(), now.date()) + f" {now.year}",
+        live = CHAT_LIVE.format(today=say_date(now.date(), now.date()) + f" {now.year}",
                                 now=f"{now.hour}:{now.minute:02d}",
                                 city=f" L'utente abita a {self.settings.city}." if self.settings.city else "")
         short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "

@@ -13,12 +13,10 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from mingo.answer import MONTHS, WEEKDAYS, say_date
 from mingo.config import data_dir
 from mingo.memory import normalize
 
-WEEKDAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
-MONTHS = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre",
-          "ottobre", "novembre", "dicembre"]
 UNITS = {"zero": 0, "un": 1, "uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6,
          "sette": 7, "otto": 8, "nove": 9, "dieci": 10, "undici": 11, "dodici": 12, "tredici": 13,
          "quattordici": 14, "quindici": 15, "sedici": 16, "diciassette": 17, "diciotto": 18, "diciannove": 19}
@@ -91,11 +89,6 @@ HOLIDAYS = {
     "natale": lambda y: date(y, 12, 25), "santo stefano": lambda y: date(y, 12, 26),
     "san silvestro": lambda y: date(y, 12, 31), "capodanno prossimo": lambda y: date(y + 1, 1, 1),
 }
-
-
-def say_date(d: date, today: date) -> str:
-    text = f"{WEEKDAYS[d.weekday()]} {d.day} {MONTHS[d.month - 1]}"
-    return text if d.year == today.year else f"{text} {d.year}"
 
 
 def _label(d: date, said: str, today: date) -> str:
