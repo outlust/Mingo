@@ -7,7 +7,7 @@ import sys
 from datetime import date
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo.tools import everyday  # noqa: E402
+from mingo.packages.everyday import everyday  # noqa: E402
 
 weather = everyday.Weather()
 for question, town in [("che tempo fa oggi", "Bologna"), ("domani piove?", "Milano"), ("meteo del weekend", "Napoli"),

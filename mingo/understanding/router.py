@@ -569,9 +569,7 @@ def intent_from_llm(data: dict) -> Intent | None:
         problem = problems.match(arg) or (arg if arg in problems.for_ai() else None)
         return Intent("fix_pc", {"problem": problem}, confidence=0.6) if problem else None
     if name == "create_file":
-        from mingo.tools import compose
-
-        made = compose.parse_create(arg if re.match(r"\W*(crea|fa|prepara|scrivi)", arg, re.I) else f"crea un file {arg}")
+        made = everyday.compose.parse_create(arg if re.match(r"\W*(crea|fa|prepara|scrivi)", arg, re.I) else f"crea un file {arg}")
         return Intent("create_file", made, confidence=0.6) if made else None
     if name == "write" and len(arg.split()) < 4:
         return Intent("chat", confidence=0.6)  # nothing pasted to correct: "scrivimi una mail" is writing anew
