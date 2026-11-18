@@ -41,12 +41,6 @@ function openBar(opts) {
   api("/api/bar", { op: "show", ...opts }).catch(() => {});
 }
 
-// Dictation and correction act on the program the user was working in: Mingo gives it the keyboard back first.
-function inProgram(action) {
-  closeMenu();
-  api("/api/action", { action, args: { from_menu: true } }).catch(() => {});
-}
-
 function item(icon, label, onclick, extra = {}) {
   return el("button", { class: "menu-item" + (extra.danger ? " danger" : ""), type: "button", onclick },
     mingoIcon(icon), el("span", { class: "menu-label", text: label }),
