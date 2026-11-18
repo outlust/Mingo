@@ -2287,7 +2287,8 @@ class Assistant:
         if force:
             browser.open_in_browser(browser.normalize_url(url))
             return reply("Ok, l'ho aperto. Non inserire password o dati della carta.", kind="warn")
-        return self.do_open_site(url)
+        handler = pacchetti.find(self, "do_open_site")  # lives in the quotidiano package
+        return handler(url) if handler else reply(pacchetti.switched_off(self, "do_open_site"), kind="warn")
 
     def act_organize_apply(self, plan: str) -> dict:
         data = self._take_plan(plan, "organize")
