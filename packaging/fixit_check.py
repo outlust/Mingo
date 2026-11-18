@@ -18,6 +18,7 @@ from mingo.core.assistant import Assistant  # noqa: E402
 from mingo.packages.audio_video import windows as audio_video  # noqa: E402
 from mingo.packages.devices import windows as devices  # noqa: E402
 from mingo.packages.internet import windows as internet  # noqa: E402
+from mingo.packages.pc import windows as pc  # noqa: E402
 from mingo.packages.screen import windows as screen  # noqa: E402
 from mingo.tools import fixit  # noqa: E402
 
@@ -56,7 +57,7 @@ check("printers", devices.printers)
 check("spooler", lambda: devices.service_running("spooler"))
 check("bluetooth service", lambda: devices.service_running("bthserv"))
 check("usb drives", devices.removable_drives)
-check("frozen programs", fixit.frozen_programs)
+check("frozen programs", pc.frozen_programs)
 check("mic privacy", lambda: audio_video.privacy_blocked("microphone"))
 check("monitors", screen.monitor_count)
 check("windows off screen brought back", screen.windows_off_screen)

@@ -973,40 +973,6 @@ class Assistant:
                          kind="ok")
         return reply("Questo lo posso fare solo su Windows.", kind="warn")
 
-    def act_show_desktop_icons(self) -> dict:
-        if fixit.show_desktop_icons():
-            return reply("Fatto: le icone del desktop sono di nuovo visibili.", kind="ok")
-        return reply("Non ci sono riuscito: tasto destro sul desktop › Visualizza › «Mostra icone del desktop».", kind="warn")
-
-    def _fix_updates(self) -> dict:
-        return reply("Gli aggiornamenti bloccati di solito ripartono così: 1) riavvia il PC; 2) nella pagina che ti apro "
-                     "premi «Verifica disponibilità aggiornamenti»; 3) lascia il PC acceso e collegato alla corrente. Se è "
-                     "fermo da ore sulla stessa percentuale, spegnilo tenendo premuto il tasto e riaccendilo.",
-                     {"type": "buttons", "buttons": [settings_btn("Windows Update", "update")]})
-
-    def _fix_battery(self) -> dict:
-        return reply("Per la batteria: controlla che il caricabatterie sia quello giusto e ben inserito (la spia si "
-                     "accende?), poi attiva «Risparmio batteria» e abbassa la luminosità. Se resta ferma a una percentuale, "
-                     "a volte è voluto: alcuni PC si fermano all'80% per proteggerla.",
-                     {"type": "buttons", "buttons": [settings_btn("Batteria", "battery")]})
-
-    def _fix_time(self) -> dict:
-        return reply("Nella pagina che ti apro attiva «Imposta ora automaticamente» e «Fuso orario automaticamente», "
-                     "poi premi «Sincronizza ora». Se i siti dicono «La connessione non è privata», è spesso proprio "
-                     "l'ora sbagliata: i certificati dei siti dipendono dalla data del PC.",
-                     {"type": "buttons", "buttons": [settings_btn("Data e ora", "time")]})
-
-    def _fix_frozen_app(self) -> dict:
-        stuck = fixit.frozen_programs()
-        if not stuck:
-            return reply("Al momento nessun programma risulta bloccato. Se uno non risponde, aspetta qualche secondo: "
-                         "a volte sta lavorando. Altrimenti dimmi «chiudi» e il suo nome.")
-        names = [system._friendly(n) for n in stuck]
-        return reply("Questi programmi non rispondono: " + ", ".join(names) + ". Li chiudo? Quello che non era salvato "
-                     "potrebbe andare perso.",
-                     {"type": "buttons", "buttons": [btn(f"Chiudi {nm}", "close_program", {"name": exe}, style="danger")
-                                                     for exe, nm in zip(stuck, names)]}, kind="warn")
-
     # ---- doing things on the PC (mingo/tools/pcdo.py) and the how-to guide (mingo/tools/howto.py) ---------
 
     def do_pc_do(self, action: str, **detail) -> dict:
