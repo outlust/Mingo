@@ -16,6 +16,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 Guide «come si fa» (`HOWTO`, 6): `usb_copy`, `print`, `eject`, `pair_bluetooth`, `add_printer`, `scan`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 2): `bluetooth_off`, `bluetooth_on`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -44,9 +46,9 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore l'ordine è quello di `problems.ORDER`: `wireless_input` e `usb_eject` stanno tra le guide provate prima (`"first": True`), `bluetooth`, `printer`, `keyboard`, `mouse`, `usb` tra i controlli, `overwrite_mode` tra le guide provate dopo (`"first": False`).
-«accendi/spegni il bluetooth» lo trova ancora `pcdo.match` (regola `rule_pc_do` del nucleo).
+«accendi/spegni il bluetooth» lo trova il motore `pcdo.match` (regola `rule_pc_do` del nucleo) dalle `ACTIONS` del pacchetto.
 
 ## Intent e pulsanti
 
@@ -99,7 +101,6 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
-- Le righe `bluetooth_on`/`bluetooth_off` di `pcdo.RULES` sono ancora nel nucleo: si spostano quando `pcdo.py` viene diviso per area.
 - `fix_*` usa ancora i metodi privati del nucleo `_settings_btn` e `_checks`.
 - `fixit.printers`, `clear_print_queue`, `service_running`, `removable_drives` sono alias di una riga verso `windows.py` (per `packaging/fixit_check.py`): si tolgono nella pulizia finale.
 - Nessuna azione «espelli la chiavetta»: c'è solo la guida.

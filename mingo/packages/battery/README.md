@@ -9,6 +9,8 @@ Non guarda il PC e non cambia impostazioni da solo.
 
 Guide «come si fa» (`HOWTO`, 1): `sleep_settings`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 1): `battery_level`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |
@@ -26,12 +28,13 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. Il suo problema lo prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. Il suo problema lo prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore `battery` è tra i controlli, dopo `updates` e prima di `time` (`problems.ORDER`). Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «batteria ko», «caricabatterie rotto»).
 
 ## Intent e pulsanti
 
-- Nessun `do_` né `act_`: le frasi arrivano come `fix_pc` (gestito da `Assistant.do_fix_pc`, che chiama `fix(core)`).
+- L'azione `act_battery_level` («quanta batteria ho?»): era `_do_battery_level` di `assistant.py`.
+- Nessun `do_`: i problemi arrivano come `fix_pc` (gestito da `Assistant.do_fix_pc`, che chiama `fix(core)`).
 - In `windows.py`: `fix_battery` (era il metodo `_fix_battery` di `assistant.py`, poi del pacchetto `pc`).
 - Pulsante del nucleo che mostra: `fix_settings` (pagina Batteria).
 
@@ -79,5 +82,5 @@ Ultima misura (2026-11-18, separato dal pacchetto `pc`): `fixit_corpus` e `inten
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - Chi aveva spento il pacchetto `pc` prima della divisione ritrova la batteria accesa: è un pacchetto nuovo, acceso di serie.
-- Non legge lo stato della batteria: «quanta batteria ho?» (`battery_level`) resta in `pcdo` del nucleo.
+- «Quanta batteria ho?» (`act_battery_level`) legge solo percentuale, carica e minuti rimasti (`pcdo.battery`, con psutil): non la salute della batteria.
 - La pagina `battery` resta in `fixit.SETTINGS`, che è di tutti.

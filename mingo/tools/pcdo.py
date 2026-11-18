@@ -5,6 +5,7 @@
 What cannot be undone (switching off, emptying the bin) is only proposed, with a button to confirm.
 """
 import ctypes
+import functools
 import os
 import re
 import subprocess
@@ -48,64 +49,23 @@ _NUM_WORDS = {"dieci": 10, "venti": 20, "trenta": 30, "quaranta": 40, "cinquanta
               "settanta": 70, "ottanta": 80, "novanta": 90, "cento": 100, "massimo": 100, "meta": 50, "zero": 0,
               "un quarto": 25, "tre quarti": 75}
 
-RULES = [
-    ("brightness_set", r"\bluminosita\b.*?\b(?:a|al|allo|sul)\s+(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|"
-                       r"ottanta|novanta|cento|massimo|meta)\b"),
-    ("brightness_up", r"\b(?:alza|aumenta|piu)\b.*\bluminosita\b|^luminosita\s+(?:su|piu\s+alta|alta|al\s+massimo)$|\bschermo\s+piu\s+(?:luminoso|chiaro)\b"),
-    ("brightness_down", r"\b(?:abbassa|diminuisci|riduci|meno)\b.*\bluminosita\b|^luminosita\s+(?:giu|piu\s+bassa|bassa)$|\bschermo\s+(?:piu|meno)\s+(?:scuro|luminoso)\b"),
-    ("volume_set", r"\b(?:volume|audio|suono)\b.*?\b(?:a|al|allo|sul|fino\s+a)\s+"
-                   r"(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|cento|massimo|meta)\b"),
-    ("volume_up", r"^(?:piu|ancora)\s+(?:volume|audio|forte)$|\b(?:alza(?:mi)?|aumenta|sali|piu\s+alto|piu\s+forte|volume\s+su|alzare)\b.*\b(?:volume|audio|suono|musica)\b|"
-                  r"\b(?:volume|audio)\s+(?:piu\s+)?(?:alto|su|forte)\b|^alza\b.*\b(?:troppo\s+(?:basso|piano)|non\s+sento)\b|"
-                  r"^(?:piu\s+forte|alza(?:lo)?|volume\s+piu\s+alto)$|^alza(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
-    ("volume_down", r"^meno\s+(?:volume|audio|forte)$|\b(?:abbassa(?:mi)?|diminuisci|riduci|piu\s+basso|piu\s+piano|volume\s+giu|abbassare)\b.*\b(?:volume|audio|suono|musica)\b|"
-                    r"\b(?:volume|audio)\s+(?:piu\s+)?(?:basso|giu|piano)\b|^abbassa\b.*\btroppo\s+(?:forte|alto)\b|"
-                    r"^(?:piu\s+piano|abbassa(?:lo)?|volume\s+piu\s+basso)$|^abbassa(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
-    ("unmute", r"\b(?:riattiva|rimetti|ridammi|accendi|togli\s+(?:il\s+)?muto)\b.*\b(?:audio|suono|volume)\b|\btogli\s+(?:il\s+)?muto\b"),
-    ("mute", r"^muto$|^(?:zitto|zitta|zitti|basta\s+audio|stai\s+zitto)$|\bazzera\s+(?:l\s+|il\s+)?(?:audio|volume|suono)\b|\btogli\s+(?:tutto\s+)?(?:il\s+)?volume\b|\b(?:metti\w*\s+(?:in\s+|il\s+)?muto|silenzia\w*|^silenzio|ammutolisci|togli\s+(?:l\s+)?audio|togli\s+(?:il\s+)?suono|spegni\s+(?:l\s+)?audio|"
-             r"azzera\s+il\s+volume)\b"),
-    ("media_pause", r"\b(?:metti\s+in\s+pausa|pausa)\b.*\b(?:musica|canzone|video|brano|spotify|youtube|film|podcast)\b|"
-                    r"\b(?:ferma|stoppa|fermami)\b.*\b(?:musica|canzone|video|brano|film|podcast)\b|"
-                    r"^(?:pausa|metti\s+(?:in\s+)?pausa|stop\s+musica)$"),
-    ("media_play", r"\b(?:riprendi|fai\s+ripartire|riparti|play|continua|rimetti|fai\s+partire)\b.*\b(?:musica|canzone|video|brano|spotify|film|podcast)\b|"
-                   r"^(?:play|riprendi)$"),
-    ("media_next", r"\b(?:prossima|successiva|salta|avanti|next|cambia)\b.*\b(?:canzone|brano|traccia|pezzo)\b|"
-                   r"\b(?:canzone|brano|traccia)\s+(?:successiv\w*|dopo|seguente)\b|^(?:salta|prossima)$"),
-    ("media_prev", r"\b(?:precedente|indietro|torna)\b.*\b(?:canzone|brano|traccia|pezzo)\b|\b(?:canzone|brano|traccia)\s+(?:precedente|prima)\b"),
-    ("screenshot", r"^foto\s+(?:allo\s+|dello\s+)?schermo$|\b(?:screenshot|screen\s+shot|screen|cattura\s+(?:lo\s+|dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|"
-                   r"istantanea\s+dello\s+schermo|schermata)\b"),
-    ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\btogli\s+(?:la\s+)?modalita\s+scura\b"),
-    ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
-    ("wifi_off", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:off|no)$|\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b"),
-    ("wifi_on", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b|"
-                r"\b(?:collegati|connettiti|ricollegati|riconnettiti|collegami|connettimi|ricollegami)\s+(?:a\s+|al\s+|alla\s+)?"
-                r"(?:wifi|wi\s+fi|rete|internet)\b"),
-    ("bluetooth_off", r"^(?:il\s+)?bluetooth\s+(?:off|no|spento)$|\b(?:spegni|spegnimi|disattiva|disabilita)\s+(?:il\s+)?bluetooth\b"),
-    ("bluetooth_on", r"^(?:il\s+)?bluetooth\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita)\s+(?:il\s+)?bluetooth\b"),
-    ("lock", r"\b(?:blocca|bloccami)\s+(?:il\s+|lo\s+)?(?:pc|computer|schermo|portatile)\b|\bblocco\s+schermo\b"),
-    ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
-    ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b"),
-    ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
-    ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by)\b|"
-              # «a dormire» only with the PC named, or alone: «metti a dormire il bambino» is not the PC
-              r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+a\s+dormire\b|"
-              r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
-              r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b"),
-    ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+)?cestino\b"),
-    ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|\b(?:riduci|minimizza)\s+tutt[eio]\b"),
-    ("open_folder", r"(?:\b(?:apri|aprimi|mostrami|vai\s+(?:nei|nella|in))\s+|^(?=(?:la\s+)?cartella\s))(?:(?:la\s+)?cartella\s+(?:dei\s+|delle\s+)?|i\s+|le\s+|la\s+|gli\s+)?"
-                    r"(download|downloads|scaricati|documenti|desktop|scrivania|immagini|foto|musica|video)\b(?!\s+\w+\s+\w+)"),
-    ("open_app", r"\b(?:apri|aprimi|avvia|lancia|fai\s+partire|accendi)\s+(?:il\s+|la\s+|lo\s+|l\s+|le\s+|gli\s+|i\s+|un\s+|una\s+)?"
-                 r"(" + "|".join(sorted(map(re.escape, APPS), key=len, reverse=True)) + r")\b"
-                 r"(?!\s+(?:del|della|dello|dei|delle|degli|di|che|chiamat\w*|con|sul|sulla|nel|nella|per|in|da)\b)"),
-    ("battery_level", r"^(?:la\s+)?batteria$|\b(?:quanta|che|quanto)\b.*\bbatteria\b|\bbatteria\b.*\b(?:quanto|percentuale|livello|carica\s+e)\b|"
-                      r"\b(?:percentuale|livello)\s+(?:della\s+)?batteria\b"),
-    ("ip_address", r"^(?:il\s+)?(?:mio\s+)?ip$|\b(?:indirizzo\s+ip|il\s+mio\s+ip|qual\s+e\s+(?:il\s+)?(?:mio\s+)?ip)\b"),
-    ("pc_info", r"\b(?:che|quale|quanta|quanto|quali)\b.*\b(?:ram|memoria|processore|cpu|scheda\s+video|windows|sistema\s+operativo|"
-                r"versione\s+di\s+windows|modello\s+del\s+pc)\b.*\b(?:ho|ha|c\s+e|monta|il\s+(?:mio\s+)?pc)\b|"
-                r"\b(?:che|quale)\s+(?:pc|computer|portatile)\s+ho\b|\bcaratteristiche\s+del\s+(?:mio\s+)?(?:pc|computer)\b"),
+# The order the actions are tried in: the first that fits wins. The actions themselves are the packages' ACTIONS:
+# (action, the regex), done by act_<action> of the same package.
+ORDER = [
+    "brightness_set", "brightness_up", "brightness_down", "volume_set", "volume_up", "volume_down", "unmute", "mute",
+    "media_pause", "media_play", "media_next", "media_prev", "screenshot", "light_mode", "dark_mode", "wifi_off",
+    "wifi_on", "bluetooth_off", "bluetooth_on", "lock", "shutdown_cancel", "shutdown", "restart", "sleep",
+    "empty_bin", "show_desktop", "open_folder", "open_app", "battery_level", "ip_address", "pc_info",
 ]
-_COMPILED = [(a, re.compile(rx)) for a, rx in RULES]
+
+
+# every action, compiled, in ORDER
+@functools.cache
+def _compiled() -> list[tuple]:
+    from mingo import packages
+
+    every = {a: rx for p in packages.ALL for a, rx in getattr(p, "ACTIONS", [])}
+    return [(a, re.compile(every[a])) for a in ORDER]
 
 
 def _minutes(n: str) -> int | None:
@@ -154,7 +114,7 @@ def match(text: str) -> dict | None:
                           r"\bin\s+(?:che|quale)\s+modo\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|non\s+(?:va|funziona|sento|riesco)|"
                           r"insegn\w*|spieg\w*|c\s+e\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|scorciatoia|aiutami\s+a)\b", n):
         return None  # a question or a problem: not a command
-    for action, rx in _COMPILED:
+    for action, rx in _compiled():
         m = rx.search(n)
         if not m:
             continue

@@ -178,7 +178,8 @@ flowchart LR
 ```
 mingo/
   app.py  __main__.py                                     avvio
-  core/          assistant.py (handle, act, memoria, Annulla, quarantena)
+  core/          assistant.py (la macchina: handle, act, i motori do_fix_pc/do_pc_do/do_howto, «Intendi…?», Annulla,
+                 quarantena, download dei modelli, impostazioni)
                  answer.py  intent.py  config.py  memory.py  actions.py
   understanding/ router.py (RULES: l'ordine di tutte le regole)  heard.py  classifier.py
                  problems.py (il motore dei quattro passi + il confronto unico delle frasi)
@@ -188,6 +189,7 @@ mingo/
   ui/                                                     finestre
   tools/         attrezzi comuni: files finder winsearch italian textract ocr
                  security browser writing system office textdocs
+                 pcdo (motore delle azioni + attrezzi di Windows)  howto (motore delle guide)
   packages/
     __init__.py      ALL, on, find, tool, switched_off + catalogo per il modello
     internet/        __init__.py  windows.py  README.md   (fatto)
@@ -213,14 +215,14 @@ docs/
   pacchetti.md                il contratto breve per gli studenti
 ```
 
-Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problemi con controllo e riparazione), `tools/pcguide.py` (27 guide), `tools/pcdo.py` (azioni dirette come «alza il volume»), `tools/howto.py` (guide «come faccio…») e i metodi `_fix_*`, `act_fix_*`, `_do_*` di `assistant.py`. Alla fine quei file non esistono più: il loro contenuto è diviso per area.
+Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problemi con controllo e riparazione), `tools/pcguide.py` (27 guide), `tools/pcdo.py` (azioni dirette come «alza il volume», ora negli `ACTIONS`), `tools/howto.py` (guide «come faccio…», ora negli `HOWTO`) e i metodi `_fix_*`, `act_fix_*`, `_do_*` di `assistant.py`. Di `pcdo.py` e `howto.py` restano solo i motori (la pulizia della frase, l'ordine, gli attrezzi di Windows): i dati sono divisi per area.
 
 ## 12. Cosa c'è già e cosa manca (controllato il 2026-11-18)
 
 | Pezzo | Stato |
 | --- | --- |
 | `mingo/packages/__init__.py` con `ALL`, `on`, `find`, `tool`, `switched_off` | c'è |
-| `router.RULES` con il pacchetto di ogni regola | c'è (le regole di `fixit` sono ancora segnate `pc_help`) |
+| `router.RULES` con il pacchetto di ogni regola | c'è (i motori del nucleo, cioè lezione, azioni, problemi e ripiego `howto`, sono segnati `core`) |
 | Pacchetto `everyday` con README | c'è |
 | Primo pacchetto problema `devices` con `PROBLEMS` e README | c'è |
 | Pacchetto problema `internet` (Wi-Fi, rete, browser; `wifi_on`/`wifi_off`) con `PROBLEMS` e README | c'è |
@@ -239,6 +241,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | `docs/pacchetti.md` (contratto breve) | c'è, va aggiunto `PROBLEMS` e `FOR_AI` |
 | Motore dei problemi `mingo/understanding/problems.py` | c'è |
 | Guide «come si fa» nei `HOWTO` dei pacchetti (65, in 10 pacchetti); il motore `tools/howto.py` tiene l'ordine unico `howto.ORDER`, `do_howto` dice quando il pacchetto è spento | c'è |
+| Azioni sul PC negli `ACTIONS` dei pacchetti (31, in 8 pacchetti) con i loro `act_<azione>`; il motore `tools/pcdo.py` tiene `match`, l'ordine unico `pcdo.ORDER` e gli attrezzi di Windows; `do_pc_do` chiede `act_<azione>` al pacchetto. «Il PC è lento», «chiudi…» e il lavoro `health_watch` sono del pacchetto `pc` (con `core.throttled`) | c'è; in `assistant.py` resta solo la macchina |
 | `FOR_AI` e catalogo per il modello (al posto di `LLM_INTENTS` scritto a mano) | manca |
 | `test_problems.py` | c'è |
 | Pacchetto `study` (trascrizione di lezioni e riunioni, riassunto, interrogazione, «cosa vuol dire») con README | c'è; stato in `core.state["study"]`, il nucleo legge `live` per il microfono e l'isola e chiede `do_quiz_answer` a ogni frase; il motore `audio/live.py` resta nel nucleo come la dettatura; i comandi all'IA di `tools/study.py` sono ora in `__init__.py` del pacchetto |

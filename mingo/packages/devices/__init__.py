@@ -115,3 +115,11 @@ HOWTO = [
      "Metti il foglio nello scanner, poi apri l'app «Scanner Windows» (o Stampanti e scanner › la tua › «Apri "
      "scanner») e premi «Analizza».", {"settings": "ms-settings:printers"}),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("bluetooth_off", r"^(?:il\s+)?bluetooth\s+(?:off|no|spento)$|\b(?:spegni|spegnimi|disattiva|disabilita)\s+(?:il\s+)?bluetooth\b"),
+    ("bluetooth_on", r"^(?:il\s+)?bluetooth\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita)\s+(?:il\s+)?bluetooth\b"),
+]

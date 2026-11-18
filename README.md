@@ -117,7 +117,7 @@ mingo/
 ├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation, documents, study, phone), vedi docs/pacchetti.md
 ├── tools/
 │   ├── fixit.py · pcguide.py   assistente IT: diagnosi e soluzioni
-│   ├── pcdo.py · howto.py      azioni sul PC · motore delle guide «come si fa» (le guide sono nei pacchetti, HOWTO)
+│   ├── pcdo.py · howto.py      motori delle azioni sul PC e delle guide «come si fa» (azioni e guide sono nei pacchetti: ACTIONS, HOWTO)
 │   ├── security.py             download e siti pericolosi (il blocco ClickFix è nel pacchetto security)
 │   ├── files.py · finder.py · winsearch.py · organize.py   trovare, ordinare, doppioni
 │   ├── compose.py · writing.py · docfix.py · review.py      creare file, scrivere, correggere

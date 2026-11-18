@@ -15,6 +15,8 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 Guide «come si fa» (`HOWTO`, 3): `record_screen`, `split_screen`, `second_screen`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+Azioni sul PC (`ACTIONS`, 3): `brightness_set`, `brightness_up`, `brightness_down`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |
@@ -43,9 +45,9 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (ancora segnata `pc_help`), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+Il pacchetto non ha regole `rule_*`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore l'ordine è quello di `problems.ORDER`: `offscreen_window` tra le prime guide (`"first": True`: «la finestra è fuori dallo schermo» non è la risoluzione), `blank_window` e `graphics_glitch` anche loro prima dei controlli; tra i controlli `second_monitor`, `display_rotated`, `display_resolution`, `brightness` in quest'ordine, dopo `mic` e `webcam`; `black_screen` tra le guide provate dopo (`"first": False`). `second_monitor` si dice in due modi: il secondo («il monitor che ho attaccato») sta in `also`. Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «secondo schermo ko», «luminosità non va»).
-La luminosità a comando la trova ancora `pcdo.match` (regola `rule_pc_do` del nucleo).
+La luminosità a comando la trova il motore `pcdo.match` (regola `rule_pc_do` del nucleo) dalle `ACTIONS` del pacchetto.
 
 ## Intent e pulsanti
 
@@ -101,7 +103,7 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 ## Limiti noti
 
 - Spento il pacchetto, le frasi arrivano lo stesso al motore (e a `pcdo`) e Mingo risponde che il pacchetto è spento.
-- Le righe della luminosità di `pcdo.RULES` e i modi semplici di dire secondo schermo e luminosità in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando `pcdo.py` e il motore vengono divisi per area. Le guide «come faccio» `night_light` e `sleep_settings` sono dei pacchetti [desktop](../desktop/README.md) e [battery](../battery/README.md).
+- I modi semplici di dire secondo schermo e luminosità in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando il motore viene diviso per area. Le guide «come faccio» `night_light` e `sleep_settings` sono dei pacchetti [desktop](../desktop/README.md) e [battery](../battery/README.md).
 - La pagina di Windows `display` e `night_light` restano in `fixit.SETTINGS`, che è di tutti.
 - La luminosità si regola solo sugli schermi dei portatili (WMI): un monitor esterno ha i suoi pulsanti, e Mingo lo dice.
 - `fix_second_monitor` aspetta 3 secondi dopo Win+P › Estendi per contare i monitor.

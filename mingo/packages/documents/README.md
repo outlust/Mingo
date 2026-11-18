@@ -41,7 +41,7 @@ Guide «come si fa» (`HOWTO`, 7): `page_numbers`, `toc`, `save_pdf`, `excel_sum
 
 Le regole sono ancora scritte in `router.py` (regex non cambiate), segnate `"documents"` in `router.RULES`:
 
-- `rule_type_here` e `rule_spell` subito dopo le regole di `pc_help` (`rule_fix_pc`) e prima di `rule_documents`;
+- `rule_type_here` e `rule_spell` subito dopo i motori del nucleo (`rule_fix_pc`) e prima di `rule_documents`;
 - `rule_documents` (il documento aperto, gli appunti, la correzione live e il suo «ferma»; il testo è in `route_documents`), prima di `rule_study`;
 - `rule_correct_file` e `rule_write` verso la fine, dopo `rule_performance` e prima di `rule_find_file`.
 

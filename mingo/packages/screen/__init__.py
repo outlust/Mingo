@@ -117,3 +117,13 @@ HOWTO = [
     ("second_screen", r"(?:colleg\w*|us\w*|duplic\w*|estend\w*|attacc\w*)\s+.*\b(?:secondo\s+schermo|monitor|proiettore|tv|televisore)\b|win\s*\+?\s*p",
      "Collega il cavo (HDMI), poi Win+P: «Duplica» per vedere lo stesso, «Estendi» per due schermi diversi.", None),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("brightness_set", r"\bluminosita\b.*?\b(?:a|al|allo|sul)\s+(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|"
+                       r"ottanta|novanta|cento|massimo|meta)\b"),
+    ("brightness_up", r"\b(?:alza|aumenta|piu)\b.*\bluminosita\b|^luminosita\s+(?:su|piu\s+alta|alta|al\s+massimo)$|\bschermo\s+piu\s+(?:luminoso|chiaro)\b"),
+    ("brightness_down", r"\b(?:abbassa|diminuisci|riduci|meno)\b.*\bluminosita\b|^luminosita\s+(?:giu|piu\s+bassa|bassa)$|\bschermo\s+(?:piu|meno)\s+(?:scuro|luminoso)\b"),
+]

@@ -491,16 +491,17 @@ def rule_howto_fallback(raw, n, said, original):
 
 
 # The order of the rules, top to bottom: the first that answers wins. The first word is who owns the rule:
-# "core" stays in Mingo's core, the others are the packages they will move to (docs/piani/pacchetti.md, section 13).
+# "core" stays in Mingo's core (the engines: the how-to guide, the PC actions, the problems), the others are the
+# packages that answer them (docs/piani/pacchetti.md, section 13).
 RULES = [
     ("core", rule_undo),
     ("conversation", rule_greeting),
     ("conversation", rule_thanks),
     ("conversation", rule_how_are_you),
     ("everyday", everyday.rule_create_file),
-    ("pc_help", rule_lesson),
-    ("pc_help", rule_pc_do),
-    ("pc_help", rule_fix_pc),
+    ("core", rule_lesson),
+    ("core", rule_pc_do),
+    ("core", rule_fix_pc),
     ("documents", rule_type_here),
     ("documents", rule_spell),
     ("documents", rule_documents),
@@ -523,12 +524,12 @@ RULES = [
     ("security", rule_pc_security),
     ("security", rule_check_downloads),
     ("files", rule_space),
-    ("pc_help", rule_close_program),
-    ("pc_help", rule_performance),
+    ("pc", rule_close_program),
+    ("pc", rule_performance),
     ("documents", rule_correct_file),
     ("documents", rule_write),
     ("files", rule_find_file),
-    ("pc_help", rule_howto_fallback),
+    ("core", rule_howto_fallback),
 ]
 
 

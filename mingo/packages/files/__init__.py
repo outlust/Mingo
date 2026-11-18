@@ -379,3 +379,20 @@ HOWTO = [
     ("hidden_files", r"file\s+nascost\w*|cartelle\s+nascost\w*|mostra\w*\s+(?:i\s+)?nascost\w*",
      "In Esplora file: Visualizza › Mostra › «Elementi nascosti».", None),
 ]
+
+
+# The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
+# pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
+ACTIONS = [
+    ("open_folder", r"(?:\b(?:apri|aprimi|mostrami|vai\s+(?:nei|nella|in))\s+|^(?=(?:la\s+)?cartella\s))(?:(?:la\s+)?cartella\s+(?:dei\s+|delle\s+)?|i\s+|le\s+|la\s+|gli\s+)?"
+                    r"(download|downloads|scaricati|documenti|desktop|scrivania|immagini|foto|musica|video)\b(?!\s+\w+\s+\w+)"),
+]
+
+
+def act_open_folder(core, folder: str) -> dict:
+    # «apri i download»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>)
+    path = user_folders().get(folder)
+    if path and path.exists():
+        os.startfile(str(path))
+        return reply(f"Apro {folder}.", kind="ok") | {"silent": True}
+    return reply(f"Non trovo la cartella {folder}.", kind="warn")
