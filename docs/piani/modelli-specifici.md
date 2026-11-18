@@ -201,3 +201,178 @@ Per **capire** la persona Mingo usa due livelli, su qualsiasi PC:
 L'LLM (chat libera, riassunti, studio) si decide più avanti.
 
 I dati per addestrare il modello minuscolo: un modello grande genera, **una volta sola sul PC di sviluppo**, migliaia di frasi realistiche da persone anziane per ogni problema; si aggiungono le frasi dei corpora e, appena possibile, frasi vere. La prova si fa su frasi mai viste, scritte a parte.
+
+## Valutazione dei modelli minuscoli (2026-11-18)
+
+**Da costruire: regole + embedding statici con regressione logistica, in puro Python.** Fra i tre modelli è quello che recupera più frasi senza nuove dipendenze. Sulle 500 frasi di prova «da anziani» le risposte giuste passano da 303 (solo regole) a **372 (+69)**, con **7 azioni sbagliate in più**, nessuna rischiosa. Il modello pesa **1,3 MB** e risponde in **3,7 ms** a frase (5,6 ms su 1 core). Non servono librerie nuove: basta la libreria standard di Python. Con soglia 0,99 le azioni sbagliate scendono a 2 e le frasi recuperate a +43. Tutti i numeri sono misurati sul PC di sviluppo, tranne quelli segnati come stima.
+
+### Come è stata fatta la prova
+
+- **Insieme di prova:** 500 frasi in `elder_test.jsonl`, mai usate per addestrare né per tarare la soglia, tranne dove è scritto. Di queste, 80 sono «niente» (Mingo non deve fare nulla) e 40 sono segnate come ambigue. Coprono 106 delle 187 etichette.
+- **Come gira la catena:**
+  - Prima rispondono le regole (`router.route()` del worktree congelato).
+  - Il modello entra solo quando le regole non rispondono.
+  - Il modello non agisce mai sulle etichette rischiose: spegni, riavvia, sospendi, blocca, svuota cestino, Wi-Fi spento, Bluetooth spento. Non agisce neanche su «niente» né sotto la soglia. In questi casi Mingo chiede con i pulsanti («non capita»).
+  - Se una frase «niente» viene lasciata stare, conta come giusta.
+- **«Azioni sbagliate»:** sono la somma di quelle delle regole (44, sempre le stesse) e di quelle del modello.
+- **Che cosa vuol dire «PC vecchio simulato»:** lo stesso processore moderno (i7-11800H, 32 GB), con il programma bloccato su 1 core. La CPU non è rallentata e i file erano già in memoria. Non è un PC vecchio vero.
+
+| | Solo regole | Regole + naive Bayes | **Regole + embedding statici** | Regole + encoder (MiniLM ridotto) |
+|---|---|---|---|---|
+| Giuste (su 500) | 303 | 357 | **372** | 397 |
+| Azioni sbagliate (regole + modello) | 44 + 0 | 44 + 5 | **44 + 7** | 44 + 13 |
+| Non capite → pulsanti | 153 | 94 | **77** | 46 |
+| Soglia | – | 0,95 (scelta sul 10% dell'addestramento) | **0,95 (scelta sul 10% dell'addestramento)** | 0,95 (scelta guardando la prova: ottimista) |
+| Con soglia 0,99 (scelta dopo aver visto la prova) | – | 345 / 44+2 / 109 | 346 / 44+2 / 108 | 344 / 44+9 / 103 |
+| Peso del modello | 0 | 522 KB | **1,3 MB** | 25,6 MB + 0,7 MB tokenizer |
+| Tempo a frase, PC normale | non misurato | 1,7 ms | **3,7 ms** | 2,5 ms |
+| Tempo a frase, PC vecchio simulato (1 core) | non misurato | 1,75 ms | **5,6 ms** | 3,1 ms |
+| Tempo a frase, CPU vera di 10 anni fa (**stima**) | – | 5–9 ms | **15–25 ms** | non stimato |
+| RAM in più | 0 | +11 MB | **+2 MB** | +85 MB |
+| Cosa serve per farlo girare | niente | niente (libreria standard) | **niente (libreria standard)**; con numpy è più veloce, ma non serve | onnxruntime + numpy + tokenizers, circa 118 MB installati |
+| Tempo di addestramento | – | 141 s | pochi minuti, più un download una tantum (vedi sotto) | 166 min |
+
+Il modello da solo, senza regole, sulle 500 frasi:
+
+- naive Bayes: 375 giuste (75,0%), 16 su 40 le ambigue;
+- embedding statici: 413 giuste (82,6%), 17 su 40 le ambigue;
+- encoder: 439 giuste (87,8%), 17 su 40 le ambigue.
+
+Nessun modello arriva a «zero azioni sbagliate» con una soglia che lo lasci ancora agire. L'encoder ci arriva solo a 0,999, ma lì non agisce mai.
+
+**Perché gli embedding statici e non gli altri due:**
+
+- **Contro il naive Bayes:** con soglia 0,95 recuperano 15 frasi in più (+69 contro +54), con 2 azioni sbagliate in più. A 0,99 i due sono pari (+43 contro +42, 2 sbagliate a testa). Il naive Bayes resta la riserva più semplice.
+- **Contro l'encoder:** l'encoder capisce di più (+94), ma sbaglia di più (13 azioni) e la sua soglia è stata scelta guardando la prova. Soprattutto vuole circa 118 MB di librerie e numpy, che Mingo oggi evita apposta, e +85 MB di RAM. Su un PC da 4 GB non vale la pena.
+- **Cosa sono e da dove vengono:**
+  - Il modello di base è `minishlab/blink-multilingual-64M` (licenza MIT), da cui si tengono solo le 3.949 parole che compaiono nelle frasi di addestramento, in int8.
+  - Il tokenizer è riscritto in puro Python, `m2v.py`, 112 righe. Dà lo stesso risultato della libreria: coseno minimo 0,99999976 su 3.000 frasi.
+  - Tenere tutto il vocabolario non serve: 411/500 contro 413/500, e costerebbe fino a +245 MB di RAM.
+
+### Le 3 frasi d'esempio
+
+Le regole non rispondono su nessuna delle tre. Nessuno dei tre modelli dà la risposta giusta come prima scelta, ma con soglia 0,95 nessuno agisce: Mingo chiede con i pulsanti.
+
+| Frase (etichetta giusta) | Naive Bayes | Embedding statici | Encoder |
+|---|---|---|---|
+| «mio nipote mi ha detto di aggiornare ma non so come» (`howto:update`) | `howto:close_frozen` 0,585 → chiede | `niente` 0,838 → chiede | `fix_pc:updates` 0,938 → chiede (a 0,90 agirebbe, sbagliando) |
+| «non riesco più a vedere le foto che mi ha mandato mia figlia» (`find_file`) | `fix_pc:archive` 0,885 → chiede | `fix_pc:webcam` 0,865 → chiede | `fix_pc:usb` 0,472 → chiede |
+| «quando accendo mi esce una scritta strana e non capisco» (`fix_pc:updates`, ambigua) | `fix_pc:keyboard` 0,707 → chiede | `fix_pc:keyboard` 0,942 → chiede (a 0,90 agirebbe, sbagliando) | `fix_pc:boot_slow` 0,618 → chiede |
+
+Per queste frasi oggi aiuta solo la soglia alta, non il modello. Quanto spesso l'etichetta giusta compare fra i primi 3 pulsanti è stato misurato solo per l'encoder: 26 volte su 45 frasi non capite. Per gli embedding statici non è misurato.
+
+### Come sono stati fatti i dati
+
+- **Etichette (187):**
+  - 42 problemi del PC (`fix_pc:`);
+  - 31 azioni (`pc_do:`);
+  - 64 guide «come si fa» (`howto:`);
+  - 48 altri intent di `route()`;
+  - `niente`.
+  - Le rischiose sono 7. Wi-Fi spento e Bluetooth spento le abbiamo aggiunte noi: chi li spegne per errore può restare senza internet o senza mouse e tastiera Bluetooth.
+- **`corpus_train.jsonl`, 99.876 frasi:**
+  - Vengono dai generatori dei corpora in `packaging/`, con gli stessi semi di `eval-out/make_data.py`: 88.583 frasi.
+  - Altre 9.645 sono varianti con «rumore vocale» delle frasi di ogni etichetta.
+  - Il resto sono frasi «niente» e poche frasi scritte a mano.
+  - Ogni etichetta ha al massimo 1.680 frasi.
+  - Le frasi presenti nel vecchio heldout da 20.000 sono state tolte.
+- **`elder_train.jsonl`, 5.369 frasi «da anziani»:**
+  - Le ha scritte una volta sola un modello grande (Claude) sul PC di sviluppo, da 20 a circa 40 per etichetta.
+  - Ci sono frasi dirette, frasi cortesi, racconti («mio nipote mi ha detto…»), errori di voce e di battitura («uai fai», «stampamte»).
+  - `niente` ne ha 333: negazioni, chiacchiere, comandi di casa che sembrano comandi per il PC.
+- **`elder_test.jsonl`, 500 frasi:**
+  - Le ha scritte a mano un'altra sessione dello stesso tipo di modello, senza leggere `elder_train`.
+  - 37 frasi corte («alza il volume», «grazie», «boh») compaiono uguali anche in `corpus_train`. Senza di loro, il modello a embedding da solo fa 377 su 463 (81,4%).
+- **Rischio principale:** addestramento e prova sono stati scritti dallo stesso tipo di modello. Lo stile può somigliarsi più di quanto si somiglierebbero frasi di persone vere, quindi i numeri possono essere migliori di quelli reali. Nessuna frase viene da un utente anziano vero, e nessuno ha ricontrollato le etichette.
+- **Buchi nei dati:**
+  - Nei corpora, 66 etichette poggiano su 1–5 frasi di partenza, gonfiate con il rumore vocale. Fra queste ci sono 25 dei 42 problemi del PC.
+  - `howto:close_frozen` non ha nessuna frase dai corpora.
+  - In `elder_train`, 57 etichette hanno solo 20–24 frasi.
+
+### Piano
+
+Sostituisce i passi 2–4 del «Piano concreto» qui sopra, quelli che parlavano di naive Bayes con soglia 0,8. Il passo 1 (frasi nuove congelate) resta valido ed è il passo 9 qui sotto.
+
+1. **Correggere prima le regole sbagliate trovate dalla prova.** Il modello non può rimediare ai 44 errori delle regole, perché entra solo quando le regole tacciono.
+   - Frasi che fanno partire un'azione rischiosa:
+     - «metti a dormire il bambino» e «metti a dormire il cane» → sospendi;
+     - «la televisione ha detto spegni il computer» → spegni;
+     - «dove si svuota il cestino» → svuota il cestino;
+     - «quale tasto blocca il computer» → blocca.
+   - Negazioni lette come richieste:
+     - «non alzare il volume» → alza il volume;
+     - «non svuotare il cestino» → `fix_pc:recycle_bin`;
+     - «non abbassare la luminosità» → `fix_pc:brightness`;
+     - «non spegnere il wifi» → `fix_pc:internet`.
+   - Poi si lanciano i corpora in `packaging/` e si confrontano «SBAGLIATA» e «non capita» con prima.
+2. **Etichette = problemi e funzioni dei pacchetti.**
+   - Ogni voce di `PROBLEMS` di un pacchetto problema diventa l'etichetta `fix_pc:<id>`.
+   - Le scelte di `FOR_AI` e gli intent dei pacchetti extra diventano le altre etichette.
+   - L'elenco si costruisce dai pacchetti, come il catalogo per il modello (`architettura-pacchetti.md`, sezione 8). Non si scrive a mano.
+   - L'elenco delle etichette rischiose sta nel nucleo, non nel modello.
+   - Le coppie che neanche le regole distinguono vanno unite o tolte:
+     - `howto:close_frozen` / `fix_pc:frozen_app`;
+     - `howto:zoom_page` / `fix_pc:browser_zoom`;
+     - `howto:update` / `fix_pc:updates`;
+     - `remember_place` / `remember_fact`.
+3. **Frasi per l'addestramento, in testo semplice.**
+   - Le frasi «da anziani» vanno in `packaging/frasi_modello/<pacchetto>.txt`, nel formato di `elder_src`: una riga `## etichetta`, poi una frase per riga.
+   - Gli `esempi` di ogni voce di `PROBLEMS` si aggiungono da soli.
+   - Prima di addestrare, ogni etichetta deve avere almeno 25 frasi vere. Vanno riempite per prime le 66 etichette «sottili» e `howto:close_frozen`.
+4. **Script di addestramento `packaging/train_classifier.py`.** Si parte da `Mingo-valutazione-modello/embedding-statici/train.py` e `build_data.py` (cartella accanto al repo, solo sul PC di Marco).
+   - Genera i corpora con semi fissi e legge `frasi_modello/`.
+   - Scarica una volta il modello di base (256 MB, MIT) e tiene solo le parole usate.
+   - Addestra la regressione logistica e sceglie la soglia sul 10% tenuto da parte.
+   - Scrive `mingo/data/classifier/` (`model.json`, `emb.i8`, `w.f32`, `b.f32`, in tutto circa 1,3 MB), con dentro un'impronta (hash) delle etichette e delle frasi.
+   - Alla fine stampa giuste / sbagliate / non capite sulle frasi di prova congelate.
+   - model2vec e scikit-learn servono solo qui. Vanno in un `requirements-train.txt` a parte, non in quello di Mingo.
+5. **Il pezzo nel nucleo `mingo/classifier.py`.**
+   - Si parte da `m2v.py`: tokenizer, embedding, `predict()`, circa 110 righe in puro Python, senza numpy.
+   - Carica i file solo la prima volta che servono.
+   - `predict(testo)` restituisce le prime etichette con la loro sicurezza.
+   - Ha in fondo un controllo con `assert`.
+6. **Collegamento in `assistant.handle`, dopo `router.route()` e prima di `_llm_route()`.**
+   - Il modello agisce solo se:
+     - la sicurezza è almeno 0,95;
+     - l'etichetta non è `niente` e non è rischiosa;
+     - il pacchetto è acceso;
+     - l'azione non ha bisogno di argomenti (volume a un numero, nome di un file o di un programma, ritardi).
+   - In tutti gli altri casi Mingo mostra «Non ho capito» con le prime 3 proposte come pulsanti, usando i `chips` di `_not_understood` («Intendi: aggiornare Windows?»). Fra le proposte non ci sono le rischiose né `niente`.
+   - Le etichette dei pacchetti spenti si ignorano.
+7. **Installer.** Aggiungere `mingo/data/classifier/` ai `datas` di `mingo.spec`. Non serve nessuna libreria nuova.
+8. **Test in `tests/test_classifier.py`.**
+   - Il modello si carica senza numpy e senza moduli solo-Windows: la CI gira su Ubuntu.
+   - Una manciata di frasi note dà l'etichetta giusta.
+   - «non spegnere il computer», «metti a dormire il bambino» e «spegni la luce in cucina» non fanno mai partire un'azione rischiosa.
+   - Il blocco delle rischiose tiene.
+   - L'elenco delle etichette del modello coincide con quello costruito dai pacchetti. Se no, il test fallisce e dice di riaddestrare.
+9. **Prova congelata.**
+   - Le 500 frasi di `elder_test` vanno in `packaging/frasi_prova_anziani.txt`. Non si usano mai per addestrare né per correggere le regole.
+   - `packaging/classifier_bench.py` stampa la tabella di questa sezione, così si vede subito se un nuovo addestramento peggiora.
+10. **Riaddestramento quando cambiano i pacchetti.**
+    - Chi aggiunge o toglie un problema, una funzione o un pacchetto aggiunge le frasi in `frasi_modello/` e rilancia `python packaging/train_classifier.py`.
+    - Il test del passo 8 lo ricorda.
+    - L'addestramento non gira in CI, perché deve scaricare il modello di base. La CI controlla solo l'impronta e le etichette.
+11. **Raccogliere frasi vere.**
+    - Il modo più rapido: far dire a 10–15 anziani veri (parenti, volontari) i loro problemi e trascriverli. La metà va in addestramento, l'altra metà nella prova congelata.
+    - Dentro Mingo, niente telemetria. Si può aggiungere un salvataggio **locale e spento di default** delle frasi non capite, che un familiare manda a mano. **Da decidere con Marco.**
+12. **Documenti.** Aggiornare `docs/architettura-pacchetti.md` (sezione 8: il classificatore usa le etichette dei pacchetti), il README dei pacchetti (quali etichette dà il classificatore) e la sezione «Come è fatto» del README.
+
+### Limiti
+
+- **Frasi non vere.**
+  - Addestramento e prova sono stati scritti dallo stesso tipo di modello grande. Le etichette sono di un solo autore e nessuno le ha ricontrollate.
+  - Alcuni «errori» sono discutibili, perché certe etichette si sovrappongono: `performance` / `boot_slow`, `find_file` / `where_is`, `audio` / `volume_up`.
+  - Con persone vere aspettarsi più azioni sbagliate (**stima**).
+- **La prova copre poco.** Ci sono 106 etichette su 187, poche frasi per etichetta (da 1 a 22) e solo 40 ambigue. Le guide rare, `doc_work` e `live_*` non sono provate.
+- **Le soglie:**
+  - Per naive Bayes ed embedding, 0,95 è un ripiego: nessuna soglia dava zero errori sul 10% tenuto da parte.
+  - Le righe con 0,97–0,99 e la soglia dell'encoder sono state scelte dopo aver visto la prova, quindi sono ottimiste.
+- **Le negazioni.** Sul vecchio heldout, il modello a embedding da solo sceglie l'azione vietata in 826 frasi «non fare X» su 2.882. Le regole davanti e il blocco delle rischiose sono indispensabili. Quante di queste 826 passino la soglia non è misurato.
+- **Il modello a embedding provato:**
+  - è addestrato sul 90% dei dati, non sul 100%;
+  - non usa la pulizia del testo di `heard.fix`;
+  - non è mai stato confrontato con il naive Bayes con la stessa soglia scelta allo stesso modo.
+- **Il PC vecchio non è stato provato.** Mancano l'avvio a freddo da disco meccanico, una CPU vecchia vera e un PC da 4 GB. I tempi «vecchio PC» sono una simulazione (1 core dello stesso processore) o una stima.
+- **Le regole.** I 44 errori delle regole restano finché non si correggono (Piano, passo 1). Quanto tempo ci mettono le regole a frase non è stato misurato qui.
+- **L'encoder.** I tempi di addestramento (166 min) hanno una causa non chiarita. Una sola epoca (circa 18 min) probabilmente basterebbe, ma è una stima: non è stato provato.
