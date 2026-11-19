@@ -35,7 +35,7 @@ Resta nel **nucleo** il motore della trascrizione, `mingo/audio/live.py` (`LiveS
 
 ## Regole e posizione in RULES
 
-La regola è ancora scritta in `router.py` (regex non cambiate): `rule_study` → `route_study`, segnata `"study"` in `router.RULES`, dopo `rule_documents` e prima di `rule_help` di `conversation`. Durante l'interrogazione `do_quiz_answer` usa `route_study` per lasciar passare un'altra richiesta di studio («ferma la trascrizione», «interrogami» di nuovo).
+La regola `rule_study` è in `__init__.py` (le regex di prima, spostate da `router.py`, dove era `route_study`); `router.RULES` la mette in ordine, segnata `"study"`, dopo `rule_documents` e prima di `rule_help` di `conversation`. Durante l'interrogazione `do_quiz_answer` usa `rule_study` per lasciar passare un'altra richiesta di studio («ferma la trascrizione», «interrogami» di nuovo).
 
 ## Intent e pulsanti
 
@@ -89,7 +89,6 @@ Ultima misura (2026-11-18, spostamento nel pacchetto): `intent_corpus` e `fixit_
 
 ## Limiti noti
 
-- La regola è ancora in `router.py`, non nel pacchetto.
 - Il menu dell'app mostra «Ferma la trascrizione» solo mentre trascrive, quindi mai a pacchetto spento.
 - Una sola trascrizione alla volta; l'audio del PC si ascolta solo su Windows (WASAPI).
 - Riassunto e interrogazione valgono per l'ultima lezione di questa sessione di Mingo: dopo un riavvio bisogna trascriverla di nuovo.

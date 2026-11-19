@@ -5,9 +5,10 @@ import re
 
 from mingo.audio.voice import voice_message
 from mingo.core.answer import btn, reply
+from mingo.core.intent import Intent
+from mingo.core.memory import normalize
 from mingo.tools.finder import STOP
 from mingo.audio.live import SOURCES, LiveSession, loopback_available, stamp
-from mingo.understanding import router
 
 NAME = "study"
 TITLE = "Studio"
@@ -19,6 +20,31 @@ TOOLS = {}
 USES = []
 
 log = logging.getLogger(__name__)
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_study(raw, n, said, original):
+    """Lessons, meetings and oral exams: live transcription, summary, questions, difficult words."""
+    events = (r"(lezione|lezioni|riunione|conferenza|call|videochiamata|webinar|interrogazione|seminario|incontro|"
+              r"corso|video|audio del pc|dal vivo|in diretta)")
+    if re.search(r"\b(ferma|fermati|stoppa|termina|basta|chiudi|smetti|finisci)\b.*\b(trascrizione|trascrivere|registrazione|"
+                 r"ascolto|ascoltare|lezione|riunione)\b", n):
+        return Intent("live_stop")
+    if re.search(r"\b(riassunto|riassumi|riassumimi|punti chiave|sintesi)\b.*\b(lezione|riunione|conferenza|trascrizione|"
+                 r"call|incontro|seminario)\b", n) and not re.match(r"[^:]{0,40}:\s*\S", raw):  # "riassumi: <text>"
+        return Intent("live_summary")
+    if re.search(rf"\b(trascrivi|trascrivimi|trascrivere|ascolta|registra|prendi appunti|prendimi appunti)\b.*\b{events}\b", n) \
+            or re.search(r"\b(avvia|inizia|attiva|fai partire|parti con) (la )?trascrizione\b|^trascrivi( dal vivo)?[.!]?$", n):
+        return Intent("live_start", {"text": raw})
+    if re.search(r"\binterrogami\b|\bfammi (delle |qualche |un paio di |alcune |una )?domand[ae]\b|\bsimula(mi)? (un |una |l |l')?"
+                 r"interrogazione\b|\bsimula(?:mi)? un'?interrogazione\b|\bmettimi alla prova\b", n):
+        return Intent("quiz_start")
+    m = re.match(r"(?:mingo,?\s+)?(?:cosa|che cosa|che) (?:vuol dire|vuole dire|significa)\s+(.+?)[?.!]*$", raw, re.I) \
+        or re.match(r"(?:mingo,?\s+)?(?:spiegami|mi spieghi|spiega)\s+(?:cos['’ ]?(?:e|è)\s+|cosa (?:e|è)\s+|cosa (?:vuol dire|significa)\s+|"
+                    r"il significato di\s+|la parola\s+)(.+?)[?.!]*$", raw, re.I)
+    if m:
+        return Intent("explain", {"term": m.group(1).strip(" «»\"'")})
 
 
 # ---- studying from a transcript with the local AI: summary and key points, difficult words explained, questions
@@ -144,7 +170,7 @@ def do_live_start(core, text: str = "", source: str | None = None) -> dict:
     if live:
         return reply(f"Sto già trascrivendo «{live.title}».",
                      {"type": "buttons", "buttons": [btn("Ferma la trascrizione", "live_stop", style="primary")]})
-    n = router.normalize(text)
+    n = normalize(text)
     title = lesson_title(text)
     if source is None:
         if re.search(r"\b(call|videochiamata|zoom|teams|meet|skype|riunione online|webinar)\b", n):
@@ -309,9 +335,9 @@ def do_quiz_start(core) -> dict:
 def do_quiz_answer(core, text: str) -> dict | None:
     """Not an intent: the core asks it first while an oral exam is on. None: not an answer, route the sentence."""
     q = state(core)["quiz"]
-    if not q or router.route_study(text, router.normalize(text)):
+    if not q or rule_study(text, normalize(text), text, text):
         return None
-    n = router.normalize(text).strip(" .!")
+    n = normalize(text).strip(" .!")
     if n in ("basta", "fine", "stop", "smetti", "basta cosi", "finisci", "basta domande", "esci"):
         return _quiz_end(core)
     question = q["questions"][q["i"]]
