@@ -176,7 +176,8 @@ def test_a_whole_disk_the_home_or_programs_folders_are_not_remembered_places(iso
     a = Assistant()
     root = Path(isolated_home.anchor)
     for folder in (root, isolated_home, isolated_home.parent, isolated_home / "AppData" / "Local" / "Programs",
-                   root / "Program Files" / "Mingo", root / "Windows" / "System32"):
+                   root / "Program Files" / "Mingo", root / "Windows" / "System32",
+                   isolated_home / "Documents" / ".." / ".." / ".."):
         out = a.handler("remember_place")(name="foto", path=str(folder))
         assert out["kind"] == "warn", folder
     assert a.memory.places() == {}
