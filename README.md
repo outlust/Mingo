@@ -119,11 +119,10 @@ mingo/
 │   ├── fixit.py                assistente IT: gli attrezzi di Windows dei controlli
 │   ├── pcdo.py · howto.py      motori delle azioni sul PC e delle guide «come si fa» (azioni e guide sono nei pacchetti: ACTIONS, HOWTO)
 │   ├── security.py             download e siti pericolosi (il blocco ClickFix è nel pacchetto security)
-│   ├── files.py · finder.py · winsearch.py · organize.py   trovare, ordinare, doppioni
-│   ├── compose.py · writing.py · docfix.py · review.py      creare file, scrivere, correggere
-│   ├── office.py · textdocs.py il documento aperto (Word, editor di testo)
+│   ├── files.py · finder.py    trovare, doppioni (riordino e Windows Search: pacchetto files)
+│   ├── writing.py · docfix.py  scrivere, correggere i file (Word, editor e correzione: pacchetto documents)
 │   ├── italian.py · hunspell/  la lingua italiana (dizionario, e/è, accenti)
-│   └── everyday.py · browser.py · system.py · ocr.py · textract.py
+│   └── browser.py · system.py · ocr.py · textract.py
 ├── data/classifier/            i pesi del modello minuscolo
 └── ui/                         interfaccia HTML/CSS/JS
 packaging/                      build (PyInstaller + Inno Setup) e banchi di prova

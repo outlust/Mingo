@@ -92,7 +92,7 @@ def act_battery_level(core) -> dict:                    # fa l'azione e risponde
 
 ## Funzioni
 
-- `rule_*(raw, n, said, original)`: una regola del router, restituisce un `Intent` oppure `None`. L'ordine non lo decide il pacchetto ma la lista `RULES` in `router.py`.
+- `rule_*(raw, n, said, original)`: una regola del router, restituisce un `Intent` oppure `None`. Sta nel pacchetto (tutte le regole dei pacchetti sono nei loro `__init__.py`); l'ordine non lo decide il pacchetto ma la lista `RULES` in `router.py`. Una regola che usa un attrezzo del router (`find_folder_word`, `organize_args`, `FOLDER_WORDS`) lo importa dentro la funzione: il router importa i pacchetti.
 - `do_<intent>(core, **args)`: il gestore di un intent. Restituisce la risposta come i `do_` di `assistant.py`.
 - `act_<nome>(core, **args)`: un pulsante.
 - `job_<nome>(core)`: un lavoro di `JOBS`.
@@ -113,7 +113,7 @@ Nessun `do_`/`act_` può avere lo stesso nome di un metodo di `Assistant` o di u
 5. Gli import solo Windows (`ctypes.windll`, `win32com`, `winrt`, `webview`) vanno dentro le funzioni: la CI gira su Linux.
 6. Se il pacchetto è spento, Mingo risponde da solo «Questo è nel pacchetto X, spento».
 7. Niente metodi privati del nucleo (`core._qualcosa`): se serve, l'attrezzo va spostato in `mingo/core/answer.py` o nell'elenco qui sopra.
-8. `heard.py` impara le parole che la gente dice leggendo **tutte le stringhe** dei file del pacchetto, tranne `windows.py`. Le risposte e i comandi PowerShell vanno quindi in `windows.py`. Nei file letti si usano commenti invece di docstring. Se cambia una parola, `tests/test_snapshot_heard.py` fallisce: si rigenera con `python packaging/make_snapshot.py --heard` **nello stesso commit**.
+8. `heard.py` impara le parole che la gente dice leggendo **tutte le stringhe** delle regole (`rule_*` in `RULES`), dei testi e delle regex del pacchetto che usano (`OPEN_DOC`, `FILE_WORDS`) e dei file del pacchetto che chiamano (per `everyday`: `everyday.py`, `compose.py`), mai `windows.py`; poi `PROBLEMS`, `HOWTO` e `ACTIONS`. Le risposte, i comandi PowerShell e gli attrezzi solo del pacchetto (`office.py`, `organize.py`…) non li legge. Nei file letti si usano commenti invece di docstring. Se cambia una parola, `tests/test_snapshot_heard.py` fallisce: si rigenera con `python packaging/make_snapshot.py --heard` **nello stesso commit**.
 
 ## Esempio minimo da copiare
 

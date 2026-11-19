@@ -30,7 +30,7 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | `everyday` | ora, date, meteo, timer, calcoli, crea un file, web (**già fatto**) |
 | `memory` | ricorda fatti, link e posti e li ritrova; «Salva come nota» (**già fatto**; il magazzino `core.memory` resta nel nucleo) |
 | `conversation` | ciao, grazie, «come stai?», «aiuto», la chiacchiera libera con l'IA (**già fatto**; «Non ho capito» e il pulsante `chat` restano nel nucleo) |
-| `documents` | correggere testi e documenti, correzione mentre scrivi, schemi, «come si scrive», dettatura (**già fatto**; il motore della dettatura e gli attrezzi `office`, `docfix`, `writing` restano condivisi) |
+| `documents` | correggere testi e documenti, correzione mentre scrivi, schemi, «come si scrive», dettatura (**già fatto**; `office`, `textdocs`, `review` sono nella sua cartella; il motore della dettatura e gli attrezzi `docfix`, `writing` restano condivisi) |
 | `study` | trascrivere lezioni, riassunti, interrogazioni |
 | `phone` | Google Drive e ponte con il telefono (**già fatto**; il trasporto `mingo/cloud/` resta nel nucleo) |
 
@@ -188,8 +188,8 @@ mingo/
   audio/         voice.py  speech.py  dictation.py  live.py
   desktop/       server.py  shell.py  island_native.py  tray.py  winsys.py
   ui/                                                     finestre
-  tools/         attrezzi comuni: files finder winsearch italian textract ocr
-                 security browser writing system office textdocs
+  tools/         attrezzi comuni: files finder italian textract ocr
+                 security browser writing system docfix
                  pcdo (motore delle azioni + attrezzi di Windows)  howto (motore delle guide)
   packages/
     __init__.py      ALL, on, find, tool, switched_off + catalogo per il modello
@@ -201,11 +201,11 @@ mingo/
     updates/         __init__.py  windows.py  README.md   (fatto)
     battery/         __init__.py  windows.py  README.md   (fatto)
     pc/              __init__.py  windows.py  README.md   (fatto)
-    files/           __init__.py  README.md                (fatto)
+    files/           __init__.py  organize.py  winsearch.py  README.md   (fatto)
     security/        __init__.py  windows.py  README.md    (fatto)
     memory/          __init__.py  README.md                (fatto)
     conversation/    __init__.py  README.md                (fatto)
-    documents/       __init__.py  README.md                (fatto)
+    documents/       __init__.py  office.py  textdocs.py  review.py  README.md   (fatto)
     everyday/        __init__.py  everyday.py  compose.py  README.md   (fatto)
     study/           __init__.py  README.md                (fatto; il motore audio/live.py resta nel nucleo)
     phone/           __init__.py  README.md                (fatto; il trasporto cloud/ resta nel nucleo)
@@ -218,12 +218,12 @@ docs/
 
 Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problemi con controllo e riparazione), `tools/pcguide.py` (27 guide), `tools/pcdo.py` (azioni dirette come «alza il volume», ora negli `ACTIONS`), `tools/howto.py` (guide «come faccio…», ora negli `HOWTO`) e i metodi `_fix_*`, `act_fix_*`, `_do_*` di `assistant.py`. Di `pcdo.py` e `howto.py` restano solo i motori (la pulizia della frase, l'ordine, gli attrezzi di Windows): i dati sono divisi per area.
 
-## 12. Cosa c'è già e cosa manca (controllato il 2026-11-18)
+## 12. Cosa c'è già e cosa manca (controllato il 2026-11-19)
 
 | Pezzo | Stato |
 | --- | --- |
 | `mingo/packages/__init__.py` con `ALL`, `on`, `find`, `tool`, `switched_off` | c'è |
-| `router.RULES` con il pacchetto di ogni regola | c'è (i motori del nucleo, cioè lezione, azioni, problemi e ripiego `howto`, sono segnati `core`) |
+| `router.RULES` con il pacchetto di ogni regola | c'è; le regole dei pacchetti sono nei loro `__init__.py` (nel router restano solo `undo` e i motori del nucleo, cioè lezione, azioni, problemi e ripiego `howto`, segnati `core`). `heard` legge le regole, i testi e i file del pacchetto che usano |
 | Pacchetto `everyday` con README | c'è |
 | Primo pacchetto problema `devices` con `PROBLEMS` e README | c'è |
 | Pacchetto problema `internet` (Wi-Fi, rete, browser; `wifi_on`/`wifi_off`) con `PROBLEMS` e README | c'è |
@@ -235,7 +235,7 @@ Da dove arriva il contenuto dei pacchetti problema: `tools/fixit.py` (17 problem
 | Pacchetto `security` (link e download sospetti, «il PC è protetto?», «Mettilo da parte», Defender; le guardie dei download e ClickFix in `start`/`stop`, `tools/clickfix.py` ora è il suo `windows.py`) con README | c'è; `set_setting` richiama `start` del pacchetto che dichiara la chiave in `SETTINGS` |
 | Pacchetto `memory` (ricorda fatti, link e posti, «cosa sai di…», «Apri la memoria», «Salva come nota») con README | c'è; il magazzino `core/memory.py` resta nel nucleo |
 | Pacchetto `conversation` (ciao, grazie, «come stai?», «aiuto», chiacchiera con l'IA) con README | c'è; «Non ho capito», «Intendi…?», i pulsanti `chat`, «Leggi tutto» e «Copia» restano nel nucleo; `HELP_EXAMPLES` è in `core/answer.py` |
-| Pacchetto `documents` (testi, documento aperto, correzione live, file, «come si scrive», «scrivimi», Ctrl+Alt+D e Ctrl+Alt+C) con README | c'è; stato in `core.state["documents"]`, letto dall'isola; restano nel nucleo il motore della dettatura, «Copia» e l'impostazione «Correzione anche con l'IA»; `office`, `docfix`, `writing`, `review`, `textdocs` restano in `tools/` |
+| Pacchetto `documents` (testi, documento aperto, correzione live, file, «come si scrive», «scrivimi», Ctrl+Alt+D e Ctrl+Alt+C) con README | c'è; stato in `core.state["documents"]`, letto dall'isola; restano nel nucleo il motore della dettatura, «Copia» e l'impostazione «Correzione anche con l'IA»; `office`, `review`, `textdocs` sono nella cartella del pacchetto; `docfix` (anche `files`) e `writing` (anche `everyday`) restano in `tools/` |
 | `JOBS` dei pacchetti eseguiti da `engines/background.py` | c'è (solo a pacchetto acceso) |
 | `test_packages.py`, fotografie di router e `heard` | ci sono |
 | Gruppi dentro i pacchetti (`group` in `PROBLEMS`) per `desktop`, `internet`, `audio_video`, `screen`, `devices`, `files` | ci sono (la pagina delle impostazioni non li mostra ancora) |

@@ -12,15 +12,15 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 | `everyday.py` | Ora, date, feste, conti alla rovescia, calcoli, conversioni, meteo (Open-Meteo), timer | «quanti giorni mancano a Natale?» |
 | `files.py` | Indice SQLite, cartelle consentite, doppioni, quarantena 30 giorni, piani con Annulla, report spazio | «trova i file doppi» |
 | `finder.py` | Ricerca a parole libere: plurali, refusi, sinonimi (luce → enel), mesi e anni | «la bolletta della luce di marzo» |
-| `winsearch.py` | Indice di Windows Search per contenuto | «il documento che parla del preventivo» |
-| `organize.py` | Riordino per argomento: nome, contenuto, poi **IA** per gli incerti | «metti in ordine i download» |
+| `packages/files/winsearch.py` (era in `tools/`) | Indice di Windows Search per contenuto | «il documento che parla del preventivo» |
+| `packages/files/organize.py` (era in `tools/`) | Riordino per argomento: nome, contenuto, poi **IA** per gli incerti | «metti in ordine i download» |
 | `system.py` | Processi pesanti, chiusura programmi, avvio, temporanei, prestazioni | «il pc è lento» |
 | `security.py` | Siti sosia (Levenshtein), file scaricati (Zone.Identifier, Defender), `DownloadGuard` | «è sicuro poste-ita1iane.com?» |
 | `packages/security/windows.py` (era `clickfix.py`) | `ClipboardGuard` sostituisce i comandi pericolosi negli appunti; `CommandSentinel` li blocca da Esegui/Terminale | automatico |
 | `italian.py` | Correzione senza IA: errori comuni, accenti, omofoni, hunspell | prima passata di «correggi» |
 | `docfix.py` | Correzioni dentro .docx/.odt/.pptx/.md/.txt mantenendo la formattazione | «correggi il file relazione» |
 | `compose.py` | Crea un file con nome, cartella e testo dettato | «crea spesa.txt nei documenti» |
-| `review.py` | Correzione, modalità live, «schematizza» con **IA**; i concetti sbagliati vengono segnalati, mai cambiati | «correggi il file aperto» |
+| `packages/documents/review.py` (era in `tools/`) | Correzione, modalità live, «schematizza» con **IA**; i concetti sbagliati vengono segnalati, mai cambiati | «correggi il file aperto» |
 | `writing.py` | Riscrittura con **IA** e diff HTML | «rendi più formale questo testo» |
 | `packages/study` (era `study.py`) | Riassunti, domande, voti, spiegazioni con **IA**, a blocchi di ~3000 parole | «interrogami» |
 | `browser.py` | Apre siti, motore del browser predefinito, scarica il testo di una pagina (max 3 MB) | «riassumi https://…» |

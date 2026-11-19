@@ -1,6 +1,6 @@
 # Inventario delle funzioni di Mingo: cosa è già in un pacchetto e cosa no
 
-Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security`, `memory`, `conversation`, `documents`, `study` e `phone`, delle guide «come si fa» (`HOWTO`) e delle azioni sul PC (`ACTIONS`).
+Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_`/`act_`/`job_` dell'Assistant e dei pacchetti, `problems.entries()`, `pcdo.RULES`, `howto`, i lavori di `engines/background.py`. Aggiornato dopo lo spostamento dei pacchetti `files`, `security`, `memory`, `conversation`, `documents`, `study` e `phone`, delle guide «come si fa» (`HOWTO`) e delle azioni sul PC (`ACTIONS`); il 2026-11-19 (commit `846874e`) anche le regole del router e gli attrezzi usati da un solo pacchetto sono nei pacchetti.
 
 ## In numeri
 
@@ -12,6 +12,8 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | Pulsanti (`act_`) | **66** (con le 31 azioni) | 13 | tutti del nucleo per scelta |
 | Guide «come si fa» (`howto`) | **65 su 65** | 0 | i dati nei `HOWTO` dei pacchetti; il nucleo tiene il motore (`howto.ORDER`, `do_howto`) |
 | Lavori automatici (`job_`) | **5 su 5** | 0 | `health_watch` è del pacchetto `pc` |
+| Regole del router (`rule_`) | **31 su 36** | 5 | nel nucleo `undo` e i motori (`lesson`, `pc_do`, `fix_pc`, ripiego `howto`); l'ordine resta la lista unica `router.RULES` |
+| Attrezzi usati da un solo pacchetto | **5 su 5** | 0 | `office`, `textdocs`, `review` in `documents`; `organize`, `winsearch` in `files` |
 
 ## Già nei pacchetti
 
@@ -30,7 +32,7 @@ Controllato il 2026-11-18 sul codice (commit `2dd0b21`), non sui documenti: `do_
 | **security** · Sicurezza | link sospetti, file scaricati, «il PC è protetto?», «Mettilo da parte», Windows Defender; guardie: sorveglianza dei download e blocco ClickFix (con «Era mio, permettilo» e «ripristina») |
 | **memory** · Memoria | ricordati di… (fatti, link, posti), «cosa sai di…» (anche per significato con l'IA), «Apri la memoria», «Salva come nota»; il magazzino `core/memory.py` resta nel nucleo |
 | **conversation** · Conversazione | ciao, grazie, «come stai?», «aiuto» / «cosa sai fare?», la chiacchiera libera con l'IA |
-| **documents** · Documenti | correggi o riscrivi un testo, il documento aperto (correggi, appunti in ordine, correzione mentre scrivi), correggi un file, «come si scrive», «scrivimi», Ctrl+Alt+D (dettatura) e Ctrl+Alt+C (correggi il testo selezionato); il motore della dettatura `audio/dictation.py` e gli attrezzi `office`, `textdocs`, `docfix`, `writing`, `review` restano condivisi |
+| **documents** · Documenti | correggi o riscrivi un testo, il documento aperto (correggi, appunti in ordine, correzione mentre scrivi), correggi un file, «come si scrive», «scrivimi», Ctrl+Alt+D (dettatura) e Ctrl+Alt+C (correggi il testo selezionato); `office`, `textdocs` e `review` sono nella sua cartella; il motore della dettatura `audio/dictation.py` e gli attrezzi `docfix` (anche `files`) e `writing` (anche `everyday`) restano condivisi |
 | **study** · Studio | trascrizione dal vivo di lezioni e riunioni (microfono, audio del PC o tutti e due), «ferma la trascrizione», riassunto con punti chiave e parole da sapere, «interrogami» con il giudizio delle risposte, «cosa vuol dire…»; il motore della trascrizione `audio/live.py` resta nel nucleo con il microfono |
 | **phone** · Telefono | «carica su drive…» (e i pulsanti «Carica su Drive» e «Drive»), «manda al telefono…», «Collega Google Drive» e «Scollega», il lavoro che ogni minuto legge cosa manda il telefono; il trasporto `mingo/cloud/` (account Google, Drive, ponte con `REMOTE_INTENTS`) resta nel nucleo |
 
@@ -47,7 +49,8 @@ Restano qui perché servono a tutto il resto:
 - **Chat:** il pulsante `chat` (manda una frase a Mingo, lo usano «Fallo tu» e «Interrogami»), «Non ho capito» con gli esempi `HELP_EXAMPLES` (in `core/answer.py`).
 - **Comandi di base:** annulla, «Intendi…?».
 - **Motori:** il motore dei problemi (`do_fix_pc`, `problems.ORDER`), quello delle azioni (`do_pc_do`, `pcdo.match` e `pcdo.ORDER`) e quello delle guide «come si fa» (`do_howto`, `howto.ORDER`): i dati sono nei pacchetti.
-- **Pulsanti generici:** apri impostazioni (`fix_settings`), apri uno strumento di Windows (`open_tool`), apri un indirizzo (`open_url`), `pc_do` (fa un'azione da un pulsante), riavvia Esplora risorse, copia testo, ultima risposta, annulla, chiudi una Novità.
+- **Pulsanti generici:** apri impostazioni (`fix_settings`), apri uno strumento di Windows (`open_tool`: Pulizia disco per `files`, App di avvio e Gestione attività per `pc`), apri un indirizzo (`open_url`: lo mostrano `everyday`, `security` e `phone`), `pc_do` (fa un'azione da un pulsante), riavvia Esplora risorse (`restart_explorer`: lo mostrano le guide di `desktop` e `file_in_use` di `files`, e deve funzionare anche a `desktop` spento), copia testo, ultima risposta, annulla, chiudi una Novità. Ognuno serve a più pacchetti: in uno solo, a quel pacchetto spento smetterebbe anche per gli altri.
+- **Attrezzi comuni in `mingo/tools/`:** `docfix` (`documents` e `files`), `writing` (`documents` e `everyday`), `security` (`security`, `everyday`, `files`, `memory`), `system` (`pc` e `files`), `finder` (nucleo e pacchetti).
 - **Download dei modelli** IA e voce.
 - **Voce:** isola, ascolto e lettura ad alta voce; il motore della dettatura (`audio/dictation.py`), e quello della trascrizione (`audio/live.py`), perché il microfono è uno solo: lo guardano anche l'ascolto, l'isola e le lezioni. Il nucleo chiede a `study` (`do_quiz_answer`) se una frase è la risposta a un'interrogazione aperta.
 
