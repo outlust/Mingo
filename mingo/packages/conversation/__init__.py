@@ -4,6 +4,7 @@ from datetime import datetime
 
 from mingo.core.answer import HELP_EXAMPLES, reply, say_date
 from mingo.core.intent import Intent
+from mingo.core.memory import normalize
 
 NAME = "conversation"
 TITLE = "Conversazione"
@@ -95,6 +96,33 @@ def do_help(core) -> dict:
         "Ecco cosa so fare. Tutto resta sul tuo PC: niente abbonamenti, niente dati mandati in giro.",
         {"type": "list", "items": [{"title": t, "chip": t} for t in HELP_EXAMPLES]},
     )
+
+
+PC_WORDS = re.compile(r"\b(computer|pc|portatile|schermo|monitor|file|cartell\w*|internet|wifi|stampa\w*|mouse|tastiera|"
+                      r"programm\w*|app|finestr\w*|mail|posta|password|chiavetta|usb|cuffie|audio|volume|alza\w*|"
+                      r"abbass\w*|foto|video|mingo|cestino|whatsapp|document\w*|scriv\w*|scritt\w*|apri\w*|excel|word)\b")
+
+
+def do_smalltalk(core, text: str) -> dict | None:
+    """Not understood and not about the PC («la lavatrice fa un rumore strano»): a kind word instead of «Non ho
+    capito». Called by the core before «Non ho capito»; None when it may be a PC request after all."""
+    from mingo.understanding import classifier
+
+    n = normalize(text)
+    if re.search(r"\b(leggi le mie|mandi (?:tutto|le mie|i miei)|mi spii|privacy)\b", n):
+        return reply("No: tutto resta sul tuo computer, non mando niente in giro. Vado su internet solo quando me lo "
+                     "chiedi tu, per esempio per il meteo.")
+    try:
+        label, p = (classifier.top(text, 1) or [("", 0)])[0]
+    except Exception:  # a missing model file: just «Non ho capito»
+        return None
+    # «sì vai», «e poi?», «il primo» follow an answer: short or starting like a reply, they are not chit-chat
+    if label != "niente" or p < 0.5 or PC_WORDS.search(n) or len(n.split()) < 6 \
+            or re.match(r"(?:e|no|si|ok|quell\w*|non ho capito)\b", n):
+        return None
+    news = "Che bella notizia! " if re.search(r"\b(si sposa|sposat\w|laureat\w|promoss\w|e nat[oa]|content[oa]|felice)\b", n) else ""
+    return reply(news + "Io mi occupo del computer, per questo non posso aiutarti. Se ti serve qualcosa sul PC, dimmelo!",
+                 {"type": "chips", "items": HELP_EXAMPLES[:4]})
 
 
 def do_chat(core, text: str) -> dict:

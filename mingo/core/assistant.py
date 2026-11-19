@@ -440,6 +440,10 @@ class Assistant:
         return handler(**intent.args)
 
     def _not_understood(self, text: str) -> dict:
+        kind = packages.find(self, "do_smalltalk")  # «la lavatrice fa un rumore strano»: not a PC thing (conversation)
+        answer = kind and kind(text)
+        if answer:
+            return answer
         state = self.llm.status()["state"]
         suggestions = {"type": "chips", "items": HELP_EXAMPLES[:6]}
         guesses = [g for g in self._guesses(text) if g[1] >= 0.05]

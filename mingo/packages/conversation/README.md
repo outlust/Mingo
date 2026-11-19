@@ -22,6 +22,8 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 | «come stai?», «come va», «tutto bene?», «buongiorno caro, come stai oggi?» | `how_are_you` | «Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?» con 4 esempi |
 | «aiuto» (da solo o all'inizio), «cosa sai fare?», «come funziona» | `help` | «Ecco cosa so fare…» con l'elenco completo |
 | «non svuotare il cestino», «il wifi non lo staccare», «lascialo acceso», «ma adesso no» | `dont_act` | «Va bene, non tocco niente.» (sul cestino o sul cancellare anche «Io non cancello mai niente senza chiedertelo.»): nessun controllo, nessuna azione |
+| «la lavatrice fa un rumore strano», «sai cucinare la pasta e fagioli?» (senza IA, nessuna regola li prende) | nessuno: `do_smalltalk`, chiamato dal nucleo prima di «Non ho capito» | «Io mi occupo del computer, per questo non posso aiutarti. Se ti serve qualcosa sul PC, dimmelo!» (con «Che bella notizia!» davanti per «si sposa», «laureata»…). Solo se il modellino dice `niente`, la frase ha almeno 6 parole e nessuna parola del PC, e non sembra un seguito («sì vai», «e poi?») |
+| «ma tu leggi le mie cose? mandi tutto su internet?» | nessuno: `do_smalltalk` | «No: tutto resta sul tuo computer, non mando niente in giro…» |
 | «chi era Garibaldi?», «dammi una ricetta per la torta» (solo con l'IA) | `chat` | la risposta dell'IA |
 
 ## Frasi che NON deve prendere
