@@ -161,7 +161,8 @@ def check_ocr_and_search():
 
     from PIL import Image, ImageDraw, ImageFont
 
-    from mingo.tools import ocr, winsearch
+    from mingo.packages.files import winsearch
+    from mingo.tools import ocr
 
     img = Image.new("RGB", (900, 220), "white")
     font = ImageFont.truetype("C:/Windows/Fonts/arial.ttf", 48)

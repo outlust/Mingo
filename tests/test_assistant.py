@@ -6,7 +6,7 @@ from mingo.core.assistant import Assistant
 def test_windows_search_query_is_safe_and_only_on_windows(monkeypatch, tmp_path):
     from pathlib import Path
 
-    from mingo.tools import winsearch
+    from mingo.packages.files import winsearch
 
     words = winsearch.terms("trova il documento che parla del preventivo 2024'; DROP")
     assert words == ["preventivo", "2024", "drop"]  # no quotes, no little words
