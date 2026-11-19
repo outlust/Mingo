@@ -5,6 +5,7 @@ from datetime import date, datetime
 from mingo.core.answer import btn, reply, url_block
 from mingo.core.config import user_folders
 from mingo.core.intent import Intent
+from mingo.core.memory import normalize
 from mingo.tools import browser, security
 
 from . import compose, everyday
@@ -60,7 +61,7 @@ def rule_everyday(raw, n, said, original):
     if re.search(r"\b(quali|che|quanti) (promemoria|timer|sveglie)\b|\bi miei promemoria\b", n):
         return Intent("reminders_list")
     if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
-        return Intent("reminders_cancel")
+        return Intent("reminders_cancel", {"text": raw})
     if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
             and everyday.parse_reminder(raw):
         return Intent("reminder", {"text": raw})
@@ -175,9 +176,27 @@ def do_reminders_list(core) -> dict:
     return reply(f"Hai {len(items)} promemoria attivi:", {"type": "list", "items": rows})
 
 
-def do_reminders_cancel(core) -> dict:
-    n = state(core)["reminders"].cancel_all()
-    return reply("Non c'era niente da annullare." if not n else f"Fatto: ho annullato {n} promemoria e timer.", kind="ok")
+def do_reminders_cancel(core, text: str = "") -> dict:
+    """«Annulla tutti i promemoria» cancels all; «togli il promemoria della torta» only the one about the cake.
+    Not sure which: ask with a button for each (cancelling the wrong one cannot be undone)."""
+    reminders = state(core)["reminders"]
+    items = reminders.pending()
+    if not items:
+        return reply("Non c'era niente da annullare.", kind="ok")
+    n = normalize(text)
+    if re.search(r"\b(tutti|tutte|tutto)\b", n):
+        reminders.cancel_all()
+        return reply(f"Fatto: ho annullato {len(items)} promemoria e timer.", kind="ok")
+    # «...della torta che l'ho già tolta»: the words right after «promemoria», up to «che»
+    m = re.search(r"\b(?:promemoria|timer|sveglia)\b(.*)", n)
+    about = re.split(r"\b(?:che|perche|tanto|ormai)\b", m.group(1) if m else "")[0]
+    words = [w for w in re.findall(r"\w{4,}", about) if w not in ("della", "dello", "delle", "sulla", "domani", "oggi")]
+    found = [i for i in items if any(w in normalize(i["text"]) for w in words)] if words else items
+    if len(found) == 1:
+        reminders.cancel(found[0]["id"])
+        return reply(f"Fatto: ho annullato «{found[0]['text'] or 'il timer'}».", kind="ok")
+    ask = "Quale annullo? Premi «Annulla» su quello giusto." if found else "Non trovo quel promemoria. Quale annullo?"
+    return reply(ask, *do_reminders_list(core)["blocks"])
 
 
 def act_reminder_cancel(core, id: str) -> dict:
