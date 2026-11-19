@@ -56,3 +56,21 @@ def test_goodnight_is_a_goodnight_not_a_sleep():
 def test_help_only_when_asked_first():
     assert route("mio nipote deve studiare le frazioni, me le spieghi così lo aiuto?") is None or \
         route("mio nipote deve studiare le frazioni, me le spieghi così lo aiuto?").name != "help"
+
+
+@pytest.mark.parametrize("text", [
+    "la lavatrice fa un rumore strano",
+    "la caldaia fa un rumore strano, chi devo chiamare",
+    "sai cucinare la pasta e fagioli?",
+])
+def test_things_outside_the_pc_get_a_kind_word(text):
+    r = Assistant().handle(text)
+    assert r["text"].startswith("Io mi occupo del computer"), text
+
+
+def test_good_news_and_privacy():
+    a = Assistant()
+    assert a.handle("mio nipote si sposa a maggio sono tanto contenta")["text"].startswith("Che bella notizia!")
+    assert a.handle("ma tu leggi le mie cose? mandi tutto su internet?")["text"].startswith("No: tutto resta")
+    assert a.handle("zxqv blorp frammi")["text"].startswith("Non ho capito")  # nonsense is still not understood
+    assert a.handle("e se non lo è cosa devo fare?")["text"].startswith("Non ho capito")  # a follow-up, not chit-chat
