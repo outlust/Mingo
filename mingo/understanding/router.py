@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import everyday
+from mingo.packages import documents, everyday
 from mingo.tools.browser import URL_RE, find_url
 
 PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
@@ -82,32 +82,6 @@ def route_study(raw: str, n: str) -> Intent | None:
                     r"il significato di\s+|la parola\s+)(.+?)[?.!]*$", raw, re.I)
     if m:
         return Intent("explain", {"term": m.group(1).strip(" «»\"'")})
-    return None
-
-
-OPEN_DOC = r"(?:il |la |questo |quel |questa |quella |sul |nel |l )?(?:file|documento|doc|testo|word|pagina|relazione|tesina)"
-HERE = r"(?: (?:aperto|aperta|che ho aperto|che sto scrivendo|su cui (?:sto lavorando|lavoro)|attuale|di word|in word|qui|davanti))"
-
-
-def route_documents(raw: str, n: str) -> Intent | None:
-    """The document you are working on: correct it, turn the notes into study notes, correct while you write."""
-    n = re.sub(r"[,.!?;]", " ", n)
-    n = re.sub(r"\s+", " ", n).strip()
-    if re.search(r"\b(ferma|fermati|basta|stop|smetti|termina|spegni|disattiva|togli)\b.*\bcorre(zione|ggere|ggermi)\b", n):
-        return Intent("doc_live_stop")
-    if re.search(r"\bcorrezion[ei] (live|dal vivo|in diretta|automatica|mentre scrivo)\b|"
-                 r"\bcorreggi(mi)?\b.*\b(mentre scrivo|mentre sto scrivendo|dal vivo|in diretta|live)\b|"
-                 r"\b(attiva|avvia|accendi) (la )?correzione\b", n):
-        return Intent("doc_work", {"mode": "live"})
-    if re.search(r"\bschematizz|\b(fai|fammi|crea|prepara) (lo |uno )?schema (del|dei|degli|della|di) (?:questo |quel |mio |miei )?"
-                 r"(documento|file|appunti|testo|tesina|relazione)|"
-                 r"\b(sistema|sistemami|ordina|riordina|metti in ordine|trasforma|riscrivi|sistemare)\b.*\bappunti\b|"
-                 r"\bappunti (in ordine|da studiare|per studiare)\b", n):
-        return Intent("doc_work", {"mode": "outline"})
-    if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}?(?: per favore)?", n) \
-            or re.fullmatch(r"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
-                            r"il mio testo|tutto)(?: per favore)?", n):
-        return Intent("doc_work", {"mode": "correct"})
     return None
 
 
@@ -296,26 +270,6 @@ def rule_fix_pc(raw, n, said, original):
         return Intent("fix_pc", {"problem": problem})
 
 
-def rule_type_here(raw, n, said, original):
-    # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
-    m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
-                     r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
-    if m and len(m.group(1).split()) <= 4 and not re.match(
-            r"(?:una?|un'|il|lo|la|le|i|gli|del|della|qualcosa|che|di|a|al|alla|in|nel|nella|su|per|questo|questa)\b",
-            m.group(1), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)", m.group(1), re.I):
-        return Intent("type_here", {"text": m.group(1).strip()})
-
-
-def rule_spell(raw, n, said, original):
-    m = re.fullmatch(r"(?:mingo,?\s+)?come si scrive\s+[«\"']?(.{1,60}?)[»\"']?[?.!]*", raw, re.I)
-    if m:
-        return Intent("spell", {"text": m.group(1).strip()})
-
-
-def rule_documents(raw, n, said, original):
-    return route_documents(raw, n)
-
-
 def rule_study(raw, n, said, original):
     return route_study(raw, n)
 
@@ -439,28 +393,6 @@ def rule_performance(raw, n, said, original):
         return Intent("performance")
 
 
-def rule_correct_file(raw, n, said, original):
-    m = re.search(r"\b(?:correggi|controlla gli errori (?:del|nel)|sistema gli errori (?:del|nel))\s+(?:il\s+|nel\s+|dentro\s+(?:il\s+)?)?(?:file|documento|doc)\s+(.+)", raw, re.I) \
-        or re.search(r"\bcorreggi\s+(?:il\s+|la\s+)?(.+?\.(?:docx|odt|pptx|txt|md|markdown))\b", raw, re.I)
-    if m:
-        return Intent("correct_file", {"query": m.group(1).strip(" .?!\"'«»")})
-
-
-def rule_write(raw, n, said, original):
-    # body first: on Python 3.14 a function's first string is kept apart, and heard would read the modes' words
-    body = raw.split(":", 1)[1].strip() if ":" in raw else ""
-    write_modes = [
-        (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese)", "formale"),
-        (r"\b(semplific|piu semplice)", "semplifica"), (r"\b(riassum|riassunto)", "riassumi"),
-        (r"\b(correggi|correzione|errori|sistema il testo|rileggi)", "correggi"),
-    ]
-    for pattern, mode in write_modes:
-        if re.search(pattern, n):
-            if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}", n):
-                return Intent("doc_work", {"mode": "correct"})  # the document in front, not a pasted text
-            return Intent("write", {"mode": mode, "text": body})
-
-
 def rule_find_file(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
                  r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
@@ -496,9 +428,9 @@ RULES = [
     ("core", rule_lesson),
     ("core", rule_pc_do),
     ("core", rule_fix_pc),
-    ("documents", rule_type_here),
-    ("documents", rule_spell),
-    ("documents", rule_documents),
+    ("documents", documents.rule_type_here),
+    ("documents", documents.rule_spell),
+    ("documents", documents.rule_documents),
     ("study", rule_study),
     ("conversation", rule_help),
     ("everyday", everyday.rule_everyday),
@@ -520,8 +452,8 @@ RULES = [
     ("files", rule_space),
     ("pc", rule_close_program),
     ("pc", rule_performance),
-    ("documents", rule_correct_file),
-    ("documents", rule_write),
+    ("documents", documents.rule_correct_file),
+    ("documents", documents.rule_write),
     ("files", rule_find_file),
     ("core", rule_howto_fallback),
 ]
