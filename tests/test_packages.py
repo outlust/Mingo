@@ -132,3 +132,16 @@ def test_the_google_drive_section_needs_the_phone_package():
     assert a.settings_view()["google"] is not None
     a.settings.packages["phone"] = False
     assert a.settings_view()["google"] is None  # menu.js googleRow shows nothing
+
+
+def test_the_packages_page_lists_and_switches_packages():
+    """The data behind Impostazioni → Pacchetti (Pietro draws the page): every package, and its switch."""
+    a = Assistant()
+    view = a.settings_view()["packages"]
+    assert [v["key"] for v in view] == [f"package:{p.NAME}" for p in packages.ALL] and all(v["on"] for v in view)
+    desktop = next(v for v in view if v["key"] == "package:desktop")
+    assert desktop["title"] == "Personalizzazione" and "Start" in desktop["groups"]
+    a.set_setting("package:desktop", False)
+    assert a.settings.packages["desktop"] is False  # on or off takes effect when Mingo starts again
+    with pytest.raises(ValueError):
+        a.set_setting("package:nothing", True)

@@ -130,7 +130,14 @@ class Assistant:
                       "value": s.island_autohide})
         phone_on = any(p.NAME == "phone" for p in packages.on(self))  # «Collega» is the phone package's
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status() if phone_on else None,
-                "performance": self.performance_view()}
+                "performance": self.performance_view(), "packages": self.packages_view()}
+
+    def packages_view(self) -> list[dict]:
+        """For Impostazioni → Pacchetti: each package, on or off, what it is for, its groups (switch: «package:<name>»)."""
+        on = set(packages.on(self))
+        return [{"key": f"package:{p.NAME}", "title": p.TITLE, "on": p in on, "examples": p.EXAMPLES[:3],
+                 "groups": list(dict.fromkeys(e["group"] for e in getattr(p, "PROBLEMS", []) if e.get("group")))}
+                for p in packages.ALL]
 
     # ---- how much of the PC Mingo uses (mingo/engines/machine.py) ---------------------------
 
@@ -232,6 +239,8 @@ class Assistant:
             for p in packages.on(self):  # the package whose guard this is starts or stops it
                 if key in p.SETTINGS and hasattr(p, "start"):
                     p.start(self)
+        elif key.startswith("package:") and any(p.NAME == key[8:] for p in packages.ALL):
+            s.packages[key[8:]] = bool(value)  # takes effect at the next start of Mingo
         elif key == "autostart":
             winsys.set_autostart(bool(value))
         elif key == "ai_correction":
