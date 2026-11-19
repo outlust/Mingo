@@ -13,6 +13,8 @@
 ## CI (`.github/workflows/`)
 
 - `build.yml`: pytest su Ubuntu con poche dipendenze, build su Windows, smoke test di server (`/api/status`, `/api/home`), desktop (nessun Traceback, barra agganciata) e appunti. Con un tag `v*` pubblica la release.
+- I push su `dev/pietro` pubblicano `MingoSetup.exe` come prerelease `dev-pietro-<commit>`, dopo test e smoke test. Il download si trova in **Releases → Mingo — dev/pietro → Assets**. La prerelease non diventa la release stabile e non usa lo spazio degli artifact di Actions. Gli altri branch mantengono gli artifact.
+- `build.ps1` interrompe la compilazione se installazione delle dipendenze, test, PyInstaller o Inno Setup falliscono.
 - Un workflow per ogni benchmark e check, avviato a mano o quando il file cambia.
 
 ## Test e benchmark

@@ -19,7 +19,10 @@ def test_the_corners_are_empty_and_the_middle_is_island(scale, state):
 def test_buttons_are_where_they_are_drawn():
     small, wide = {"text": ""}, {"text": "Una risposta lunga", "more": True}
     assert [n.hit(small, x, 15) for x in (18, 57, 89, 121)] == ["logo", "talk", "chat", "menu"]
-    assert n.hit(wide, 300, 15) == "more" and n.hit(wide, 100, 15) is None
+    left, top, right, bottom = n.layout(wide)["more"]
+    # Text metrics differ with the fallback font on non-Windows preview machines.
+    assert n.hit(wide, (left + right) / 2, (top + bottom) / 2) == "more"
+    assert n.hit(wide, 100, 15) is None
     assert n.layout(small)["size"] == (n.SMALL, n.HEIGHT) and n.layout(wide)["size"] == (n.WIDE, n.HEIGHT)
 
 

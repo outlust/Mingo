@@ -96,3 +96,25 @@ def test_closing_a_program_by_its_name():
             psutil.Process(pid).kill()
     assert system.find_program("un programma che non esiste") is None
     assert system.ALIASES["blocco note"] == ["notepad.exe"]
+
+
+def test_windows_program_without_windows_requires_force_confirmation(monkeypatch):
+    from types import SimpleNamespace
+
+    from mingo.desktop import winsys
+    from mingo.core.assistant import Assistant
+    from mingo.tools import system
+
+    # Windows sleep.exe has no window: it can be found, but must not be killed silently.
+    process = SimpleNamespace(pid=12345, info={"name": "sleep.exe"})
+    monkeypatch.setattr(system, "IS_WINDOWS", True)
+    monkeypatch.setattr(system.psutil, "Process", lambda pid: SimpleNamespace(children=lambda **kw: []))
+    monkeypatch.setattr(system.psutil, "process_iter", lambda attrs: iter([process]))
+    monkeypatch.setattr(winsys, "program_windows", lambda pids: [])
+    assert route("chiudi lo sleep per favore").args == {"name": "sleep"}
+    assert system.find_program("lo sleep") == {"name": "sleep.exe", "label": "Sleep", "pids": [12345]}
+    out = Assistant().handler("close_program")("sleep")
+    assert out["kind"] == "warn" and "senza finestre" in out["text"]
+    button = out["blocks"][0]["buttons"][0]
+    assert button["action"] == "close_program" and button["args"] == {"name": "sleep.exe"}
+    assert button["confirm"]
