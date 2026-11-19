@@ -123,13 +123,14 @@ HOWTO = [
 ACTIONS = [
     ("lock", r"\b(?:blocca|bloccami)\s+(?:il\s+|lo\s+)?(?:pc|computer|schermo|portatile)\b|\bblocco\s+schermo\b"),
     ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
-    ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b"),
-    ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
+    ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b|"
+                 r"^spegni(?:lo)?(?:\s+pure)?$"),  # «spegni pure» alone: the PC, asked with the button
+    ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|^riavvia(?:lo)?(?:\s+pure)?$"),
     ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by)\b|"
               # «a dormire» only with the PC named, or alone: «metti a dormire il bambino» is not the PC
               r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+a\s+dormire\b|"
               r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
-              r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b"),
+              r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b|\b(?:metti|manda)\s+in\s+pausa\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
     ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+)?cestino\b"),
     ("pc_info", r"\b(?:che|quale|quanta|quanto|quali)\b.*\b(?:ram|memoria|processore|cpu|scheda\s+video|windows|sistema\s+operativo|"
                 r"versione\s+di\s+windows|modello\s+del\s+pc)\b.*\b(?:ho|ha|c\s+e|monta|il\s+(?:mio\s+)?pc)\b|"
@@ -190,7 +191,7 @@ def act_restart(core, minutes=None) -> dict:
 def act_shutdown_cancel(core) -> dict:
     if pcdo.power("cancel", None):
         return reply("Spegnimento annullato.", kind="ok")
-    return reply("Non c'era nessuno spegnimento programmato.")
+    return reply("Va bene, non spengo niente.", kind="ok")  # also «non spegnere il computer che sto scrivendo»
 
 
 def act_sleep(core, minutes=None) -> dict:

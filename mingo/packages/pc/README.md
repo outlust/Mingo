@@ -13,7 +13,7 @@ Fa anche le azioni sul PC che non si annullano, sempre con un pulsante di confer
 
 Guide «come si fa» (`HOWTO`, 12): `install`, `uninstall`, `task_manager`, `close_frozen`, `lock`, `change_password`, `new_user`, `startup_apps`, `safe_mode`, `reset_pc`, `windows_version`, `schedule_shutdown`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
-Azioni sul PC (`ACTIONS`, 7): `lock`, `shutdown_cancel`, `shutdown`, `restart`, `sleep`, `empty_bin`, `pc_info`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+Azioni sul PC (`ACTIONS`, 7): `lock`, `shutdown_cancel`, `shutdown`, `restart`, `sleep`, `empty_bin`, `pc_info`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri; se la frase comincia col comando vince il comando: «riavvia il computer che me l'ha detto il tecnico», «alza il volume che non sento»). Anche «spegni pure», «riavvia» da soli e «metti in pausa il computer» (sospensione), sempre col pulsante; le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
 ## Frasi che capisce
 

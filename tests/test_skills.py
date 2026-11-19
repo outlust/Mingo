@@ -114,3 +114,17 @@ def test_what_cannot_be_undone_is_asked(monkeypatch):
         out = a.do_pc_do(action)
         assert out["blocks"][0]["buttons"][0]["style"] == "danger", action  # a button to confirm, nothing done yet
     assert a.do_pc_do("empty_bin")["blocks"][0]["buttons"][0]["action"] == "empty_bin_now"  # the button empties it, not the request
+
+
+@pytest.mark.parametrize("said,action", [  # human tests: the command said first, then why
+    ("metti in pausa il computer", "sleep"), ("metti in pausa il computer che esco", "sleep"),
+    ("riavvia", "restart"), ("riavvia il computer che mi ha detto il tecnico di riavviarlo", "restart"),
+    ("spegni pure", "shutdown"), ("alza il volume che non sento niente", "volume_up"),
+    ("alza un po' il volume che non sento niente", "volume_up"),
+])
+def test_the_command_said_first_wins(said, action):
+    assert pcdo.match(said)["action"] == action, said
+
+
+def test_not_switching_off_when_nothing_is_planned():
+    assert Assistant().do_pc_do("shutdown_cancel")["text"].startswith(("Va bene, non spengo niente", "Questo lo posso"))
