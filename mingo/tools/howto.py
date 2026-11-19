@@ -25,7 +25,8 @@ ORDER = [
     "pair_bluetooth", "add_printer", "scan", "night_light", "text_size", "default_browser", "open_with",
     "extensions", "hidden_files", "startup_apps", "sleep_settings", "dark_mode", "do_not_disturb", "browser_history",
     "incognito", "bookmark", "zoom_page", "clear_cache", "second_screen", "safe_mode", "reset_pc", "windows_version",
-    "schedule_shutdown", "share_screen", "attachment", "scam", "scam_link", "phishing",
+    "schedule_shutdown", "share_screen", "attachment", "scam", "scam_link", "phishing", "fake_virus_popup", "scam_call",
+    "scam_remote_access", "scam_clicked", "change_email_password",
 ]
 
 
