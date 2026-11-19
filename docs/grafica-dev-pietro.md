@@ -21,7 +21,7 @@ Le skin seguono gli identificatori delle azioni riconosciute dal router esistent
 
 Il cambio dura 0,8 secondi: il personaggio precedente sfuma per 0,2 secondi e quello nuovo compare nei successivi 0,6. La chat aggiunge un lieve respiro di 4,8 secondi mentre il costume è visibile. La barra nativa resta aperta mentre mostra il travestimento, rispettando comunque la precedenza della chat e delle applicazioni a schermo intero. Terminato il ritorno al personaggio classico riprende la consueta scomparsa automatica. Disattivando le animazioni il cambio è immediato; nella UI web vale anche la preferenza di movimento ridotto del sistema.
 
-`mingo/appearance.py` osserva le attività senza cambiarne argomenti, risultati, conferme o gestione degli errori. `visual_view()` aggiunge i dati grafici; `island_view()` conserva il contratto originale. Il renderer Windows usa gli stessi asset trasparenti della UI e mantiene invariati trascinamento, clic e comportamento delle finestre.
+`mingo/desktop/appearance.py` osserva le attività senza cambiarne argomenti, risultati, conferme o gestione degli errori. `visual_view()` aggiunge i dati grafici; `island_view()` conserva il contratto originale. Il renderer Windows usa gli stessi asset trasparenti della UI e mantiene invariati trascinamento, clic e comportamento delle finestre.
 
 ## Anteprima sul Mac
 

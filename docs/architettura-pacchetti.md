@@ -186,7 +186,7 @@ mingo/
                  problems.py (il motore dei quattro passi + il confronto unico delle frasi)
   engines/       engine.py  llm.py  machine.py  background.py
   audio/         voice.py  speech.py  dictation.py  live.py
-  desktop/       server.py  shell.py  island_native.py  tray.py  winsys.py
+  desktop/       server.py  shell.py  island_native.py  appearance.py  tray.py  winsys.py
   ui/                                                     finestre
   tools/         attrezzi comuni: files finder italian textract ocr
                  security browser writing system docfix
