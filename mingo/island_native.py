@@ -42,6 +42,7 @@ HOVER = (34, 35, 42, 255)
 MORE_BG = (34, 35, 42, 255)
 MORE_HOVER = (44, 45, 52, 255)
 GAZE_STEPS = 5
+SKIN_CHANGE_SECONDS = 0.8  # 0.2s to leave the old costume, 0.6s to reveal the next.
 
 _FONTS: dict = {}
 _SPRITE = None
@@ -99,6 +100,28 @@ def _face(skin, col, row, color):
         tinted.putalpha(face.getchannel("A"))
         face = tinted
     return face
+
+
+def mascot_frame(state: dict) -> Image.Image:
+    """A gentle costume change, independent of the window's opening animation."""
+    prefs = normalize(state.get("appearance"))
+    col, row = state.get("gaze", (2, 2)) if prefs["animations"] else (2, 2)
+    face = _face(state.get("skin", "idle"), col, row, prefs["color"])
+    progress = state.get("skin_progress", 1.0)
+    previous = state.get("skin_from")
+    if not prefs["animations"] or previous is None or progress >= 1:
+        return face
+    if progress < 0.25:
+        face, opacity = previous, 1 - progress / 0.25
+    else:
+        opacity = (progress - 0.25) / 0.75
+    opacity = max(0.0, min(1.0, opacity))
+    opacity = opacity * opacity * (3 - 2 * opacity)
+    if opacity == 1:
+        return face
+    frame = face.copy()
+    frame.putalpha(frame.getchannel("A").point(lambda alpha: round(alpha * opacity)))
+    return frame
 
 
 def layout(state: dict) -> dict:
@@ -182,8 +205,7 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
     hover, kind, pulse = state.get("hover"), state.get("kind", ""), state.get("pulse", 1.0)
 
     # Mingo, looking where the mouse is
-    col, row = state.get("gaze", (2, 2)) if prefs["animations"] else (2, 2)
-    face = _face(state.get("skin", "idle"), col, row, prefs["color"])
+    face = mascot_frame(state)
     size = {"small": 20, "medium": 24, "large": 28}[prefs["size"]]
     lx0, ly0, lx1, ly1 = box["logo"]
     x, y = round(((lx0 + lx1 - size) / 2) * k), round(((ly0 + ly1 - size) / 2) * k)
@@ -506,6 +528,8 @@ class NativeIsland:
             if msg == WM_TIMER:
                 if wparam == 2:
                     self._animate()
+                elif wparam == 3:
+                    self._animate_skin()
                 else:
                     self._tick()
                 return 0
@@ -558,7 +582,8 @@ class NativeIsland:
             if not (v.get("kind") == "mic" and time.time() < self._hold):
                 self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
                                   busy=bool(v.get("busy")), more=bool(v.get("more")),
-                                  skin=v.get("skin", "idle"), appearance=v.get("appearance", {}))
+                                  appearance=v.get("appearance", {}))
+                self._show_skin(v.get("skin", "idle"))
         if self._ticks % 17 == 0:  # a game or a video in full screen, the chat open: step aside
             self._follow()
         gx, gy = self.gaze()
@@ -566,10 +591,38 @@ class NativeIsland:
         motion = normalize(self.state.get("appearance"))["animations"]
         if not motion:
             cell = (2, 2)
+            if "skin_from" in self.state:
+                self._animate_skin()
         animated = motion and (self.state.get("kind") in ("mic", "think") or self.state.get("busy"))
         pulse = 0.5 + 0.5 * math.cos(time.time() * 2 * math.pi / 1.2) if animated else 1.0
         self.state.update(gaze=cell, pulse=round(pulse, 1))
         self._decide()
+        if self.visible and not self._animating:
+            self._draw()
+
+    def _show_skin(self, skin: str) -> None:
+        skin = skin if skin in SKINS else "idle"
+        if skin == self.state.get("skin", "idle"):
+            return
+        previous = mascot_frame(self.state)
+        self.state["skin"] = skin
+        if normalize(self.state.get("appearance"))["animations"] and self.allowed:
+            self.state.update(skin_from=previous, skin_progress=0.0)
+            self._skin_at = time.monotonic()
+            user32.SetTimer(self.hwnd, 3, 33, None)
+        else:
+            self.state.pop("skin_from", None)
+            self.state.pop("skin_progress", None)
+            user32.KillTimer(self.hwnd, 3)
+
+    def _animate_skin(self) -> None:
+        motion = normalize(self.state.get("appearance"))["animations"]
+        progress = min(1.0, (time.monotonic() - self._skin_at) / SKIN_CHANGE_SECONDS) if motion else 1.0
+        self.state["skin_progress"] = progress
+        if progress >= 1:
+            self.state.pop("skin_from", None)
+            self.state.pop("skin_progress", None)
+            user32.KillTimer(self.hwnd, 3)
         if self.visible and not self._animating:
             self._draw()
 
@@ -680,12 +733,13 @@ class NativeIsland:
 
     def _decide(self) -> None:
         """Open or closed: open while the mouse is at the top or on it, while Mingo listens, thinks or says
-        something, while you drag it; it lingers a moment after, then zips closed."""
+        something, while a costume is on display, or while dragging it."""
         if self._anchor is None:
             pos = getattr(self.settings, "island_pos", None)
             self._anchor = tuple(pos) if pos else self._top_centre()
         now = time.time()
         busy = self.state.get("kind") in ("mic", "think") or bool(self.state.get("text"))
+        busy = busy or self.state.get("skin") in SKINS or "skin_from" in self.state
         wants = self.allowed and (not self._autohide() or busy or self._press is not None or self._mouse_wants_it())
         if wants:
             self._wanted_at = now
