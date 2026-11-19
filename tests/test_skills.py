@@ -201,3 +201,16 @@ def test_the_tv_of_the_house_is_not_a_second_screen():
 def test_guides_said_by_people(said, want):
     intent = router.route(said)
     assert intent and (intent.name, intent.args.get("problem") or intent.args.get("topic")) == want, (said, intent)
+
+
+def test_yes_or_no_to_the_question_just_asked(monkeypatch):
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    done = []
+    monkeypatch.setattr(pcdo, "power", lambda what, minutes: done.append(what) or True)
+    a = Assistant()
+    a.handle("riavvia il computer")
+    assert a.handle("no aspetta non farlo")["text"] == "Va bene, non lo faccio." and done == []
+    assert a.handle("sì vai")["text"].startswith("Non ho capito")  # nothing asked any more
+    a.handle("spegni il pc")
+    a.handle("sì vai")
+    assert done == ["shutdown"]
