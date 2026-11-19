@@ -62,7 +62,7 @@ def rule_everyday(raw, n, said, original):
         return Intent("reminders_list")
     if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
         return Intent("reminders_cancel", {"text": raw})
-    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
+    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b|\b(?:mi|me lo|me la) ricordi\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
             and everyday.parse_reminder(raw):
         return Intent("reminder", {"text": raw})
     m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
@@ -151,10 +151,13 @@ def do_reminder(core, text: str) -> dict:
     if not parsed:
         return reply("Non ho capito quando: prova «ricordami tra 10 minuti di …», «timer di 5 minuti» o «alle 15 ricordami …».")
     due, what = parsed
-    item = state(core)["reminders"].add(due, what)
+    daily = bool(everyday.DAILY.search(text))
+    item = state(core)["reminders"].add(due, what, daily)
     minutes = max(1, round((due - datetime.now()).total_seconds() / 60))
     when = f"alle {due.hour}:{due.minute:02d}"
-    if due.date() != datetime.now().date():
+    if daily:
+        when = f"tutti i giorni {when}"
+    elif due.date() != datetime.now().date():
         when = f"{everyday.say_date(due.date(), datetime.now().date())} {when}"
     left = f"tra {minutes} minuti" if minutes < 120 else f"tra circa {round(minutes / 60)} ore"
     text = (f"Ok, {when} ({left}) ti ricordo: {what}." if what
@@ -170,7 +173,7 @@ def do_reminders_list(core) -> dict:
     rows = []
     for i in items:
         due = datetime.fromtimestamp(i["due"])
-        day = "" if due.date() == today else everyday.say_date(due.date(), today) + " "
+        day = "ogni giorno " if i.get("daily") else "" if due.date() == today else everyday.say_date(due.date(), today) + " "
         rows.append({"title": i["text"] or "Timer", "subtitle": f"{day}alle {due.hour}:{due.minute:02d}",
                      "buttons": [btn("Annulla", "reminder_cancel", {"id": i["id"]})]})
     return reply(f"Hai {len(items)} promemoria attivi:", {"type": "list", "items": rows})

@@ -186,3 +186,24 @@ def test_cancelling_one_reminder_keeps_the_others():
     assert r["text"].startswith("Quale") and len(reminders.pending()) == 2
     a.handle("annulla tutti i promemoria")
     assert reminders.pending() == []
+
+
+@pytest.mark.parametrize("text,due,what", [
+    ("mi ricordi tutti i giorni alle 9 di prendere la cardioaspirina", datetime(2026, 10, 26, 9), "prendere la cardioaspirina"),
+    ("ricordami domani di chiamare il nipote per il compleanno", datetime(2026, 10, 26, 9), "chiamare il nipote per il compleanno"),
+    ("il 3 dicembre devo pagare la bolletta della luce, me lo ricordi?", datetime(2026, 12, 3, 9), "devo pagare la bolletta della luce"),
+    ("domani alle 10 ho il dottore, me lo ricordi un'ora prima?", datetime(2026, 10, 26, 9), "ho il dottore"),
+    ("mi ricordi giovedì che c'è la visita dal cardiologo alle dieci e mezza", datetime(2026, 10, 29, 10, 30),
+     "c'è la visita dal cardiologo"),
+])
+def test_reminders_said_as_people_say_them(text, due, what):
+    assert route(text).name == "reminder", text
+    assert everyday.parse_reminder(text, NOW) == (due, what)
+
+
+def test_a_daily_reminder_rings_again_the_next_day(tmp_path):
+    rang = []
+    reminders = everyday.Reminders(lambda text, late: rang.append(text), tmp_path / "r.json")
+    item = reminders.add(datetime.now() - timedelta(seconds=5), "cardioaspirina", daily=True)
+    reminders.check()
+    assert rang == ["cardioaspirina"] and reminders.pending()[0]["due"] == pytest.approx(item["due"] + 86400)

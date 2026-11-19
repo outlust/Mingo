@@ -423,19 +423,30 @@ def describe_weather(data: dict, text: str, today: date) -> str:
 
 LEAD_WORDS = {"mingo", "ricordami", "ricordamelo", "ricordati", "ricorda", "avvisami", "svegliami", "metti", "imposta",
               "fai", "partire", "un", "una", "il", "la", "timer", "sveglia", "promemoria", "domani", "dopodomani", "oggi",
-              "stasera", "stamattina", "di", "che", "per", "a", "e"}
+              "stasera", "stamattina", "di", "che", "per", "a", "e", "mi", "ricordi"}
+DAILY = re.compile(r"\b(?:tutti i giorni|ogni giorno|ogni mattina|ogni sera)\b", re.I)
 
 
 def parse_reminder(text: str, now: datetime | None = None) -> tuple[datetime, str] | None:
-    """'ricordami tra 10 minuti di spegnere il forno', 'timer di 5 minuti', 'sveglia alle 7', 'domani alle 9 chiama Luca'."""
+    """'ricordami tra 10 minuti di spegnere il forno', 'timer di 5 minuti', 'sveglia alle 7', 'domani alle 9 chiama Luca',
+    'domani alle 10 ho il dottore, me lo ricordi un'ora prima?', 'il 3 dicembre pago la luce, me lo ricordi?' (at 9)."""
     now = now or datetime.now()
-    t = numbers_to_digits(text)
+    t = numbers_to_digits(DAILY.sub("", text))
     t = re.sub(r"\bmezz['’ ]?ora\b", "30 minuti", t, flags=re.I)
     t = re.sub(r"\bun quarto d['’ ]?ora\b", "15 minuti", t, flags=re.I)
     t = re.sub(r"\bun['’ ]ora\b", "1 ora", t, flags=re.I)
+    t = re.sub(r"\b(\d{1,2}) e mezz[ao]\b", r"\1:30", t, flags=re.I)  # «alle dieci e mezza»
+    t = re.sub(r"\b(\d{1,2}) e un quarto\b", r"\1:15", t, flags=re.I)
+    t = re.sub(r"[,\s]*\b(?:me lo|me la|mi) ricord\w*\s*", " ", t, flags=re.I)  # «…, me lo ricordi?»
+    early = timedelta(0)
+    b = re.search(r"\b(\d+)\s*(ore|ora|minuti)\s+prima\b", t, re.I)  # «un'ora prima»: of the time said
+    if b:
+        early = timedelta(hours=int(b.group(1))) if b.group(2).lower().startswith("or") else timedelta(minutes=int(b.group(1)))
+        t = t[:b.start()] + t[b.end():]
     due = None
     m = re.search(r"\b(?:(?:tra|fra|di|da)\s+)?(\d+)\s*(ore|ora|minuti|minuto|min|secondi|secondo)\b"
-                  r"(?:\s+e\s+(\d+)\s*(?:minuti|minuto))?", t, re.I)
+                  r"(?:\s+e\s+(\d+)\s*(?:minuti|minuto))?", t, re.I) if not b else None
+    day = find_date(text, now.date())
     if m:
         n, unit = int(m.group(1)), m.group(2).lower()
         seconds = n * (3600 if unit.startswith("or") else 1 if unit.startswith("second") else 60)
@@ -445,17 +456,19 @@ def parse_reminder(text: str, now: datetime | None = None) -> tuple[datetime, st
     else:
         m = re.search(r"\b(?:alle|all['’]|per le)\s*(\d{1,2})(?:[:.](\d{2}))?\b", t, re.I)
         if m and int(m.group(1)) < 24:
-            day = find_date(text, now.date())
             base = day[0] if day else now.date()
             due = datetime.combine(base, datetime.min.time()).replace(hour=int(m.group(1)), minute=int(m.group(2) or 0))
             if due <= now and not day:
                 due += timedelta(days=1)
-    if not due or due <= now:
+        elif day and day[0] > now.date():  # a day but no time: in the morning, at 9
+            due, m = datetime.combine(day[0], datetime.min.time()).replace(hour=9), re.search(r"$", t)
+    if not due or due - early <= now:
         return None
-    words = (t[:m.start()] + " " + t[m.end():]).split()
+    said = set(day[1].split()) if day else set()
+    words = [w for w in (t[:m.start()] + " " + t[m.end():]).split() if normalize(w.strip(",.:;!?")) not in said]
     while words and words[0].lower().strip(",.:") in LEAD_WORDS:
         words.pop(0)
-    return due, " ".join(words).strip(" ,.:;!?")
+    return due - early, " ".join(words).strip(" ,.:;!?")
 
 
 class Reminders:
@@ -471,8 +484,8 @@ class Reminders:
             self.items = []
         self._stop = threading.Event()
 
-    def add(self, due: datetime, text: str) -> dict:
-        item = {"id": uuid.uuid4().hex[:8], "due": due.timestamp(), "text": text}
+    def add(self, due: datetime, text: str, daily: bool = False) -> dict:
+        item = {"id": uuid.uuid4().hex[:8], "due": due.timestamp(), "text": text} | ({"daily": True} if daily else {})
         with self._lock:
             self.items.append(item)
             self._save()
@@ -506,6 +519,9 @@ class Reminders:
         with self._lock:
             due = [i for i in self.items if i["due"] <= now]
             self.items = [i for i in self.items if i["due"] > now]
+            for i in due:
+                if i.get("daily"):  # «tutti i giorni»: the same time tomorrow
+                    self.items.append(i | {"due": i["due"] + 86400 * (1 + int((now - i["due"]) // 86400))})
             if due:
                 self._save()
         for item in due:
