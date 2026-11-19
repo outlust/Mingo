@@ -10,7 +10,8 @@ from pathlib import Path
 
 from mingo.understanding import classifier, problems, router
 from mingo.engines import machine
-from mingo import appearance, packages
+from mingo import packages
+from mingo.desktop import appearance
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.core.actions import ActionLog

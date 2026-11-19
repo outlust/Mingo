@@ -112,6 +112,7 @@ mingo/
 ├── desktop/
 │   ├── island_native.py · shell.py   isola in alto e barra della chat (finestre native + pywebview)
 │   ├── tray.py · winsys.py     icona vicino all'orologio · chiamate a Windows (appunti, tasti)
+│   ├── appearance.py           aspetto di Mingo (colori, tema) e costumi durante le attività
 │   └── server.py               API locale su 127.0.0.1 con token segreto per sessione
 ├── cloud/                      Google Drive e ponte tra due IA
 ├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation, documents, study, phone), vedi docs/pacchetti.md

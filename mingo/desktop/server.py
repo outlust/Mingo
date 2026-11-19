@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from mingo import __version__
 from mingo.core.assistant import Assistant
-from mingo.appearance import normalize
+from mingo.desktop.appearance import normalize
 
 log = logging.getLogger(__name__)
 UI_DIR = Path(__file__).resolve().parents[1] / "ui"

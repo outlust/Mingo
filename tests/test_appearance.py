@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from mingo import appearance
+from mingo.desktop import appearance
 from mingo.core.assistant import Assistant
 from mingo.core.config import Settings
 from mingo.desktop import island_native as island

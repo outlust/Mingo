@@ -18,7 +18,7 @@ import time
 from pathlib import Path
 from functools import lru_cache
 
-from mingo.appearance import normalize, PALETTES, SKINS
+from mingo.desktop.appearance import normalize, PALETTES, SKINS
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
