@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from mingo.tools import office
+from mingo.packages.documents import office
 from mingo.understanding.router import route
 from mingo.tools import review
 

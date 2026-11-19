@@ -247,7 +247,8 @@ def test_the_name_is_the_name_and_the_text_is_the_text(said):
 
 def test_live_correction_does_not_rewrite_files_of_editors_that_save_only_with_ctrl_s(monkeypatch, tmp_path):
     from mingo.packages import documents
-    from mingo.tools import office, textdocs
+    from mingo.packages.documents import office
+    from mingo.tools import textdocs
     from mingo.desktop import winsys
 
     a = Assistant()

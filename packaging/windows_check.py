@@ -46,7 +46,7 @@ def check_notepad():
     import ctypes
     import subprocess
 
-    from mingo.tools import office
+    from mingo.packages.documents import office
 
     subprocess.Popen(["notepad.exe"])
     user32 = ctypes.WinDLL("user32")
@@ -201,7 +201,7 @@ def check_dictionary():
 
 def check_word_connection():
     """pywin32 is there; without Word installed Mingo says so instead of failing."""
-    from mingo.tools import office
+    from mingo.packages.documents import office
 
     try:
         office.in_word(office.Target(0, "Prova.docx - Word", True), lambda doc: doc.name)
