@@ -21,14 +21,28 @@ _RESTART = "Riavvio Esplora risorse: le cartelle aperte si chiudono."
 # package). They are guides: the buttons are the core's restart_explorer and this package's act_show_desktop_icons.
 PROBLEMS = [
     {"id": "taskbar", "group": "Barra delle applicazioni",
-     "about": r"\bbarra\s+(?:delle\s+applicazioni|di\s+windows|in\s+basso|degli\s+strumenti\s+in\s+basso)\b|\btaskbar\b|"
+     "about": r"\bbarra\s+(?:delle\s+applicazioni|di\s+windows|in\s+basso|degli\s+strumenti\s+in\s+basso|(?:di\s+)?sotto)\b|\btaskbar\b|"
               r"\bicone\s+(?:fantasma|vicino\s+all\s+orologio)\b|\borologio\b.*\bicone\b|\barea\s+di\s+notifica\b",
      "broken": r"bloccat\w*|congelat\w*|non\s+(?:risponde|funziona|va|si\s+apre|si\s+clicca)|fantasma|residu\w*|"
-               r"non\s+spariscono|impallat\w*|freez\w*",
-     "examples": ["la barra delle applicazioni è bloccata", "la taskbar non risponde", "la barra in basso non funziona"],
-     "guide": "La barra delle applicazioni si sblocca riavviando Esplora risorse: lo faccio io qui sotto (le finestre di "
-              "Esplora file aperte si chiudono, i programmi no). A mano: Ctrl+Maiusc+Esc › Esplora risorse › Riavvia.",
+               r"non\s+spariscono|impallat\w*|freez\w*|sparit\w*|non\s+c\s+e\s+piu|non\s+la\s+vedo",
+     "examples": ["la barra delle applicazioni è bloccata", "la taskbar non risponde", "la barra in basso non funziona",
+                  "è sparita la barra sotto, quella con le iconcine, non c'è più"],
+     "guide": "Se la barra è sparita, porta il mouse in fondo allo schermo: se ricompare è solo nascosta (tasto destro "
+              "sulla barra › Impostazioni › togli «Nascondi automaticamente la barra delle applicazioni»). Se è bloccata "
+              "o non torna, riavvio io Esplora risorse qui sotto (le finestre di Esplora file aperte si chiudono, i programmi no).",
      "button": ("Riavvia la barra", "restart_explorer", _RESTART, {}),
+     "first": True},
+    {"id": "small_text", "group": "Scritte piccole",
+     # «le scritte sono piccole, non ci vedo», «falle più grandi»: the eyes, not the screen's resolution (that is
+     # «le scritte sono troppo piccole» alone)
+     "about": r"\b(?:scritte|scritta|testo|caratteri|lettere|cose)\b",
+     "broken": r"\bpiu\s+grand\w*|\bnon\s+ci\s+vedo\b",
+     "examples": ["le scritte sono troppo piccole non ci vedo", "scrivi le cose più grandi che non ci vedo bene",
+                  "vorrei le lettere più grandi"],
+     "guide": "Per avere le scritte più grandi: Impostazioni › Accessibilità › «Dimensioni testo», sposta il cursore a "
+              "destra e premi «Applica». Per ingrandire tutto (anche le icone): Impostazioni › Schermo › "
+              "«Ridimensionamento», 125% o 150%. In una pagina internet: Ctrl e + (Ctrl e − per tornare).",
+     "settings": "ms-settings:easeofaccess-display",
      "first": True},
     {"id": "start_menu", "group": "Start",
      "about": r"\bstart\b|\bmenu\s+start\b|\bricerca\s+di\s+windows\b|\bbarra\s+di\s+ricerca\b|\bcerca\s+di\s+windows\b",
@@ -54,7 +68,7 @@ PROBLEMS = [
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
-    ("screenshot", r"screenshot|screen\s*shot|screen\b|cattur\w*\s+(?:lo\s+|lo\s+|dello\s+|una\s+parte\s+dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|schermata",
+    ("screenshot", r"screenshot|screen\s*shot|screen\b|cattur\w*\s+(?:lo\s+|lo\s+|dello\s+|una\s+parte\s+dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|schermata|foto\s+(?:di\s+)?(?:quello|cio)\s+che\s+vedo",
      "Win+Maiusc+S: scegli la parte di schermo, poi incollala dove vuoi (Ctrl+V). Win+Stamp salva tutto lo schermo "
      "in Immagini › Screenshot. Oppure dimmi «fammi uno screenshot».", {"do": "fammi uno screenshot"}),
     ("copy_paste", r"copia\w*\s+e\s+incoll\w*|copiare|incollare|tagliare|copio|incollo",

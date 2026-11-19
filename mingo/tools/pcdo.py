@@ -39,6 +39,7 @@ APPS = {
     "teams": "msteams:", "whatsapp": "whatsapp:", "telegram": "tg:", "discord": "discord:", "steam": "steam:",
     "registratore di suoni": "ms-callrecording:", "registratore": "ms-callrecording:", "lente di ingrandimento": "magnify.exe",
     "tastiera virtuale": "osk.exe", "mappa caratteri": "charmap.exe",
+    "internet": "https://www.google.it",  # «apri internet»: the default browser
 }
 FOLDERS = {"download": "Download", "downloads": "Download", "scaricati": "Download", "documenti": "Documenti",
            "desktop": "Desktop", "scrivania": "Desktop", "immagini": "Immagini", "foto": "Immagini", "musica": "Musica",
@@ -115,13 +116,13 @@ def match(text: str) -> dict | None:
         return None
     # «la televisione ha detto spegni il computer», «il volume non va»: someone else's words or a problem, not a
     # command, unless the request starts with it («alza il volume che non sento», «riavvia, me l'ha detto il tecnico»)
-    others = re.search(r"\b(?:ha|hanno|aveva)\s+detto\b|\b(?:dice|diceva)\b|\bnon\s+(?:va|funziona|sento|riesco)\b", n)
+    if re.search(r"\b(?:ha|hanno|aveva)\s+detto\b|\b(?:dice|diceva)\b|\bnon\s+(?:va|funziona|sento|riesco)\b", n) and not \
+            re.match(r"(?:alza|abbassa|riavvia|spegni|fai|fammi|metti|accendi|apri|aprimi|chiudi|blocca|togli|svuota)\b", n):
+        return None
     for action, rx in _compiled():
         m = rx.search(n)
         if not m:
             continue
-        if others and m.start():
-            return None
         out = {"action": action}
         if action == "brightness_set":
             v = m.group(1)
