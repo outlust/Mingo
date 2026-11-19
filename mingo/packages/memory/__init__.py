@@ -32,6 +32,7 @@ def do_remember_place(core, name: str, path: str) -> dict:
     label, _, rest = path.partition("\\")  # «Documenti\Bollette» from the router: a sub-folder of Documenti
     folders = user_folders()
     folder = folders[label] / rest if label in folders else Path(os.path.expandvars(os.path.expanduser(path)))
+    folder = Path(os.path.abspath(folder))  # «Documenti\..\..\Windows» must not slip past the checks below
     home = home_dir()
     if folder.parent == folder or folder == home or folder in home.parents:
         # a whole disk or the whole home would become «personal»: duplicates and tidying would touch programs
