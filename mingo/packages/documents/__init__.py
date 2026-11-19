@@ -632,11 +632,15 @@ HOWTO = [
     ("toc", r"sommario|indice\s+(?:automatico|in\s+word|del\s+documento)|indice\s+nella\s+tesi|indice\s+della\s+tesi",
      "In Word: dai ai titoli lo stile «Titolo 1» (e «Titolo 2» ai sottotitoli), poi Riferimenti › «Sommario». Quando "
      "cambi il testo: clic sul sommario › «Aggiorna sommario».", None),
-    ("save_pdf", r"(?:salv\w*|trasform\w*|convert\w*|esport\w*|fare)\s+.*\bpdf\b|\bin\s+pdf\b|\bpdf\s+da\s+word",
+    ("save_pdf", r"(?:salv\w*|trasform\w*|convert\w*|esport\w*|fare|fa)\s+.*\bpdf\b|\bin\s+pdf\b|\bpdf\s+da\s+word",
      "Da Word (o Excel, PowerPoint): File › «Salva con nome» › come tipo scegli «PDF». Da qualsiasi programma: Ctrl+P "
-     "› stampante «Microsoft Print to PDF».", None),
+     "› stampante «Microsoft Print to PDF». Per mandarlo per email: nella nuova mail premi la graffetta (Allega) e "
+     "scegli il PDF.", None),
     ("excel_sum", r"(?:somm\w*|totale|sommare).*(?:excel|colonna|celle|foglio)|excel.*(?:somm\w*|totale)",
      "In Excel: clicca sotto i numeri e premi Alt+= (somma automatica), poi Invio. Oppure scrivi =SOMMA(A1:A10).", None),
+    ("excel_average", r"\bmedia\b.*\bexcel\b|\bexcel\b.*\bmedia\b|=\s*media",
+     "Clicca nella cella sotto i numeri e scrivi =MEDIA(A1:A10) (con le tue celle), poi Invio. Oppure: Home › "
+     "freccia accanto a Σ › «Media».", None),
     ("excel_percent", r"percentual\w*.*excel|excel.*percentual\w*",
      "In Excel: =A1/B1 dà la parte sul totale; poi Home › «%» per vederla in percentuale. Per aggiungere il 22%: =A1*1,22.", None),
     ("excel_freeze", r"blocc\w*\s+(?:la\s+)?(?:prima\s+)?riga|blocc\w*\s+(?:le\s+)?colonn\w*|blocca\s+riquadri|riga\s+fissa|"

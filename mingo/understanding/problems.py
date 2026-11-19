@@ -160,6 +160,7 @@ ORDER = [
     # the other guides
     "black_screen", "uninstall_blocked", "browser_passwords", "wrong_app", "file_in_use", "overwrite_mode",
     "boot_slow", "archive", "recycle_bin", "app_language", "login_password", "overheat", "adware",
+    "attachment_open",
 ]
 
 

@@ -17,7 +17,7 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un pacchetto **extra** (regole, `do_`, `act_`, `job_`) con in più cinque `PROBLEMS` che prova il motore del nucleo (`mingo/understanding/problems.py`). Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md). Prima tutto questo era in `assistant.py`, `engines/background.py` e `tools/pcguide.py`.
 
-Guide «come si fa» (`HOWTO`, 9): `unzip`, `zip`, `rename`, `empty_bin`, `recover_deleted`, `backup`, `open_with`, `extensions`, `hidden_files`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+Guide «come si fa» (`HOWTO`, 11): `unzip` (anche «la cartella zippata come si apre?»), `zip`, `rename`, `downloads_folder` («dove va a finire l'allegato quando lo scarico», con «Fallo tu» che apre Download), `bin_explain` («il cestino lo devo svuotare o no?»: no, e Mingo non lo svuota mai senza chiedere), `empty_bin`, `recover_deleted`, `backup`, `open_with`, `extensions`, `hidden_files`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
 Azioni sul PC (`ACTIONS`, 1): `open_folder`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 

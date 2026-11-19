@@ -416,7 +416,7 @@ def job_duplicate_scan(core) -> None:
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
-    ("unzip", r"\bestra(?:rre|ggo|rlo|rla|rli|rle|i|e|endo)\b|scompatt\w*|decomprim\w*|apr\w*\s+(?:un\s+|il\s+|uno\s+)?(?:file\s+)?(?:zip|rar|7z)|unzip|\brar\b|\b7z\b",
+    ("unzip", r"\bestra(?:rre|ggo|rlo|rla|rli|rle|i|e|endo)\b|scompatt\w*|decomprim\w*|apr\w*\s+(?:un\s+|il\s+|uno\s+)?(?:file\s+)?(?:zip|rar|7z)|unzip|\brar\b|\b7z\b|zippat\w*\b.*\bapr\w*|apr\w*\b.*\bzippat\w*",
      "Tasto destro sul file ZIP › «Estrai tutto» › «Estrai». I RAR e 7z si aprono allo stesso modo su Windows 11; "
      "su Windows 10 serve un programma come 7-Zip.", None),
     ("zip", r"\bzip\w*|comprim\w*|compress\w*|archivio\s+zip|file\s+zip|cartella\s+compressa|ridurre\s+(?:il\s+)?peso\s+di\s+una\s+cartella",
@@ -424,6 +424,12 @@ HOWTO = [
      "compressa»). Per aprire uno ZIP: tasto destro › «Estrai tutto».", None),
     ("rename", r"rinomin\w*|cambiare\s+(?:il\s+)?nome\s+(?:a\s+|di\s+)?(?:un\s+)?(?:file|cartella)|cambio\s+nome\s+a\s+un\s+file",
      "Clicca una volta sul file e premi F2, scrivi il nuovo nome e Invio.", None),
+    ("downloads_folder", r"a\s+finire\b.*\b(?:scaric\w*|allegat\w*|download)|(?:scaric\w*|allegat\w*)\b.*\bdove\s+(?:va|vanno|finisc\w*)",
+     "I file scaricati (anche gli allegati delle mail) finiscono nella cartella Download. Te la apro io.",
+     {"do": "apri i download"}),
+    ("bin_explain", r"cestino\b.*\b(?:devo|bisogna|va)\s+svuot\w*|svuot\w*\b.*\bo\s+no\b",
+     "Non è obbligatorio. Nel Cestino ci sono le cose buttate: finché non lo svuoti si possono ancora riprendere. "
+     "Svuotalo solo quando sei sicura di non volerle più; io non lo svuoto mai senza chiedertelo.", None),
     ("empty_bin", r"svuot\w*\s+(?:il\s+)?cestino",
      "Tasto destro sul Cestino (sul desktop) › «Svuota cestino». Oppure dimmi «svuota il cestino».", {"do": "svuota il cestino"}),
     ("recover_deleted", r"recuper\w*|ripristin\w*\s+(?:un\s+)?file|file\s+cancellat\w*|cancellato\s+(?:un\s+)?file|cestino",
