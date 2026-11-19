@@ -13,7 +13,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 | Frase | Intent |
 |---|---|
 | «che ore sono» | `time` |
-| «che giorno è oggi» | `date` |
+| «che giorno è oggi», «quanti ne abbiamo oggi», «oggi è martedì o mercoledì?» | `date` |
 | «quanti giorni mancano a Natale» | `countdown` |
 | «quanto fa 12 per 7», «il 20% di 350» | `calc` |
 | «10 miglia in km» | `convert` |
@@ -21,7 +21,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 | «che tempo fa domani a Milano» | `weather` |
 | «ricordami tra 10 minuti di togliere la pasta», «timer di 5 minuti» | `reminder` |
 | «quali promemoria ho» | `reminders_list` |
-| «annulla il timer» | `reminders_cancel` |
+| «annulla il timer», «togli il promemoria della torta» (solo quello: se non è chiaro quale, chiede), «annulla tutti i promemoria» | `reminders_cancel` |
 | «crea un file sul desktop chiamato spesa e dentro scrivi latte e pane» | `create_file` |
 | «cerca su internet orari farmacia» | `web_search` |
 | «apri www.comune.bologna.it» | `open_site` |
