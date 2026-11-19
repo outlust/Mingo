@@ -31,3 +31,4 @@ jobs:
         with:
           name: island-pictures-${{ matrix.os }}-${{ matrix.scale }}
           path: island-*.png
+          retention-days: 3  # one per push: the old ones filled the GitHub storage and broke the build
