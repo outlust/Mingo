@@ -46,6 +46,8 @@ def test_visual_activity_follows_real_router_and_reverts_to_idle(monkeypatch):
     assert a.visual_view()["skin"] == "search"
     now = time.monotonic()
     monkeypatch.setattr(appearance.time, "monotonic", lambda: now + 10)
+    assert a.visual_view()["skin"] == "search"
+    monkeypatch.setattr(appearance.time, "monotonic", lambda: now + 21)
     assert a.visual_view()["skin"] == "idle"
 
 
@@ -58,7 +60,36 @@ def test_nested_activity_and_exception_do_not_leave_a_busy_skin(monkeypatch):
                 raise RuntimeError("failed operation")
         assert activity.current() == "search"
     now = time.monotonic()
-    monkeypatch.setattr(appearance.time, "monotonic", lambda: now + 10)
+    monkeypatch.setattr(appearance.time, "monotonic", lambda: now + 21)
+    assert activity.current() == "idle"
+
+
+def test_costume_stays_for_the_entire_operation_then_twenty_seconds(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(appearance.time, "monotonic", lambda: now[0])
+    activity = appearance.Activity()
+    with activity.show("organize"):
+        now[0] += 120
+        assert activity.current() == "organize"
+    now[0] += 19.9
+    assert activity.current() == "organize"
+    now[0] += 0.1
+    assert activity.current() == "idle"
+
+
+def test_next_action_changes_costume_immediately_without_replaying_old_ones(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(appearance.time, "monotonic", lambda: now[0])
+    activity = appearance.Activity()
+    with activity.show("find_file"):
+        pass
+    now[0] += 2
+    with activity.show("check_url"):
+        assert activity.current() == "security"
+    now[0] += 19
+    with activity.show("greeting"):
+        assert activity.current() == "security"
+    now[0] += 1
     assert activity.current() == "idle"
 
 
@@ -84,6 +115,65 @@ def test_native_skin_and_palette_keep_hit_targets_and_transparent_corners(theme,
 def test_disabling_motion_also_stops_native_gaze():
     state = {"appearance": {"animations": False}}
     assert island.render({**state, "gaze": (0, 0)}).tobytes() == island.render({**state, "gaze": (4, 4)}).tobytes()
+
+
+def test_native_costume_change_finishes_and_can_be_interrupted_without_a_flash(monkeypatch):
+    from types import SimpleNamespace
+
+    now = [100.0]
+    monkeypatch.setattr(island.time, "monotonic", lambda: now[0])
+    timers = []
+    monkeypatch.setattr(island, "user32", SimpleNamespace(
+        SetTimer=lambda *args: timers.append(("start", args[1])),
+        KillTimer=lambda *args: timers.append(("stop", args[1]))), raising=False)
+    widget = island.NativeIsland.__new__(island.NativeIsland)
+    widget.state = {"text": "", "gaze": (2, 2)}
+    widget.allowed = widget.visible = True
+    widget._animating = False
+    widget.hwnd = 1
+    widget._draw = lambda: None
+    before = island.render(widget.state).tobytes()
+    widget._show_skin("search")
+    assert island.render(widget.state).tobytes() == before
+    assert ("start", 3) in timers
+    now[0] += 0.5
+    widget._animate_skin()
+    midway = island.render(widget.state).tobytes()
+    widget._show_skin("security")
+    assert island.render(widget.state).tobytes() == midway
+    now[0] += 0.81
+    widget._animate_skin()
+    assert "skin_from" not in widget.state
+    assert island.render(widget.state).tobytes() == island.render({"skin": "security"}).tobytes()
+    assert timers[-1] == ("stop", 3)
+    widget._show_skin("idle")
+    widget.state["appearance"] = {"animations": False}
+    widget._animate_skin()
+    assert "skin_from" not in widget.state
+    assert island.render(widget.state).tobytes() == island.render({"appearance": {"animations": False}}).tobytes()
+
+
+def test_costume_keeps_the_island_visible_but_respects_chat_and_fullscreen(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(island.time, "time", lambda: now[0])
+    widget = island.NativeIsland.__new__(island.NativeIsland)
+    widget.state = {"skin": "search", "text": ""}
+    widget._anchor = (500, 6)
+    widget.allowed = widget.visible = widget._animating = True
+    widget._press = None
+    widget._target, widget._wanted_at = 1.0, 0.0
+    widget._autohide = lambda: True
+    widget._mouse_wants_it = lambda: False
+    widget._decide()
+    assert widget._target == 1
+    widget.allowed = False  # A fullscreen app or the chat still takes precedence.
+    widget._decide()
+    assert widget._target == 0
+    widget.allowed = True
+    now[0] += 21
+    widget.state["skin"] = "idle"
+    widget._decide()
+    assert widget._target == 0
 
 
 def test_http_preferences_without_a_listening_socket():

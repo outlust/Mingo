@@ -15,6 +15,7 @@ SKINS = {
     "diagnostic": "diagnostica_pc", "performance": "prestazioni_pc", "modify": "modifica_pc",
     "backup": "backup_dati", "clean": "pulizia_pc", "screenshot": "screenshot", "transfer": "trasferimento_file",
 }
+SKIN_LINGER_SECONDS = 20  # Time to recognise the costume after even an instant operation.
 
 
 def normalize(raw=None):
@@ -73,7 +74,7 @@ def skin_for(action, args=None):
 
 
 class Activity:
-    """A thread-safe visual snapshot; short operations remain visible for a few seconds."""
+    """A thread-safe visual snapshot; presentation lingers without delaying the operation."""
     def __init__(self):
         self._lock = threading.Lock()
         self._active = {}
@@ -91,7 +92,7 @@ class Activity:
             if skin != "idle":
                 with self._lock:
                     self._active.pop(ticket, None)
-                    self._last = (skin, time.monotonic() + 6)
+                    self._last = (skin, time.monotonic() + SKIN_LINGER_SECONDS)
 
     def current(self):
         with self._lock:
