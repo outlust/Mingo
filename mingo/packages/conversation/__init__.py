@@ -27,24 +27,32 @@ CHAT_SYSTEM = (
 
 # ---- rules (their order is in router.RULES) ----------------------------------
 
+GREET = r"(?:ciao|salve|buongiorno|buonasera|buonanotte|buona notte|hey|ehi|ei)(?: mingo| caro| cara)*[,!.? ]*"
+
+
 def rule_greeting(raw, n, said, original):
-    if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!.? ]*", n):
-        return Intent("greeting")
+    # «buonanotte mingo, vado a dormire»: a goodnight, never «sospendi il PC»
+    if re.fullmatch(GREET + r"(?:(?:io )?(?:vado a dormire|vado a letto|a domani|ci sentiamo(?: domani)?|alla prossima)"
+                    r"(?: mingo)?[!.? ]*)?", n):
+        return Intent("greeting", {"night": True} if re.search(r"\b(?:buonanotte|notte|dormire|letto)\b", n) else {})
 
 
 def rule_thanks(raw, n, said, original):
-    if re.fullmatch(r"(grazie( mille| tante| infinite)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|ok grazie)"
-                    r"( mingo)?[!.? ]*", n):
+    # «grazie Mingo, sei stato bravissimo», «ok»
+    if re.fullmatch(r"(grazie( mille| tante| infinite| di tutto)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|"
+                    r"ok grazie|ok|okay)( mingo)?[,!.? ]*((sei|sei stato|sei stata)( proprio| davvero)? (bravissimo|bravissima|"
+                    r"bravo|brava|gentilissimo|gentilissima|gentile|un tesoro|un angelo)( mingo)?[!.? ]*)?", n):
         return Intent("thanks")
 
 
 def rule_how_are_you(raw, n, said, original):
-    if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
+    if re.fullmatch(f"(?:{GREET})?" + r"(come stai|come va|tutto bene|come ti senti)( mingo| caro| cara)?( oggi)?[?!. ]*", n):
         return Intent("how_are_you")
 
 
 def rule_help(raw, n, said, original):
-    if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion\w*|help)\b", n):
+    # «aiuto» only alone or first: «…me le spieghi così lo aiuto?» is not asking what Mingo can do
+    if re.match(r"(?:aiuto|help)\b", n) or re.search(r"\b(cosa sai fare|cosa puoi fare|come funzion\w*)\b", n):
         return Intent("help")
 
 
@@ -66,7 +74,9 @@ def do_dont_act(core, bin: bool = False) -> dict:
     return reply("Va bene, non tocco niente." + extra, kind="ok")
 
 
-def do_greeting(core) -> dict:
+def do_greeting(core, night: bool = False) -> dict:
+    if night:
+        return reply("Buonanotte! Riposa bene. Io resto qui se ti serve qualcosa.")
     return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
                  {"type": "chips", "items": HELP_EXAMPLES[:6]})
 
