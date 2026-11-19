@@ -183,7 +183,7 @@ def test_precise_voice_measured_too_slow_moves_to_the_light_one(monkeypatch):
 
 def test_tidy_downloads_never_starts_the_ai(monkeypatch):
     from mingo.packages.files import job_tidy_downloads
-    from mingo.tools import organize
+    from mingo.packages.files import organize
     _aged(user_folders()["Download"] / "scan0001.pdf", 20)
     assistant = Assistant()
     asked = []

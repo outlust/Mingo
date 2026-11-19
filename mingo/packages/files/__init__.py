@@ -9,7 +9,9 @@ from mingo.core.answer import btn, reply, undo_block
 from mingo.core.config import IS_WINDOWS, user_folders
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
-from mingo.tools import docfix, files, organize, security, system, winsearch
+from mingo.tools import docfix, files, security, system, winsearch
+
+from . import organize
 
 NAME = "files"
 TITLE = "File e cartelle"
