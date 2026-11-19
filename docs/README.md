@@ -8,6 +8,8 @@ Aggiornata al 2026-11-18. I diagrammi sono in Mermaid: si vedono su GitHub e in 
 | [flusso-richiesta.md](flusso-richiesta.md) | Come una frase (voce o testo) diventa una risposta: regole, LLM, strumenti |
 | [strumenti-e-cloud.md](strumenti-e-cloud.md) | I 21 moduli di `mingo/tools/` e il ponte Google Drive |
 | [build-e-test.md](build-e-test.md) | Build dell'installer, CI, benchmark, modelli e numeri misurati |
+| [grafica-dev-pietro.md](grafica-dev-pietro.md) | La grafica di Pietro: temi, colori, costumi di Mingo durante le attività, anteprima della UI |
+| [percorsi.md](percorsi.md) | Dove è finito cosa: il percorso nuovo di ogni modulo spostato rispetto a `main` |
 | [architettura-pacchetti.md](architettura-pacchetti.md) | Come funziona Mingo a pacchetti: tipi di pacchetto, motore dei problemi, modello, albero completo |
 | [pacchetti.md](pacchetti.md) | Come si scrive un pacchetto: il contratto e un esempio minimo da copiare |
 | [piani/pc-4gb.md](piani/pc-4gb.md) | Piano per far girare Mingo su un PC da 4 GB |
