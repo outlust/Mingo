@@ -26,6 +26,11 @@ Protegge la persona dalle truffe e dai file pericolosi:
 | «mi hanno fatto installare AnyDesk quello della banca», «mi stanno entrando nel computer» | `howto` `scam_remote_access` | staccare internet, disinstallare, chiamare la banca; «Fallo tu» → «spegni il wifi» (chiede conferma) |
 | «ho cliccato su quel link della banca, ho messo la password» | `howto` `scam_clicked` | chiamare la banca, cambiare la password |
 | «qualcuno mi ha rubato la password della posta» | `howto` `change_email_password` | cambiare la password e attivare la verifica in due passaggi |
+| «mail con allegato documento.pdf.exe», «fattura.zip è pericoloso?» | `howto` `dangerous_file` | «non aprirlo, cancellalo»; «Fallo tu» → «controlla i download» |
+| «ho scaricato un programma per vedere le partite gratis» | `howto` `pirate_program` | disinstallarlo; «Fallo tu» → «controlla i download», «Apri le impostazioni» → App installate |
+| «ho trovato una chiavetta per terra, la metto nel pc?» | `howto` `found_usb` | «No, non metterla…» (prima partiva il controllo USB) |
+| «se spengo il pc il virus se ne va?» | `howto` `virus_shutdown` | «No»; «Fallo tu» → «controlla se il pc è protetto» |
+| «la carta del bancomat me l'hanno clonata» | `howto` `card_cloned` | chiamare la banca per bloccarla |
 | «questo sito è sicuro? www.poste-italiane-verifica.com», «posso fidarmi di questo link …» | `check_url` | il giudizio sul sito (sicuro / attenzione / pericolo) con i motivi; «Apri il sito» solo se è sicuro |
 | «www.esempio.it» (un indirizzo e basta) | `check_url` | come sopra |
 | «controlla i download», «verifica i file scaricati», «ho scaricato un virus?» | `check_downloads` | quanti file ha guardato e quelli sospetti, ognuno con «Controlla con Windows Defender» (solo su Windows) e «Mettilo da parte» |
