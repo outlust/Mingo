@@ -41,7 +41,7 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-In `router.RULES` sono del pacchetto (owner `pc`) `rule_close_program` e `rule_performance`, scritte in `router.py`, dopo `rule_check_downloads`/`rule_space` e prima di `rule_correct_file`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
+In `router.RULES` sono del pacchetto (owner `pc`) `rule_close_program` e `rule_performance`, scritte in `__init__.py` (le regex di prima, spostate da `router.py`), dopo `rule_check_downloads`/`rule_space` e prima di `rule_correct_file`. I suoi problemi li prova il motore del nucleo, che in `router.RULES` è la voce `rule_fix_pc` (segnata `core`: è un motore del nucleo), dopo `rule_lesson` e `rule_pc_do`, prima delle regole di scrittura.
 Dentro il motore l'ordine è quello di `problems.ORDER`: tra i controlli `time`, `frozen_app` dopo `battery` e prima di `audio` e `internet`; `uninstall_blocked`, `boot_slow`, `app_language`, `login_password` tra le guide provate dopo (`"first": False`). Prima ancora il motore prova i modi più semplici di dirlo (`_SIMPLE_THINGS` in `problems.py`: «orologio rotto», «chrome bloccato»).
 
 ## Intent e pulsanti

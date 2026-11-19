@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import conversation, documents, everyday, files, memory, phone, security
+from mingo.packages import conversation, documents, everyday, files, memory, pc, phone, security
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -243,18 +243,6 @@ def rule_study(raw, n, said, original):
     return route_study(raw, n)
 
 
-def rule_close_program(raw, n, said, original):
-    m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
-    if m and not re.search(r"\b(finestra|file|documento)\b", n):
-        name = re.sub(r"^(?:il|lo|la|l['’]|i|gli|le)\s*", "", m.group(1).strip(" .!?"), flags=re.I)
-        return Intent("close_program", {"name": re.sub(r"\s+(?:per favore|grazie)$", "", name, flags=re.I)})
-
-
-def rule_performance(raw, n, said, original):
-    if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
-        return Intent("performance")
-
-
 def rule_howto_fallback(raw, n, said, original):
     # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
     from mingo.tools import howto
@@ -298,8 +286,8 @@ RULES = [
     ("security", security.rule_pc_security),
     ("security", security.rule_check_downloads),
     ("files", files.rule_space),
-    ("pc", rule_close_program),
-    ("pc", rule_performance),
+    ("pc", pc.rule_close_program),
+    ("pc", pc.rule_performance),
     ("documents", documents.rule_correct_file),
     ("documents", documents.rule_write),
     ("files", files.rule_find_file),
