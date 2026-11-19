@@ -108,16 +108,20 @@ def match(text: str) -> dict | None:
     if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti|piu)\s+)*\w+(?:are|ere|ire)(?:lo|la|li|le|mi|ci)?\b|"
                 r"(?:lascia|lasciamo)\s+(?:stare|perdere)|non\s+serve|non\s+c\s+e\s+bisogno", n):
         return None
-    # «la televisione ha detto spegni il computer», «dove si svuota il cestino», «quale tasto blocca il PC»:
-    # someone else's words or a question, never the action
-    if not n or re.search(r"^come\b|^dove\b|\b(?:quale|che|qual\s+e\s+il)\s+tasto\b|\b(?:ha|hanno|aveva)\s+detto\b|\b(?:dice|diceva)\b|"
-                          r"\bin\s+(?:che|quale)\s+modo\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|non\s+(?:va|funziona|sento|riesco)|"
+    # «dove si svuota il cestino», «quale tasto blocca il PC»: a question, never the action
+    if not n or re.search(r"^come\b|^dove\b|\b(?:quale|che|qual\s+e\s+il)\s+tasto\b|"
+                          r"\bin\s+(?:che|quale)\s+modo\b|\b(?:come\s+(?:si|faccio|posso|fare)|perche|cos\s+e|"
                           r"insegn\w*|spieg\w*|c\s+e\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|scorciatoia|aiutami\s+a)\b", n):
-        return None  # a question or a problem: not a command
+        return None
+    # «la televisione ha detto spegni il computer», «il volume non va»: someone else's words or a problem, not a
+    # command, unless the request starts with it («alza il volume che non sento», «riavvia, me l'ha detto il tecnico»)
+    others = re.search(r"\b(?:ha|hanno|aveva)\s+detto\b|\b(?:dice|diceva)\b|\bnon\s+(?:va|funziona|sento|riesco)\b", n)
     for action, rx in _compiled():
         m = rx.search(n)
         if not m:
             continue
+        if others and m.start():
+            return None
         out = {"action": action}
         if action == "brightness_set":
             v = m.group(1)
