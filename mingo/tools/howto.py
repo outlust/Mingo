@@ -25,7 +25,7 @@ ORDER = [
     "pair_bluetooth", "add_printer", "scan", "night_light", "text_size", "default_browser", "open_with",
     "extensions", "hidden_files", "startup_apps", "sleep_settings", "dark_mode", "do_not_disturb", "browser_history",
     "incognito", "bookmark", "zoom_page", "clear_cache", "second_screen", "safe_mode", "reset_pc", "windows_version",
-    "schedule_shutdown", "share_screen", "attachment", "scam", "scam_link", "phishing", "fake_virus_popup", "scam_call",
+    "schedule_shutdown", "shutdown", "share_screen", "attachment", "scam", "scam_link", "phishing", "fake_virus_popup", "scam_call",
     "scam_remote_access", "scam_clicked", "change_email_password", "dangerous_file", "pirate_program", "found_usb",
     "virus_shutdown", "card_cloned",
 ]
@@ -50,7 +50,7 @@ _QUESTION = re.compile(r"\b(?:come|dove|quale|quali|qual|cosa\s+devo|si\s+puo|po
                        r"mi\s+spieghi|tutorial|scorciatoi\w*|"
                        r"combinazion\w*|tasti\s+per|tasto\s+per|non\s+so|vorrei\s+sapere|voglio\s+sapere|mi\s+dici|"
                        r"c\s+e\s+un\s+modo|esiste\s+un\s+modo|modo\s+per|procedura|aiutami\s+a|mi\s+aiuti\s+a|"
-                       r"istruzioni|passaggi|guida)\b")
+                       r"istruzioni|passaggi|guida|(?:lo\s+|la\s+)?voglio\s+(?:cambiar\w*|toglier\w*))\b")
 
 
 # a question for sure (not «blocca il PC», not «le cuffie non vanno»): the guide answers before anything else
@@ -58,6 +58,7 @@ _TEACH = re.compile(r"\b(?:come\s+(?:faccio|si\s+fa|posso|si\s+puo|devo|dovrei|f
                     r"in\s+(?:che|quale)\s+modo|"
                     r"spiegami|c\s+e\s+un\s+modo|esiste\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|voglio\s+sapere|"
                     r"qual\s+e\s+la\s+scorciatoia|scorciatoia\s+per|aiutami\s+a|mi\s+aiuti\s+a|tutorial|"
+                    r"voglio\s+(?:cambiar\w*|toglier\w*)|"  # Mingo cannot do it: «voglio togliere quel programma» is a lesson
                     r"come\s+\w+(?:are|ere|ire)(?:lo|la|li|le|ne|mi|ci)?|dove\s+(?:trovo|si\s+trova|vedo|leggo)|"
                     r"come\s+(?:metto|attivo|disattivo|tolgo|cambio|collego|accoppio|aggiorno|blocco|svuoto|apro|chiudo|"
                     r"installo|disinstallo|faccio|scrivo|vedo|recupero|copio|salvo|stampo|registro|condivido|allego|"

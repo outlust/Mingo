@@ -128,3 +128,18 @@ def test_the_command_said_first_wins(said, action):
 
 def test_not_switching_off_when_nothing_is_planned():
     assert Assistant().do_pc_do("shutdown_cancel")["text"].startswith(("Va bene, non spengo niente", "Questo lo posso"))
+
+
+@pytest.mark.parametrize("said,want", [  # human tests: PC and Windows
+    ("NON MI RICORDO LA PASSWORD DEL COMPUTER", ("fix_pc", "login_password")),
+    ("ho dimenticato la password del computer, ma adesso sono dentro, la voglio cambiare", ("howto", "change_password")),
+    ("voglio togliere quel programma dei giochi che ha messo il nipote, occupa spazio", ("howto", "uninstall")),
+    ("il computer è lentissimo, ci mette mezz'ora ad accendersi, prima non era così, sarà vecchio", ("fix_pc", "boot_slow")),
+    ("come si spegne il computer?", ("howto", "shutdown")),
+    ("come si spegne il computer? no non spegnerlo adesso, voglio solo sapere", ("howto", "shutdown")),
+    ("mingo il computer fa un rumore di ventola fortissimo e scotta", ("fix_pc", "overheat")),
+    ("c'è un programma che si apre da solo e mi fa vedere pubblicità dappertutto", ("fix_pc", "adware")),
+])
+def test_pc_said_by_people(said, want):
+    intent = router.route(said)
+    assert intent and (intent.name, intent.args.get("problem") or intent.args.get("topic")) == want, (said, intent)
