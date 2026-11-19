@@ -80,7 +80,7 @@ Nessuno (`TOOLS = {}`). I pulsanti `open_file` e `open_location` si chiamano com
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.index` (l'elenco dei file, `tools/files.FileIndex`), `core.roots()`, `core.memory` (i posti ricordati), `core.make_plan()` / `core.take_plan()`, `core.quarantine()`, `core.reindex_moves()`, `core.resolve_folder()`, `core.llm_if_ready()`, `core.voice_mode`, `core.last_files`, `core.google.connected` (il pulsante «Drive»), `core.news`, `core.notify`, `core.log`. Suo, nella cartella del pacchetto: `organize.py` (il riordino). Attrezzi comuni: `tools/files.py` (indice, doppioni, `apply_plan`, quarantena), `winsearch.py`, `system.py`, `security.py` (estensioni rischiose), `docfix.py` (quali file si correggono). Restano in `mingo/tools/` perché li usano anche il nucleo e i corpora.
+Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.index` (l'elenco dei file, `tools/files.FileIndex`), `core.roots()`, `core.memory` (i posti ricordati), `core.make_plan()` / `core.take_plan()`, `core.quarantine()`, `core.reindex_moves()`, `core.resolve_folder()`, `core.llm_if_ready()`, `core.voice_mode`, `core.last_files`, `core.google.connected` (il pulsante «Drive»), `core.news`, `core.notify`, `core.log`. Suoi, nella cartella del pacchetto: `organize.py` (il riordino) e `winsearch.py` (la ricerca dentro i file di Windows). Attrezzi comuni: `tools/files.py` (indice, doppioni, `apply_plan`, quarantena), `system.py`, `security.py` (estensioni rischiose), `docfix.py` (quali file si correggono). Restano in `mingo/tools/` perché li usano anche il nucleo e i corpora.
 
 ## Impostazioni e lavori automatici
 
