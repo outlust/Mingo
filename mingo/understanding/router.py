@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import conversation, documents, everyday, files, memory, pc, phone, security, study
+from mingo.packages import conversation, devices, documents, everyday, files, memory, pc, phone, security, study
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -238,6 +238,7 @@ RULES = [
     ("core", rule_pc_do),
     ("conversation", conversation.rule_dont_act),
     ("core", rule_fix_pc),
+    ("devices", devices.rule_print),
     ("documents", documents.rule_type_here),
     ("documents", documents.rule_spell),
     ("documents", documents.rule_documents),

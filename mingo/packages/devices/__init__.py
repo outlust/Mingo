@@ -1,4 +1,6 @@
 """Periferiche: stampante, tastiera, mouse, chiavetta USB e Bluetooth. Leggi README.md."""
+import re
+
 from mingo.core.answer import btn, reply
 from mingo.understanding.problems import BROKEN
 
@@ -63,6 +65,16 @@ PROBLEMS = [
               "è Bluetooth, controlla che il Bluetooth del PC sia acceso.",
      "button": ("Accendi il Bluetooth", "pc_do", None, {"action": "bluetooth_on"}),
      "first": True},
+    {"id": "mouse_scroll", "group": "Tastiera e mouse",
+     # «la rotellina va troppo veloce»: a setting, not a broken mouse
+     "about": r"\brotellin\w*|\bscorr\w*",
+     "broken": r"\btroppo\s+(?:veloce|velocemente|in\s+fretta|lent\w*|piano)|\bvelocissim\w*",
+     "examples": ["la rotellina del mouse, se la giro la pagina va troppo veloce", "la rotellina scorre troppo veloce",
+                  "la pagina scorre velocissima con la rotellina"],
+     "guide": "Impostazioni › Bluetooth e dispositivi › Mouse › «Righe da scorrere alla volta»: abbassa il numero (per "
+              "esempio 1 o 2) se la pagina corre troppo, alzalo se va troppo piano.",
+     "settings": "mouse",
+     "first": True},
     {"id": "usb_eject", "group": "Chiavetta USB",
      "about": r"\b(?:chiavetta|usb|pennetta|disco\s+esterno|hard\s+disk|scheda\s+sd)\b",
      "broken": r"espell\w*|rimuov\w*\s+in\s+sicurezza|rimozione\s+sicura|dispositivo\s+in\s+uso",
@@ -85,6 +97,14 @@ PROBLEMS = [
 ]
 
 
+# «stampa la foto del nipotino»: Mingo does not print by itself, the guide says how (Ctrl+P). Its place is in router.RULES.
+def rule_print(raw, n, said, original):
+    from mingo.core.intent import Intent
+
+    if re.match(r"(?:stampa|stampami)\s+(?:la|il|lo|l|le|i|gli|un|una|questo|questa)\b", n):
+        return Intent("howto", {"topic": "print"})
+
+
 # «accendi il Bluetooth», «spegni il Bluetooth»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>)
 def act_bluetooth_on(core) -> dict:
     return windows.bluetooth(core, True)
@@ -105,13 +125,21 @@ def act_bluetooth_off_now(core) -> dict:
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
-    ("usb_copy", r"(?:copiare|mettere|salvare|spostare)\s+.*\b(?:chiavetta|pennetta|usb|disco\s+esterno)\b",
+    ("phone_photos", r"foto\b.*\bdal\s+(?:telefono|cellulare|telefonino|smartphone)\b|\b(?:telefono|cellulare)\s+al\s+(?:pc|computer)\b",
+     "Collega il telefono al computer con il cavo del caricatore. Sul telefono tocca l'avviso USB e scegli "
+     "«Trasferimento file». Sul computer apri l'app Foto › «Importa» › il tuo telefono, scegli le foto e premi "
+     "«Importa». Le trovi poi in Immagini.", None),
+    ("usb_copy", r"(?:copiare|mettere|salvare|spostare)\s+.*\b(?:chiavetta|pennetta|usb|disco\s+esterno)\b|"
+                 r"\b(?:chiavetta|pennetta)\b.*\b(?:metto|mettere|copio|copiare|salvo|salvare)\b",
      "Apri Esplora file, seleziona i file, Ctrl+C, poi apri la chiavetta (sotto «Questo PC») e Ctrl+V. Prima di "
      "staccarla: icona USB vicino all'orologio › «Espelli».", None),
     ("print", r"stampar\w*|stampa\s+(?:un|il|la|questo)|come\s+stampo",
-     "Ctrl+P nel programma aperto, scegli la stampante e premi «Stampa». Se la stampante non va, dimmi «la stampante non stampa».", None),
+     "Apri la foto o il documento, premi Ctrl+P, scegli la stampante e premi «Stampa». Se la stampante non va, dimmi «la stampante non stampa».", None),
     ("eject", r"espell\w*|(?:stacc|togl|rimuov)\w*\s+(?:la\s+)?(?:chiavetta|pennetta|usb)|rimozione\s+sicura|in\s+modo\s+sicuro",
      "Clicca l'icona USB vicino all'orologio (o in Esplora file tasto destro sulla chiavetta) › «Espelli», poi staccala.", None),
+    ("bluetooth_off", r"(?:spegn\w*|disattiv\w*|togli\w*)\s+(?:il\s+)?bluetooth",
+     "Sì: Impostazioni › Bluetooth e dispositivi › Bluetooth su «Disattivato». Se il mouse o la tastiera sono senza "
+     "fili smetteranno di funzionare. Se vuoi lo spengo io.", {"do": "spegni il bluetooth"}),
     ("pair_bluetooth", r"(?:collegar\w*|connett\w*|accoppi\w*|abbin\w*)\s+.*\b(?:bluetooth|cuffie|auricolari|airpods|cassa|mouse|tastiera)\b",
      "Metti il dispositivo in accoppiamento (tieni premuto il tasto finché la luce lampeggia), poi Impostazioni › "
      "Bluetooth e dispositivi › «Aggiungi dispositivo» › Bluetooth.", {"settings": "ms-settings:bluetooth"}),
@@ -127,6 +155,6 @@ HOWTO = [
 # The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
-    ("bluetooth_off", r"^(?:il\s+)?bluetooth\s+(?:off|no|spento)$|\b(?:spegni|spegnimi|disattiva|disabilita)\s+(?:il\s+)?bluetooth\b"),
+    ("bluetooth_off", r"^(?:il\s+)?bluetooth\s+(?:off|no|spento)$|\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+)?bluetooth\b"),
     ("bluetooth_on", r"^(?:il\s+)?bluetooth\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita)\s+(?:il\s+)?bluetooth\b"),
 ]

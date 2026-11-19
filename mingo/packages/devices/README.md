@@ -14,7 +14,7 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È il primo **pacchetto problema**: non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. È l'esempio da copiare per gli altri pacchetti problema; il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
-Guide «come si fa» (`HOWTO`, 6): `usb_copy`, `print`, `eject`, `pair_bluetooth`, `add_printer`, `scan`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+Guide «come si fa» (`HOWTO`, 8): `phone_photos` («come metto le foto dal telefono al computer»), `usb_copy` (anche «ho la chiavetta, come ci metto le foto»), `print`, `eject`, `bluetooth_off` («si può spegnere il bluetooth?»: sì, con «Fallo tu»), `pair_bluetooth`, `add_printer`, `scan`. «stampa la foto del nipotino» detto come comando risponde con la guida `print` (regola `rule_print` del pacchetto, dopo `rule_fix_pc`): Mingo non stampa da solo. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
 Azioni sul PC (`ACTIONS`, 2): `bluetooth_off`, `bluetooth_on`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
@@ -30,7 +30,8 @@ Azioni sul PC (`ACTIONS`, 2): `bluetooth_off`, `bluetooth_on`. Le trova il motor
 | «la tastiera wireless non va» | `wireless_input` | `guide` con il pulsante «Accendi il Bluetooth» |
 | «non riesco a espellere la chiavetta» | `usb_eject` | `guide` |
 | «quando scrivo si cancellano le lettere dopo» | `overwrite_mode` | `guide` (il tasto Ins) |
-| «accendi il bluetooth», «spegni il bluetooth» | `pc_do` `bluetooth_on` / `bluetooth_off` | `act_bluetooth_on` / `act_bluetooth_off` |
+| «la rotellina del mouse va troppo veloce» | `mouse_scroll` | `guide` con la pagina Mouse (righe da scorrere) |
+| «accendi il bluetooth», «spegni il bluetooth», «togli il bluetooth» | `pc_do` `bluetooth_on` / `bluetooth_off` | `act_bluetooth_on` / `act_bluetooth_off` |
 
 Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
 

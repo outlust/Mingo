@@ -17,12 +17,12 @@ def _plain(text: str) -> str:
 # The order the guides are tried in: the first that fits wins (the specific ones first). The guides themselves are
 # the packages' HOWTO: (id, what the question is about, the answer, extra: {"settings": page} or {"do": request}).
 ORDER = [
-    "wifi_on", "screenshot", "record_screen", "unzip", "zip", "usb_copy", "copy_paste", "select_all", "undo",
+    "wifi_on", "screenshot", "record_screen", "unzip", "zip", "phone_photos", "usb_copy", "copy_paste", "select_all", "undo",
     "wallpaper", "install", "uninstall", "page_numbers", "toc", "save_pdf", "excel_sum", "excel_percent",
     "excel_freeze", "print", "rename", "reopen_tab", "empty_bin", "recover_deleted", "switch_windows",
     "split_screen", "task_manager", "close_frozen", "lock", "emoji", "clipboard", "dictation", "keyboard_language",
     "special_chars", "change_password", "new_user", "update", "backup", "eject", "connect_wifi", "wifi_password",
-    "pair_bluetooth", "add_printer", "scan", "night_light", "text_size", "default_browser", "open_with",
+    "bluetooth_off", "pair_bluetooth", "add_printer", "scan", "night_light", "text_size", "default_browser", "open_with",
     "extensions", "hidden_files", "startup_apps", "sleep_settings", "dark_mode", "do_not_disturb", "browser_history",
     "incognito", "bookmark", "zoom_page", "clear_cache", "second_screen", "safe_mode", "reset_pc", "windows_version",
     "schedule_shutdown", "shutdown", "share_screen", "attachment", "scam", "scam_link", "phishing", "fake_virus_popup", "scam_call",
@@ -58,12 +58,12 @@ _TEACH = re.compile(r"\b(?:come\s+(?:faccio|si\s+fa|posso|si\s+puo|devo|dovrei|f
                     r"in\s+(?:che|quale)\s+modo|"
                     r"spiegami|c\s+e\s+un\s+modo|esiste\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|voglio\s+sapere|"
                     r"qual\s+e\s+la\s+scorciatoia|scorciatoia\s+per|aiutami\s+a|mi\s+aiuti\s+a|tutorial|"
-                    r"voglio\s+(?:cambiar\w*|toglier\w*)|"  # Mingo cannot do it: «voglio togliere quel programma» is a lesson
+                    r"voglio\s+(?:cambiar\w*|toglier\w*)|^si\s+puo\s+(?:spegnere|disattivare|togliere)|"  # Mingo cannot do it: «voglio togliere quel programma» is a lesson
                     r"come\s+\w+(?:are|ere|ire)(?:lo|la|li|le|ne|mi|ci)?|dove\s+(?:trovo|si\s+trova|vedo|leggo)|"
                     r"come\s+(?:metto|attivo|disattivo|tolgo|cambio|collego|accoppio|aggiorno|blocco|svuoto|apro|chiudo|"
                     r"installo|disinstallo|faccio|scrivo|vedo|recupero|copio|salvo|stampo|registro|condivido|allego|"
                     r"zippo|estraggo|comprimo|rinomino|uso|imposto|ingrandisco|espello|tolgo))\b")
-_BROKEN = re.compile(r"\bnon\s+(?!so\b|sapevo\b|ricordo\b)\w+|\b(?:bloccat\w*|rott\w*|impallat\w*|sparit\w*|problem\w*)\b")
+_BROKEN = re.compile(r"\bnon\s+(?!so\b|sapevo\b|ricordo\b|l[oaie]\s+uso\b)\w+|\b(?:bloccat\w*|rott\w*|impallat\w*|sparit\w*|problem\w*)\b")
 
 
 def is_lesson(text: str) -> bool:
