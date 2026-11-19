@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import documents, everyday
+from mingo.packages import documents, everyday, files
 from mingo.tools.browser import URL_RE, find_url
 
 PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
@@ -15,13 +15,6 @@ FOLDER_WORDS = {
     "musica": "Musica", "video": "Video",
 }
 EVERYDAY_FOLDERS = ["Download", "Desktop", "Documenti"]
-# a thing that is a file: "mi serve il pdf della banca" is a file, "mi serve una mano" is not
-FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
-                        r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
-                        r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
-                        r"modulo|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
-                        r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
-
 LLM_INTENTS = [
     "find_file", "where_is", "web_search", "duplicates", "organize", "space", "performance",
     "close_program", "write", "recall", "remember_fact", "check_downloads", "pc_security", "help",
@@ -329,14 +322,6 @@ def rule_recall(raw, n, said, original):
         return Intent("recall", {"query": m.group(m.lastindex).strip(" ?.")})
 
 
-def rule_where_is(raw, n, said, original):
-    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I) \
-        or re.search(r"\bdov['’ ]?(è|e'|e|sono)\s+(?:finit[oaie]\s+|andat[oaie]\s+)?(?:le |i |gli |la |il |lo |l'|quel |quella )?(.+)",
-                     raw, re.I)
-    if m and not re.search(r"\bdov['’ ]?(?:è|e)\??\s*$", raw, re.I):
-        return Intent("where_is", {"query": m.group(2).strip(" ?.")})
-
-
 def rule_url_check(raw, n, said, original):
     url = find_url(raw)
     if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
@@ -347,20 +332,6 @@ def rule_url_any(raw, n, said, original):
     url = find_url(raw)
     if url:
         return Intent("check_url", {"url": url})
-
-
-def rule_duplicates(raw, n, said, original):
-    if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
-        return Intent("duplicates", {"folder": find_folder_word(raw)})
-
-
-def rule_organize(raw, n, said, original):
-    # "riordina tutto", "metti in ordine tutte le cartelle" (but "tutto il desktop" is just the desktop)
-    everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
-                           r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
-    if everything or re.search(r"\b(ordina|metti in ordine|metti a posto|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
-                               r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
-        return Intent("organize", organize_args(raw, everything=bool(everything)))
 
 
 def rule_pc_security(raw, n, said, original):
@@ -375,12 +346,6 @@ def rule_check_downloads(raw, n, said, original):
         return Intent("check_downloads")
 
 
-def rule_space(raw, n, said, original):
-    if re.search(r"\b(spazio|disco (?:c:? |c['’])?(?:(?:e|è) )*(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
-            or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
-        return Intent("space")
-
-
 def rule_close_program(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
@@ -391,20 +356,6 @@ def rule_close_program(raw, n, said, original):
 def rule_performance(raw, n, said, original):
     if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
         return Intent("performance")
-
-
-def rule_find_file(raw, n, said, original):
-    m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
-                 r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
-                 r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
-        or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’ ]?(?:è|e) da qualche parte |"
-                    r"mi serve |mi servono |ho bisogno del(?:la|lo|l')? ?|ho scaricato .{0,40}?(?=\b(?:un|una|il|la)\b))(.+)",
-                    raw, re.I)
-    if m and (re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|"
-                       r"trova|trovami|trovare|ritrovare|apri|aprimi|aprire|recuperami|ritrovami)", raw, re.I)
-              or FILE_WORDS.search(normalize(m.group(1)))):
-        query = re.sub(r",?\s*(dov['’]?(?:è|e)|dove (?:si trova|sta))\??\s*$", "", m.group(1), flags=re.I)
-        return Intent("find_file", {"query": query.strip(" ?.,")})
 
 
 def rule_howto_fallback(raw, n, said, original):
@@ -440,21 +391,21 @@ RULES = [
     ("memory", rule_remember_link),
     ("memory", rule_remember_fact),
     ("memory", rule_recall),
-    ("files", rule_where_is),
+    ("files", files.rule_where_is),
     ("security", rule_url_check),
     ("everyday", everyday.rule_url_open),
     ("security", rule_url_any),
     ("everyday", everyday.rule_web_search),
-    ("files", rule_duplicates),
-    ("files", rule_organize),
+    ("files", files.rule_duplicates),
+    ("files", files.rule_organize),
     ("security", rule_pc_security),
     ("security", rule_check_downloads),
-    ("files", rule_space),
+    ("files", files.rule_space),
     ("pc", rule_close_program),
     ("pc", rule_performance),
     ("documents", documents.rule_correct_file),
     ("documents", documents.rule_write),
-    ("files", rule_find_file),
+    ("files", files.rule_find_file),
     ("core", rule_howto_fallback),
 ]
 

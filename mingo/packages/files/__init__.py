@@ -7,6 +7,8 @@ from pathlib import Path
 
 from mingo.core.answer import btn, reply, undo_block
 from mingo.core.config import IS_WINDOWS, user_folders
+from mingo.core.intent import Intent
+from mingo.core.memory import normalize
 from mingo.tools import docfix, files, organize, security, system, winsearch
 
 NAME = "files"
@@ -84,6 +86,62 @@ def _folder_names(paths: list[Path]) -> str:
     """«Download», «Desktop» e «Documenti»"""
     names = [f"«{organize.friendly_path(p)}»" for p in paths]
     return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " e " + names[-1]
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+# a thing that is a file: "mi serve il pdf della banca" is a file, "mi serve una mano" is not
+FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
+                        r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
+                        r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
+                        r"modulo|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
+                        r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
+
+
+def rule_where_is(raw, n, said, original):
+    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I) \
+        or re.search(r"\bdov['’ ]?(è|e'|e|sono)\s+(?:finit[oaie]\s+|andat[oaie]\s+)?(?:le |i |gli |la |il |lo |l'|quel |quella )?(.+)",
+                     raw, re.I)
+    if m and not re.search(r"\bdov['’ ]?(?:è|e)\??\s*$", raw, re.I):
+        return Intent("where_is", {"query": m.group(2).strip(" ?.")})
+
+
+def rule_duplicates(raw, n, said, original):
+    from mingo.understanding.router import find_folder_word  # inside: the router imports this package
+
+    if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
+        return Intent("duplicates", {"folder": find_folder_word(raw)})
+
+
+def rule_organize(raw, n, said, original):
+    from mingo.understanding.router import organize_args  # inside: the router imports this package
+
+    # "riordina tutto", "metti in ordine tutte le cartelle" (but "tutto il desktop" is just the desktop)
+    everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
+                           r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
+    if everything or re.search(r"\b(ordina|metti in ordine|metti a posto|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
+                               r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
+        return Intent("organize", organize_args(raw, everything=bool(everything)))
+
+
+def rule_space(raw, n, said, original):
+    if re.search(r"\b(spazio|disco (?:c:? |c['’])?(?:(?:e|è) )*(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
+            or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
+        return Intent("space")
+
+
+def rule_find_file(raw, n, said, original):
+    m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
+                 r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
+                 r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
+        or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’ ]?(?:è|e) da qualche parte |"
+                    r"mi serve |mi servono |ho bisogno del(?:la|lo|l')? ?|ho scaricato .{0,40}?(?=\b(?:un|una|il|la)\b))(.+)",
+                    raw, re.I)
+    if m and (re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|"
+                       r"trova|trovami|trovare|ritrovare|apri|aprimi|aprire|recuperami|ritrovami)", raw, re.I)
+              or FILE_WORDS.search(normalize(m.group(1)))):
+        query = re.sub(r",?\s*(dov['’]?(?:è|e)|dove (?:si trova|sta))\??\s*$", "", m.group(1), flags=re.I)
+        return Intent("find_file", {"query": query.strip(" ?.,")})
 
 
 # ---- finding and opening files ----------------------------------------------------------
