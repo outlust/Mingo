@@ -41,7 +41,7 @@ Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come �
 ## 3. Il nucleo: cosa c'è sempre
 
 - Finestre (isola, chat, menu), server, impostazioni, voce e dettatura.
-- Pulizia della frase (`heard.py`), regole di base (annulla, «aprilo»; saluti e aiuto sono nel pacchetto `conversation`), ricerca dei file, memoria, registro Annulla.
+- Pulizia della frase (`heard.py`), regole di base (annulla anche come «no annulla, rimetti tutto com'era», «aprilo», «sì vai» / «no aspetta» subito dopo una domanda con un solo pulsante: `Assistant.waiting`, mai un pulsante con la sua conferma; saluti e aiuto sono nel pacchetto `conversation`), ricerca dei file, memoria, registro Annulla.
 - **La lista unica delle regole** `router.RULES`: l'ordine in cui si prova a capire una frase, per tutti i pacchetti.
 - **Il motore dei problemi** (nuovo, `mingo/understanding/problems.py`): un solo codice che, per tutti i pacchetti problema, trova il problema nella frase ed esegue i quattro passi.
 - **Il catalogo per il modello** (nuovo): l'elenco delle cose che il modello può scegliere, costruito dai pacchetti accesi.

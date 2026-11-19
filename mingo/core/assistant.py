@@ -93,6 +93,7 @@ class Assistant:
         self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
         self.last_answer: dict | None = None  # the whole answer to the last request said aloud: «Leggi tutto»
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
+        self.waiting: dict | None = None  # the one button the last answer asks to press: «sì vai», «no aspetta»
         self.on_dictation = lambda active: None  # the tray icon turns red while dictating
         self.speaker = Speaker()
         self.google = GoogleAccount()
@@ -372,6 +373,21 @@ class Assistant:
     # ---- chat entry point -------------------------------------------------
 
     def handle(self, text: str) -> dict:
+        # «Spengo il PC?» › «sì vai» presses its button, «no aspetta» does not; only right after that answer
+        waiting, self.waiting = self.waiting, None
+        said = router.normalize(text).strip(" !.,")
+        if waiting and re.fullmatch(r"(?:si|sì|vai|fallo|procedi|certo)(?:,? (?:vai|fallo|pure|grazie|procedi))*", said):
+            return self.act(waiting["action"], waiting["args"])
+        if waiting and re.fullmatch(r"(?:no,? )*(?:aspetta|fermo|fermati|no)(?:,? (?:aspetta|fermo|no))*"
+                                    r"(?:,? non (?:farlo|lo fare|spegnere|riavviare|svuotare|spegnerlo|riavviarlo))?", said):
+            return reply("Va bene, non lo faccio.", kind="ok")
+        answer = self._answer(text)
+        buttons = [b for block in answer.get("blocks", []) for b in block.get("buttons", [])
+                   if b.get("style") in ("primary", "danger") and not b.get("confirm")]  # a «confirm» needs its own yes
+        self.waiting = buttons[0] if len(buttons) == 1 else None
+        return answer
+
+    def _answer(self, text: str) -> dict:
         try:
             quiz = packages.find(self, "do_quiz_answer")  # the study package's oral exam takes the answers first
             answer = quiz and quiz(text)  # inside the try: a stopped AI must not lock the chat
