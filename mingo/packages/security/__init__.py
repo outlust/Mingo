@@ -61,6 +61,31 @@ HOWTO = [
      "Una mail è falsa quando mette fretta («entro 24 ore»), promette premi, minaccia (conto bloccato, multa), ha "
      "errori di italiano, arriva da un indirizzo sconosciuto o chiede dati, codici o soldi. Nel dubbio non cliccare niente "
      "e chiedi a qualcuno di fiducia, o a me.", None),
+    ("fake_virus_popup", r"\b(?:finestr\w*|pagina|schermata|scritta|avviso)\b.*\b(?:chiama\w*|telefona\w*|virus|infettat\w*)\b|"
+                         r"\b(?:mcafee|norton|avast|antivirus)\b.*\bscadut\w*.*\bpaga\w*",
+     "È una truffa: è una pagina internet, non un virus vero. Non chiamare il numero e non pagare niente. Chiudi il "
+     "browser: premi Ctrl+Maiusc+Esc, scegli il browser e «Termina attività». Se non si chiude, spegni il PC tenendo "
+     "premuto il tasto di accensione. Poi, se vuoi, controllo io se il PC è protetto.",
+     {"do": "controlla se il pc è protetto"}),
+    # all three: a call, from the bank or Microsoft, asking for a code or to get in
+    ("scam_call", r"(?=.*\b(?:chiamat\w*|telefono|telefonat\w*)\b)(?=.*\b(?:banca|microsoft|poste|windows)\b)"
+                  r"(?=.*\b(?:codic\w*|entrar\w*|password|pin|collegar\w*|install\w*|bonific\w*)\b)",
+     "Riattacca. La banca, le Poste e Microsoft non chiedono mai codici e non chiedono di entrare nel computer. Non "
+     "dare nessun codice. Se hai dubbi, chiama tu la banca al numero scritto sulla carta.", None),
+    ("scam_remote_access", r"\b(?:anydesk|teamviewer|supremo)\b.*\b(?:banca|poste|hanno|signore|tizio)\b|"
+                           r"\bmi\s+stanno\s+entrando\b|\b(?:qualcuno|stanno)\b.*\bentra\w*\s+nel\s+(?:mio\s+)?(?:pc|computer)\b",
+     "Stacca subito internet: con «Fallo tu» spengo il Wi-Fi (se c'è il cavo di rete, staccalo). Poi disinstalla "
+     "AnyDesk o il programma che ti hanno fatto mettere, chiama la banca al numero scritto sulla carta e cambia le "
+     "password da un altro dispositivo, per esempio il telefono.", {"do": "spegni il wifi"}),
+    ("scam_clicked", r"\bho\s+(?:cliccato|aperto|premuto)\b.*\b(?:link|mail|messaggio)\b.*\b(?:password|dati|carta|codice|pin)\b",
+     "Chiama subito la banca al numero scritto sulla carta e fai bloccare l'accesso. Poi cambia la password, dal "
+     "telefono o da un altro computer. Non rispondere più a quel messaggio.", None),
+    ("change_email_password", r"\b(?:rubat\w*|hackerat\w*|bucat\w*)\b.*\b(?:posta|mail|email|account)\b|"
+                              r"\bmail\s+che\s+non\s+ho\s+mandato\b",
+     "Cambia subito la password della posta: entra nella posta dal sito (per esempio Gmail o Libero) › «Account» o "
+     "Impostazioni › «Sicurezza» › «Cambia password», e scegline una nuova, lunga, mai usata altrove. Nella stessa "
+     "pagina attiva la «verifica in due passaggi»: quando qualcuno prova a entrare ti arriva un codice sul telefono. "
+     "Avvisa i tuoi contatti di non aprire le mail che non hai mandato tu.", None),
 ]
 
 

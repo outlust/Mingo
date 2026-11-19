@@ -71,6 +71,19 @@ SCAMS = [
     ("mi è arrivato un messaggio con un link strano dice che il pacco è in giacenza, lo apro?", "scam_link"),
     ("è arrivato un sms dall'inps con un link per il rimborso, è vero?", "scam_link"),
     ("come faccio a capire se una mail è falsa", "phishing"),
+    ("e uscita una finestra che dice che il computer ha virus e devo chiamare un numero", "fake_virus_popup"),
+    ("c'è un virus? il computer fa delle finestre strane che dicono di chiamare un numero", "fake_virus_popup"),
+    ("è uscita una finestra rossa che dice IL TUO PC È INFETTATO chiama questo numero!!! aiuto", "fake_virus_popup"),
+    ("la pagina dice che devo chiamare l'assistenza al 800 e non si chiude più", "fake_virus_popup"),
+    ("mio nipote ha detto di spegnere il pc quando esce quella finestra del virus", "fake_virus_popup"),
+    ("è uscita una finestrella che dice che mcafee è scaduto devo pagare", "fake_virus_popup"),
+    ("mi hanno chiamato dalla banca e vogliono il codice che mi è arrivato sul telefono", "scam_call"),
+    ("un signore al telefono dice che è della microsoft e vuole entrare nel mio computer", "scam_call"),
+    ("mi hanno fatto installare anydesk quello della banca, cosa faccio adesso", "scam_remote_access"),
+    ("stacca internet subito che mi stanno entrando nel computer!!", "scam_remote_access"),
+    ("ho cliccato su quel link della banca, oddio ho messo anche la password", "scam_clicked"),
+    ("mi sa che qualcuno mi ha rubato la password della posta, mi arrivano mail che non ho mandato io",
+     "change_email_password"),
 ]
 
 
@@ -84,6 +97,10 @@ def test_scams_get_a_warning(text, topic):
     "manda il link a mio nipote",
     "questo link del pacco è sicuro? www.poste-italiane-verifica-conto.com",
     "come si allega una foto nella mail",
+    "ricordami di telefonare alla banca per il mutuo",
+    "come installo anydesk per farmi aiutare da mio nipote",
+    "come chiudo questa finestra",
+    "l'antivirus è attivo?",
 ])
 def test_not_scams(text):
     intent = router.route(text)

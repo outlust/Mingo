@@ -21,6 +21,11 @@ Protegge la persona dalle truffe e dai file pericolosi:
 | «mi è arrivata una mail che dice che ho vinto un iphone», «mi chiedono i dati della carta per mail», «devo solo pagare la spedizione» | `howto` `scam` | «È una truffa… non pagare niente» |
 | «messaggio con un link: il pacco è in giacenza», «sms dall'INPS con un link per il rimborso» (senza indirizzo) | `howto` `scam_link` | «Non aprirlo…», e se scrive l'indirizzo lo controlla |
 | «come faccio a capire se una mail è falsa» | `howto` `phishing` | i segni di una mail falsa |
+| «è uscita una finestra che dice che il PC ha virus e devo chiamare un numero», «mcafee è scaduto, devo pagare» | `howto` `fake_virus_popup` | «È una truffa: è una pagina internet…», come chiudere il browser; «Fallo tu» → «controlla se il pc è protetto» |
+| «mi hanno chiamato dalla banca e vogliono il codice», «un signore della Microsoft vuole entrare nel computer» | `howto` `scam_call` | «Riattacca…» |
+| «mi hanno fatto installare AnyDesk quello della banca», «mi stanno entrando nel computer» | `howto` `scam_remote_access` | staccare internet, disinstallare, chiamare la banca; «Fallo tu» → «spegni il wifi» (chiede conferma) |
+| «ho cliccato su quel link della banca, ho messo la password» | `howto` `scam_clicked` | chiamare la banca, cambiare la password |
+| «qualcuno mi ha rubato la password della posta» | `howto` `change_email_password` | cambiare la password e attivare la verifica in due passaggi |
 | «questo sito è sicuro? www.poste-italiane-verifica.com», «posso fidarmi di questo link …» | `check_url` | il giudizio sul sito (sicuro / attenzione / pericolo) con i motivi; «Apri il sito» solo se è sicuro |
 | «www.esempio.it» (un indirizzo e basta) | `check_url` | come sopra |
 | «controlla i download», «verifica i file scaricati», «ho scaricato un virus?» | `check_downloads` | quanti file ha guardato e quelli sospetti, ognuno con «Controlla con Windows Defender» (solo su Windows) e «Mettilo da parte» |
