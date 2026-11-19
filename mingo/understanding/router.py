@@ -232,6 +232,7 @@ RULES = [
     ("conversation", conversation.rule_greeting),
     ("conversation", conversation.rule_thanks),
     ("conversation", conversation.rule_how_are_you),
+    ("security", security.rule_scam),
     ("everyday", everyday.rule_create_file),
     ("core", rule_lesson),
     ("core", rule_pc_do),
