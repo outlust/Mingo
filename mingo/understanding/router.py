@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import conversation, documents, everyday, files, memory, pc, phone, security
+from mingo.packages import conversation, documents, everyday, files, memory, pc, phone, security, study
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -44,30 +44,6 @@ def organize_args(text: str, everything: bool = False) -> dict:
     if found:
         return {"folder": found[0]}
     return {"folders": list(EVERYDAY_FOLDERS)} if everything else {"folder": "Download"}
-
-
-def route_study(raw: str, n: str) -> Intent | None:
-    """Lessons, meetings and oral exams: live transcription, summary, questions, difficult words."""
-    events = (r"(lezione|lezioni|riunione|conferenza|call|videochiamata|webinar|interrogazione|seminario|incontro|"
-              r"corso|video|audio del pc|dal vivo|in diretta)")
-    if re.search(r"\b(ferma|fermati|stoppa|termina|basta|chiudi|smetti|finisci)\b.*\b(trascrizione|trascrivere|registrazione|"
-                 r"ascolto|ascoltare|lezione|riunione)\b", n):
-        return Intent("live_stop")
-    if re.search(r"\b(riassunto|riassumi|riassumimi|punti chiave|sintesi)\b.*\b(lezione|riunione|conferenza|trascrizione|"
-                 r"call|incontro|seminario)\b", n) and not re.match(r"[^:]{0,40}:\s*\S", raw):  # "riassumi: <text>"
-        return Intent("live_summary")
-    if re.search(rf"\b(trascrivi|trascrivimi|trascrivere|ascolta|registra|prendi appunti|prendimi appunti)\b.*\b{events}\b", n) \
-            or re.search(r"\b(avvia|inizia|attiva|fai partire|parti con) (la )?trascrizione\b|^trascrivi( dal vivo)?[.!]?$", n):
-        return Intent("live_start", {"text": raw})
-    if re.search(r"\binterrogami\b|\bfammi (delle |qualche |un paio di |alcune |una )?domand[ae]\b|\bsimula(mi)? (un |una |l |l')?"
-                 r"interrogazione\b|\bsimula(?:mi)? un'?interrogazione\b|\bmettimi alla prova\b", n):
-        return Intent("quiz_start")
-    m = re.match(r"(?:mingo,?\s+)?(?:cosa|che cosa|che) (?:vuol dire|vuole dire|significa)\s+(.+?)[?.!]*$", raw, re.I) \
-        or re.match(r"(?:mingo,?\s+)?(?:spiegami|mi spieghi|spiega)\s+(?:cos['’ ]?(?:e|è)\s+|cosa (?:e|è)\s+|cosa (?:vuol dire|significa)\s+|"
-                    r"il significato di\s+|la parola\s+)(.+?)[?.!]*$", raw, re.I)
-    if m:
-        return Intent("explain", {"term": m.group(1).strip(" «»\"'")})
-    return None
 
 
 # The words that start Mingo's commands: a misheard or mistyped one ("cetca", "ordinie") is corrected.
@@ -239,10 +215,6 @@ def rule_fix_pc(raw, n, said, original):
         return Intent("fix_pc", {"problem": problem})
 
 
-def rule_study(raw, n, said, original):
-    return route_study(raw, n)
-
-
 def rule_howto_fallback(raw, n, said, original):
     # «come faccio uno screenshot?»: the how-to guide, when nothing else fits
     from mingo.tools import howto
@@ -267,7 +239,7 @@ RULES = [
     ("documents", documents.rule_type_here),
     ("documents", documents.rule_spell),
     ("documents", documents.rule_documents),
-    ("study", rule_study),
+    ("study", study.rule_study),
     ("conversation", conversation.rule_help),
     ("everyday", everyday.rule_everyday),
     ("phone", phone.rule_send_to_phone),
