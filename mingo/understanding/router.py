@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import conversation, documents, everyday, files, memory, security
+from mingo.packages import conversation, documents, everyday, files, memory, phone, security
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -243,19 +243,6 @@ def rule_study(raw, n, said, original):
     return route_study(raw, n)
 
 
-def rule_send_to_phone(raw, n, said, original):
-    m = re.match(r"(?:mingo,?\s+)?(?:manda|invia|scrivi|passa)\s+(?:al|sul|nel)\s+(?:telefono|cellulare|telefonino)\s*[:,]?\s*(.+)", raw, re.I)
-    if m:
-        return Intent("send_to_phone", {"text": m.group(1).strip()})
-
-
-def rule_drive_upload(raw, n, said, original):
-    if re.search(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", n) and re.search(r"\b(carica|caricami|metti|salva|manda|invia|copia|backup)\b", n):
-        query = re.sub(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", " ", raw, flags=re.I)
-        query = re.sub(r"^\s*(?:mingo,?\s+)?(?:carica|caricami|metti|salva|manda|invia|copia|fai\s+il\s+backup\s+di|backup)\s+", "", query, flags=re.I)
-        return Intent("drive_upload", {"query": query.strip(" .,:?!")})
-
-
 def rule_close_program(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
@@ -295,8 +282,8 @@ RULES = [
     ("study", rule_study),
     ("conversation", conversation.rule_help),
     ("everyday", everyday.rule_everyday),
-    ("phone", rule_send_to_phone),
-    ("phone", rule_drive_upload),
+    ("phone", phone.rule_send_to_phone),
+    ("phone", phone.rule_drive_upload),
     ("memory", memory.rule_remember_place),
     ("memory", memory.rule_remember_link),
     ("memory", memory.rule_remember_fact),
