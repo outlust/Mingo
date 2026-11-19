@@ -170,3 +170,16 @@ def test_names_and_notes_are_not_corrected():
 
     assert fix_command_words("trovami la tesi di Carla") == "trovami la tesi di Carla"
     assert fix_command_words("ricordami tra 5 minuti di chiamare Cesca") == "ricordami tra 5 minuti di chiamare Cesca"
+
+
+def test_cancelling_one_reminder_keeps_the_others():
+    a = Assistant()
+    reminders = everyday_package.state(a)["reminders"]
+    for what in ("togliere la torta dal forno", "prendere la pastiglia", "chiamare Luca"):
+        reminders.add(datetime.now() + timedelta(hours=1), what)
+    r = a.handle("togli il promemoria della torta che l'ho già tolta")
+    assert "torta" in r["text"] and [i["text"] for i in reminders.pending()] == ["prendere la pastiglia", "chiamare Luca"]
+    r = a.handle("cancella il promemoria")  # which one? ask, cancel nothing
+    assert r["text"].startswith("Quale") and len(reminders.pending()) == 2
+    a.handle("annulla tutti i promemoria")
+    assert reminders.pending() == []
