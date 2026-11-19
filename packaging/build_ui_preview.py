@@ -46,7 +46,7 @@ window.fetch = async (path, options = {}) => {
   } else if (path === '/api/chat' || path === '/api/action') {
     const command = (data.text || data.action || '').toLowerCase();
     let skin = /sicuro|sicurezza|download/.test(command) ? 'security' : /lento|prestazioni/.test(command) ? 'performance' : /spazio|pulizia/.test(command) ? 'clean' : /ordine/.test(command) ? 'organize' : /correggi/.test(command) ? 'modify' : 'search';
-    preview.setSkin(skin);
+    preview.setSkin(skin, true);
     result = skin === 'search' ? { text: 'Ecco i file che cercavi.', blocks: [{ type: 'list', items: [
       { icon: 'file', title: 'Bolletta luce · novembre.pdf', subtitle: 'Documenti / Bollette' },
       { icon: 'file', title: 'Bolletta luce · ottobre.pdf', subtitle: 'Documenti / Bollette' }
@@ -92,7 +92,7 @@ const engine = { state:'ready', download:{active:false}, size:'1 GB' };
 window.MingoPreview = { assets, prefs:{...defaults,...saved}, kind:'idle', text:'', skin:'idle', status:{llm:engine,voice:engine,version:'anteprima'}, tasks:[{icon:'search',label:'Trova un file',text:'trova '},{icon:'gauge',label:'Il PC è lento?',text:'il pc è lento'},{icon:'disk',label:'Libera spazio',text:'libera spazio'}],
 openChat(opts={}) {const f=document.getElementById('chat-frame'); f.hidden=false; f.contentWindow.mingo?.onShow(opts);},
 openMenu(){const f=document.getElementById('menu-frame');f.hidden=false;f.contentWindow.renderAppearance?.();},
-setSkin(skin){this.skin=skin;document.getElementById('skin').value=skin;for(const key of ['chat','menu','island'])document.getElementById(key+'-frame').contentWindow.MingoUI?.update({skin,appearance:this.prefs});}};
+setSkin(skin,linger=false){clearTimeout(this.skinTimer);this.skin=skin;document.getElementById('skin').value=skin;for(const key of ['chat','menu','island'])document.getElementById(key+'-frame').contentWindow.MingoUI?.update({skin,appearance:this.prefs});if(linger&&skin!=='idle')this.skinTimer=setTimeout(()=>this.setSkin('idle'),20000);}};
 for(const key of ['chat','menu','island']) document.getElementById(key+'-frame').srcdoc=documents[key];
 document.getElementById('menu-frame').addEventListener('load',()=>MingoPreview.openMenu());
 document.getElementById('open-chat').onclick=()=>MingoPreview.openChat();document.getElementById('open-menu').onclick=()=>MingoPreview.openMenu();

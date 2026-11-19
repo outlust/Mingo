@@ -5,7 +5,8 @@ window.MingoUI = (() => {
   const skins = { search: "ricerca_file", security: "sicurezza_pc", organize: "organizzazione_file", diagnostic: "diagnostica_pc", performance: "prestazioni_pc", modify: "modifica_pc", backup: "backup_dati", clean: "pulizia_pc", screenshot: "screenshot", transfer: "trasferimento_file" };
   const labels = { idle: "", search: "Ricerca", security: "Sicurezza", organize: "Organizzazione", diagnostic: "Diagnostica", performance: "Prestazioni", modify: "Al lavoro", backup: "Memoria e recupero", clean: "Pulizia", screenshot: "Screenshot", transfer: "Trasferimento" };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let pending = 0;
+  const costumes = new WeakMap();
+  let pending = 0, faceRevision = 0;
   let prefs = { ...defaults }, skin = "idle", last = "", lastFace = "", saving = Promise.resolve();
   const token = new URLSearchParams(location.search).get("t") || "";
   async function request(path, body) {
@@ -30,22 +31,58 @@ window.MingoUI = (() => {
     showSkin(skin);
     window.dispatchEvent(new CustomEvent("mingo:appearance", { detail: { ...prefs } }));
   }
+  async function paintMascot(img, src, animate) {
+    costumes.get(img)?.animation?.cancel();
+    const change = { animation: null };
+    costumes.set(img, change);
+    if (animate && img.complete && img.naturalWidth && typeof img.animate === "function") {
+      // Decode first: the current costume stays visible while the next image loads.
+      const ready = new Image();
+      ready.src = src;
+      try { await ready.decode(); } catch { src = "/ui/mingo.png"; }
+      if (costumes.get(img) !== change) return;
+      change.animation = img.animate([{ opacity: 1 }, { opacity: 0 }],
+        { duration: 200, easing: "ease-in-out", fill: "forwards" });
+      await change.animation.finished.catch(() => {});
+      if (costumes.get(img) !== change) return;
+    } else {
+      animate = false;
+    }
+    img.onerror = () => { img.onerror = null; img.src = "/ui/mingo.png"; };
+    img.src = src;
+    change.animation?.cancel();
+    if (animate) {
+      change.animation = img.animate([{ opacity: 0 }, { opacity: 1 }],
+        { duration: 600, easing: "ease-in-out", fill: "forwards" });
+      await change.animation.finished.catch(() => {});
+      if (costumes.get(img) === change) {
+        change.animation.cancel();
+        change.animation = null;
+      }
+    }
+  }
   function showSkin(next = "idle") {
-    skin = Object.hasOwn(skins, next) ? next : "idle";
+    next = Object.hasOwn(skins, next) ? next : "idle";
+    const changed = !!lastFace && skin !== next;
+    skin = next;
     const animated = prefs.animations && !reduced.matches;
     const key = skin + animated + prefs.assistant_name;
     if (key === lastFace) return;
     lastFace = key;
+    const revision = ++faceRevision;
     const src = skin === "idle" ? (animated ? "/ui/mingo.webp" : "/ui/mingo.png") : `/ui/skins/${skins[skin]}_mingo.webp`;
-    document.querySelectorAll("[data-mingo-mascot]").forEach(img => {
-      img.src = src;
+    const changes = Array.from(document.querySelectorAll("[data-mingo-mascot]"), img => {
       img.alt = prefs.assistant_name + (labels[skin] ? ": " + labels[skin] : "");
-      img.onerror = () => { img.onerror = null; img.src = "/ui/mingo.png"; };
+      return paintMascot(img, src, animated && changed && !document.hidden);
     });
     const islandLogo = document.getElementById("island-logo");
     if (islandLogo) {
-      islandLogo.classList.toggle("has-skin", skin !== "idle");
+      islandLogo.classList.toggle("has-skin", skin !== "idle" || (animated && changed && !document.hidden));
       islandLogo.setAttribute("aria-label", prefs.assistant_name + (labels[skin] ? ": " + labels[skin] : ""));
+      // Restore the gaze sprite only after the return to the classic mascot finishes.
+      Promise.all(changes).then(() => {
+        if (faceRevision === revision && skin === "idle") islandLogo.classList.remove("has-skin");
+      });
     }
     document.querySelectorAll("[data-skin-label]").forEach(n => { n.textContent = labels[skin]; });
     document.documentElement.dataset.skin = skin;

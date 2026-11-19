@@ -32,6 +32,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .skin-label { color: var(--ink-2); font-size: 10px; text-align: center; line-height: 1.2; max-width: 96px; }
 .skin-label:empty { display: none; }
 .avatar.busy img { animation: mingo-breathe 2.4s ease-in-out infinite; }
+:root[data-skin]:not([data-skin="idle"]) .avatar img { animation: mingo-breathe 4.8s ease-in-out infinite; }
 @keyframes mingo-breathe { 50% { transform: translateY(-2px); } }
 .welcome { padding: 3px 0 4px; }
 .welcome h1 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; overflow-wrap: anywhere; }
