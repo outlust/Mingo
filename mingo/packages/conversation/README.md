@@ -32,7 +32,7 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 
 ## Regole e posizione in RULES
 
-Le regole sono ancora scritte in `router.py` (regex non cambiate), segnate `"conversation"` in `router.RULES`: `rule_greeting`, `rule_thanks`, `rule_how_are_you` sono subito dopo `rule_undo`, in cima (sono frasi intere, `fullmatch`); `rule_help` sta dopo le regole di `documents` e `study` e prima di `rule_everyday`. `chat` non ha una regola: lo sceglie solo il ripiego IA del router («nessuna delle precedenti»), oppure `intent_from_llm` quando «write» non ha un testo da correggere.
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"conversation"`: `rule_greeting`, `rule_thanks`, `rule_how_are_you` sono subito dopo `rule_undo`, in cima (sono frasi intere, `fullmatch`); `rule_help` sta dopo le regole di `documents` e `study` e prima di `rule_everyday`. `chat` non ha una regola: lo sceglie solo il ripiego IA del router («nessuna delle precedenti»), oppure `intent_from_llm` quando «write» non ha un testo da correggere.
 
 ## Intent e pulsanti
 

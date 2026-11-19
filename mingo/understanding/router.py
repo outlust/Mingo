@@ -2,7 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import documents, everyday, files
+from mingo.packages import conversation, documents, everyday, files
 from mingo.tools.browser import URL_RE, find_url
 
 PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
@@ -219,22 +219,6 @@ def rule_undo(raw, n, said, original):
         return Intent("undo_last")
 
 
-def rule_greeting(raw, n, said, original):
-    if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!.? ]*", n):
-        return Intent("greeting")
-
-
-def rule_thanks(raw, n, said, original):
-    if re.fullmatch(r"(grazie( mille| tante| infinite)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|ok grazie)"
-                    r"( mingo)?[!.? ]*", n):
-        return Intent("thanks")
-
-
-def rule_how_are_you(raw, n, said, original):
-    if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
-        return Intent("how_are_you")
-
-
 def rule_lesson(raw, n, said, original):
     # «come faccio a…», «mi insegni a…»: the how-to guide first (not the action, not the IT check)
     from mingo.tools import howto
@@ -265,11 +249,6 @@ def rule_fix_pc(raw, n, said, original):
 
 def rule_study(raw, n, said, original):
     return route_study(raw, n)
-
-
-def rule_help(raw, n, said, original):
-    if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion\w*|help)\b", n):
-        return Intent("help")
 
 
 def rule_send_to_phone(raw, n, said, original):
@@ -372,9 +351,9 @@ def rule_howto_fallback(raw, n, said, original):
 # packages that answer them (docs/piani/pacchetti.md, section 13).
 RULES = [
     ("core", rule_undo),
-    ("conversation", rule_greeting),
-    ("conversation", rule_thanks),
-    ("conversation", rule_how_are_you),
+    ("conversation", conversation.rule_greeting),
+    ("conversation", conversation.rule_thanks),
+    ("conversation", conversation.rule_how_are_you),
     ("everyday", everyday.rule_create_file),
     ("core", rule_lesson),
     ("core", rule_pc_do),
@@ -383,7 +362,7 @@ RULES = [
     ("documents", documents.rule_spell),
     ("documents", documents.rule_documents),
     ("study", rule_study),
-    ("conversation", rule_help),
+    ("conversation", conversation.rule_help),
     ("everyday", everyday.rule_everyday),
     ("phone", rule_send_to_phone),
     ("phone", rule_drive_upload),
