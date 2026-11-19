@@ -2,12 +2,15 @@
 import json
 import logging
 import os
+import re
 from pathlib import Path
 
 from mingo.core.answer import btn, reply, url_block
 from mingo.core.config import home_dir, user_folders
+from mingo.core.intent import Intent
+from mingo.core.memory import normalize
 from mingo.tools import browser, security
-from mingo.understanding import router
+from mingo.tools.browser import URL_RE, find_url
 
 NAME = "memory"
 TITLE = "Memoria"
@@ -26,6 +29,55 @@ RECALL_SYSTEM = ("Ti do una domanda e le cose che l'utente ti ha chiesto di rico
                  "parcheggiato): se nessuna risponde, lista vuota. /no_think")
 RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "items": {"type": "integer"}}},
                  "required": ["righe"]}
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
+
+
+def _after(pattern: str, text: str) -> str:
+    m = re.search(pattern, text, re.I)
+    return text[m.end():].strip(" :,.?!\"'«»") if m else ""
+
+
+def rule_remember_place(raw, n, said, original):
+    from mingo.understanding.router import FOLDER_WORDS, find_folder_word  # inside: the router imports this package
+
+    m = re.match(r"(?:mingo,?\s+)?ricorda(?:ti)?\s+(?:che\s+)?(?:le |i |gli |la |il |lo |l')?(.+?)\s+(?:sono|è|e'|stanno|si trovano|si trova|li tengo|le tengo|lo tengo|la tengo|tengo)\s+(?:in|nella cartella|nel|nella|dentro|su)\s+(.+)$", raw, re.I)
+    if m:
+        place = m.group(2).strip(" .\"'«»")
+        sub = re.match(r"(?:(?:la\s+)?cartella\s+)?(\w+)\s*[\\/]\s*(.+)", place)
+        label = sub and FOLDER_WORDS.get(normalize(sub.group(1)))
+        if label:  # «Documenti\Bollette»: the sub-folder stays, the handler finds Documenti on this PC
+            return Intent("remember_place", {"name": m.group(1).strip(), "path": label + "\\" + sub.group(2)})
+        path_m = PATH_RE.search(place)
+        folder = find_folder_word(place) if not path_m else None
+        if path_m or folder:
+            return Intent("remember_place", {"name": m.group(1).strip(), "path": path_m.group(0).strip() if path_m else folder})
+
+
+def rule_remember_link(raw, n, said, original):
+    url = find_url(raw)
+    if url and re.match(r"(?:mingo,?\s+)?(ricorda|salva)(?:ti)?\s+(il |questo )?(sito|link|indirizzo)", n):
+        name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
+        name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
+        return Intent("remember_link", {"name": name, "url": url})
+
+
+def rule_remember_fact(raw, n, said, original):
+    if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\b", n):
+        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(che|di)?", raw)
+        if fact:
+            return Intent("remember_fact", {"fact": fact})
+
+
+def rule_recall(raw, n, said, original):
+    m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I) \
+        or re.search(r"(?:cosa|che cosa) ti (?:avevo|ho) (?:detto|scritto|chiesto di ricordare)\s+(su|sul|sulla|di|del|della|"
+                     r"dei|delle|a proposito di|riguardo a|riguardo al)\s+(.+)", raw, re.I)
+    if m:
+        return Intent("recall", {"query": m.group(m.lastindex).strip(" ?.")})
 
 
 def do_remember_place(core, name: str, path: str) -> dict:
@@ -84,7 +136,7 @@ def do_recall(core, query: str) -> dict:
     place = core.memory.find_place(query)
     if place:
         hits.insert(0, ("Luoghi", f"{place[0]}: {place[1]}"))
-    link = core.memory.links().get(router.normalize(query))
+    link = core.memory.links().get(normalize(query))
     if link:
         hits.insert(0, ("Link", f"{query}: {link}"))
     if not hits:
