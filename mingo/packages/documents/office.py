@@ -16,7 +16,9 @@ from dataclasses import dataclass
 
 from mingo.desktop import winsys
 from mingo.engines.engine import EngineUnavailable
-from mingo.tools import review, writing
+from mingo.tools import writing
+
+from . import review
 
 log = logging.getLogger(__name__)
 

@@ -15,7 +15,9 @@ import time
 from pathlib import Path
 
 from mingo.engines.engine import EngineUnavailable
-from mingo.tools import docfix, review
+from mingo.tools import docfix
+
+from . import review
 
 log = logging.getLogger(__name__)
 

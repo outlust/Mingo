@@ -1,5 +1,5 @@
 """Compares the AI models ("brains") on a Windows runner: download size and hash, memory, start time, speed,
-and how well each one corrects wrong concepts in study notes (with Mingo's real prompts, mingo/tools/review.py).
+and how well each one corrects wrong concepts in study notes (with Mingo's real prompts, mingo/packages/documents/review.py).
 
 Usage: python packaging/brain_bench.py <llama-server.exe> <model.gguf> [<model.gguf> ...]
 """
@@ -15,7 +15,8 @@ from pathlib import Path
 import psutil
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from mingo.tools import italian, review  # noqa: E402
+from mingo.packages.documents import review  # noqa: E402
+from mingo.tools import italian  # noqa: E402
 
 sys.stdout.reconfigure(encoding="utf-8")
 

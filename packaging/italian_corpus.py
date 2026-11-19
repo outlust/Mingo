@@ -322,7 +322,7 @@ def main() -> None:
         proc, port = start_server(server, model)
         try:
             client = Client(port, qwen="qwen3" in model.lower())
-            from mingo.tools import review
+            from mingo.packages.documents import review
 
             evaluate(pairs, lambda s: (review.fix(client, s) or (review.quick(s), []))[0],
                      f"Mingo con IA ({os.path.basename(model)}), parte {shard + 1} di {shards}", show=40)
