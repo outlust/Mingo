@@ -13,9 +13,9 @@ from mingo.core.intent import Intent
 from mingo.desktop import winsys
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import unavailable_message
-from mingo.tools import docfix, files, review, textdocs, writing
+from mingo.tools import docfix, files, review, writing
 
-from . import office
+from . import office, textdocs
 
 NAME = "documents"
 TITLE = "Documenti"

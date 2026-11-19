@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from mingo.tools import textdocs
+from mingo.packages.documents import textdocs
 
 
 @pytest.mark.parametrize("title,program,name", [
