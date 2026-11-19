@@ -15121,7 +15121,12 @@ null
 ],
 [
 "non svuotare il cestino",
-null
+[
+"dont_act",
+{
+"bin": true
+}
+]
 ],
 [
 "non alzare il volume",
@@ -15232,7 +15237,12 @@ null
 ],
 [
 "lascia stare il volume",
-null
+[
+"dont_act",
+{
+"bin": false
+}
+]
 ],
 [
 "in che modo faccio uno screenshot",
@@ -16288,7 +16298,12 @@ null
 ],
 [
 "cioè lascia insomma stare il volume",
-null
+[
+"dont_act",
+{
+"bin": false
+}
+]
 ],
 [
 "quando scrivo escono ehm lettere strane",
@@ -18141,7 +18156,12 @@ null
 ],
 [
 "lascia stare",
-null
+[
+"dont_act",
+{
+"bin": false
+}
+]
 ],
 [
 "livello batteria",

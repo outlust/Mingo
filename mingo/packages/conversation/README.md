@@ -20,6 +20,7 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 | «grazie», «grazie mille», «perfetto», «bravo» | `thanks` | «Di niente! Se ti serve altro, sono qui.» |
 | «come stai?», «come va», «tutto bene?» | `how_are_you` | «Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?» con 4 esempi |
 | «aiuto», «cosa sai fare?», «come funziona» | `help` | «Ecco cosa so fare…» con l'elenco completo |
+| «non svuotare il cestino», «il wifi non lo staccare», «lascialo acceso», «ma adesso no» | `dont_act` | «Va bene, non tocco niente.» (sul cestino o sul cancellare anche «Io non cancello mai niente senza chiedertelo.»): nessun controllo, nessuna azione |
 | «chi era Garibaldi?», «dammi una ricetta per la torta» (solo con l'IA) | `chat` | la risposta dell'IA |
 
 ## Frasi che NON deve prendere
@@ -32,7 +33,7 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 
 ## Regole e posizione in RULES
 
-Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"conversation"`: `rule_greeting`, `rule_thanks`, `rule_how_are_you` sono subito dopo `rule_undo`, in cima (sono frasi intere, `fullmatch`); `rule_help` sta dopo le regole di `documents` e `study` e prima di `rule_everyday`. `chat` non ha una regola: lo sceglie solo il ripiego IA del router («nessuna delle precedenti»), oppure `intent_from_llm` quando «write» non ha un testo da correggere.
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"conversation"`: `rule_greeting`, `rule_thanks`, `rule_how_are_you` sono subito dopo `rule_undo`, in cima (sono frasi intere, `fullmatch`); `rule_help` sta dopo le regole di `documents` e `study` e prima di `rule_everyday`. `rule_dont_act` sta subito dopo `rule_pc_do` (che tiene «non spegnere il computer» = annulla lo spegnimento programmato) e prima di `rule_fix_pc`, che altrimenti vedrebbe «cestino» o «wifi» e partirebbe col controllo. `chat` non ha una regola: lo sceglie solo il ripiego IA del router («nessuna delle precedenti»), oppure `intent_from_llm` quando «write» non ha un testo da correggere.
 
 ## Intent e pulsanti
 

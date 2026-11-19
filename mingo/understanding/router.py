@@ -236,6 +236,7 @@ RULES = [
     ("everyday", everyday.rule_create_file),
     ("core", rule_lesson),
     ("core", rule_pc_do),
+    ("conversation", conversation.rule_dont_act),
     ("core", rule_fix_pc),
     ("documents", documents.rule_type_here),
     ("documents", documents.rule_spell),
