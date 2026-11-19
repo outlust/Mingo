@@ -12,7 +12,7 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 
 È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
-Guide «come si fa» (`HOWTO`, 11): `wifi_on`, `reopen_tab`, `connect_wifi`, `wifi_password`, `default_browser`, `browser_history`, `incognito`, `bookmark`, `zoom_page`, `clear_cache`, `attachment`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+Guide «come si fa» (`HOWTO`, 13): `whatsapp_photo` («come si manda una foto per WhatsApp dal computer»), `whatsapp` («come si mette WhatsApp sul computer», con «Fallo tu» che apre web.whatsapp.com), `wifi_on`, `reopen_tab`, `connect_wifi`, `wifi_password`, `default_browser`, `browser_history`, `incognito`, `bookmark`, `zoom_page`, `clear_cache`, `attachment`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
 Azioni sul PC (`ACTIONS`, 3): `wifi_off`, `wifi_on`, `ip_address`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
@@ -21,6 +21,7 @@ Azioni sul PC (`ACTIONS`, 3): `wifi_off`, `wifi_on`, `ip_address`. Le trova il m
 | Frase | Problema (`fix_pc`) o azione | Risposta |
 |---|---|---|
 | «non mi va internet», «il wifi non si collega», «sono connesso?» | `internet` | `fix`: Wi-Fi, schede, rete, cavo, router, DNS, linea |
+| «mi è arrivato un allegato nella posta ma non si apre» | `attachment_open` | `guide`: scaricalo, aprilo da Download, mai .exe/.zip/.js/.scr; pulsante «Apri Download» |
 | «chrome dice err name not resolved», «dns probe finished» | `dns_error` | come `internet` (`same_as`): il controllo svuota la memoria DNS |
 | «i siti danno errore connessione non privata» | `cert_error` | come `time` (`same_as`): il controllo dell'ora, che è nel pacchetto `pc` |
 | «la pagina web è diventata gigante» | `browser_zoom` | `guide` (Ctrl+0) |

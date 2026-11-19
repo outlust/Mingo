@@ -76,6 +76,16 @@ PROBLEMS = [
      "broken": None,
      "examples": ["chrome dice err name not resolved", "esce dns probe finished nxdomain", "errore err connection reset"],
      "same_as": "internet", "first": True},
+    {"id": "attachment_open", "group": "Posta",
+     "about": r"\ballegat\w*",
+     "broken": r"non\s+(?:si\s+)?(?:riesco\s+ad?\s+)?apr\w*|non\s+(?:me\s+)?lo\s+apre|non\s+si\s+vede",
+     "examples": ["mi è arrivato un allegato nella posta ma non si apre", "non riesco ad aprire l'allegato",
+                  "l'allegato della mail non si apre"],
+     "guide": "Prima scaricalo (la freccia o «Scarica»), poi aprilo dalla cartella Download. Se è un PDF serve un "
+              "lettore PDF (va bene anche Edge). Se il nome finisce con .exe, .zip, .js o .scr non aprirlo: può essere "
+              "un virus. Chiedi a chi te l'ha mandato.",
+     "button": ("Apri Download", "chat", None, {"text": "apri i download"}),
+     "first": False},
     {"id": "browser_popups", "group": "Browser",
      "about": r"\b(?:pop\s*up|popup|notifiche|notifica|avvisi|finestrelle|messaggi)\b",
      "broken": r"virus|infett\w*|pubblicit\w*|fastidios\w*|di\s+continuo|continuamente|ogni\s+(?:secondo|minuto)|truff\w*|"
@@ -117,7 +127,16 @@ def act_wifi_off_now(core) -> dict:
 # The «come si fa» guides of this area (they were mingo/tools/howto.py's GUIDE): the core's engine tries them in
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
+WHATSAPP = r"(?:whatsapp|whats\s+app|uozzap|wazzap|watsapp|uatsap|uozap)"
+
 HOWTO = [
+    ("whatsapp_photo", r"(?:mand\w*|invi\w*|spedi\w*)\s+.*\bfoto\b.*\b" + WHATSAPP + r"|" + WHATSAPP + r"\b.*\b(?:mand\w*|invi\w*)\s+.*\bfoto\b",
+     "In WhatsApp sul computer apri la chat, premi la graffetta (o il +) › «Foto e video», scegli la foto e premi la "
+     "freccia verde. Puoi anche trascinare la foto dentro la chat.", None),
+    ("whatsapp", WHATSAPP + r"\b.*\b(?:computer|pc|portatile|inquadr\w*|quadrato|qr)\b|(?:mett\w*|install\w*|usa\w*)\s+" + WHATSAPP,
+     "Apri web.whatsapp.com (oppure l'app WhatsApp dal Microsoft Store). Sul telefono apri WhatsApp › i tre puntini "
+     "(o Impostazioni) › «Dispositivi collegati» › «Collega un dispositivo» e inquadra col telefono il quadrato che "
+     "vedi sullo schermo. Fatto: i messaggi compaiono anche sul computer.", {"do": "apri web.whatsapp.com"}),
     ("wifi_on", r"\b(?:accend\w*|attiv\w*|riaccend\w*|riattiv\w*)\b.*\b(?:wifi|wi\s+fi|wireless)\b",
      "Clicca l'icona della rete in basso a destra (vicino all'orologio) e premi «Wi-Fi»; poi scegli la tua rete. "
      "Su alcuni portatili c'è anche un tasto con l'antenna (spesso Fn + F2, F5 o F12). Oppure dimmi «accendi il Wi-Fi».",

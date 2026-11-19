@@ -183,7 +183,8 @@ def route(text: str) -> Intent | None:
 # and returns an Intent or None. RULES below says their order.
 
 def rule_undo(raw, n, said, original):
-    if re.fullmatch(r"(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)", n):
+    if re.fullmatch(r"(?:no,? )?(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)"
+                    r"(?:,? rimetti (?:tutto )?com'?era)?|(?:no,? )?(?:rimetti (?:tutto )?com'?era|torna (?:tutto )?come prima)", n):
         return Intent("undo_last")
 
 

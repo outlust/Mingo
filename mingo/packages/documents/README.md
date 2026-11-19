@@ -12,7 +12,7 @@ Aiuta a scrivere bene, nella chat e dentro i programmi di Windows:
 
 È un pacchetto **extra** (regole, `do_`, `act_`). Prima tutto questo era in `assistant.py`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md).
 
-Guide «come si fa» (`HOWTO`, 7): `page_numbers`, `toc`, `save_pdf`, `excel_sum`, `excel_percent`, `excel_freeze`, `dictation`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+Guide «come si fa» (`HOWTO`, 8): `page_numbers`, `toc`, `save_pdf` (anche «come si fa il pdf e come lo mando per email?»: dice pure come allegarlo), `excel_sum`, `excel_average`, `excel_percent`, `excel_freeze`, `dictation`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
 ## Frasi che capisce
 

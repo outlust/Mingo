@@ -17,9 +17,9 @@ def _plain(text: str) -> str:
 # The order the guides are tried in: the first that fits wins (the specific ones first). The guides themselves are
 # the packages' HOWTO: (id, what the question is about, the answer, extra: {"settings": page} or {"do": request}).
 ORDER = [
-    "wifi_on", "screenshot", "record_screen", "unzip", "zip", "phone_photos", "usb_copy", "copy_paste", "select_all", "undo",
-    "wallpaper", "install", "uninstall", "page_numbers", "toc", "save_pdf", "excel_sum", "excel_percent",
-    "excel_freeze", "print", "rename", "reopen_tab", "empty_bin", "recover_deleted", "switch_windows",
+    "whatsapp_photo", "whatsapp", "wifi_on", "screenshot", "record_screen", "unzip", "zip", "phone_photos", "usb_copy", "copy_paste", "select_all", "undo",
+    "wallpaper", "install", "uninstall", "page_numbers", "toc", "save_pdf", "excel_sum", "excel_average", "excel_percent",
+    "excel_freeze", "print", "rename", "reopen_tab", "downloads_folder", "bin_explain", "empty_bin", "recover_deleted", "switch_windows",
     "split_screen", "task_manager", "close_frozen", "lock", "emoji", "clipboard", "dictation", "keyboard_language",
     "special_chars", "change_password", "new_user", "update", "backup", "eject", "connect_wifi", "wifi_password",
     "bluetooth_off", "pair_bluetooth", "add_printer", "scan", "night_light", "text_size", "default_browser", "open_with",
@@ -50,7 +50,7 @@ _QUESTION = re.compile(r"\b(?:come|dove|quale|quali|qual|cosa\s+devo|si\s+puo|po
                        r"mi\s+spieghi|tutorial|scorciatoi\w*|"
                        r"combinazion\w*|tasti\s+per|tasto\s+per|non\s+so|vorrei|voglio\s+sapere|mi\s+dici|"
                        r"c\s+e\s+un\s+modo|esiste\s+un\s+modo|modo\s+per|procedura|aiutami\s+a|mi\s+aiuti\s+a|"
-                       r"istruzioni|passaggi|guida|(?:lo\s+|la\s+)?voglio\s+(?:cambiar\w*|toglier\w*))\b")
+                       r"istruzioni|passaggi|guida|(?:lo\s+|la\s+)?voglio\s+(?:cambiar\w*|toglier\w*)|o\s+no|dove\s+va(?:nno)?\s+a\s+finire)\b")
 
 
 # a question for sure (not «blocca il PC», not «le cuffie non vanno»): the guide answers before anything else
@@ -58,7 +58,7 @@ _TEACH = re.compile(r"\b(?:come\s+(?:faccio|si\s+fa|posso|si\s+puo|devo|dovrei|f
                     r"in\s+(?:che|quale)\s+modo|"
                     r"spiegami|c\s+e\s+un\s+modo|esiste\s+un\s+modo|non\s+so\s+come|vorrei\s+sapere|voglio\s+sapere|"
                     r"qual\s+e\s+la\s+scorciatoia|scorciatoia\s+per|aiutami\s+a|mi\s+aiuti\s+a|tutorial|"
-                    r"voglio\s+(?:cambiar\w*|toglier\w*)|^si\s+puo\s+(?:spegnere|disattivare|togliere)|"  # Mingo cannot do it: «voglio togliere quel programma» is a lesson
+                    r"voglio\s+(?:cambiar\w*|toglier\w*)|^si\s+puo\s+(?:spegnere|disattivare|togliere)|dove\s+va(?:nno)?\s+a\s+finire|"  # Mingo cannot do it: «voglio togliere quel programma» is a lesson
                     r"come\s+\w+(?:are|ere|ire)(?:lo|la|li|le|ne|mi|ci)?|dove\s+(?:trovo|si\s+trova|vedo|leggo)|"
                     r"come\s+(?:metto|attivo|disattivo|tolgo|cambio|collego|accoppio|aggiorno|blocco|svuoto|apro|chiudo|"
                     r"installo|disinstallo|faccio|scrivo|vedo|recupero|copio|salvo|stampo|registro|condivido|allego|"

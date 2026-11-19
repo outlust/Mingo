@@ -184,3 +184,20 @@ def test_devices_said_by_people(said, want):
 def test_the_tv_of_the_house_is_not_a_second_screen():
     assert router.route("il televisore in cucina non si accende più, il telecomando è nuovo") is None
     assert router.route("ho collegato il pc alla tv ma non si vede").args == {"problem": "second_monitor"}
+
+
+@pytest.mark.parametrize("said,want", [  # human tests: WhatsApp, mail, documents, files, undo
+    ("come si mette whatsapp sul computer", ("howto", "whatsapp")),
+    ("whatsapp sul pc mi dice di inquadrare un quadrato col telefono cosa devo fare", ("howto", "whatsapp")),
+    ("come si manda una foto per uozzap dal computer", ("howto", "whatsapp_photo")),
+    ("mi e arrivato un allegato nella posta ma non si apre", ("fix_pc", "attachment_open")),
+    ("come si fa il pdf e come lo mando per email?", ("howto", "save_pdf")),
+    ("come si fa la media in excel", ("howto", "excel_average")),
+    ("ma la cartella zippata come si apre poi?", ("howto", "unzip")),
+    ("dove va a finire l allegato quando lo scarico", ("howto", "downloads_folder")),
+    ("ma il cestino lo devo svuotare o no? ho paura di perdere roba", ("howto", "bin_explain")),
+    ("no annulla, rimetti tutto com'era", ("undo_last", None)), ("torna come prima", ("undo_last", None)),
+])
+def test_guides_said_by_people(said, want):
+    intent = router.route(said)
+    assert intent and (intent.name, intent.args.get("problem") or intent.args.get("topic")) == want, (said, intent)
