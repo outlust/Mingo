@@ -16,6 +16,9 @@ import sys
 import threading
 import time
 from pathlib import Path
+from functools import lru_cache
+
+from mingo.appearance import normalize, PALETTES, SKINS
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
 
@@ -50,13 +53,13 @@ def _font(size: float):
     if key not in _FONTS:
         font = None
         for name in ("seguisb.ttf", "segoeuisb.ttf", "segoeui.ttf", "DejaVuSans-Bold.ttf", "DejaVuSans.ttf",
-                     "arial.ttf"):
+                     "arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf"):
             try:
                 font = ImageFont.truetype(name, max(1, round(size)))
                 break
             except OSError:
                 continue
-        _FONTS[key] = font or ImageFont.load_default()
+        _FONTS[key] = font or ImageFont.load_default(size=max(1, round(size)))
     return _FONTS[key]
 
 
@@ -68,6 +71,34 @@ def _sprite():
         except OSError:
             _SPRITE = Image.new("RGBA", (GAZE_STEPS * 64, GAZE_STEPS * 64), (0, 0, 0, 0))
     return _SPRITE
+
+
+@lru_cache(maxsize=192)
+def _face(skin, col, row, color):
+    """Cached artwork for the native renderer; palette changes never touch source assets."""
+    if skin in SKINS:
+        try:
+            face = Image.open(UI / "skins" / (SKINS[skin] + "_mingo.webp")).convert("RGBA")
+        except OSError:
+            face = None
+    else:
+        face = None
+    if face is None:
+        sprite = _sprite()
+        cell = sprite.width // GAZE_STEPS
+        face = sprite.crop((col * cell, row * cell, (col + 1) * cell, (row + 1) * cell))
+    face.thumbnail((192, 192), Image.Resampling.LANCZOS)
+    angle = math.radians(PALETTES.get(color, PALETTES["rose"])[2])
+    if angle:
+        c, t = math.cos(angle), math.sin(angle)
+        # The CSS hue-rotate matrix, matching the WebView appearance.
+        matrix = (.213+.787*c-.213*t, .715-.715*c-.715*t, .072-.072*c+.928*t, 0,
+                  .213-.213*c+.143*t, .715+.285*c+.140*t, .072-.072*c-.283*t, 0,
+                  .213-.213*c-.787*t, .715-.715*c+.715*t, .072+.928*c+.072*t, 0)
+        tinted = face.convert("RGB").convert("RGB", matrix).convert("RGBA")
+        tinted.putalpha(face.getchannel("A"))
+        face = tinted
+    return face
 
 
 def layout(state: dict) -> dict:
@@ -131,43 +162,56 @@ def _icon(draw: ImageDraw.ImageDraw, name: str, box: tuple, color: tuple, k: flo
 
 def render(state: dict, scale: float = 1.0) -> Image.Image:
     """The island as a picture with transparency, at the screen's scale (1.5 on a 150% display)."""
+    prefs = normalize(state.get("appearance"))
+    light = prefs["theme"] == "light"
+    bg = (246, 247, 250, 255) if light else (18, 19, 24, 255)
+    ink = (36, 38, 50, 255) if light else (245, 244, 250, 255)
+    ink_2 = (83, 91, 108, 255) if light else (185, 189, 202, 255)
+    hover_bg = (227, 230, 239, 255) if light else (41, 45, 56, 255)
+    accent_hex = PALETTES[prefs["color"]][1]
+    accent = tuple(int(accent_hex[i:i+2], 16) for i in (1, 3, 5)) + (255,)
+    if light:
+        color = {"rose": "A82D63", "violet": "7047B5", "blue": "2566A8", "mint": "267358", "amber": "8A580D", "coral": "AA4434"}[prefs["color"]]
+        accent = tuple(int(color[i:i+2], 16) for i in (0, 2, 4)) + (255,)
     box = layout(state)
     w, h = box["size"]
     k = scale * SS
     img = Image.new("RGBA", (round(w * k), round(h * k)), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=img.height / 2, fill=BG)
+    draw.rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=img.height / 2, fill=bg)
     hover, kind, pulse = state.get("hover"), state.get("kind", ""), state.get("pulse", 1.0)
 
     # Mingo, looking where the mouse is
-    col, row = state.get("gaze", (2, 2))
-    sprite = _sprite()
-    cell = sprite.width // GAZE_STEPS
-    face = sprite.crop((col * cell, row * cell, (col + 1) * cell, (row + 1) * cell))
-    lx0, ly0, lx1, ly1 = (round(v * k) for v in box["logo"])
-    face = face.resize((lx1 - lx0, ly1 - ly0), Image.LANCZOS)
-    img.alpha_composite(face, (lx0, ly0))
+    col, row = state.get("gaze", (2, 2)) if prefs["animations"] else (2, 2)
+    face = _face(state.get("skin", "idle"), col, row, prefs["color"])
+    size = {"small": 20, "medium": 24, "large": 28}[prefs["size"]]
+    lx0, ly0, lx1, ly1 = box["logo"]
+    x, y = round(((lx0 + lx1 - size) / 2) * k), round(((ly0 + ly1 - size) / 2) * k)
+    face = face.resize((round(size * k), round(size * k)), Image.Resampling.LANCZOS)
+    img.alpha_composite(face, (x, y))
 
     # the three buttons
     for name in ("talk", "chat", "menu"):
         bx = tuple(v * k for v in box[name])
-        color = INK if hover == name else INK_2
+        color = ink if hover == name else ink_2
         if name == "talk":
-            color = ACCENT
+            color = accent
             if kind == "mic":
                 alpha = round(255 * (0.55 + 0.45 * pulse))
                 draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=BAD[:3] + (alpha,))
                 color = (255, 255, 255, 255)
             elif kind == "think":
                 alpha = round(41 * (0.55 + 0.45 * pulse))
-                draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=ACCENT[:3] + (alpha,))
+                draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=accent[:3] + (alpha,))
             elif hover == name:
-                draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=HOVER)
+                draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=hover_bg)
         elif hover == name:
-            draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=HOVER)
+            draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=hover_bg)
         icon = "stop" if (name == "talk" and kind == "mic") else ("mic" if name == "talk" else name)
         _icon(draw, icon, box[name], color, k)
 
+    good = (39, 116, 68, 255) if light else OK
+    warning = (133, 86, 0, 255) if light else WARN
     # what Mingo says
     text = state.get("text") or ""
     if text:
@@ -178,18 +222,18 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
             dot = 6
             alpha = round(255 * (0.55 + 0.45 * pulse))
             cy = h / 2
-            draw.ellipse((x * k, (cy - dot / 2) * k, (x + dot) * k, (cy + dot / 2) * k), fill=ACCENT[:3] + (alpha,))
+            draw.ellipse((x * k, (cy - dot / 2) * k, (x + dot) * k, (cy + dot / 2) * k), fill=accent[:3] + (alpha,))
             x += dot + 7
         level = state.get("level") or ""
-        color = OK if level == "ok" else WARN if level in ("warn", "error") or kind == "download" else INK
+        color = good if level == "ok" else warning if level in ("warn", "error") or kind == "download" else ink
         shown = _fit(text, size, tx1 - x)
         font = _font(size * k)
         draw.text((x * k, h * k / 2), shown, font=font, fill=color, anchor="lm")
         if "more" in box:
             mx = tuple(v * k for v in box["more"])
-            draw.rounded_rectangle(mx, radius=(mx[3] - mx[1]) / 2, fill=MORE_HOVER if hover == "more" else MORE_BG)
+            draw.rounded_rectangle(mx, radius=(mx[3] - mx[1]) / 2, fill=hover_bg)
             draw.text(((mx[0] + mx[2]) / 2, (mx[1] + mx[3]) / 2), "Leggi tutto ›", font=_font(11.5 * k),
-                      fill=INK, anchor="mm")
+                      fill=ink, anchor="mm")
     return img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
 
 
@@ -513,13 +557,17 @@ class NativeIsland:
                 v = {}
             if not (v.get("kind") == "mic" and time.time() < self._hold):
                 self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
-                                  busy=bool(v.get("busy")), more=bool(v.get("more")))
+                                  busy=bool(v.get("busy")), more=bool(v.get("more")),
+                                  skin=v.get("skin", "idle"), appearance=v.get("appearance", {}))
         if self._ticks % 17 == 0:  # a game or a video in full screen, the chat open: step aside
             self._follow()
         gx, gy = self.gaze()
         cell = (round((gx + 1) / 2 * (GAZE_STEPS - 1)), round((gy + 1) / 2 * (GAZE_STEPS - 1)))
+        motion = normalize(self.state.get("appearance"))["animations"]
+        if not motion:
+            cell = (2, 2)
         # only listening and thinking pulse: a download or a correction can last hours, redrawn 8 times a second
-        animated = self.state.get("kind") in ("mic", "think")
+        animated = motion and self.state.get("kind") in ("mic", "think")
         pulse = 0.5 + 0.5 * math.cos(time.time() * 2 * math.pi / 1.2) if animated else 1.0
         self.state.update(gaze=cell, pulse=round(pulse, 1))
         self._decide()
@@ -657,7 +705,7 @@ class NativeIsland:
 
     def _animate(self) -> None:
         now = time.time()
-        step = (now - self._anim_at) / OPEN_SECONDS
+        step = (now - self._anim_at) / OPEN_SECONDS if normalize(self.state.get("appearance"))["animations"] else 1.0
         self._anim_at = now
         if self._target > self.opened:
             self.opened = min(self._target, self.opened + step)

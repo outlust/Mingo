@@ -151,7 +151,7 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
     try:  # drawn by Mingo itself with real transparency: an oval on every PC (mingo/desktop/island_native.py)
         from mingo.desktop.island_native import NativeIsland
 
-        island = NativeIsland(bar, assistant.settings, view=assistant.island_view, on_op=server.island_op)
+        island = NativeIsland(bar, assistant.settings, view=assistant.visual_view, on_op=server.island_op)
     except Exception:
         log.exception("native island unavailable: the web one instead")
     if island is None:

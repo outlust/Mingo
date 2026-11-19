@@ -136,13 +136,14 @@ def test_ai_is_used_only_when_unsure():
     assert how == {"bolletta_a2a.pdf": "nome", "documento 7.pdf": "IA"}
 
 
-def test_remembered_place_wins():
+def test_remembered_place_wins(tmp_path):
     downloads = user_folders()["Download"]
     _old(downloads / "bolletta_iren.pdf")
     memory = Memory()
-    memory.remember_place("bollette", Path("/srv/casa/Bollette"))
+    destination = tmp_path / "casa" / "Bollette"
+    memory.remember_place("bollette", destination)
     plan = organize.plan_by_topic(downloads, memory=memory)
-    assert Path(plan["items"][0]["dest"]) == Path("/srv/casa/Bollette")  # Windows writes \srv\casa
+    assert Path(plan["items"][0]["dest"]) == destination
 
 
 def test_only_a_place_with_the_same_name_wins(tmp_path):

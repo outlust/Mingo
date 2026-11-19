@@ -9,3 +9,6 @@ venv/
 *.gguf
 mingo/google_client.json
 CLAUDE.md
+
+# Generated, standalone UI preview
+ui-preview/

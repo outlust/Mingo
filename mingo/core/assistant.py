@@ -10,7 +10,7 @@ from pathlib import Path
 
 from mingo.understanding import classifier, problems, router
 from mingo.engines import machine
-from mingo import packages
+from mingo import appearance, packages
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.core.actions import ActionLog
@@ -77,6 +77,7 @@ class EventBus:
 class Assistant:
     def __init__(self, settings: Settings | None = None, memory: Memory | None = None, log: ActionLog | None = None):
         self.settings = settings or Settings.load()
+        self.visual_activity = appearance.Activity()
         self.memory = memory or Memory()
         self.log = log or ActionLog()
         self.llm = self._new_llm()
@@ -130,7 +131,14 @@ class Assistant:
                       "value": s.island_autohide})
         phone_on = any(p.NAME == "phone" for p in packages.on(self))  # «Collega» is the phone package's
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status() if phone_on else None,
-                "performance": self.performance_view(), "packages": self.packages_view()}
+                "performance": self.performance_view(), "packages": self.packages_view(),
+                "appearance": appearance.normalize(s.appearance)}
+
+    def set_appearance(self, values: dict) -> dict:
+        values = appearance.validate(values)
+        self.settings.appearance = values
+        self.settings.save()
+        return values
 
     def packages_view(self) -> list[dict]:
         """For Impostazioni → Pacchetti: each package, on or off, what it is for, its groups (switch: «package:<name>»)."""
@@ -380,7 +388,8 @@ class Assistant:
             if not handler:
                 off = packages.switched_off(self, f"do_{intent.name}")
                 return reply(off, kind="warn") if off else self._not_understood(text)
-            return handler(**intent.args) if intent.name != "chat" else handler(text)
+            with self.visual_activity.show(intent.name, intent.args):
+                return handler(**intent.args) if intent.name != "chat" else handler(text)
         except EngineUnavailable as exc:
             return self.llm_missing(str(exc))
         except PermissionError as exc:
@@ -617,6 +626,15 @@ class Assistant:
         finally:
             self.voice_state = ""
 
+    def visual_view(self) -> dict:
+        view = self.island_view()
+        view["appearance"] = appearance.normalize(self.settings.appearance)
+        skin = self.visual_activity.current()
+        if skin == "idle":
+            skin = {"index": "search", "download": "transfer", "doc": "modify", "fix": "modify"}.get(view.get("kind"), "idle")
+        view["skin"] = skin
+        return view
+
     def island_view(self) -> dict:
         """What the island at the top of the screen says: what Mingo is doing now, the most important first."""
         def mb(n: int) -> str:
@@ -665,7 +683,8 @@ class Assistant:
             off = packages.switched_off(self, f"act_{name}")
             return reply(off, kind="warn") if off else reply("Azione sconosciuta.", kind="error")
         try:
-            return handler(**args)
+            with self.visual_activity.show(name, args):
+                return handler(**args)
         except EngineUnavailable as exc:
             return self.llm_missing(str(exc))
         except (ValueError, PermissionError, FileNotFoundError) as exc:

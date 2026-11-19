@@ -204,6 +204,7 @@ function showSettings(data, status) {
   $("menu-items").replaceChildren(...[
     el("button", { class: "menu-item menu-back", type: "button", onclick: render },
       mingoIcon("back"), el("span", { class: "menu-label", text: "Impostazioni" })),
+    item("settings", "Personalizza Mingo", renderAppearance),
     switches,
     data.performance ? performanceBox(data.performance, status) : null,
     googleRow(data.google),
@@ -244,8 +245,80 @@ window.mingo = { onShow: () => { newsOpen = false; render(); } };
 window.addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) closeMenu(); }, 120));
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
-  if (page === "settings") render();
+  if (page === "appearance") renderSettings();
+  else if (page === "settings") render();
   else closeMenu();
 });
-if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) $("menu-mascot").src = "/ui/mingo.png";
+
 render();
+
+
+// Visual preferences share the app's settings file and update every open surface.
+function renderAppearance() {
+  page = "appearance";
+  clearTimeout(googleTimer);
+  clearTimeout(statusTimer);
+  const current = MingoUI.get();
+  const feedback = el("p", { class: "preference-feedback", role: "status", "aria-live": "polite", text: "Le modifiche si salvano automaticamente." });
+  async function save(key, value) {
+    feedback.classList.remove("error");
+    feedback.textContent = "Salvataggio…";
+    try {
+      await MingoUI.save({ [key]: value });
+      feedback.textContent = "Preferenze salvate.";
+    } catch {
+      feedback.classList.add("error");
+      feedback.textContent = "Non ho salvato la modifica. Riprova.";
+    }
+    sync();
+  }
+  function nameField(key, label, placeholder) {
+    const input = el("input", { id: "pref-" + key, type: "text", maxlength: "32", placeholder,
+      autocomplete: key === "user_name" ? "given-name" : "off", value: current[key],
+      onchange: e => save(key, e.target.value) });
+    return el("div", { class: "preference" }, el("label", { for: "pref-" + key, text: label }), input);
+  }
+  function options(key, label, choices) {
+    return el("fieldset", { class: "preference" }, el("legend", { text: label }),
+      el("div", { class: "preference-options" }, choices.map(([value, title]) =>
+        el("button", { type: "button", class: "preference-option", text: title, "data-pref": key, "data-value": value,
+          "aria-pressed": String(current[key] === value), onclick: () => save(key, value) }))));
+  }
+  const colors = [["rose", "Rosa"], ["violet", "Viola"], ["blue", "Blu"], ["mint", "Verde"], ["amber", "Ambra"], ["coral", "Corallo"]];
+  const form = el("div", { class: "personalize-form" },
+    nameField("user_name", "Come ti chiami?", "Il tuo nome"),
+    nameField("assistant_name", "Il nome del tuo assistente", "Mingo"),
+    el("fieldset", { class: "preference" }, el("legend", { text: "Il colore di Mingo" }),
+      el("div", { class: "swatches" }, colors.map(([value, label]) => el("button", {
+        class: "swatch", type: "button", "data-color": value, "data-pref": "color", "data-value": value,
+        "aria-label": label, title: label, "aria-pressed": String(current.color === value), onclick: () => save("color", value)
+      })))),
+    options("theme", "Aspetto", [["dark", "Scuro"], ["light", "Chiaro"]]),
+    options("size", "Dimensione di Mingo", [["small", "Piccolo"], ["medium", "Medio"], ["large", "Grande"]]),
+    el("div", { class: "motion-choice" }, el("span", { text: "Animazioni leggere" }),
+      el("button", { class: "switch", type: "button", role: "switch", "data-animation-switch": "1",
+        "aria-label": "Animazioni leggere", "aria-checked": String(current.animations),
+        onclick: () => save("animations", !MingoUI.get().animations) })),
+    feedback);
+  const previewName = el("strong", { text: current.assistant_name });
+  const greeting = el("p", { text: current.user_name ? `Ciao, ${current.user_name}.` : "Di cosa hai bisogno?" });
+  $("menu-items").replaceChildren(
+    el("button", { class: "menu-item menu-back", type: "button", onclick: renderSettings }, mingoIcon("back"), el("span", { text: "Il tuo Mingo" })),
+    el("div", { class: "personalize-preview" }, el("img", { src: "/ui/mingo.png", alt: "" }), el("div", {}, previewName, greeting)), form);
+  function sync() {
+    if (page !== "appearance" || !form.isConnected) return;
+    const p = MingoUI.get();
+    previewName.textContent = p.assistant_name;
+    greeting.textContent = p.user_name ? `Ciao, ${p.user_name}.` : "Di cosa hai bisogno?";
+    form.querySelectorAll("[data-pref]").forEach(b => b.setAttribute("aria-pressed", String(p[b.dataset.pref] === b.dataset.value)));
+    form.querySelector("[data-animation-switch]").setAttribute("aria-checked", String(p.animations));
+    for (const key of ["user_name", "assistant_name"]) {
+      const field = $("pref-" + key);
+      if (field !== document.activeElement) field.value = p[key];
+    }
+    fit();
+  }
+  sync();
+  fit();
+}
+window.addEventListener("mingo:appearance", () => fit());
