@@ -136,13 +136,17 @@ def rule_url_any(raw, n, said, original):
 
 def rule_pc_security(raw, n, said, original):
     if re.search(r"\b(pc|computer|portatile)\b.*\b(protett|sicur|al sicuro)|\bantivirus\b.*\b(attiv|acces|funzion|aggiornat)|"
-                 r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b", n):
+                 r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b|"
+                 # «ho l'antivirus?», «controlla se il computer ha virus», «dimmi che il computer è a posto»
+                 r"\b(ho|c'? ?e) l'? ?antivirus\b|\b(controlla|verifica)\b.*\b(pc|computer|portatile)\b.*\bvirus|"
+                 r"\b(pc|computer|portatile) (e|sia) a posto\b", n):
         return Intent("pc_security")
 
 
 def rule_check_downloads(raw, n, said, original):
     if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
-            or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
+            or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n) \
+            or re.search(r"\b(sicur|pericolos)\w*\b.*\bfile\b.*\b(download|scaricat)", n):  # «è sicuro il file X nei download?»
         return Intent("check_downloads")
 
 

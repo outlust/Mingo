@@ -125,3 +125,13 @@ def test_a_scam_warning_does_nothing_and_offers_the_check():
     out = Assistant().handle("è uscita una finestra rossa che dice IL TUO PC È INFETTATO chiama questo numero!!! aiuto")
     assert out["text"].startswith("È una truffa")
     assert [b["args"] for b in out["blocks"][0]["buttons"]] == [{"text": "controlla se il pc è protetto"}]
+
+
+@pytest.mark.parametrize("said,name", [  # human tests: is my computer protected?
+    ("ho l'antivirus? non so se ce l'ho", "pc_security"),
+    ("dimmi che il computer è a posto che stanotte voglio dormire tranquilla", "pc_security"),
+    ("controlla se il computer ha virus", "pc_security"),
+    ("è sicuro il file setup.exe che c'è nei download?", "check_downloads"),
+])
+def test_is_my_computer_safe_said_by_people(said, name):
+    assert router.route(said).name == name, said
