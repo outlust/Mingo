@@ -5,8 +5,11 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 python -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed ($LASTEXITCODE)" }
 python -m pip install -r requirements-dev.txt
+if ($LASTEXITCODE -ne 0) { throw "dependency installation failed ($LASTEXITCODE)" }
 python -m pytest -q
+if ($LASTEXITCODE -ne 0) { throw "tests failed ($LASTEXITCODE): installer will not be built" }
 
 # llama.cpp CPU engine (llama-server.exe + DLLs) from the official releases.
 $bin = Join-Path $root "build\bin"
@@ -85,21 +88,27 @@ if ($env:GOOGLE_CLIENT_ID) {
 # launcher from other programs and often flag anything built with it ("Wacatac"); one compiled for Mingo is new
 # to them. If the compiler is missing, the prebuilt launcher is kept (Mingo still works).
 $pyiVersion = (python -c "import PyInstaller; print(PyInstaller.__version__)").Trim()
+if ($LASTEXITCODE -ne 0) { throw "could not read PyInstaller version" }
 $env:PYINSTALLER_COMPILE_BOOTLOADER = "1"
 python -m pip install --force-reinstall --no-deps --no-binary pyinstaller "pyinstaller==$pyiVersion"
 if ($LASTEXITCODE -ne 0) {
     Write-Warning "own PyInstaller launcher not compiled: using the prebuilt one"
     python -m pip install --force-reinstall --no-deps "pyinstaller==$pyiVersion"
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller installation failed ($LASTEXITCODE)" }
 } else {
     Write-Host "PyInstaller $pyiVersion with a launcher compiled for Mingo"
 }
 Remove-Item Env:PYINSTALLER_COMPILE_BOOTLOADER
 
 python -m PyInstaller --noconfirm --clean --distpath dist --workpath build\pyinstaller packaging\mingo.spec
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed ($LASTEXITCODE)" }
 
 $version = (python -c "import mingo; print(mingo.__version__)").Trim()
+if ($LASTEXITCODE -ne 0) { throw "could not read Mingo version" }
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) { throw "Inno Setup 6 not found: install it from https://jrsoftware.org/isdl.php" }
 & $iscc "/DAppVersion=$version" packaging\mingo.iss
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed ($LASTEXITCODE)" }
+if (-not (Test-Path "dist\MingoSetup.exe")) { throw "MingoSetup.exe was not created" }
 Write-Host "Done: dist\MingoSetup.exe"

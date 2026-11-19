@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 
 from mingo.router import intent_from_llm, route
@@ -72,6 +74,7 @@ def test_fixing_problems_is_not_tidying():
     assert intent is None or intent.name != "organize"
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX signal integration; Windows uses window messages")
 def test_closing_a_program_by_its_name():
     """«chiudi lo sleep»: found among all open programs (not only the heavy ones) and closed without a click."""
     import subprocess
@@ -93,3 +96,25 @@ def test_closing_a_program_by_its_name():
             psutil.Process(pid).kill()
     assert system.find_program("un programma che non esiste") is None
     assert system.ALIASES["blocco note"] == ["notepad.exe"]
+
+
+def test_windows_program_without_windows_requires_force_confirmation(monkeypatch):
+    from types import SimpleNamespace
+
+    from mingo import winsys
+    from mingo.assistant import Assistant
+    from mingo.tools import system
+
+    # Windows sleep.exe has no window: it can be found, but must not be killed silently.
+    process = SimpleNamespace(pid=12345, info={"name": "sleep.exe"})
+    monkeypatch.setattr(system, "IS_WINDOWS", True)
+    monkeypatch.setattr(system.psutil, "Process", lambda pid: SimpleNamespace(children=lambda **kw: []))
+    monkeypatch.setattr(system.psutil, "process_iter", lambda attrs: iter([process]))
+    monkeypatch.setattr(winsys, "program_windows", lambda pids: [])
+    assert route("chiudi lo sleep per favore").args == {"name": "sleep"}
+    assert system.find_program("lo sleep") == {"name": "sleep.exe", "label": "Sleep", "pids": [12345]}
+    out = Assistant().do_close_program("sleep")
+    assert out["kind"] == "warn" and "senza finestre" in out["text"]
+    button = out["blocks"][0]["buttons"][0]
+    assert button["action"] == "close_program" and button["args"] == {"name": "sleep.exe"}
+    assert button["confirm"]

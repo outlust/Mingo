@@ -5,19 +5,21 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mingo menu</title>
   <link rel="stylesheet" href="/ui/style.css">
+  <link rel="stylesheet" href="/ui/appearance.css">
 </head>
 <body class="menu-body">
   <div class="menu" id="menu">
     <header class="menu-head">
-      <img src="/ui/mingo.webp" alt="" class="menu-mascot" id="menu-mascot">
+      <img src="/ui/mingo.webp" alt="" class="menu-mascot" id="menu-mascot" data-mingo-mascot>
       <div class="menu-title">
-        <strong>Mingo</strong>
+        <strong data-mingo-name>Mingo</strong>
         <span class="menu-status"><i class="dot" id="menu-dot"></i><span id="menu-status">Tutto sul tuo PC</span></span>
       </div>
     </header>
     <nav id="menu-items" class="menu-items"></nav>
   </div>
   <script src="/ui/icons.js"></script>
+  <script src="/ui/appearance.js"></script>
   <script src="/ui/menu.js"></script>
 </body>
 </html>
