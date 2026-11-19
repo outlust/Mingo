@@ -114,7 +114,7 @@ def test_router_correct_file():
 
 
 def test_desktop_is_grouped_in_place():
-    from mingo.tools import organize
+    from mingo.packages.files import organize
 
     desk = user_folders()["Desktop"]
     for name in ("bolletta_enel.pdf", "IMG_20240101.jpg", "Screenshot 1.png", "Chrome.lnk"):
