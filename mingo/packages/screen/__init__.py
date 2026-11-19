@@ -19,7 +19,9 @@ USES = []
 PROBLEMS = [
     {"id": "second_monitor", "group": "Secondo monitor",
      "about": r"\b(?:secondo\s+(?:schermo|monitor|display)|altro\s+(?:schermo|monitor)|monitor\s+esterno|"
-              r"schermo\s+esterno|proiettore|televisore|tv|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b",
+              r"schermo\s+esterno|proiettore|hdmi|doppio\s+schermo|(?:due|2)\s+schermi|(?:due|2)\s+monitor)\b|"
+              # «il televisore in cucina non si accende»: the TV of the house, unless the PC is in it too
+              r"^(?=.*\b(?:pc|computer|portatile|hdmi|collegat\w*|collego|attacc\w*|cavo|segnale|schermo|monitor|vede)\b).*\b(?:televisore|tv)\b",
      "broken": BROKEN + r"|nero|segnale|vede|rilev|riconosc|collego|attacco|duplic|estend|mandar\w*|proiett\w*|trasmett\w*",
      # «il monitor che ho attaccato resta nero»: the other screen, said by what was done to it
      "also": [(r"\b(?:monitor|schermo|display)\s+che\s+ho\s+(?:attaccato|collegato|messo|aggiunto)\b",

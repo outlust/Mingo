@@ -164,3 +164,23 @@ def test_desktop_said_by_people(said, want):
 def test_a_problem_before_the_command_is_not_a_command():
     assert pcdo.match("schermata blu non riesco ad avviare") is None
     assert pcdo.match("la televisione ha detto spegni il computer") is None
+
+
+@pytest.mark.parametrize("said,want", [  # human tests: devices, the phone, the TV of the house
+    ("ho la chiavetta usb come ci metto dentro le foto delle vacanze", ("howto", "usb_copy")),
+    ("stampa la foto del nipotino", ("howto", "print")),
+    ("togli il blutut che consuma la batteria dice mio genero", ("pc_do", "bluetooth_off")),
+    ("si può spegnere il bluetooth? non lo uso mai", ("howto", "bluetooth_off")),
+    ("come metto le foto dal telefono al computer", ("howto", "phone_photos")),
+    ("come faccio a passare le foto dal telefono al computer", ("howto", "phone_photos")),
+    ("ehm la rotellina del mouse, se la giro la pagina va troppo veloce", ("fix_pc", "mouse_scroll")),
+])
+def test_devices_said_by_people(said, want):
+    intent = router.route(said)
+    got = intent.args.get("problem") or intent.args.get("topic") or intent.args.get("action")
+    assert (intent.name, got) == want, (said, intent)
+
+
+def test_the_tv_of_the_house_is_not_a_second_screen():
+    assert router.route("il televisore in cucina non si accende più, il telecomando è nuovo") is None
+    assert router.route("ho collegato il pc alla tv ma non si vede").args == {"problem": "second_monitor"}

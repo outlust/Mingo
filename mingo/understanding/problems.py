@@ -151,7 +151,7 @@ def _simple(n: str) -> str | None:
 # wins. In it, first=True problems go before the others and first=False after them (the old pcguide «before» flag).
 ORDER = [
     # the team's guides checked first: «la finestra è fuori dallo schermo» is not the resolution
-    "wireless_input", "offscreen_window", "small_text", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
+    "wireless_input", "mouse_scroll", "offscreen_window", "small_text", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
     "browser_only", "audio_balance", "usb_eject", "long_path", "blank_window", "cert_error", "dns_error",
     "browser_popups", "graphics_glitch",
     # the problems Mingo checks and fixes (fixit), the most specific first

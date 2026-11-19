@@ -23,7 +23,7 @@ Azioni sul PC (`ACTIONS`, 3): `brightness_set`, `brightness_up`, `brightness_dow
 |---|---|---|
 | «lo schermo è girato», «il monitor è capovolto», «lo schermo è sottosopra» | `display_rotated` | `fix`: raddrizza gli schermi girati |
 | «lo schermo è sgranato», «le icone sono enormi», «le scritte sono troppo piccole» | `display_resolution` | `fix`: risoluzione di ogni schermo, pulsante «Rimetti L×A» (`act_fix_resolution`) |
-| «il secondo monitor non si vede», «il proiettore non funziona», «il monitor che ho attaccato resta nero» | `second_monitor` | `fix`: estende lo schermo e conta i monitor |
+| «il secondo monitor non si vede», «il proiettore non funziona», «il monitor che ho attaccato resta nero» | `second_monitor` | `fix`: estende lo schermo e conta i monitor. Il televisore solo con una parola del PC (pc, hdmi, collegato, segnale…): «il televisore in cucina non si accende» non è il secondo schermo |
 | «lo schermo è troppo scuro», «lo schermo è giallo», «il monitor è accecante» | `brightness` | `fix`: i passi, pulsanti «Luminosità 80%/40%» (`act_fix_brightness`) e Luce notturna |
 | «la finestra di word è fuori dallo schermo», «excel è aperto ma non lo vedo» | `offscreen_window` | `guide` con il pulsante «Riporta le finestre nello schermo» (`act_fix_offscreen`) |
 | «spotify si apre ma è bianco», «outlook è tutto bianco» | `blank_window` | `guide` |
