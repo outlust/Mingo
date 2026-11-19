@@ -22,7 +22,7 @@ USES = []
 # as they were from the old fixit and pcguide. Updates, battery and the desktop are packages of their own.
 PROBLEMS = [
     {"id": "time",
-     "about": r"\b(?:ora|ore|orario|orologio|data|giorno)\b",
+     "about": r"\b(?:(?<!mezz\s)ora|ore|orario|orologio|data|giorno)\b",  # «ci mette mezz'ora» is not the clock
      "broken": r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa|vecchi[ao]|"
                r"(?:di|del)\s+(?:ieri|domani|l\s+altro\s+ieri|un\s+altro\s+giorno))\b",
      "examples": ["l'ora del pc è sbagliata", "l'orologio va indietro", "la data è sbagliata"],
@@ -49,9 +49,10 @@ PROBLEMS = [
     {"id": "boot_slow",
      "about": r"\b(?:pc|computer|portatile|windows|accension\w*|all\s+avvio)\b",
      "broken": r"(?:avvi|accend|accension|parte|partire)\w*\b.*\b(?:lent\w*|tanto|minuti|una\s+vita|un\s+sacco|un\s+eternita)|"
-               r"ci\s+mette\s+(?:tanto|una\s+vita|minuti|un\s+sacco|un\s+eternita)\s+(?:ad?\s+)?(?:avviarsi|accendersi|partire)|"
+               r"ci\s+mette\s+(?:tanto|una\s+vita|minuti|un\s+sacco|un\s+eternita|mezz\s+ora|ore)\s+(?:ad?\s+)?(?:avviarsi|accendersi|partire)|"
                r"si\s+aprono\s+(?:tanti|troppi|un\s+sacco\s+di)\s+programmi",
-     "examples": ["il pc ci mette tanto ad accendersi", "il computer si avvia lentissimo", "all'avvio si aprono troppi programmi"],
+     "examples": ["il pc ci mette tanto ad accendersi", "il computer si avvia lentissimo", "all'avvio si aprono troppi programmi",
+                  "il computer è lentissimo, ci mette mezz'ora ad accendersi"],
      "guide": "All'accensione partono da soli tanti programmi. Apri «App di avvio» qui sotto (o Ctrl+Maiusc+Esc › App di "
               "avvio) e disattiva quelli che non ti servono subito: non si disinstallano, smettono solo di partire da soli.",
      "settings": "startup",
@@ -69,11 +70,35 @@ PROBLEMS = [
      "about": r"\b(?:password|pin|accesso|login)\b.*\b(?:windows|pc|computer|blocco|accesso)\b|"
               r"\b(?:windows|pc|computer)\b.*\b(?:password|pin)\b",
      "broken": r"non\s+(?:la\s+|lo\s+|mi\s+)?accett\w*|sbagliat\w*|errat\w*|non\s+(?:e\s+)?corrett\w*|non\s+entr\w*|"
-               r"non\s+riesco\s+ad?\s+(?:entrare|accedere)",
-     "examples": ["windows non accetta la password", "il pin del pc è sbagliato", "non riesco ad entrare nel pc con la password"],
+               r"non\s+riesco\s+ad?\s+(?:entrare|accedere)|non\s+(?:mi\s+)?ricordo|dimenticat\w*|scordat\w*",
+     "examples": ["windows non accetta la password", "il pin del pc è sbagliato", "non riesco ad entrare nel pc con la password",
+                  "non mi ricordo la password del computer", "ho dimenticato il pin del pc"],
      "guide": "Controlla che Bloc Maiusc e Bloc Num siano spenti (la password distingue maiuscole e minuscole), e prova "
               "l'accesso con il PIN o l'impronta. Con un account Microsoft, il PC deve essere collegato a internet la prima "
-              "volta dopo un cambio di password.",
+              "volta dopo un cambio di password. Se l'hai dimenticata: sotto la casella premi «Ho dimenticato la password» "
+              "(o «Ho dimenticato il PIN») e segui i passi; ti arriva un codice sul telefono o sulla mail.",
+     "first": False},
+]
+
+
+PROBLEMS += [
+    {"id": "overheat",
+     "about": r"\b(?:pc|computer|portatile|ventol\w*)\b",
+     "broken": r"\b(?:scotta|scottano|bollente|caldissim\w*|surriscald\w*|rumore\s+di\s+ventola|ventola\s+(?:fortissim\w*|rumoros\w*))\b",
+     "examples": ["il computer fa un rumore di ventola fortissimo e scotta", "il portatile scotta", "il pc si surriscalda"],
+     "guide": "Appoggia il portatile su un tavolo, non sul letto o sul divano, e lascia libere le fessure. Chiudi i "
+              "programmi che non usi: con il pulsante qui sotto ti mostro quelli che pesano. Se è sempre così, serve una "
+              "pulizia della polvere da un tecnico.",
+     "button": ("Vedi cosa pesa", "chat", None, {"text": "il pc è lento"}),
+     "first": False},
+    {"id": "adware",
+     "about": r"\bpubblicit\w*",
+     "broken": r"\b(?:programm\w*|app)\b.*\b(?:si\s+apr\w*\s+da\s+sol\w*|parte\s+da\s+sol\w*)\b|\b(?:dappertutto|ovunque)\b",
+     "examples": ["c'è un programma che si apre da solo e mi fa vedere pubblicità dappertutto",
+                  "mi esce pubblicità dappertutto", "un programma parte da solo e mostra pubblicità"],
+     "guide": "Di solito è un programma installato per sbaglio. Apri «App installate» qui sotto, ordina per data e "
+              "disinstalla quello che non conosci; poi fai una scansione con Sicurezza di Windows (Windows Defender).",
+     "settings": "apps",
      "first": False},
 ]
 
@@ -87,7 +112,7 @@ HOWTO = [
      "ufficiale, apri il file da Download e segui «Avanti». Prima di aprirlo posso controllarlo io.",
      {"settings": "ms-windows-store:"}),
     ("uninstall", r"disinstall\w*|rimuov\w*\s+(?:un\s+)?(?:programma|app|applicazione|gioco)|eliminare\s+(?:un\s+)?(?:programma|app)|togliere\s+(?:un\s+)?programma|"
-                  r"(?:cancellar\w*|eliminar\w*|toglier\w*|rimuover\w*)\s+(?:un\s+|una\s+|i\s+|le\s+|gli\s+)?(?:programm\w*|app|applicazion\w*|gioc\w*)"
+                  r"(?:cancellar\w*|eliminar\w*|toglier\w*|rimuover\w*)\s+(?:un\s+|una\s+|i\s+|le\s+|gli\s+|il\s+|quel\s+|quell\s+|quella\s+|quei\s+|questo\s+)?(?:programm\w*|app|applicazion\w*|gioc\w*)"
                   r"(?!.*\b(?:avvio|accensione|automatic\w*|esecuzione))",
      "Impostazioni › App › App installate › i tre puntini accanto al programma › «Disinstalla».",
      {"settings": "ms-settings:appsfeatures"}),
@@ -97,7 +122,7 @@ HOWTO = [
      "Alt+F4 sulla finestra; se non va, Ctrl+Maiusc+Esc › clic sul programma › «Termina attività». Oppure dimmi «chiudi» e il nome.", None),
     ("lock", r"blocc\w*\s+(?:lo\s+)?schermo|blocc\w*\s+il\s+(?:pc|computer)",
      "Win+L blocca il PC subito (per tornare serve la password o il PIN). Oppure dimmi «blocca il PC».", {"do": "blocca il pc"}),
-    ("change_password", r"cambi\w*\s+(?:la\s+)?password|cambi\w*\s+(?:il\s+)?pin|password\s+del\s+pc",
+    ("change_password", r"cambi\w*\s+(?:la\s+)?password|cambi\w*\s+(?:il\s+)?pin|password\s+del\s+(?:pc|computer)",
      "Premi Ctrl+Alt+Canc › «Cambia password». Per il PIN: Impostazioni › Account › Opzioni di accesso.",
      {"settings": "ms-settings:signinoptions"}),
     ("new_user", r"(?:nuovo|altro|aggiung\w*\s+(?:un\s+)?)\s*(?:utente|account)",
@@ -115,6 +140,9 @@ HOWTO = [
      "Dimmi «che PC ho» e te lo dico io; oppure Win+R, scrivi winver e Invio.", {"do": "che pc ho"}),
     ("schedule_shutdown", r"spegn\w*\s+(?:da\s+solo|automaticamente|a\s+un\s+orario|tra|alle)|programmare\s+lo\s+spegnimento",
      "Dimmi «spegni il PC tra un'ora» (o «alle 23») e lo programmo io; «annulla lo spegnimento» per fermarlo.", None),
+    ("shutdown", r"spegn\w*\s+(?:il\s+|lo\s+)?(?:pc|computer|portatile)",
+     "Premi il tasto Start (la finestrella in basso a sinistra o al centro), poi l'icona di accensione ⏻ › «Arresta il "
+     "sistema». Aspetta che lo schermo diventi nero prima di chiudere il coperchio.", None),
 ]
 
 

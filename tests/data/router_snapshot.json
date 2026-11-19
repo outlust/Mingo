@@ -15158,7 +15158,12 @@ null
 ],
 [
 "come si spegne il computer",
-null
+[
+"howto",
+{
+"topic": "shutdown"
+}
+]
 ],
 [
 "il computer si spegne da solo",

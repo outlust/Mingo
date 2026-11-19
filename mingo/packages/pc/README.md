@@ -11,7 +11,7 @@ Fa anche le azioni sul PC che non si annullano, sempre con un pulsante di confer
 
 È un **pacchetto problema** come [devices](../devices/README.md): dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
-Guide «come si fa» (`HOWTO`, 12): `install`, `uninstall`, `task_manager`, `close_frozen`, `lock`, `change_password`, `new_user`, `startup_apps`, `safe_mode`, `reset_pc`, `windows_version`, `schedule_shutdown`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
+Guide «come si fa» (`HOWTO`, 13): `install`, `uninstall`, `task_manager`, `close_frozen`, `lock`, `change_password`, `new_user`, `startup_apps`, `safe_mode`, `reset_pc`, `windows_version`, `schedule_shutdown`, `shutdown` («come si spegne il computer?»: solo i passi, non spegne). «voglio togliere quel programma», «la voglio cambiare» sono domande per la guida (Mingo non disinstalla e non cambia password da solo). Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
 Azioni sul PC (`ACTIONS`, 7): `lock`, `shutdown_cancel`, `shutdown`, `restart`, `sleep`, `empty_bin`, `pc_info`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri; se la frase comincia col comando vince il comando: «riavvia il computer che me l'ha detto il tecnico», «alza il volume che non sento»). Anche «spegni pure», «riavvia» da soli e «metti in pausa il computer» (sospensione), sempre col pulsante; le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
@@ -24,7 +24,9 @@ Azioni sul PC (`ACTIONS`, 7): `lock`, `shutdown_cancel`, `shutdown`, `restart`, 
 | «non riesco a disinstallare un programma», «il programma non si disinstalla» | `uninstall_blocked` | `guide` con la pagina App |
 | «il pc ci mette tanto ad accendersi», «all'avvio si aprono troppi programmi» | `boot_slow` | `guide` con la pagina App di avvio |
 | «word è in inglese», «il programma non è in italiano» | `app_language` | `guide` con la pagina Lingua |
-| «windows non accetta la password», «il pin del pc è sbagliato» | `login_password` | `guide` |
+| «windows non accetta la password», «il pin del pc è sbagliato», «non mi ricordo la password del computer» | `login_password` | `guide` |
+| «il computer fa un rumore di ventola fortissimo e scotta» | `overheat` | `guide` con il pulsante «Vedi cosa pesa» |
+| «c'è un programma che si apre da solo e mi fa vedere pubblicità dappertutto» | `adware` | `guide` con la pagina App |
 
 Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
 
