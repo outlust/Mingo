@@ -73,7 +73,7 @@ Fuori dal router: comandi di dettatura («a capo», «virgola», «fine dettatur
 | `everyday._fill_info` | riempire «scrivicelo tu» in un file nuovo |
 | `recall_by_meaning` del pacchetto `memory` | ricordi per significato, se la ricerca per parole fallisce |
 | `everyday.do_read_page` | riassunto di una pagina web |
-| `organize._ask_ai` | classificare i file che le parole chiave non riconoscono |
+| `organize._ask_ai` del pacchetto `files` | classificare i file che le parole chiave non riconoscono |
 | `writing.rewrite` | riscrivere testo, Ctrl+Alt+C |
-| `review.py` | correzione e schemi con IA (solo se `ai_correction` è attivo) |
+| `review.py` del pacchetto `documents` | correzione e schemi con IA (solo se `ai_correction` è attivo) |
 | `packages/study` (era `tools/study.py`) | riassunto lezione, domande, voto, spiegazioni |

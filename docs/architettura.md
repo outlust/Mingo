@@ -16,12 +16,12 @@ Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle rego
 | `mingo/engines/machine.py`, `config.py` | Profilo hardware (`plan()`), modelli, percorsi, `Settings` |
 | `mingo/audio/voice.py`, `speech.py` | Microfono + Silero VAD + Whisper; voce Piper o SAPI |
 | `mingo/audio/dictation.py`, `live.py` | Dettatura nel programma attivo; trascrizione dal vivo in Markdown |
-| `mingo/tools/office.py`, `textdocs.py` | Documento attivo (Word via COM) e correzione live |
+| `mingo/packages/documents/office.py`, `textdocs.py` | Documento attivo (Word via COM) e correzione live |
 | `mingo/desktop/shell.py`, `island_native.py`, `tray.py` | Finestre WebView2 (`Bar`, `Menu`, `Island`), isola Win32, tray |
 | `mingo/ui/` | Frontend HTML/JS: chat, menu, isola web, mascotte |
 | `mingo/core/memory.py`, `actions.py` | Memoria Markdown (Obsidian); registro Annulla in SQLite |
 | `mingo/engines/background.py`, `winsys.py` | Novità e lavori periodici; integrazioni Win32 |
-| `mingo/tools/` | 21 strumenti, vedi [strumenti-e-cloud.md](strumenti-e-cloud.md) |
+| `mingo/tools/` | 13 strumenti, vedi [strumenti-e-cloud.md](strumenti-e-cloud.md) |
 | `mingo/cloud/` | Google Drive e ponte verso il telefono |
 | `packaging/` | Build, benchmark, corpora, vedi [build-e-test.md](build-e-test.md) |
 | `tests/` | pytest |
