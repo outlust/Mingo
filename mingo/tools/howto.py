@@ -48,7 +48,7 @@ def _compiled() -> list[tuple]:
 _QUESTION = re.compile(r"\b(?:come|dove|quale|quali|qual|cosa\s+devo|si\s+puo|posso|spiegami|insegnami|mi\s+insegni|"
                        r"in\s+che\s+modo|in\s+quale\s+modo|"
                        r"mi\s+spieghi|tutorial|scorciatoi\w*|"
-                       r"combinazion\w*|tasti\s+per|tasto\s+per|non\s+so|vorrei\s+sapere|voglio\s+sapere|mi\s+dici|"
+                       r"combinazion\w*|tasti\s+per|tasto\s+per|non\s+so|vorrei|voglio\s+sapere|mi\s+dici|"
                        r"c\s+e\s+un\s+modo|esiste\s+un\s+modo|modo\s+per|procedura|aiutami\s+a|mi\s+aiuti\s+a|"
                        r"istruzioni|passaggi|guida|(?:lo\s+|la\s+)?voglio\s+(?:cambiar\w*|toglier\w*))\b")
 

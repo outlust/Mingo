@@ -7,6 +7,7 @@ Per la barra e Start offre il pulsante che riavvia Esplora risorse; per le icone
 
 I problemi, per gruppo (`group` in `PROBLEMS`):
 - **Barra delle applicazioni**: `taskbar`
+- **Scritte piccole** per chi non ci vede bene: `small_text`
 - **Start**: `start_menu`
 - **Icone del desktop**: `desktop_icons`
 
@@ -20,7 +21,8 @@ Azioni sul PC (`ACTIONS`, 5): `screenshot`, `light_mode`, `dark_mode`, `show_des
 
 | Frase | Problema (`fix_pc`) | Risposta |
 |---|---|---|
-| «la barra delle applicazioni è bloccata», «la taskbar non risponde», «la barra in basso non funziona» | `taskbar` | `guide` con il pulsante «Riavvia la barra» (`restart_explorer`) |
+| «la barra delle applicazioni è bloccata», «la taskbar non risponde», «è sparita la barra sotto, quella con le iconcine» | `taskbar` | `guide` (se è sparita: forse è nascosta in automatico) con il pulsante «Riavvia la barra» (`restart_explorer`) |
+| «le scritte sono troppo piccole, non ci vedo», «scrivi le cose più grandi» | `small_text` | `guide`: Dimensioni testo e Ridimensionamento («le scritte sono troppo piccole» da sola resta il controllo della risoluzione del pacchetto `screen`) |
 | «il menu start non si apre», «la ricerca di windows non trova niente», «start non risponde» | `start_menu` | `guide` con il pulsante «Riavvia Start e ricerca» (`restart_explorer`) |
 | «le icone del desktop sono sparite», «il desktop è vuoto», «non vedo più le icone sul desktop» | `desktop_icons` | `guide` con il pulsante «Mostra le icone» (`act_show_desktop_icons`) |
 

@@ -143,3 +143,24 @@ def test_not_switching_off_when_nothing_is_planned():
 def test_pc_said_by_people(said, want):
     intent = router.route(said)
     assert intent and (intent.name, intent.args.get("problem") or intent.args.get("topic")) == want, (said, intent)
+
+
+@pytest.mark.parametrize("said,want", [  # human tests: the screen, the bar, the browser
+    ("le scritte sono troppo piccole non ci vedo", ("fix_pc", "small_text")),
+    ("ehm le scritte sono troppo piccole, non ci vedo, puoi farle più grandi", ("fix_pc", "small_text")),
+    ("scrivi le cose più grandi che non ci vedo bene", ("fix_pc", "small_text")),
+    ("è sparita la barra sotto, quella con le iconcine, non c'è più", ("fix_pc", "taskbar")),
+    ("buongiorno mingo, vorrei fare la foto di quello che vedo sul computer per mandarla a mio nipote", ("howto", "screenshot")),
+    ("fai una foto dello schermo così la mando a mio nipote che mi dice se è virus", ("pc_do", "screenshot")),
+    ("apri internet", ("pc_do", "open_app")), ("spegni internet", ("pc_do", "wifi_off")),
+    ("stacca la rete", ("pc_do", "wifi_off")), ("accendi internet", ("pc_do", "wifi_on")),
+])
+def test_desktop_said_by_people(said, want):
+    intent = router.route(said)
+    got = intent.args.get("problem") or intent.args.get("topic") or intent.args.get("action")
+    assert (intent.name, got) == want, (said, intent)
+
+
+def test_a_problem_before_the_command_is_not_a_command():
+    assert pcdo.match("schermata blu non riesco ad avviare") is None
+    assert pcdo.match("la televisione ha detto spegni il computer") is None

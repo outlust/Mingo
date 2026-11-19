@@ -151,8 +151,9 @@ HOWTO = [
 # The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
-    ("wifi_off", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:off|no)$|\b(?:spegni|spegnimi|disattiva|disabilita|togli)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b"),
-    ("wifi_on", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless)\b|"
+    ("wifi_off", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:off|no)$|\b(?:spegni|spegnimi|disattiva|disabilita|togli|stacca)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless|internet)\b|"
+                 r"\b(?:stacca|staccami)\s+la\s+(?:rete|connessione)\b"),
+    ("wifi_on", r"^(?:il\s+)?(?:wifi|wi\s+fi)\s+(?:on|si|acceso)$|\b(?:accendi|accendimi|attiva|riaccendi|riattiva|abilita|rimetti)\s+(?:il\s+|l\s+|la\s+rete\s+|la\s+connessione\s+)?(?:wifi|wi\s+fi|wireless|internet)\b|"
                 r"\b(?:collegati|connettiti|ricollegati|riconnettiti|collegami|connettimi|ricollegami)\s+(?:a\s+|al\s+|alla\s+)?"
                 r"(?:wifi|wi\s+fi|rete|internet)\b"),
     ("ip_address", r"^(?:il\s+)?(?:mio\s+)?ip$|\b(?:indirizzo\s+ip|il\s+mio\s+ip|qual\s+e\s+(?:il\s+)?(?:mio\s+)?ip)\b"),
