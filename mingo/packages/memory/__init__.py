@@ -67,17 +67,29 @@ def rule_remember_link(raw, n, said, original):
 
 def rule_remember_fact(raw, n, said, original):
     if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\b", n):
-        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(che|di)?", raw)
+        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(?:solo\s+)?(che|di)?", raw)
         if fact:
             return Intent("remember_fact", {"fact": fact})
+    # «il numero del dottor Rossi è 035 223344, tienilo a mente»
+    m = re.search(r"[,.]?\s*\b(?:tienilo a mente|tienila a mente|ricordatelo|ricordatela|segnatelo|segnatela|memorizzalo)\W*$", raw, re.I)
+    if m and len(raw[:m.start()].split()) >= 3:
+        return Intent("remember_fact", {"fact": raw[:m.start()].strip(" ,.")})
 
 
 def rule_recall(raw, n, said, original):
+    from mingo.packages.files import FILE_WORDS  # what a file is called: «dove ho messo la bolletta» stays a file search
+    from mingo.understanding.router import find_folder_word  # inside: the router imports this package
+
     m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I) \
         or re.search(r"(?:cosa|che cosa) ti (?:avevo|ho) (?:detto|scritto|chiesto di ricordare)\s+(su|sul|sulla|di|del|della|"
-                     r"dei|delle|a proposito di|riguardo a|riguardo al)\s+(.+)", raw, re.I)
+                     r"dei|delle|per|a proposito di|riguardo a|riguardo al)\s+(.+)", raw, re.I) \
+        or re.search(r"\b(?:qual|quale|com|cos)['’ ]?\s*era\s+(.+?)\s+che ti (?:avevo|ho) (?:detto|dato|scritto)", raw, re.I)
     if m:
-        return Intent("recall", {"query": m.group(m.lastindex).strip(" ?.")})
+        return Intent("recall", {"query": re.sub(r"^(?:il|la|lo|i|le|gli|l')\s*", "", m.group(m.lastindex).strip(" ?."), flags=re.I)})
+    # «dove ho messo gli occhiali?»: a thing of the house, maybe told to Mingo; files are looked for after
+    m = re.search(r"\bdove (?:ho messo|ho lasciato|tengo|ho nascosto)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I)
+    if m and not FILE_WORDS.search(normalize(m.group(1))) and not find_folder_word(m.group(1)):
+        return Intent("recall", {"query": m.group(1).strip(" ?."), "where": True})
 
 
 def do_remember_place(core, name: str, path: str) -> dict:
@@ -103,6 +115,9 @@ def do_remember_place(core, name: str, path: str) -> dict:
 
 
 def do_remember_fact(core, fact: str) -> dict:
+    if re.search(r"\b(pin|password|passw\w*|puk)\b", fact, re.I) and re.search(r"\d|non te l[oa] dico", fact, re.I):
+        return reply("PIN e password non li scrivo: tienili a mente o in un posto sicuro, non sul computer. "
+                     "Non ho salvato niente.", kind="warn")
     core.memory.remember_fact(fact)
     return reply(f"Me lo segno: «{fact}».", {"type": "buttons", "buttons": [btn("Apri la memoria", "open_vault")]}, kind="ok")
 
@@ -131,8 +146,14 @@ def recall_by_meaning(core, query: str) -> list[tuple[str, str]]:
     return [facts[n - 1] for n in dict.fromkeys(picked)][:5]
 
 
-def do_recall(core, query: str) -> dict:
+def do_recall(core, query: str, where: bool = False) -> dict:
     hits = core.memory.recall(query) or core.memory.recall_loose(query) or recall_by_meaning(core, query)
+    if where and not hits and not core.memory.find_place(query):
+        search = core.handler("where_is")  # not told to Mingo: maybe it is a file (the files package)
+        found = search(query) if search else None
+        if found and any(b.get("type") == "list" for b in found["blocks"]):  # some files were found
+            return found
+        return reply("Non me l'hai detto. Quando metti via una cosa, dimmelo così: «ricordati che le chiavi sono nel cassetto».")
     place = core.memory.find_place(query)
     if place:
         hits.insert(0, ("Luoghi", f"{place[0]}: {place[1]}"))
