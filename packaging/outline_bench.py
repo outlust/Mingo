@@ -99,14 +99,14 @@ def make(out: str, n: int = 20) -> None:
 
 
 def words(text: str) -> set[str]:
-    from mingo.tools.review import _plain
+    from mingo.packages.documents.review import _plain
 
     return set(_plain(text).split())
 
 
 def run(server: str, model: str, path: str) -> None:
     from brain_bench import Client, start_server
-    from mingo.tools import review
+    from mingo.packages.documents import review
 
     docs = json.load(open(path, encoding="utf-8"))
     proc, port = start_server(server, model)

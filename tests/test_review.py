@@ -4,9 +4,8 @@ import time
 
 import pytest
 
-from mingo.packages.documents import office
+from mingo.packages.documents import office, review
 from mingo.understanding.router import route
-from mingo.tools import review
 
 
 # ---- a tiny Word: the text of the document and what Mingo did to it ------------------------------
