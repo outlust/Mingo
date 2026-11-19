@@ -2,10 +2,8 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import conversation, documents, everyday, files
+from mingo.packages import conversation, documents, everyday, files, memory
 from mingo.tools.browser import URL_RE, find_url
-
-PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -47,11 +45,6 @@ def organize_args(text: str, everything: bool = False) -> dict:
     if found:
         return {"folder": found[0]}
     return {"folders": list(EVERYDAY_FOLDERS)} if everything else {"folder": "Download"}
-
-
-def _after(pattern: str, text: str) -> str:
-    m = re.search(pattern, text, re.I)
-    return text[m.end():].strip(" :,.?!\"'«»") if m else ""
 
 
 def route_study(raw: str, n: str) -> Intent | None:
@@ -264,43 +257,6 @@ def rule_drive_upload(raw, n, said, original):
         return Intent("drive_upload", {"query": query.strip(" .,:?!")})
 
 
-def rule_remember_place(raw, n, said, original):
-    m = re.match(r"(?:mingo,?\s+)?ricorda(?:ti)?\s+(?:che\s+)?(?:le |i |gli |la |il |lo |l')?(.+?)\s+(?:sono|è|e'|stanno|si trovano|si trova|li tengo|le tengo|lo tengo|la tengo|tengo)\s+(?:in|nella cartella|nel|nella|dentro|su)\s+(.+)$", raw, re.I)
-    if m:
-        place = m.group(2).strip(" .\"'«»")
-        sub = re.match(r"(?:(?:la\s+)?cartella\s+)?(\w+)\s*[\\/]\s*(.+)", place)
-        label = sub and FOLDER_WORDS.get(normalize(sub.group(1)))
-        if label:  # «Documenti\Bollette»: the sub-folder stays, the handler finds Documenti on this PC
-            return Intent("remember_place", {"name": m.group(1).strip(), "path": label + "\\" + sub.group(2)})
-        path_m = PATH_RE.search(place)
-        folder = find_folder_word(place) if not path_m else None
-        if path_m or folder:
-            return Intent("remember_place", {"name": m.group(1).strip(), "path": path_m.group(0).strip() if path_m else folder})
-
-
-def rule_remember_link(raw, n, said, original):
-    url = find_url(raw)
-    if url and re.match(r"(?:mingo,?\s+)?(ricorda|salva)(?:ti)?\s+(il |questo )?(sito|link|indirizzo)", n):
-        name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
-        name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
-        return Intent("remember_link", {"name": name, "url": url})
-
-
-def rule_remember_fact(raw, n, said, original):
-    if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\b", n):
-        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(che|di)?", raw)
-        if fact:
-            return Intent("remember_fact", {"fact": fact})
-
-
-def rule_recall(raw, n, said, original):
-    m = re.search(r"cosa (sai|ricordi|hai salvato)( su| di| del| della| dei| delle| sul| sulla| a proposito di)?\s+(.+)", raw, re.I) \
-        or re.search(r"(?:cosa|che cosa) ti (?:avevo|ho) (?:detto|scritto|chiesto di ricordare)\s+(su|sul|sulla|di|del|della|"
-                     r"dei|delle|a proposito di|riguardo a|riguardo al)\s+(.+)", raw, re.I)
-    if m:
-        return Intent("recall", {"query": m.group(m.lastindex).strip(" ?.")})
-
-
 def rule_url_check(raw, n, said, original):
     url = find_url(raw)
     if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
@@ -366,10 +322,10 @@ RULES = [
     ("everyday", everyday.rule_everyday),
     ("phone", rule_send_to_phone),
     ("phone", rule_drive_upload),
-    ("memory", rule_remember_place),
-    ("memory", rule_remember_link),
-    ("memory", rule_remember_fact),
-    ("memory", rule_recall),
+    ("memory", memory.rule_remember_place),
+    ("memory", memory.rule_remember_link),
+    ("memory", memory.rule_remember_fact),
+    ("memory", memory.rule_recall),
     ("files", files.rule_where_is),
     ("security", rule_url_check),
     ("everyday", everyday.rule_url_open),

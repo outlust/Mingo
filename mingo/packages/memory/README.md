@@ -31,7 +31,7 @@ Si ricorda quello che la persona gli chiede di ricordare e lo ritrova quando lo 
 
 ## Regole e posizione in RULES
 
-Le regole sono ancora scritte in `router.py` (regex non cambiate), segnate `"memory"` in `router.RULES`, in quest'ordine: `rule_remember_place`, `rule_remember_link`, `rule_remember_fact`, `rule_recall`. Stanno dopo `rule_everyday` (i promemoria con l'ora) e le regole del telefono, e prima di `rule_where_is` (`files`) e dei link (`security`, `everyday`).
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`, con `PATH_RE` e `_after`); `router.RULES` le mette in ordine, segnate `"memory"`, in quest'ordine: `rule_remember_place`, `rule_remember_link`, `rule_remember_fact`, `rule_recall`. Stanno dopo `rule_everyday` (i promemoria con l'ora) e le regole del telefono, e prima di `rule_where_is` (`files`) e dei link (`security`, `everyday`).
 
 ## Intent e pulsanti
 
@@ -49,7 +49,7 @@ Nessuno (`TOOLS = {}`). Gli altri leggono la memoria da `core.memory`, che è de
 
 ## Strumenti usati
 
-Nessuno di altri pacchetti (`USES = []`); il pulsante `open_location` di `files` si chiama come azione (`core.act`). Dal nucleo: `core.memory`, `core.llm`, `core.index` (rifà l'elenco dei file dopo un posto nuovo), `core.resolve_folder()`, `core.act()`. Attrezzi comuni: `tools/security.py` (`check_url`), `tools/browser.py` (`normalize_url`), `router.normalize`.
+Nessuno di altri pacchetti (`USES = []`); il pulsante `open_location` di `files` si chiama come azione (`core.act`). Dal nucleo: `core.memory`, `core.llm`, `core.index` (rifà l'elenco dei file dopo un posto nuovo), `core.resolve_folder()`, `core.act()`. Attrezzi comuni: `tools/security.py` (`check_url`), `tools/browser.py` (`normalize_url`, `find_url`, `URL_RE`), `core/memory.py` (`normalize`); dal router `FOLDER_WORDS` e `find_folder_word` (li usa anche il ripiego IA).
 
 ## Impostazioni e lavori automatici
 
