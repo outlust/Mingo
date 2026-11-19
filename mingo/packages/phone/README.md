@@ -31,7 +31,7 @@ Senza Drive collegato tutte e due rispondono «Prima devo collegarmi al tuo Goog
 
 ## Regole e posizione in RULES
 
-Le regole sono ancora scritte in `router.py` (regex non cambiate), segnate `"phone"` in `router.RULES`, in quest'ordine: `rule_send_to_phone`, `rule_drive_upload`. Stanno dopo `rule_everyday` e prima delle regole di `memory` (`rule_remember_place`…), così «manda al telefono» non diventa un promemoria o un fatto.
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"phone"`, in quest'ordine: `rule_send_to_phone`, `rule_drive_upload`. Stanno dopo `rule_everyday` e prima delle regole di `memory` (`rule_remember_place`…), così «manda al telefono» non diventa un promemoria o un fatto.
 
 ## Intent e pulsanti
 

@@ -1,9 +1,11 @@
 """Telefono: carica i file sul tuo Google Drive e manda note al telefono, che a sua volta può chiedere cose al PC. Leggi README.md."""
 import logging
+import re
 from pathlib import Path
 
 from mingo.cloud.google import GoogleError, NotConnected
 from mingo.core.answer import btn, reply
+from mingo.core.intent import Intent
 from mingo.tools import files
 
 NAME = "phone"
@@ -35,6 +37,21 @@ def drive_needed(core) -> dict:
         return reply("Il collegamento a Google Drive non è ancora attivo in questa versione di Mingo.", kind="warn")
     return reply("Prima devo collegarmi al tuo Google Drive (una volta sola).",
                  {"type": "buttons", "buttons": [btn("Collega Google Drive", "google_connect", style="primary")]}, kind="warn")
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_send_to_phone(raw, n, said, original):
+    m = re.match(r"(?:mingo,?\s+)?(?:manda|invia|scrivi|passa)\s+(?:al|sul|nel)\s+(?:telefono|cellulare|telefonino)\s*[:,]?\s*(.+)", raw, re.I)
+    if m:
+        return Intent("send_to_phone", {"text": m.group(1).strip()})
+
+
+def rule_drive_upload(raw, n, said, original):
+    if re.search(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", n) and re.search(r"\b(carica|caricami|metti|salva|manda|invia|copia|backup)\b", n):
+        query = re.sub(r"\b(?:su|in|sul|nel)\s+(?:google\s+)?drive\b", " ", raw, flags=re.I)
+        query = re.sub(r"^\s*(?:mingo,?\s+)?(?:carica|caricami|metti|salva|manda|invia|copia|fai\s+il\s+backup\s+di|backup)\s+", "", query, flags=re.I)
+        return Intent("drive_upload", {"query": query.strip(" .,:?!")})
 
 
 def do_drive_upload(core, query: str) -> dict:
