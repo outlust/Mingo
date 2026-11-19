@@ -51,7 +51,7 @@ Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` control
 
 ## Regole e posizione in RULES
 
-Le regole sono ancora scritte in `router.py` (le regex non sono cambiate), segnate `"files"` in `router.RULES`:
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`, con `FILE_WORDS`); `router.RULES` le mette in ordine, segnate `"files"`. `find_folder_word` e `organize_args` restano nel router, perché li usa anche il ripiego IA:
 
 - `rule_where_is` dopo le regole della memoria (`remember_*`, `recall`);
 - `rule_duplicates`, `rule_organize` dopo le regole dei link (`rule_url_check`, `rule_url_open`, `rule_web_search`);
@@ -123,5 +123,4 @@ Ultima misura (2026-11-18, spostamento nel pacchetto): `intent_corpus` e `fixit_
 
 - Spento il pacchetto, smettono anche i pulsanti «Apri» e «Mostra» del resto di Mingo e i tre lavori automatici; l'elenco dei file si rifà solo quando lo si usa ed è vecchio (`FileIndex.search`), e lo usa anche «correggi il file».
 - Le due voci della pagina Impostazioni restano visibili anche a pacchetto spento: la pagina non legge ancora i `SETTINGS` dei pacchetti.
-- Le regole sono ancora in `router.py`, non in questo pacchetto.
 - `restart_explorer` (pulsante di `file_in_use`) e `empty_bin` restano nel nucleo.
