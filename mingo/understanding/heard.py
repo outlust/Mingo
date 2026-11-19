@@ -292,7 +292,10 @@ def _vocab() -> set[str]:
                 if key.startswith("__") or isinstance(value, types.FunctionType) and value.__module__ != module.__name__:
                     continue
                 if module is router and key == "RULES":
-                    value = [rule for _owner, rule in value]  # the owners are package names, not words people say
+                    rules = [rule for _owner, rule in value]  # the owners are package names, not words people say
+                    # and the texts a rule takes from its own file (OPEN_DOC, FILE_WORDS), wherever the rule lives
+                    value = rules + [rule.__globals__[name] for rule in rules for name in rule.__code__.co_names
+                                     if isinstance(rule.__globals__.get(name), (str, re.Pattern))]
                 values += walk(value)
         for text in values:
             _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))

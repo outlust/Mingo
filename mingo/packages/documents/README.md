@@ -39,10 +39,10 @@ Guide «come si fa» (`HOWTO`, 7): `page_numbers`, `toc`, `save_pdf`, `excel_sum
 
 ## Regole e posizione in RULES
 
-Le regole sono ancora scritte in `router.py` (regex non cambiate), segnate `"documents"` in `router.RULES`:
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"documents"`:
 
 - `rule_type_here` e `rule_spell` subito dopo i motori del nucleo (`rule_fix_pc`) e prima di `rule_documents`;
-- `rule_documents` (il documento aperto, gli appunti, la correzione live e il suo «ferma»; il testo è in `route_documents`), prima di `rule_study`;
+- `rule_documents` (il documento aperto, gli appunti, la correzione live e il suo «ferma»), prima di `rule_study`;
 - `rule_correct_file` e `rule_write` verso la fine, dopo `rule_performance` e prima di `rule_find_file`.
 
 ## Intent e pulsanti
@@ -104,7 +104,6 @@ Ultima misura (2026-11-18, spostamento nel pacchetto): `intent_corpus` e `fixit_
 
 ## Limiti noti
 
-- Le regole sono ancora in `router.py`, non nel pacchetto.
 - Il menu dell'app mostra «Correggi il file aperto», «Correggi e schematizza» e «Correzione live» anche a pacchetto spento: premuti, dicono che è spento.
 - La dettatura (Ctrl+Alt+D) e la correzione del testo selezionato funzionano solo su Windows; la correzione live solo in Word e negli editor che ricaricano il file da soli.
 - Un solo documento alla volta (`busy`) e una sola correzione live.

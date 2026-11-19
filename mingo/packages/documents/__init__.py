@@ -9,6 +9,7 @@ from pathlib import Path
 from mingo.audio.voice import voice_message
 from mingo.core.answer import btn, reply
 from mingo.core.config import IS_WINDOWS, data_dir
+from mingo.core.intent import Intent
 from mingo.desktop import winsys
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import unavailable_message
@@ -38,6 +39,71 @@ def fix(core, text: str):
     if core.settings.ai_correction:
         return review.fix(core.llm, text)
     return review.sure_fix(text)
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+OPEN_DOC = r"(?:il |la |questo |quel |questa |quella |sul |nel |l )?(?:file|documento|doc|testo|word|pagina|relazione|tesina)"
+HERE = r"(?: (?:aperto|aperta|che ho aperto|che sto scrivendo|su cui (?:sto lavorando|lavoro)|attuale|di word|in word|qui|davanti))"
+
+
+def rule_documents(raw, n, said, original):
+    """The document you are working on: correct it, turn the notes into study notes, correct while you write."""
+    n = re.sub(r"[,.!?;]", " ", n)
+    n = re.sub(r"\s+", " ", n).strip()
+    if re.search(r"\b(ferma|fermati|basta|stop|smetti|termina|spegni|disattiva|togli)\b.*\bcorre(zione|ggere|ggermi)\b", n):
+        return Intent("doc_live_stop")
+    if re.search(r"\bcorrezion[ei] (live|dal vivo|in diretta|automatica|mentre scrivo)\b|"
+                 r"\bcorreggi(mi)?\b.*\b(mentre scrivo|mentre sto scrivendo|dal vivo|in diretta|live)\b|"
+                 r"\b(attiva|avvia|accendi) (la )?correzione\b", n):
+        return Intent("doc_work", {"mode": "live"})
+    if re.search(r"\bschematizz|\b(fai|fammi|crea|prepara) (lo |uno )?schema (del|dei|degli|della|di) (?:questo |quel |mio |miei )?"
+                 r"(documento|file|appunti|testo|tesina|relazione)|"
+                 r"\b(sistema|sistemami|ordina|riordina|metti in ordine|trasforma|riscrivi|sistemare)\b.*\bappunti\b|"
+                 r"\bappunti (in ordine|da studiare|per studiare)\b", n):
+        return Intent("doc_work", {"mode": "outline"})
+    if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}?(?: per favore)?", n) \
+            or re.fullmatch(r"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
+                            r"il mio testo|tutto)(?: per favore)?", n):
+        return Intent("doc_work", {"mode": "correct"})
+
+
+def rule_type_here(raw, n, said, original):
+    # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
+    m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
+                     r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
+    if m and len(m.group(1).split()) <= 4 and not re.match(
+            r"(?:una?|un'|il|lo|la|le|i|gli|del|della|qualcosa|che|di|a|al|alla|in|nel|nella|su|per|questo|questa)\b",
+            m.group(1), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)", m.group(1), re.I):
+        return Intent("type_here", {"text": m.group(1).strip()})
+
+
+def rule_spell(raw, n, said, original):
+    m = re.fullmatch(r"(?:mingo,?\s+)?come si scrive\s+[«\"']?(.{1,60}?)[»\"']?[?.!]*", raw, re.I)
+    if m:
+        return Intent("spell", {"text": m.group(1).strip()})
+
+
+def rule_correct_file(raw, n, said, original):
+    m = re.search(r"\b(?:correggi|controlla gli errori (?:del|nel)|sistema gli errori (?:del|nel))\s+(?:il\s+|nel\s+|dentro\s+(?:il\s+)?)?(?:file|documento|doc)\s+(.+)", raw, re.I) \
+        or re.search(r"\bcorreggi\s+(?:il\s+|la\s+)?(.+?\.(?:docx|odt|pptx|txt|md|markdown))\b", raw, re.I)
+    if m:
+        return Intent("correct_file", {"query": m.group(1).strip(" .?!\"'«»")})
+
+
+def rule_write(raw, n, said, original):
+    # body first: on Python 3.14 a function's first string is kept apart, and heard would read the modes' words
+    body = raw.split(":", 1)[1].strip() if ":" in raw else ""
+    write_modes = [
+        (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese)", "formale"),
+        (r"\b(semplific|piu semplice)", "semplifica"), (r"\b(riassum|riassunto)", "riassumi"),
+        (r"\b(correggi|correzione|errori|sistema il testo|rileggi)", "correggi"),
+    ]
+    for pattern, mode in write_modes:
+        if re.search(pattern, n):
+            if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}", n):
+                return Intent("doc_work", {"mode": "correct"})  # the document in front, not a pasted text
+            return Intent("write", {"mode": mode, "text": body})
 
 
 # ---- a word: «come si scrive», «scrivimi» -------------------------------------------------
