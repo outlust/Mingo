@@ -84,6 +84,12 @@ SCAMS = [
     ("ho cliccato su quel link della banca, oddio ho messo anche la password", "scam_clicked"),
     ("mi sa che qualcuno mi ha rubato la password della posta, mi arrivano mail che non ho mandato io",
      "change_email_password"),
+    ("ho scaricato un file dalla mail si chiama fattura.zip è pericoloso?", "dangerous_file"),
+    ("mi è arrivata una mail con allegato documento.pdf.exe", "dangerous_file"),
+    ("ho scaricato un programma per vedere le partite gratis e adesso il pc fa cose strane", "pirate_program"),
+    ("ho trovato una chiavetta per terra al supermercato, la metto nel pc per vedere di chi è?", "found_usb"),
+    ("ma se spengo il pc il virus se ne va?", "virus_shutdown"),
+    ("la carta del bancomat me l'hanno clonata, si può vedere dal computer?", "card_cloned"),
 ]
 
 
@@ -101,7 +107,21 @@ def test_scams_get_a_warning(text, topic):
     "come installo anydesk per farmi aiutare da mio nipote",
     "come chiudo questa finestra",
     "l'antivirus è attivo?",
+    "come mando un file zip per mail?",
+    "come si apre un file zip?",
+    "ho trovato la chiavetta, come la apro?",
+    "non trovo la chiavetta usb",
+    "la carta della stampante si è inceppata",
+    "spegni il pc",
 ])
 def test_not_scams(text):
     intent = router.route(text)
     assert not (intent and intent.name == "howto" and intent.args["topic"] in {g[0] for g in security.HOWTO}), (text, intent)
+
+
+def test_a_scam_warning_does_nothing_and_offers_the_check():
+    from mingo.core.assistant import Assistant
+
+    out = Assistant().handle("è uscita una finestra rossa che dice IL TUO PC È INFETTATO chiama questo numero!!! aiuto")
+    assert out["text"].startswith("È una truffa")
+    assert [b["args"] for b in out["blocks"][0]["buttons"]] == [{"text": "controlla se il pc è protetto"}]

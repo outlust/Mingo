@@ -86,6 +86,25 @@ HOWTO = [
      "Impostazioni › «Sicurezza» › «Cambia password», e scegline una nuova, lunga, mai usata altrove. Nella stessa "
      "pagina attiva la «verifica in due passaggi»: quando qualcuno prova a entrare ti arriva un codice sul telefono. "
      "Avvisa i tuoi contatti di non aprire le mail che non hai mandato tu.", None),
+    # a program sent as a document (.exe, .pdf.exe), or a .zip someone fears: «come mando uno zip per mail» stays a guide
+    ("dangerous_file", r"(?=.*\b(?:exe|scr|vbs)\b)(?=.*\b(?:allegat\w*|mail|email|pericolos\w*|virus)\b)|"
+                       r"(?=.*\b(?:zip|rar)\b)(?=.*\b(?:pericolos\w*|virus|truff\w*)\b)",
+     "Attenzione: un file che finisce con .exe (anche se prima c'è scritto .pdf) è un programma, non un documento, e "
+     "uno .zip mandato per mail spesso nasconde un virus. Non aprirlo e cancellalo. Se l'hai già scaricato, con "
+     "«Fallo tu» controllo io la cartella Download.", {"do": "controlla i download"}),
+    ("pirate_program", r"(?=.*\b(?:scaricat\w*|installat\w*)\b)(?=.*\b(?:partite\s+gratis|film\s+gratis|crack\w*|craccat\w*|pirat\w*)\b)",
+     "I programmi per vedere partite o film gratis spesso portano virus. Disinstallalo: Impostazioni › App › App "
+     "installate, ordina per data, trova il programma e premi «Disinstalla». Poi, con «Fallo tu», controllo io i file "
+     "scaricati.", {"do": "controlla i download", "settings": "ms-settings:appsfeatures"}),
+    ("found_usb", r"\bchiavett\w*\b.*\b(?:per\s+terra|per\s+strada|di\s+chi)\b|\b(?:per\s+terra|per\s+strada)\b.*\bchiavett\w*",
+     "No, non metterla nel computer: una chiavetta trovata in giro può contenere virus, a volte è lasciata apposta. "
+     "Portala al banco informazioni o a chi gestisce il negozio.", None),
+    ("virus_shutdown", r"\bspeng\w*\b.*\bvirus\b.*\b(?:va|vanno|passa|sparisce|toglie)\b",
+     "No, spegnere non toglie un virus. Con «Fallo tu» ti faccio vedere se la protezione del PC è attiva.",
+     {"do": "controlla se il pc è protetto"}),
+    ("card_cloned", r"\b(?:carta|bancomat)\b.*\b(?:clonat\w*|rubat\w*|persa)\b|\bclonat\w*\b.*\b(?:carta|bancomat)\b",
+     "Chiama subito la tua banca per bloccare la carta: il numero è sul retro della carta, nell'app della banca o sul "
+     "contratto. Dal computer io non posso vedere i movimenti della carta.", None),
 ]
 
 

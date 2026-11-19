@@ -26,7 +26,8 @@ ORDER = [
     "extensions", "hidden_files", "startup_apps", "sleep_settings", "dark_mode", "do_not_disturb", "browser_history",
     "incognito", "bookmark", "zoom_page", "clear_cache", "second_screen", "safe_mode", "reset_pc", "windows_version",
     "schedule_shutdown", "share_screen", "attachment", "scam", "scam_link", "phishing", "fake_virus_popup", "scam_call",
-    "scam_remote_access", "scam_clicked", "change_email_password",
+    "scam_remote_access", "scam_clicked", "change_email_password", "dangerous_file", "pirate_program", "found_usb",
+    "virus_shutdown", "card_cloned",
 ]
 
 
