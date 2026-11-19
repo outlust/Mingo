@@ -1,8 +1,10 @@
 """PC e Windows: ora sbagliata, programmi bloccati, accensione lenta, password di Windows, programmi che non si
 disinstallano o in un'altra lingua. Leggi README.md."""
+import re
 import threading
 
 from mingo.core.answer import btn, reply
+from mingo.core.intent import Intent
 from mingo.tools import pcdo, system
 
 from . import windows
@@ -135,6 +137,20 @@ ACTIONS = [
 ]
 
 
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_close_program(raw, n, said, original):
+    m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
+    if m and not re.search(r"\b(finestra|file|documento)\b", n):
+        name = re.sub(r"^(?:il|lo|la|l['’]|i|gli|le)\s*", "", m.group(1).strip(" .!?"), flags=re.I)
+        return Intent("close_program", {"name": re.sub(r"\s+(?:per favore|grazie)$", "", name, flags=re.I)})
+
+
+def rule_performance(raw, n, said, original):
+    if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
+        return Intent("performance")
+
+
 # ---- the actions (found by pcdo.match, done here: Assistant.do_pc_do asks for act_<action>). What cannot be
 # undone is only proposed, with a button to confirm (power, empty_bin_now).
 
@@ -205,7 +221,7 @@ def act_empty_bin_now(core) -> dict:
     return reply("Non sono riuscito a svuotarlo.", kind="warn")
 
 
-# ---- «il PC è lento», «chiudi Spotify» (rules in router.RULES, owner "pc") ---------------------------------
+# ---- «il PC è lento», «chiudi Spotify» ---------------------------------------------------------------
 
 def do_performance(core) -> dict:
     perf = system.performance_report()
