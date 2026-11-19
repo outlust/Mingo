@@ -79,7 +79,7 @@ def rule_everyday(raw, n, said, original):
     if re.search(r"\b(quanti giorni|quante settimane|quanto) manca(no)?\b", n) and everyday.find_date(raw, date.today()):
         return Intent("countdown", {"text": raw})
     if re.search(r"\b(che giorno|che data|in che giorno|giorno della settimana|di che giorno|che settimana|"
-                 r"(?:che giorno|quando) cade)\b", n) or re.fullmatch(r"(?:giorno|data|data di oggi|oggi che giorno)\s*\??", n):
+                 r"(?:che giorno|quando) cade|quanti ne abbiamo|oggi e (?:lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica))\b", n) or re.fullmatch(r"(?:giorno|data|data di oggi|oggi che giorno)\s*\??", n):
         return Intent("date", {"text": raw})
     if re.search(r"\b(quanto fa|quanto fanno|calcola|calcolami|radice quadrata)\b|\d\s*(%|per ?cento)\s*(di|su)\b|"
                  r"^\s*\d[\d.,]*\s*(\+|-|\*|x|per|diviso|piu|meno)\s*\d", n) and everyday.calculate(raw):

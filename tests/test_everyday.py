@@ -15,6 +15,8 @@ NOW = datetime(2026, 10, 25, 14, 32)  # a Sunday
     ("che ore sono?", "time"),
     ("Mingo, mi dici l'ora?", "time"),
     ("che giorno è oggi", "date"),
+    ("quanti ne abbiamo oggi", "date"),
+    ("ma oggi è martedi o mercoledi che non mi ricordo", "date"),
     ("in che giorno cade il 15 agosto?", "date"),
     ("quanti giorni mancano a Natale?", "countdown"),
     ("che tempo fa domani a Milano?", "weather"),
@@ -46,6 +48,7 @@ def test_work_requests_stay_work_requests(text, name):
 def test_dates_holidays_and_countdowns():
     assert everyday.easter(2027) == date(2027, 3, 28)
     assert everyday.answer_date("che giorno è domani", NOW) == "Domani è lunedì 26 ottobre."
+    assert everyday.answer_date("ma oggi è martedi o mercoledi", NOW).startswith("Oggi è domenica 25 ottobre")
     assert everyday.answer_date("in che giorno cade il 3/11", NOW) == "Il 3 novembre sarà martedì (tra 9 giorni)."
     assert everyday.answer_countdown("quanto manca a natale", NOW).startswith("Mancano 61 giorni")
     assert "Pasqua è domenica 28 marzo 2027" in everyday.answer_countdown("quanto manca a pasqua", NOW)
