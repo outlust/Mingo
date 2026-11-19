@@ -254,7 +254,8 @@ def _vocab() -> set[str]:
         # its windows.py, the tools only it uses): those texts are not words people say. Of a package's PROBLEMS, the
         # regexes of the checks (they were fixit's); the guides' words were never read.
         rules = [rule for _owner, rule in router.RULES]  # the owners are package names, not words people say
-        used = list(dict.fromkeys(rule.__globals__.get(name) for rule in rules for name in rule.__code__.co_names))
+        # by id: a rule may use a list (security's HOWTO), which cannot be a dict key
+        used = list({id(v): v for v in (rule.__globals__.get(name) for rule in rules for name in rule.__code__.co_names)}.values())
         modules = [router, problems, fixit, pcdo, howto]
         modules += [m for m in used if isinstance(m, types.ModuleType) and m.__name__.startswith(packages.__name__ + ".")
                     and not m.__name__.endswith(".windows")]

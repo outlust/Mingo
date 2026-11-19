@@ -47,7 +47,36 @@ def stop(core) -> None:
     set_clickfix_guard(core, False)
 
 
+# Scams: a fixed warning, nothing done (a button at most). Tried by rule_scam before everything else, and by the
+# core's «come si fa» engine (howto.ORDER). (id, what the sentence says, the answer, extra: {"do": request}).
+HOWTO = [
+    ("scam", r"\b(?:mail|email|messaggio|sms|dice)\b.*\bho\s+vinto\b|\bpagare\s+(?:solo\s+)?la\s+spedizione\b|"
+             r"\b(?:mail|messaggio|sms|pacco)\b.*\bdati\s+della\s+carta\b",
+     "È una truffa. Nessuno regala telefoni o premi. Non cliccare, non mettere i dati della carta e non pagare niente, "
+     "neanche 2 euro di spedizione. Cancella il messaggio.", None),
+    ("scam_link", r"\blink\b.*\b(?:pacco|giacenza|rimborso|inps|corriere)\b|\b(?:pacco|giacenza|rimborso|inps|corriere)\b.*\blink\b",
+     "Non aprirlo: è una truffa molto comune. Corrieri, INPS e banche non mandano link per pacchi o rimborsi. "
+     "Cancella il messaggio. Se vuoi, scrivimi l'indirizzo del link e lo controllo senza aprirlo.", None),
+    ("phishing", r"\b(?:capire|riconoscere|accorgermi|sapere)\b.*\b(?:mail|email|messaggio|sms)\b.*\b(?:fals\w*|finta|vera|vero|truff\w*)\b",
+     "Una mail è falsa quando mette fretta («entro 24 ore»), promette premi, minaccia (conto bloccato, multa), ha "
+     "errori di italiano, arriva da un indirizzo sconosciuto o chiede dati, codici o soldi. Nel dubbio non cliccare niente "
+     "e chiedi a qualcuno di fiducia, o a me.", None),
+]
+
+
 # ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_scam(raw, n, said, original):
+    # «ho vinto un iphone», «link per il pacco in giacenza»: the warning first, before any check or action
+    from mingo.tools import howto
+
+    text = howto._plain(said)
+    for gid, rx, _, _ in HOWTO:
+        if gid == "scam_link" and find_url(raw):
+            continue  # with the address written, rule_url_check looks at it
+        if re.search(rx, text):
+            return Intent("howto", {"topic": gid})
+
 
 def rule_url_check(raw, n, said, original):
     url = find_url(raw)

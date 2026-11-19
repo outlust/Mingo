@@ -4,6 +4,7 @@
 
 Protegge la persona dalle truffe e dai file pericolosi:
 
+- **avvisa delle truffe** raccontate a parole («ho vinto un iPhone», «link per il pacco in giacenza»): una risposta fissa e chiara, senza fare niente;
 - **controlla un link** prima di aprirlo («questo sito è sicuro?», o un indirizzo scritto da solo): siti che imitano le banche e le Poste, lettere scambiate (`poste-ita1iane`), domini strani;
 - **controlla i file scaricati** in Download (gli ultimi 40) e dice quali meritano attenzione, con «Controlla con Windows Defender» e «Mettilo da parte»;
 - dice se **il PC è protetto** (antivirus, protezione in tempo reale, firewall, controllo account), leggendo Sicurezza di Windows;
@@ -11,12 +12,15 @@ Protegge la persona dalle truffe e dai file pericolosi:
   - la **sorveglianza dei download**: appena un file finisce di scaricarsi, se è rischioso avvisa con una Novità;
   - il **blocco ClickFix**: se una pagina web copia di nascosto un comando pericoloso negli appunti lo toglie, e se il comando parte lo stesso da Esegui (Win+R) o dal Terminale lo ferma.
 
-È un pacchetto **extra** (regole, `do_`, `act_`, guardie in `start`/`stop`), senza `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md). Prima tutto questo era in `assistant.py` e in `tools/clickfix.py` (ora `windows.py` di questo pacchetto).
+È un pacchetto **extra** (regole, `do_`, `act_`, guardie in `start`/`stop`, gli avvisi sulle truffe in `HOWTO`), senza `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md). Prima tutto questo era in `assistant.py` e in `tools/clickfix.py` (ora `windows.py` di questo pacchetto).
 
 ## Frasi che capisce
 
 | Frase | Intent | Risposta |
 |---|---|---|
+| «mi è arrivata una mail che dice che ho vinto un iphone», «mi chiedono i dati della carta per mail», «devo solo pagare la spedizione» | `howto` `scam` | «È una truffa… non pagare niente» |
+| «messaggio con un link: il pacco è in giacenza», «sms dall'INPS con un link per il rimborso» (senza indirizzo) | `howto` `scam_link` | «Non aprirlo…», e se scrive l'indirizzo lo controlla |
+| «come faccio a capire se una mail è falsa» | `howto` `phishing` | i segni di una mail falsa |
 | «questo sito è sicuro? www.poste-italiane-verifica.com», «posso fidarmi di questo link …» | `check_url` | il giudizio sul sito (sicuro / attenzione / pericolo) con i motivi; «Apri il sito» solo se è sicuro |
 | «www.esempio.it» (un indirizzo e basta) | `check_url` | come sopra |
 | «controlla i download», «verifica i file scaricati», «ho scaricato un virus?» | `check_downloads` | quanti file ha guardato e quelli sospetti, ognuno con «Controlla con Windows Defender» (solo su Windows) e «Mettilo da parte» |
@@ -35,6 +39,7 @@ Protegge la persona dalle truffe e dai file pericolosi:
 
 Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"security"`:
 
+- `rule_scam` subito dopo i saluti, **prima** delle guide, delle azioni e dei problemi: prova le regex di `HOWTO` (avvisi sulle truffe) su tutta la frase, anche se non è una domanda; con un indirizzo scritto lascia `scam_link` a `rule_url_check`. Gli stessi id sono in fondo a `howto.ORDER`;
 - `rule_url_check` dopo `rule_where_is` (files) e **prima** di `rule_url_open` (everyday): «è sicuro?» con un indirizzo è un controllo, non un'apertura;
 - `rule_url_any` subito dopo `rule_url_open`: un indirizzo senza altre parole si controlla;
 - `rule_pc_security` e `rule_check_downloads` dopo `rule_organize` (files) e prima di `rule_space` (files).
