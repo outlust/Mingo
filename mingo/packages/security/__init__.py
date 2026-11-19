@@ -1,9 +1,12 @@
 """Sicurezza: link e file sospetti, protezione del PC, file messi da parte, Defender e i comandi truffa (ClickFix). Leggi README.md."""
+import re
 from pathlib import Path
 
 from mingo.core.answer import btn, reply, url_block
 from mingo.core.config import IS_WINDOWS, user_folders
+from mingo.core.intent import Intent
 from mingo.tools import security
+from mingo.tools.browser import find_url
 
 from . import windows  # the ClickFix guards (was tools/clickfix.py): in windows.py, so heard.py does not read its texts
 
@@ -42,6 +45,32 @@ def start(core) -> None:
 def stop(core) -> None:
     set_download_guard(core, False)
     set_clickfix_guard(core, False)
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_url_check(raw, n, said, original):
+    url = find_url(raw)
+    if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
+        return Intent("check_url", {"url": url})
+
+
+def rule_url_any(raw, n, said, original):
+    url = find_url(raw)
+    if url:
+        return Intent("check_url", {"url": url})
+
+
+def rule_pc_security(raw, n, said, original):
+    if re.search(r"\b(pc|computer|portatile)\b.*\b(protett|sicur|al sicuro)|\bantivirus\b.*\b(attiv|acces|funzion|aggiornat)|"
+                 r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b", n):
+        return Intent("pc_security")
+
+
+def rule_check_downloads(raw, n, said, original):
+    if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
+            or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
+        return Intent("check_downloads")
 
 
 # ---- the guards ----------------------------------------------------------------------------
@@ -116,7 +145,7 @@ def file_verdict(result: dict, from_guard: bool = False) -> dict:
             "reasons": result["reasons"], "buttons": buttons}
 
 
-# ---- intents (rules in router.RULES, owner "security") -------------------------------------
+# ---- intents ------------------------------------------------------------------------------------
 
 def do_check_url(core, url: str) -> dict:
     verdict = security.check_url(url)

@@ -33,7 +33,7 @@ Protegge la persona dalle truffe e dai file pericolosi:
 
 ## Regole e posizione in RULES
 
-Le regole sono ancora scritte in `router.py` (le regex non sono cambiate), segnate `"security"` in `router.RULES`:
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"security"`:
 
 - `rule_url_check` dopo `rule_where_is` (files) e **prima** di `rule_url_open` (everyday): «è sicuro?» con un indirizzo è un controllo, non un'apertura;
 - `rule_url_any` subito dopo `rule_url_open`: un indirizzo senza altre parole si controlla;
@@ -100,7 +100,6 @@ Ultima misura (2026-11-18, spostamento nel pacchetto): `intent_corpus` e `fixit_
 
 ## Limiti noti
 
-- Le regole sono ancora in `router.py`, non in questo pacchetto.
 - Le due voci della pagina Impostazioni restano visibili anche a pacchetto spento: la pagina non legge ancora i `SETTINGS` dei pacchetti.
 - Spento il pacchetto, smettono anche le guardie: i download non vengono più sorvegliati e i comandi ClickFix non vengono bloccati.
 - `tools/security.py` resta fuori dal pacchetto: lo usano anche `everyday`, `files` e il nucleo.

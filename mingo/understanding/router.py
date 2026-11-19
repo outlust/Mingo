@@ -2,8 +2,7 @@ import re
 
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
-from mingo.packages import conversation, documents, everyday, files, memory
-from mingo.tools.browser import URL_RE, find_url
+from mingo.packages import conversation, documents, everyday, files, memory, security
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -257,30 +256,6 @@ def rule_drive_upload(raw, n, said, original):
         return Intent("drive_upload", {"query": query.strip(" .,:?!")})
 
 
-def rule_url_check(raw, n, said, original):
-    url = find_url(raw)
-    if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
-        return Intent("check_url", {"url": url})
-
-
-def rule_url_any(raw, n, said, original):
-    url = find_url(raw)
-    if url:
-        return Intent("check_url", {"url": url})
-
-
-def rule_pc_security(raw, n, said, original):
-    if re.search(r"\b(pc|computer|portatile)\b.*\b(protett|sicur|al sicuro)|\bantivirus\b.*\b(attiv|acces|funzion|aggiornat)|"
-                 r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b", n):
-        return Intent("pc_security")
-
-
-def rule_check_downloads(raw, n, said, original):
-    if re.search(r"\b(controlla|verifica|scansiona)\b.*\b(download|scaricat|virus)", n) \
-            or re.search(r"\bscaricat\w*\b.*\b(virus|malware|pericolos|sicur)", n):
-        return Intent("check_downloads")
-
-
 def rule_close_program(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:chiudi|chiudimi|termina|ferma|killa)\s+(?:il programma |l'app |il processo )?(.+)", raw, re.I)
     if m and not re.search(r"\b(finestra|file|documento)\b", n):
@@ -327,14 +302,14 @@ RULES = [
     ("memory", memory.rule_remember_fact),
     ("memory", memory.rule_recall),
     ("files", files.rule_where_is),
-    ("security", rule_url_check),
+    ("security", security.rule_url_check),
     ("everyday", everyday.rule_url_open),
-    ("security", rule_url_any),
+    ("security", security.rule_url_any),
     ("everyday", everyday.rule_web_search),
     ("files", files.rule_duplicates),
     ("files", files.rule_organize),
-    ("security", rule_pc_security),
-    ("security", rule_check_downloads),
+    ("security", security.rule_pc_security),
+    ("security", security.rule_check_downloads),
     ("files", files.rule_space),
     ("pc", rule_close_program),
     ("pc", rule_performance),
