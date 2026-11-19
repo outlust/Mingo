@@ -249,15 +249,17 @@ def _vocab() -> set[str]:
         from mingo.understanding import problems, router
         from mingo.tools import fixit, howto, pcdo
 
-        # the core's modules with rules (router.RULES also holds the packages' rules), then each package's own files
-        # (everyday: everyday, compose); not a package's __init__ nor its windows.py: their answers' texts are not
-        # words people say. Of a package's PROBLEMS, the regexes of the checks (they were fixit's); the guides' words
-        # were never read.
+        # the core's modules with rules, the rules of router.RULES (the packages' too) with the texts and the package
+        # files they use (OPEN_DOC, FILE_WORDS; everyday: everyday, compose). Not the rest of a package (its answers,
+        # its windows.py, the tools only it uses): those texts are not words people say. Of a package's PROBLEMS, the
+        # regexes of the checks (they were fixit's); the guides' words were never read.
+        rules = [rule for _owner, rule in router.RULES]  # the owners are package names, not words people say
+        used = list(dict.fromkeys(rule.__globals__.get(name) for rule in rules for name in rule.__code__.co_names))
         modules = [router, problems, fixit, pcdo, howto]
+        modules += [m for m in used if isinstance(m, types.ModuleType) and m.__name__.startswith(packages.__name__ + ".")
+                    and not m.__name__.endswith(".windows")]
         pairs = []
         for p in packages.ALL:
-            files = [m for m in vars(p).values() if isinstance(m, types.ModuleType)]
-            modules += [m for m in files if m.__name__.startswith(p.__name__ + ".") and not m.__name__.endswith(".windows")]
             # with the other ways of saying it («also»: «il monitor che ho attaccato»)
             pairs += [pair for e in getattr(p, "PROBLEMS", []) if "fix" in e for pair in [(e["about"], e["broken"])] + e.get("also", [])]
 
@@ -283,7 +285,7 @@ def _vocab() -> set[str]:
                     yield from walk(k, depth + 1)
                     yield from walk(v, depth + 1)
 
-        values = list(walk(pairs))
+        values = [*walk(pairs), *walk(rules), *walk([v for v in used if isinstance(v, (str, re.Pattern))])]
         for p in packages.ALL:  # the «come si fa» guides and the PC actions, theirs since they left howto.py and pcdo.py
             values += [*walk(getattr(p, "HOWTO", [])), *walk(getattr(p, "ACTIONS", []))]
         for module in modules:
@@ -291,12 +293,8 @@ def _vocab() -> set[str]:
                 # Python's own names (__file__, __builtins__...) and functions imported from elsewhere are not words said
                 if key.startswith("__") or isinstance(value, types.FunctionType) and value.__module__ != module.__name__:
                     continue
-                if module is router and key == "RULES":
-                    rules = [rule for _owner, rule in value]  # the owners are package names, not words people say
-                    # and the texts a rule takes from its own file (OPEN_DOC, FILE_WORDS), wherever the rule lives
-                    value = rules + [rule.__globals__[name] for rule in rules for name in rule.__code__.co_names
-                                     if isinstance(rule.__globals__.get(name), (str, re.Pattern))]
-                values += walk(value)
+                if not (module is router and key == "RULES"):  # read above
+                    values += walk(value)
         for text in values:
             _VOCAB.update(w.lower() for w in re.findall(r"[a-zàèéìòù]{5,}", text, re.I))
         _VOCAB.update(_TECH)
