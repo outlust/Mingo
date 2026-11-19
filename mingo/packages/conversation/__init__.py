@@ -1,7 +1,9 @@
 """Conversazione: saluti, «aiuto», «grazie», «come stai» e due chiacchiere libere con l'IA. Leggi README.md."""
+import re
 from datetime import datetime
 
 from mingo.core.answer import HELP_EXAMPLES, reply, say_date
+from mingo.core.intent import Intent
 
 NAME = "conversation"
 TITLE = "Conversazione"
@@ -21,6 +23,29 @@ CHAT_SYSTEM = (
     "tecnici. "
     "Non inventare informazioni: se non sai una cosa dillo. Non dire mai di aver fatto azioni sul PC. /no_think"
 )
+
+
+# ---- rules (their order is in router.RULES) ----------------------------------
+
+def rule_greeting(raw, n, said, original):
+    if re.fullmatch(r"(ciao|salve|buongiorno|buonasera|hey|ehi|ei)( mingo)?[!.? ]*", n):
+        return Intent("greeting")
+
+
+def rule_thanks(raw, n, said, original):
+    if re.fullmatch(r"(grazie( mille| tante| infinite)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|ok grazie)"
+                    r"( mingo)?[!.? ]*", n):
+        return Intent("thanks")
+
+
+def rule_how_are_you(raw, n, said, original):
+    if re.fullmatch(r"(come stai|come va|tutto bene|come ti senti)( mingo)?[?!. ]*", n):
+        return Intent("how_are_you")
+
+
+def rule_help(raw, n, said, original):
+    if re.search(r"\b(aiuto|cosa sai fare|cosa puoi fare|come funzion\w*|help)\b", n):
+        return Intent("help")
 
 
 def do_greeting(core) -> dict:
