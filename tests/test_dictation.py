@@ -97,7 +97,8 @@ def test_dictation_writes_phrase_by_phrase_and_obeys():
 
 def test_toggle_from_the_shortcut(monkeypatch):
     a = Assistant()
-    assert a.act("dictation_toggle", {})["kind"] == "warn" or not assistant_module.IS_WINDOWS  # Linux: Windows only
+    monkeypatch.setattr(assistant_module, "IS_WINDOWS", False)
+    assert a.act("dictation_toggle", {})["kind"] == "warn"
     monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
     monkeypatch.setattr(a.whisper, "status", lambda: {"state": "ready"})
     started = []
@@ -109,6 +110,18 @@ def test_toggle_from_the_shortcut(monkeypatch):
     a.act("dictation_toggle", {})
     assert stopped == [True]
     assert "dettatura" in a.listen()["error"]
+
+
+def test_dictation_downloads_missing_voice_on_windows(monkeypatch):
+    a = Assistant()
+    monkeypatch.setattr(assistant_module, "IS_WINDOWS", True)
+    monkeypatch.setattr(a.whisper, "status", lambda: {"state": "missing"})
+    downloads = []
+    monkeypatch.setattr(a.whisper.download, "start", lambda: downloads.append(True))
+    result = a.act("dictation_toggle", {})
+    assert downloads == [True]
+    assert {"type": "progress", "engine": "voice"} in result["blocks"]
+    assert not a.dictation.active
 
 
 def test_correct_the_selected_text_in_any_program(monkeypatch):

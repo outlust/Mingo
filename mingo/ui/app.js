@@ -63,6 +63,12 @@ function fitWindow() {
   fitTimer = setTimeout(() => {
     const scroll = $("scroll");
     let wanted = window.innerHeight - scroll.clientHeight + $("scroll-inner").offsetHeight;
+    const card = document.querySelector(".card");
+    const padding = getComputedStyle(card);
+    const label = document.querySelector("[data-skin-label]");
+    const faceHeight = $("avatar").offsetHeight + (label ? label.offsetHeight : 0) + 6;
+    const chromeHeight = window.innerHeight - card.getBoundingClientRect().height;
+    wanted = Math.max(wanted, chromeHeight + faceHeight + parseFloat(padding.paddingTop) + parseFloat(padding.paddingBottom) + 2);
     if ($("tutorial")) wanted = Math.max(wanted, 330);  // room for the tutorial's card
     api("/api/bar", { op: "resize", height: Math.ceil(wanted) }).catch(() => {});
   }, 30);
@@ -304,7 +310,14 @@ function liveEnded() {
 
 function showEmptyChat() {
   $("clear").disabled = true;
-  chat.replaceChildren(el("div", { class: "empty-chat", "data-empty": "1" }));  // clean: just where to write
+  const name = MingoUI.get().user_name;
+  const suggestions = [["search", "Trova un file", "trova "], ["gauge", "PC lento?", "il pc è lento"], ["pen", "Correggi un testo", "correggi un testo"]];
+  chat.replaceChildren(el("div", { class: "welcome", "data-empty": "1" },
+    el("h1", { text: name ? `Ciao, ${name}.` : "Ciao!" }),
+    el("p", { text: "Di cosa hai bisogno?" }),
+    el("div", { class: "welcome-actions" }, suggestions.map(([icon, label, command]) =>
+      el("button", { class: "welcome-action", type: "button", onclick: () => command.endsWith(" ") ? prefill(command) : send(command) },
+        mingoIcon(icon), el("span", { text: label }))))));
 }
 
 function clearEmpty() {
@@ -359,6 +372,7 @@ function showStartOf(node) {
 function clearChat() {
   progressBars.clear();
   showEmptyChat();
+  MingoUI.showSkin("idle");
   input.value = "";
   input.focus();
   fitWindow();
@@ -549,6 +563,7 @@ window.mingo = {
     input.focus();
     refreshStatus();
     refreshSpeak();
+    MingoUI.refresh();
     if (!chat.children.length) showEmptyChat();
     if (opts.command) {
       if (opts.command.endsWith(" ")) prefill(opts.command);
@@ -640,6 +655,10 @@ window.addEventListener("blur", () => {
   }, 150);
 });
 window.addEventListener("resize", fitWindow);
+window.addEventListener("mingo:appearance", () => {
+  if (chat.querySelector("[data-empty]")) showEmptyChat();
+  fitWindow();
+});
 
 (async function init() {
   if (REDUCED_MOTION) $("mascot").src = "/ui/mingo.png";

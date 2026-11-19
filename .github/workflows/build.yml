@@ -93,7 +93,26 @@ jobs:
         shell: pwsh
         run: |
           python -c "from mingo.tools import clickfix as c; u, k = c._dlls(); assert c.write_clipboard(u, k, 'prova Mingo'); assert c.read_clipboard(u, k) == 'prova Mingo'; print('clipboard read/write ok, owner:', c.clipboard_owner_process(u) or '-')"
+      # Branch installers go straight to Releases: Actions artifact storage may be full.
+      - name: Publish Pietro preview installer
+        if: github.ref == 'refs/heads/dev/pietro' && github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: dev-pietro-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: Mingo — dev/pietro (${{ github.run_number }})
+          prerelease: true
+          make_latest: "false"
+          fail_on_unmatched_files: true
+          files: dist/MingoSetup.exe
+          body: |
+            Versione di prova Windows 10/11 x64 dal branch dev/pietro.
+            Scarica MingoSetup.exe dagli asset e avvialo sul PC Windows.
+
+            Commit: ${{ github.sha }}
+            Build e controlli: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/dev/pietro' || github.event_name == 'pull_request'
         with:
           name: MingoSetup
           path: dist/MingoSetup.exe
