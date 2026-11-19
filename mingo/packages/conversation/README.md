@@ -17,9 +17,10 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 | Frase | Intent | Risposta |
 |---|---|---|
 | «ciao», «buongiorno», «salve mingo» | `greeting` | «Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.» con 6 esempi |
-| «grazie», «grazie mille», «perfetto», «bravo» | `thanks` | «Di niente! Se ti serve altro, sono qui.» |
-| «come stai?», «come va», «tutto bene?» | `how_are_you` | «Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?» con 4 esempi |
-| «aiuto», «cosa sai fare?», «come funziona» | `help` | «Ecco cosa so fare…» con l'elenco completo |
+| «buonanotte mingo, vado a dormire», «ciao, a domani» | `greeting` (`night`) | «Buonanotte! Riposa bene…»: un saluto, **non** sospende il PC |
+| «grazie», «grazie mille», «perfetto», «bravo», «grazie Mingo sei stato bravissimo», «ok» | `thanks` | «Di niente! Se ti serve altro, sono qui.» |
+| «come stai?», «come va», «tutto bene?», «buongiorno caro, come stai oggi?» | `how_are_you` | «Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?» con 4 esempi |
+| «aiuto» (da solo o all'inizio), «cosa sai fare?», «come funziona» | `help` | «Ecco cosa so fare…» con l'elenco completo |
 | «non svuotare il cestino», «il wifi non lo staccare», «lascialo acceso», «ma adesso no» | `dont_act` | «Va bene, non tocco niente.» (sul cestino o sul cancellare anche «Io non cancello mai niente senza chiedertelo.»): nessun controllo, nessuna azione |
 | «chi era Garibaldi?», «dammi una ricetta per la torta» (solo con l'IA) | `chat` | la risposta dell'IA |
 
@@ -29,6 +30,7 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 |---|---|
 | «ciao, trovami il pdf del contratto» | `find_file` di `files`: `rule_greeting` vuole il saluto da solo (`fullmatch`) |
 | «grazie, ora metti in ordine Download» | `organize` di `files` |
+| «…me le spieghi così lo aiuto?» | non è `help`: «aiuto» conta solo all'inizio |
 | «cosa vuol dire RAM» | `explain` (studio), non la chiacchiera |
 
 ## Regole e posizione in RULES
