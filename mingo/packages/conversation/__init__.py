@@ -48,6 +48,24 @@ def rule_help(raw, n, said, original):
         return Intent("help")
 
 
+# «non svuotare il cestino», «il wifi non lo staccare», «lascialo acceso», «ma adesso no»: the person says what
+# NOT to do. Before the problems engine, which would see «cestino» or «wifi» and start a check.
+DONT = re.compile(
+    r"\b(?:non|mai)\s+(?:(?:lo|la|li|le|mi|ti|ci|me lo|me la)\s+)?(?:spegnere|svuotare|cancellare|staccare|riavviare|"
+    r"toccare|togliere|eliminare|buttare|chiudere|disattivare|spostare|disinstallare|formattare|fare (?:niente|nulla))\b"
+    r"|\b(?:lascia|lascialo|lasciala|lasciali|lasciale)\s+(?:stare|perdere|acces[oaie]|cosi)\b|\blo lascio acces[oa]\b|\b(?:ma|pero)\s+(?:adesso|ora|oggi|per ora)\s+no\b")
+
+
+def rule_dont_act(raw, n, said, original):
+    if DONT.search(n) and not re.match(r"(?:ma\s+)?(?:come|perche|cosa|posso|si puo)\b", n):  # «come faccio a non…» is a question
+        return Intent("dont_act", {"bin": bool(re.search(r"\b(cestino|cancell|elimin|butt)", n))})
+
+
+def do_dont_act(core, bin: bool = False) -> dict:
+    extra = " Io non cancello mai niente senza chiedertelo." if bin else ""
+    return reply("Va bene, non tocco niente." + extra, kind="ok")
+
+
 def do_greeting(core) -> dict:
     return reply("Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.",
                  {"type": "chips", "items": HELP_EXAMPLES[:6]})

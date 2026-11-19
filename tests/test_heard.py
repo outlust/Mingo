@@ -97,7 +97,8 @@ def test_stop_a_shutdown_by_saying_not_to():
 
 @pytest.mark.parametrize("said", ["non svuotare il cestino", "non abbassare la luminosità", "non spegnere il wifi"])
 def test_an_order_not_to_do_is_not_a_problem(said):
-    assert router.route(said) is None, said
+    got = router.route(said)
+    assert got is None or got.name == "dont_act", said  # «Va bene, non tocco niente»: no check, no action
 
 
 @pytest.mark.parametrize("said, kept", [
