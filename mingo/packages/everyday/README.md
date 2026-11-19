@@ -20,6 +20,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 | «abito a Bologna» | `set_city` |
 | «che tempo fa domani a Milano» | `weather` |
 | «ricordami tra 10 minuti di togliere la pasta», «timer di 5 minuti» | `reminder` |
+| «mi ricordi tutti i giorni alle 9 di prendere la pastiglia» (ogni giorno), «domani alle 10 ho il dottore, me lo ricordi un'ora prima?», «giovedì alle dieci e mezza…», «ricordami domani di chiamare il nipote» / «il 3 dicembre pago la luce, me lo ricordi?» (giorno senza ora: alle 9) | `reminder` |
 | «quali promemoria ho» | `reminders_list` |
 | «annulla il timer», «togli il promemoria della torta» (solo quello: se non è chiaro quale, chiede), «annulla tutti i promemoria» | `reminders_cancel` |
 | «crea un file sul desktop chiamato spesa e dentro scrivi latte e pane» | `create_file` |
