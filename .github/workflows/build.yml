@@ -126,8 +126,26 @@ jobs:
 
             Commit: ${{ github.sha }}
             Build e controlli: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Publish main installer
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: main-${{ github.sha }}
+          target_commitish: ${{ github.sha }}
+          name: Mingo — main (${{ github.run_number }})
+          prerelease: true
+          make_latest: "false"
+          fail_on_unmatched_files: true
+          files: dist/MingoSetup.exe
+          body: |
+            Versione di prova Windows 10/11 x64 dal branch main.
+            Scarica MingoSetup.exe dagli asset e avvialo sul PC Windows.
+
+            Commit: ${{ github.sha }}
+            Build e controlli: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       - uses: actions/upload-artifact@v4
-        if: github.ref != 'refs/heads/dev/pietro' || github.event_name == 'pull_request'
+        if: (github.ref != 'refs/heads/dev/pietro' && github.ref != 'refs/heads/main') || github.event_name == 'pull_request'
+        continue-on-error: true  # the Actions storage may be full: the build itself is still good
         with:
           name: MingoSetup
           path: dist/MingoSetup.exe
