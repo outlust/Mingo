@@ -36,7 +36,9 @@ jobs:
         run: |
           range="$BASE..$HEAD"
           # a new branch or tag, a force push or a manual run has no usable start: check the last commit only
-          git cat-file -e "$BASE^{commit}" 2>/dev/null || range="-1 $HEAD"
+          if ! git cat-file -e "$BASE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$BASE" "$HEAD"; then
+            range="-1 $HEAD"
+          fi
           others=$(git log --format=%an $range | grep -vx -e Marchy02 -e Pietro | sort -u || true)
           if [ -n "$others" ]; then echo "Commits by other authors: $others"; exit 1; fi
       - uses: actions/setup-python@v5
@@ -44,7 +46,7 @@ jobs:
           python-version: "3.12"
       - run: pip install psutil==7.2.2 send2trash==2.1.0 watchdog==6.0.0 pillow==13.0.0 pypdf==6.21.2 pyspellchecker==0.9.1 spylls==0.1.7 pytest
       - run: python -m pytest -q
-      - run: node --test tests/appearance_ui.test.cjs
+      - run: node --test tests/*_ui.test.cjs
 
   windows-installer:
     needs: test
