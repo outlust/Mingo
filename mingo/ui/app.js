@@ -77,6 +77,8 @@ function fitWindow() {
 function setBusy(delta) {
   state.busy = Math.max(0, state.busy + delta);
   $("avatar").classList.toggle("busy", state.busy > 0 || state.listening);
+  MingoUI.setActivity(state.listening ? "listening" : state.busy ? "working" : "idle");
+  $("activity-label").textContent = state.listening ? "Ti ascolto" : state.busy ? "Un attimo…" : "";
 }
 
 function hideBar() {
@@ -309,18 +311,20 @@ function liveEnded() {
 // ---- chat ------------------------------------------------------------------------
 
 function showEmptyChat() {
+  $("frame").dataset.conversation = "false";
   $("clear").disabled = true;
   const name = MingoUI.get().user_name;
   const suggestions = [["search", "Trova un file", "trova "], ["gauge", "PC lento?", "il pc è lento"], ["pen", "Correggi un testo", "correggi un testo"]];
   chat.replaceChildren(el("div", { class: "welcome", "data-empty": "1" },
     el("h1", { text: name ? `Ciao, ${name}.` : "Ciao!" }),
-    el("p", { text: "Di cosa hai bisogno?" }),
+    el("p", { text: "Ti do una mano. Da dove partiamo?" }),
     el("div", { class: "welcome-actions" }, suggestions.map(([icon, label, command]) =>
       el("button", { class: "welcome-action", type: "button", onclick: () => command.endsWith(" ") ? prefill(command) : send(command) },
         mingoIcon(icon), el("span", { text: label }))))));
 }
 
 function clearEmpty() {
+  $("frame").dataset.conversation = "true";
   const empty = chat.querySelector("[data-empty]");
   if (empty) empty.remove();
   $("clear").disabled = false;
@@ -564,6 +568,7 @@ window.mingo = {
     refreshStatus();
     refreshSpeak();
     MingoUI.refresh();
+    MingoUI.greet();
     if (!chat.children.length) showEmptyChat();
     if (opts.command) {
       if (opts.command.endsWith(" ")) prefill(opts.command);
@@ -668,4 +673,5 @@ window.addEventListener("mingo:appearance", () => {
   pollEvents();
   fitWindow();
   input.focus();
+  MingoUI.greet();
 })();

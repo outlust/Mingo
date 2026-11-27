@@ -127,6 +127,10 @@ def _install_crash_logging() -> None:
 
 
 def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool) -> None:
+    if sys.platform == "darwin":
+        from mingo.desktop.macos_shell import run
+        run(assistant, server, show_at_start)
+        return
     try:
         import webview
     except ImportError:
@@ -160,6 +164,13 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         except Exception:
             log.exception("island unavailable: Mingo stays in the tray")
     server.island = island
+    glow = None
+    try:
+        from mingo.desktop.screen_glow import attach
+
+        glow = attach(bar, assistant.settings)  # after the island: preserve its visibility listener
+    except Exception:
+        log.exception("screen glow unavailable")
     background = Background(assistant)
     assistant.throttled = background.throttled  # the packages' jobs say a thing once in a while (pc: health_watch)
 
@@ -169,6 +180,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             tray.stop()
         if menu:
             menu.destroy()
+        if glow:
+            glow.destroy()
         if island:
             island.destroy()
         bar.destroy()
@@ -213,4 +226,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         if island and not settings.tutorial_done:  # how it works, in four quick steps (once; then from the menu)
             threading.Timer(2.0, lambda: bar.show(tutorial=True)).start()
 
-    webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))
+    try:
+        webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))
+    finally:
+        if glow:
+            glow.destroy()

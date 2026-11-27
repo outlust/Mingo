@@ -19,7 +19,7 @@ from mingo.core.answer import HELP_EXAMPLES, btn, reply, settings_btn, together,
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount
-from mingo.core.config import IS_WINDOWS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
+from mingo.core.config import IS_WINDOWS, IS_MACOS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
 from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
@@ -490,6 +490,10 @@ class Assistant:
 
     def act_copy_text(self, text: str) -> dict:
         ok = False
+        if IS_MACOS:
+            from mingo.desktop.macos_system import copy_text
+            ok = copy_text(text)
+            return reply("Copiato: incollalo con Cmd+V." if ok else f"«{text}»", kind="ok" if ok else "info")
         if IS_WINDOWS:
             user32, kernel32 = winsys._dlls()
             ok = winsys.write_clipboard(user32, kernel32, text)
@@ -557,7 +561,7 @@ class Assistant:
 
     def do_pc_do(self, action: str, **detail) -> dict:
         """«Alza il volume», «fammi uno screenshot», «blocca il PC»: done at once; what cannot be undone is asked."""
-        if not pcdo.IS_WINDOWS and action not in ("battery_level", "ip_address", "pc_info"):
+        if not pcdo.IS_WINDOWS and action not in ("battery_level", "ip_address", "pc_info") and not (IS_MACOS and action == "open_folder"):
             return reply("Questo lo posso fare solo su Windows.", kind="warn")
         handler = packages.find(self, f"act_{action}")  # act_<action> of the package with the action in its ACTIONS
         if handler is None:

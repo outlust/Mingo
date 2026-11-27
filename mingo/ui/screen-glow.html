@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Match the preview's scheme so the iframe canvas stays transparent. -->
+  <meta name="color-scheme" content="dark">
+  <title>Mingo · Alone schermo</title>
+  <link rel="stylesheet" href="screen-glow.css">
+  <script src="screen-glow.js" defer></script>
+</head>
+<body>
+  <!-- Decorative surface. The native host owns monitor bounds and input passthrough. -->
+  <div id="mingo-screen-glow" aria-hidden="true" data-active="false" data-motion="off">
+    <div class="glow-edge glow-edge--top"></div>
+    <div class="glow-edge glow-edge--right"></div>
+    <div class="glow-edge glow-edge--bottom"></div>
+    <div class="glow-edge glow-edge--left"></div>
+    <div class="glow-rim"></div>
+  </div>
+</body>
+</html>

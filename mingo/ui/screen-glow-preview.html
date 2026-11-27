@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Mingo · Anteprima alone rosa</title>
+  <link rel="stylesheet" href="screen-glow-preview.css">
+  <script src="screen-glow-preview.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="wordmark"><img src="mingo.png" alt="" width="32" height="32"> MINGO <span>STUDIO</span></div>
+      <span class="edition">01 / ALONE SCHERMO</span>
+    </header>
+    <section class="intro" aria-labelledby="title">
+      <div><p class="eyebrow">PRESENZA, CON LEGGEREZZA</p><h1 id="title">Un filo di rosa.</h1></div>
+      <p>Una luce lenta, ai bordi dello schermo.<br>Si accende quando apri la chat.</p>
+    </section>
+    <div class="controls" aria-label="Controlli anteprima">
+      <div class="mode" role="group" aria-label="Stato di Mingo">
+        <button type="button" id="open-chat" aria-pressed="true">Chat aperta</button>
+        <button type="button" id="island-only" aria-pressed="false">Solo isola</button>
+      </div>
+      <label>Schermo <select id="format">
+        <option value="16:9">16:9 · Desktop</option>
+        <option value="16:10">16:10 · Portatile</option>
+        <option value="21:9">21:9 · Ultrawide</option>
+        <option value="32:9">32:9 · Super ultrawide</option>
+        <option value="9:16">9:16 · Verticale</option>
+      </select></label>
+      <label class="check"><input type="checkbox" id="motion" checked> Movimento</label>
+      <label class="check"><input type="checkbox" id="light"> Sfondo chiaro</label>
+      <label class="check"><input type="checkbox" id="rounded"> Angoli arrotondati</label>
+    </div>
+    <section class="stage" aria-label="Simulazione monitor">
+      <div class="monitor" id="monitor" style="--ratio:1.777778; --radius:0px">
+        <div class="desktop-art" aria-hidden="true"></div>
+        <div class="desktop-label" aria-hidden="true"><span>MERCOLEDÌ</span><strong>10:24</strong></div>
+        <div class="island" id="island" hidden aria-hidden="true">
+          <img src="mingo.png" alt=""><span>♩</span><span>▱</span><span>☰</span>
+        </div>
+        <div class="chat" id="chat" aria-hidden="true">
+          <div class="chat-heading"><span>MINGO</span><span>⌁ &nbsp; ×</span></div>
+          <div class="chat-greeting">Ciao, Pietro.</div>
+          <p>Da dove cominciamo?</p>
+          <div class="composer"><img src="mingo.png" alt=""><span>Chiedimi qualcosa…</span><b>↑</b></div>
+        </div>
+        <div class="taskbar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <iframe id="glow-frame" src="screen-glow.html?preview=1" title="Alone decorativo" tabindex="-1" aria-hidden="true"></iframe>
+      </div>
+    </section>
+    <footer><p id="status" role="status" aria-live="polite">Chat aperta · alone in movimento</p><p>Simulazione grafica. Nell’app Windows l’alone usa il renderer nativo.</p></footer>
+  </main>
+</body>
+</html>

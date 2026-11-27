@@ -1,0 +1,75 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #101014; color: #f4eef1; font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+main { max-width: 1440px; margin: auto; padding: 28px 44px; }
+header, .intro, .controls, footer { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+header { padding-bottom: 28px; border-bottom: 1px solid #ffffff12; }
+.wordmark { display: flex; gap: 12px; align-items: center; font-size: 13px; font-weight: 700; letter-spacing: .1em; }
+.wordmark span { font-size: 10px; color: #a79da5; border-left: 1px solid #514650; padding-left: 12px; }
+.edition, .eyebrow { font-size: 10px; font-weight: 600; letter-spacing: .16em; color: #bda5b1; }
+.intro { align-items: flex-end; margin: 28px 0; }
+.intro p { color: #bbb0b8; margin: 0 0 6px; }
+.intro .eyebrow { color: #d78dab; margin-bottom: 10px; }
+h1 { font-size: clamp(32px, 4vw, 52px); font-weight: 500; letter-spacing: -.045em; line-height: 1.1; margin: 0; }
+.controls { justify-content: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; font-size: 12px; color: #c4b9c2; }
+.mode { display: flex; gap: 4px; border: 1px solid #ffffff1a; border-radius: 10px; padding: 4px; background: #18171d; }
+button, select { font: inherit; }
+button { border: 0; border-radius: 6px; padding: 9px 15px; background: transparent; color: #bfb3bd; cursor: pointer; }
+button[aria-pressed="true"] { background: #f2ccdc; color: #38202b; }
+button:hover { color: #fff; }
+button[aria-pressed="true"]:hover { color: #38202b; background: #ffdeec; }
+select { background: #1c1a20; color: #eee6ec; border: 1px solid #ffffff25; padding: 8px; border-radius: 6px; margin-left: 6px; }
+label.check { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+input { accent-color: #e39dbd; }
+:focus-visible { outline: 2px solid #f7a7cd; outline-offset: 4px; }
+.stage { display: flex; justify-content: center; align-items: flex-start; min-height: 300px; }
+.monitor { position: relative; width: min(100%, calc(62vh * var(--ratio))); aspect-ratio: var(--ratio); overflow: hidden; isolation: isolate; border-radius: var(--radius); background: #1d222c; box-shadow: 0 18px 50px #0005, 0 0 0 1px #ffffff16; }
+.desktop-art { position: absolute; inset: 0; background: radial-gradient(ellipse at 18% 110%, #9297a880, transparent 64%), linear-gradient(132deg, #24232d 8%, #4b455b 45%, #222a39 71%, #1b2831); }
+.desktop-art::after { content: ""; position: absolute; width: 120%; height: 110%; left: -25%; top: -75%; border-radius: 50%; box-shadow: 10px 28px 80px #0005; background: #ffffff08; transform: rotate(-20deg); }
+.desktop-label { position: absolute; left: 5%; top: 7%; display: grid; color: #ece6ee90; }
+.desktop-label span { font-size: clamp(8px, 1vw, 12px); letter-spacing: .18em; }
+.desktop-label strong { font-size: clamp(24px, 4vw, 54px); letter-spacing: -.06em; font-weight: 300; }
+.chat { position: absolute; bottom: 12%; left: 50%; transform: translateX(-50%); width: min(62%, 510px); min-width: min(260px, 90%); padding: 16px; border-radius: 15px; background: #19191eee; border: 1px solid #ffffff16; box-shadow: 0 12px 30px #0005; }
+.chat-heading { display: flex; justify-content: space-between; color: #aaa0a9; font-size: 9px; letter-spacing: .16em; }
+.chat-greeting { font-size: clamp(16px, 1.7vw, 24px); font-weight: 500; margin: 14px 8px 0; }
+.chat p { margin: 1px 8px 18px; font-size: 12px; color: #a89daa; }
+.composer { display: flex; align-items: center; gap: 12px; padding: 8px; background: #24232a; border: 1px solid #ffffff0f; border-radius: 12px; }
+.composer img { width: 42px; height: 42px; object-fit: contain; }
+.composer span { flex: 1; font-size: 12px; color: #a59aa4; }
+.composer b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: #f1e9ef; color: #2f2831; font-size: 21px; }
+.island { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; justify-content: space-around; gap: 20px; background: #0b0b0e; border: 1px solid #ffffff16; border-radius: 40px; padding: 3px 18px 3px 8px; box-shadow: 0 4px 10px #0004; }
+.island img { width: 32px; height: 32px; object-fit: contain; }
+.island span { font-size: 18px; color: #ac9ba8; }
+.island span:first-of-type { color: #e395ba; }
+.taskbar { position: absolute; bottom: 0; height: 27px; left: 0; right: 0; display: flex; gap: 9px; align-items: center; justify-content: center; background: #10131b66; }
+.taskbar i { width: 13px; height: 13px; background: #bac4d559; border-radius: 3px; }
+#glow-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; background: transparent; }
+.monitor[data-light="true"] .desktop-art { background: radial-gradient(ellipse at 10% 115%, #eff4ef, transparent 65%), linear-gradient(130deg, #f2e8da, #d1ccdd 50%, #b3c8d0); }
+.monitor[data-light="true"] .desktop-label { color: #4144509c; }
+.monitor[data-light="true"] .taskbar { background: #f6f3f080; }
+.monitor[data-light="true"] .taskbar i { background: #7d7f9a66; }
+.monitor[data-wide="true"] .chat { padding: 10px; bottom: 15%; }
+.monitor[data-wide="true"] .chat-greeting { margin-top: 4px; font-size: 16px; }
+.monitor[data-wide="true"] .chat p { margin-bottom: 8px; }
+.monitor[data-wide="true"] .composer { padding: 4px; }
+.monitor[data-wide="true"] .composer img { width: 30px; height: 30px; }
+footer { align-items: flex-start; margin-top: 20px; font-size: 11px; color: #a79ba5; }
+footer p { margin: 0; }
+#status { color: #dda8bf; }
+[hidden] { display: none !important; }
+@media (max-width: 760px) {
+  main { padding: 22px 18px; }
+  .intro { align-items: flex-start; flex-direction: column; gap: 18px; }
+  .intro > p { font-size: 13px; }
+  .edition { font-size: 8px; }
+  .controls { gap: 12px; }
+  .stage { min-height: 0; }
+  .chat { padding: 8px; bottom: 16%; }
+  .chat-greeting { margin-top: 3px; font-size: 14px; }
+  .chat p { margin-bottom: 5px; font-size: 10px; }
+  .composer { padding: 3px; gap: 6px; }
+  .composer img { width: 26px; height: 26px; }
+  .composer span { font-size: 10px; }
+  .composer b { width: 24px; height: 24px; font-size: 17px; }
+  .monitor[data-wide="true"] .chat-greeting, .monitor[data-wide="true"] .chat p { display: none; }
+  footer { flex-direction: column; gap: 7px; }
+}

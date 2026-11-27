@@ -7,7 +7,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-from mingo.core.config import IS_WINDOWS, data_dir
+from mingo.core.config import IS_WINDOWS, IS_MACOS, data_dir
 from mingo.engines.engine import LOW_PRIORITY, NO_WINDOW, Download, find_binary
 
 PIPER_VOICE = {
@@ -101,8 +101,12 @@ class Speaker:
     def __init__(self):
         self._synth = None
         self._lock = threading.Lock()
-        self.available = IS_WINDOWS
+        self.available = IS_WINDOWS or IS_MACOS
         self.natural = NaturalVoice()
+        self._mac = None
+        if IS_MACOS:
+            from mingo.desktop.macos_system import MacSpeaker
+            self._mac = MacSpeaker()
 
     def _ensure(self):
         if self._synth is not None or not self.available:
@@ -130,6 +134,8 @@ class Speaker:
         text = speakable(text)
         if not text:
             return False
+        if self._mac:
+            return self._mac.say(text)
         if self.natural.ready():
             return self.natural.say(text)
         with self._lock:
@@ -146,6 +152,8 @@ class Speaker:
 
     def stop(self) -> None:
         self.natural.stop()
+        if self._mac:
+            self._mac.stop()
         with self._lock:
             if self._synth is not None:
                 try:
