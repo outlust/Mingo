@@ -127,6 +127,10 @@ def _install_crash_logging() -> None:
 
 
 def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool) -> None:
+    if sys.platform == "darwin":
+        from mingo.desktop.macos_shell import run
+        run(assistant, server, show_at_start)
+        return
     try:
         import webview
     except ImportError:

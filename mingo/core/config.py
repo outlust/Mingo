@@ -7,6 +7,7 @@ from pathlib import Path
 
 
 IS_WINDOWS = sys.platform == "win32"
+IS_MACOS = sys.platform == "darwin"
 
 # The AI ("brain"). Measured with packaging/brain_bench.py on 14 wrong/right facts, 21 everyday mistakes and
 # Italian writing: Qwen3-4B-Instruct-2507 got 14/14 and 20/21 and writes the best Italian of the six tried
@@ -84,6 +85,8 @@ def data_dir() -> Path:
         base = Path(override)
     elif IS_WINDOWS:
         base = Path(os.environ.get("LOCALAPPDATA", _home() / "AppData" / "Local")) / "Mingo"
+    elif IS_MACOS:
+        base = _home() / "Library" / "Application Support" / "Mingo"
     else:
         base = _home() / ".local" / "share" / "mingo"
     base.mkdir(parents=True, exist_ok=True)
@@ -125,6 +128,8 @@ def user_folders() -> dict[str, Path]:
     home = _home()
     folders = {}
     for label, (name, guid) in KNOWN_FOLDERS.items():
+        if IS_MACOS and label == "Video":
+            name = "Movies"
         path = None
         if IS_WINDOWS and "MINGO_HOME_OVERRIDE" not in os.environ:
             if label not in _known_cache:
