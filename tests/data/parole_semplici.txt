@@ -1,0 +1,319 @@
+# Frasi di persone che non conoscono i termini tecnici, con cosa deve fare Mingo (intent o intent:argomento).
+# Lette da tests/test_parole_semplici.py. I gruppi 3 e 4 sono stati scritti come prova su frasi mai viste.
+
+# gruppo plain
+non mi va più la freccina | fix_pc:mouse
+la freccina si è bloccata | fix_pc:mouse
+la freccetta non si muove | fix_pc:mouse
+il topo del computer non va | fix_pc:mouse
+la rotellina del mouse non gira | fix_pc:mouse
+la tavoletta sotto la tastiera non funziona | fix_pc:mouse
+il quadratino per muovere la freccia non va | fix_pc:mouse
+non si sente la voce dal computer | fix_pc:audio
+non esce il suono | fix_pc:audio
+il computer è muto | fix_pc:audio
+non sento niente dalle cassettine | fix_pc:audio
+le cuffiette non vanno | fix_pc:audio
+il computer non mi sente quando parlo | fix_pc:mic
+quelli della videochiamata non mi sentono | fix_pc:mic
+non mi vedono nella videochiamata | fix_pc:webcam
+la telecamerina non si accende | fix_pc:webcam
+la lucina della telecamera è spenta | fix_pc:webcam
+la televisione del computer è nera | fix_pc:black_screen
+il monitor è tutto storto | fix_pc:display_rotated
+lo schermo è girato di lato | fix_pc:display_rotated
+è tutto a testa in giù | fix_pc:display_rotated
+lo schermo è troppo scuro | fix_pc:brightness
+si vede poco, è tutto buio | fix_pc:brightness
+è tutto piccolino, non leggo | fix_pc:display_resolution
+le scritte sono minuscole | fix_pc:display_resolution
+è tutto enorme sullo schermo | fix_pc:display_resolution
+è sparita la riga in basso con le icone | fix_pc:taskbar
+non c'è più la barra sotto | fix_pc:taskbar
+sono sparite le icone dalla scrivania | fix_pc:desktop_icons
+non trovo più le figurine sul desktop | fix_pc:desktop_icons
+il pulsante di windows in basso non si apre | fix_pc:start_menu
+la finestrella è finita fuori | fix_pc:offscreen_window
+non va internet | fix_pc:internet
+non mi va la rete | fix_pc:internet
+non si collega a niente | fix_pc:internet
+il computer non prende internet | fix_pc:internet
+il coso del wifi ha la croce | fix_pc:internet
+c'è il mappamondo con il divieto in basso | fix_pc:internet
+le pagine non si caricano | fix_pc:internet
+internet va a rilento | fix_pc:internet
+la scatoletta di internet ha le luci rosse | fix_pc:internet
+la stampante non va | fix_pc:printer
+la stampante non tira fuori i fogli | fix_pc:printer
+ho mandato a stampare ma non esce niente | fix_pc:printer
+la tastiera scrive cose strane | fix_pc:keyboard
+non riesco a fare la a con la chiocciolina | fix_pc:keyboard
+scrive tutto in maiuscolo | fix_pc:keyboard
+quando scrivo si mangia le lettere | fix_pc:overwrite_mode
+la chiavetta non si vede | fix_pc:usb
+ho messo la pennetta e non succede niente | fix_pc:usb
+la batteria finisce subito | fix_pc:battery
+il computer non si carica | fix_pc:battery
+l'orologio del computer è sbagliato | fix_pc:time
+l'ora del computer è indietro | fix_pc:time
+il programma si è inchiodato | fix_pc:frozen_app
+la finestra si è bloccata e non si chiude | fix_pc:frozen_app
+è tutto fermo, la rotellina gira e basta | fix_pc:frozen_app
+il computer è diventato una lumaca | performance
+il computer è lentissimo | performance
+ci mette una vita a fare tutto | performance
+il computer arranca | performance
+il computer è pieno | space
+non c'è più posto sul computer | space
+mi dice che la memoria è piena | space
+il computer vuole aggiornarsi sempre | fix_pc:updates
+è uscita una scritta che dice aggiornamento | fix_pc:updates
+alza la voce | pc_do:volume_up
+più forte che non sento | pc_do:volume_up
+abbassa che è troppo alto | pc_do:volume_down
+fallo stare zitto | pc_do:mute
+togli il suono | pc_do:mute
+schiarisci lo schermo | pc_do:brightness_up
+fai lo schermo più scuro | pc_do:brightness_down
+fammi la foto dello schermo | pc_do:screenshot
+fotografa quello che vedo | pc_do:screenshot
+chiudi tutto e spegni | pc_do:shutdown
+spegni il computer | pc_do:shutdown
+fai ripartire il computer | pc_do:restart
+metti a dormire il computer | pc_do:sleep
+spegni internet | pc_do:wifi_off
+accendi internet | pc_do:wifi_on
+butta via le cose nel cestino | pc_do:empty_bin
+svuota la spazzatura | pc_do:empty_bin
+apri il programma per scrivere | pc_do:open_app
+apri la calcolatrice | pc_do:open_app
+apri internet | pc_do:open_app
+apri la posta | pc_do:open_app
+fammi vedere le mie foto | pc_do:open_folder
+apri la cartella delle foto | pc_do:open_folder
+come si fa la foto allo schermo | howto:screenshot
+come si copia una cosa | howto:copy_paste
+come si incolla | howto:copy_paste
+come faccio a tornare indietro se ho sbagliato | howto:undo
+come si ingrandiscono le scritte | howto:text_size
+come metto una foto come sfondo | howto:wallpaper
+come si mette un programma nuovo | howto:install
+come si toglie un programma | howto:uninstall
+come attacco le cuffie senza fili | howto:pair_bluetooth
+come si mettono le foto dal telefonino al computer | howto:phone_photos
+come metto le cose sulla chiavetta | howto:usb_copy
+come stacco la chiavetta senza rovinarla | howto:eject
+come faccio a stampare | howto:print
+come apro un file zippato | howto:unzip
+come si cambia il nome a un file | howto:rename
+dove finiscono le cose che scarico | howto:downloads_folder
+come recupero una cosa che ho buttato | howto:recover_deleted
+come si mette la e accentata | howto:special_chars
+come metto le faccine | howto:emoji
+come si mette la luce gialla di sera | howto:night_light
+come si mette lo schermo scuro | howto:dark_mode
+come si spegne il computer | howto:shutdown
+cerca la lettera dell'avvocato | find_file
+trovami il foglio della luce | find_file
+dov'è quel documento della banca | where_is
+ritrovami le foto del mare | find_file
+mi serve il foglio delle tasse | find_file
+trovami la ricetta del dottore | find_file
+metti in ordine la scrivania | organize
+fai pulizia nella cartella degli scaricati | organize
+sistemami un po' le cose scaricate | organize
+ci sono cose doppie sul computer? | duplicates
+fai spazio sul computer | space
+è sicuro questo sito poste-italia.info | check_url
+il computer ha i virus? | pc_security
+sono protetto dai virus? | pc_security
+controlla le cose che ho scaricato | check_downloads
+che ore sono | time
+che giorno è | date
+che tempo fa domani | weather
+porto l'ombrello domani? | weather
+fa freddo fuori? | weather
+ricordami di chiamare mia figlia alle 5 | reminder
+fra dieci minuti dimmi di spegnere il forno | reminder
+svegliami domani alle sette | reminder
+quanto manca a natale | countdown
+quanto fa 25 per 4 | calc
+quanti etti sono mezzo chilo | convert
+segnati che il dottore riceve il martedì | remember_fact
+ricordati che le chiavi sono nel cassetto | remember_fact
+cosa ti avevo detto del dottore | recall
+cerca su internet le farmacie aperte | web_search
+apri il sito delle poste | open_site
+correggimi questa frase: o comprato il pane | write
+leggimi il file della spesa | read_file
+annulla quello che hai fatto | undo_last
+rimetti tutto come prima | undo_last
+grazie tesoro | thanks
+ciao bello | greeting
+cosa sai fare | help
+
+# gruppo plain2
+il topolino non risponde | fix_pc:mouse
+la freccia sullo schermo non si muove più | fix_pc:mouse
+non mi funziona la tavoletta del portatile | fix_pc:mouse
+dal computer non viene fuori nessun suono | fix_pc:audio
+le casse sono mute | fix_pc:audio
+il computer non sente la mia voce | fix_pc:mic
+mia figlia in videochiamata non mi vede | fix_pc:webcam
+lo schermo è diventato nero | fix_pc:black_screen
+la televisione del pc non si accende | fix_pc:black_screen
+è tutto girato al contrario | fix_pc:display_rotated
+lo schermo è buio | fix_pc:brightness
+è sparita la striscia sotto | fix_pc:taskbar
+non vedo più le figurine | fix_pc:desktop_icons
+il computer non vuole andare su internet | fix_pc:internet
+non mi carica le pagine | fix_pc:internet
+l'apparecchio di internet lampeggia | fix_pc:internet
+la stampante non butta fuori niente | fix_pc:printer
+la stampante fa i capricci | fix_pc:printer
+la tastiera è impazzita | fix_pc:keyboard
+la pennetta non me la legge | fix_pc:usb
+la batteria dura pochissimo | fix_pc:battery
+il computer segna l'ora sbagliata | fix_pc:time
+il programma è inchiodato | fix_pc:frozen_app
+il computer è una lumaca | performance
+il computer ci mette un secolo | performance
+il computer è tutto pieno | space
+non ho più posto per le foto | space
+alza un po' la voce | pc_do:volume_up
+abbassa la voce del computer | pc_do:volume_down
+fai stare zitto il computer | pc_do:mute
+schiarisci un po' | pc_do:brightness_up
+scurisci lo schermo | pc_do:brightness_down
+fotografa lo schermo | pc_do:screenshot
+svuota la pattumiera | pc_do:empty_bin
+apri il programma per fare i conti | pc_do:open_app
+apri il programma della posta | pc_do:open_app
+come si copiano le cose | howto:copy_paste
+come si toglie una applicazione | howto:uninstall
+come metto un programma nuovo | howto:install
+come collego le cuffiette senza fili | howto:pair_bluetooth
+come tolgo la chiavetta | howto:eject
+come cambio il nome a una cartella | howto:rename
+dove vanno a finire le cose che scarico | howto:downloads_folder
+come si fa la e con l'accento | howto:special_chars
+come si mette lo schermo nero con le scritte bianche | howto:dark_mode
+come faccio a ingrandire le scritte | howto:text_size
+ritrovami il foglio dell'assicurazione | find_file
+mi serve la carta della macchina | find_file
+fai un po' di pulizia nei download | organize
+sistemami la scrivania | organize
+il computer ha preso un virus? | pc_security
+annulla quello che hai appena fatto | undo_last
+rimetti le cose come erano | undo_last
+grazie caro | thanks
+buongiorno tesoro | greeting
+fra un quarto d'ora dimmi di uscire | reminder
+il mouse è morto | fix_pc:mouse
+la stampante è morta | fix_pc:printer
+la rotellina gira all'infinito | fix_pc:frozen_app
+mi si è bloccato tutto | performance
+
+# gruppo plain3
+il coso per muovere la freccia non va più | fix_pc:mouse
+la freccina è impazzita | fix_pc:mouse
+non sento la musica dal computer | fix_pc:audio
+dalle cuffie non esce niente | fix_pc:audio
+quando parlo al computer non mi sente nessuno | fix_pc:mic
+la telecamera del portatile è nera | fix_pc:webcam
+il vetro del computer è tutto nero | fix_pc:black_screen
+lo schermo è storto | fix_pc:display_rotated
+lo schermo è troppo luminoso, mi fa male agli occhi | fix_pc:brightness
+è sparita la barra con l'orologio | fix_pc:taskbar
+internet non va più da stamattina | fix_pc:internet
+il computer dice che non c'è connessione | fix_pc:internet
+la stampante non vuole stampare | fix_pc:printer
+il foglio non esce dalla stampante | fix_pc:printer
+la tastiera non scrive più | fix_pc:keyboard
+il computer non legge la chiavetta | fix_pc:usb
+il portatile si scarica subito | fix_pc:battery
+l'orologio in basso è sbagliato | fix_pc:time
+word si è piantato | fix_pc:frozen_app
+il computer va a rilento | performance
+il computer è pesantissimo | performance
+il disco è strapieno | space
+fai un po' di posto sul computer | space
+metti la voce più alta | pc_do:volume_up
+metti la voce più bassa | pc_do:volume_down
+spegni l'audio | pc_do:mute
+rendi lo schermo più luminoso | pc_do:brightness_up
+fammi una fotografia dello schermo | pc_do:screenshot
+vuota il cestino | pc_do:empty_bin
+apri il programma per le foto | pc_do:open_folder
+apri word | pc_do:open_app
+come si fa a copiare una foto | howto:copy_paste
+come si mettono i programmi | howto:install
+come si cancella un programma | howto:uninstall
+come accoppio le cuffie al computer | howto:pair_bluetooth
+come si toglie la pennetta | howto:eject
+come si rinomina un file | howto:rename
+dove sono le cose che ho scaricato | howto:downloads_folder
+come faccio la chiocciola | howto:special_chars
+come si mette lo schermo meno blu la sera | howto:night_light
+trovami la lettera del comune | find_file
+dove ho messo le foto della comunione | where_is
+metti a posto i documenti | organize
+ci sono file uguali? | duplicates
+il mio computer è al sicuro? | pc_security
+torna indietro | undo_last
+grazie mille caro | thanks
+salve mingo | greeting
+domani alle nove ricordami il dentista | reminder
+fra un'ora avvisami di prendere la pillola | reminder
+
+# gruppo plain4
+la freccetta del computer non si sposta | fix_pc:mouse
+il mouse fa i capricci | fix_pc:mouse
+non sento più niente dal computer | fix_pc:audio
+le cassettine non suonano | fix_pc:audio
+mio nipote al telefono del computer non mi sente | fix_pc:mic
+la webcam fa vedere tutto nero | fix_pc:webcam
+lo schermo non si vede più | fix_pc:black_screen
+il computer ha lo schermo al contrario | fix_pc:display_rotated
+lo schermo è troppo chiaro | fix_pc:brightness
+non trovo più la barra in fondo allo schermo | fix_pc:taskbar
+internet è sparito | fix_pc:internet
+non riesco ad andare su internet | fix_pc:internet
+la stampante non tira fuori la carta | fix_pc:printer
+la stampante è rotta | fix_pc:printer
+i tasti scrivono lettere diverse | fix_pc:keyboard
+la chiavetta non si apre più | fix_pc:usb
+la batteria non tiene | fix_pc:battery
+l'ora sul computer è avanti | fix_pc:time
+excel non risponde | fix_pc:frozen_app
+il computer è lento come una lumaca | performance
+il computer va pianissimo | performance
+il disco è pieno zeppo | space
+mi serve più spazio | space
+la voce è troppo bassa, alzala | pc_do:volume_up
+il volume è troppo alto, abbassalo | pc_do:volume_down
+togli la voce | pc_do:mute
+metti lo schermo più chiaro | pc_do:brightness_up
+fai una foto allo schermo | pc_do:screenshot
+svuota il secchio | pc_do:empty_bin
+apri la calcolatrice per i conti | pc_do:open_app
+come si copia e incolla | howto:copy_paste
+come si mette whatsapp sul computer | howto:whatsapp
+come si cancellano i programmi che non uso | howto:uninstall
+come attacco il mouse senza fili | howto:pair_bluetooth
+come tolgo la chiavetta senza fare danni | howto:eject
+come si cambia nome a una foto | howto:rename
+dove finiscono gli allegati delle mail | howto:downloads_folder
+come si fa il simbolo dell'euro | howto:special_chars
+come si fanno le scritte più grandi | howto:text_size
+cercami la bolletta del gas | find_file
+dove ho salvato la lettera per l'avvocato | where_is
+riordina un po' la scrivania | organize
+ho delle foto doppie? | duplicates
+ho preso qualche virus? | pc_security
+annulla | undo_last
+grazie bello | thanks
+ciao caro | greeting
+domattina ricordami di chiamare il medico | reminder
+tra mezz'ora dimmi di girare l'arrosto | reminder
+che tempo farà domenica | weather

@@ -110,7 +110,7 @@ def test_plan_by_topic_end_to_end():
     assert dest["bolletta_enel_agosto.pdf"] == docs / "Bollette"
     assert dest["scan0042.pdf"] == docs / "Banca e pagamenti"
     assert dest["IMG_20240512.jpg"].parent == user_folders()["Immagini"]
-    assert dest["Screenshot 2026-10-24.png"] == user_folders()["Immagini"] / "Screenshot"
+    assert dest["Screenshot 2026-10-24.png"] == user_folders()["Immagini"] / "Screenshots"  # Windows' own folder
     assert dest["film.mp4"] == user_folders()["Video"]
     assert plan["left"] == ["documento misterioso.pdf"]
     assert plan["installers"] == 1

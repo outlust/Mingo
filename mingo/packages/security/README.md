@@ -7,6 +7,7 @@ Protegge la persona dalle truffe e dai file pericolosi:
 - **avvisa delle truffe** raccontate a parole («ho vinto un iPhone», «link per il pacco in giacenza»): una risposta fissa e chiara, senza fare niente;
 - **controlla un link** prima di aprirlo («questo sito è sicuro?», o un indirizzo scritto da solo): siti che imitano le banche e le Poste, lettere scambiate (`poste-ita1iane`), domini strani;
 - **controlla i file scaricati** in Download (gli ultimi 40) e dice quali meritano attenzione, con «Controlla con Windows Defender» e «Mettilo da parte»;
+- guarda **cosa c'è davvero dentro** i file che sembrano documenti, foto o archivi (`BYTES_CHECKED`, l'ispettore `mingo/tools/inspector.py`): un programma chiamato `fattura.pdf` è un pericolo; una foto WebP chiamata `.png` è solo segnalata. I file di testo e di codice (`.java`, `.py`, `.yml`…) e i file temporanei non vengono giudicati: misurato su 3 849 file veri, davano solo falsi allarmi;
 - dice se **il PC è protetto** (antivirus, protezione in tempo reale, firewall, controllo account), leggendo Sicurezza di Windows;
 - due **guardie** sempre accese (si spengono da Impostazioni):
   - la **sorveglianza dei download**: appena un file finisce di scaricarsi, se è rischioso avvisa con una Novità;

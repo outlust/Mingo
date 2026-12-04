@@ -26,8 +26,8 @@ ENGINES = {
     "duckduckgo": ("DuckDuckGo", "https://duckduckgo.com/?q={q}&kl=it-it"),
     "ecosia": ("Ecosia", "https://www.ecosia.org/search?q={q}"),
 }
-BROWSER_ENGINES = (("brave", "brave"), ("chrome", "google"), ("msedge", "bing"), ("edge", "bing"), ("firefox", "google"),
-                   ("opera", "google"), ("vivaldi", "google"), ("duckduckgo", "duckduckgo"), ("ecosia", "ecosia"))
+# not Edge → Bing: the search opens in Edge if it is your browser, but on Google (Bing only if you choose it)
+BROWSER_ENGINES = (("brave", "brave"), ("duckduckgo", "duckduckgo"), ("ecosia", "ecosia"))
 
 
 def default_browser_id() -> str:
@@ -43,8 +43,8 @@ def default_browser_id() -> str:
 
 
 def engine_for(choice: str = "auto", browser_id: str | None = None) -> str:
-    """The engine to use: the one you chose, else the one of your default browser (Brave -> Brave Search,
-    Chrome -> Google, Edge -> Bing), else Google."""
+    """The engine to use: the one you chose, else the one of your default browser (Brave -> Brave Search),
+    else Google. The page always opens in your default browser (open_in_browser)."""
     if choice in ENGINES:
         return choice
     bid = (default_browser_id() if browser_id is None else browser_id).lower()
@@ -96,6 +96,31 @@ class _TextExtractor(HTMLParser):
             self.title += data
         elif not self._skip:
             self.parts.append(data)
+
+
+def network_problem(exc: BaseException) -> str | None:
+    """What to tell the person when a page or a service on the internet did not answer, in plain words (not
+    «<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED]…>»). None when the error is not about the network."""
+    import socket
+    import ssl
+    import urllib.error
+
+    reason = getattr(exc, "reason", None)
+    if isinstance(exc, urllib.error.HTTPError):
+        if exc.code in (401, 403, 451):
+            return "Questo sito non lascia leggere le sue pagine a programmi come me. Aprilo nel browser e leggilo da lì."
+        if exc.code == 404:
+            return "Questa pagina non esiste (il sito risponde «pagina non trovata»). Controlla l'indirizzo."
+        return f"Il sito ha risposto con un errore ({exc.code}). Riprova tra un po'."
+    if isinstance(exc, ssl.SSLError) or isinstance(reason, ssl.SSLError):
+        return ("Non riesco a verificare il certificato di sicurezza di questo sito, quindi non lo apro io. "
+                "Se ti serve, aprilo nel browser: lì vedi se è sicuro.")
+    if isinstance(exc, (TimeoutError, socket.timeout)) or isinstance(reason, (TimeoutError, socket.timeout)):
+        return "Il sito non risponde: internet è lento o il sito è fermo. Riprova tra un po'."
+    if isinstance(exc, (urllib.error.URLError, ConnectionError, socket.gaierror)):
+        return ("Non riesco a collegarmi a internet o al sito. Controlla che il Wi-Fi sia acceso; se non va, "
+                "dimmi «non va internet».")
+    return None
 
 
 def fetch_text(url: str) -> tuple[str, str]:

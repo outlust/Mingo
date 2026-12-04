@@ -136,6 +136,9 @@ class Panel:
 
 
 class Bar(Panel):
+    # The corners are Windows 11's own rounding (prepare_bar_window), smooth, and chat.css rounds the page by the
+    # same 8 px. Rounder corners were tried and measured on a Windows 11 at 150%: a region cut and a transparent
+    # page both leave the window's dark rectangle in the corners (the browser composes the page on its own).
     def __init__(self, url: str):
         super().__init__("Mingo", url, WIDTH, 420)
 
@@ -198,7 +201,7 @@ class Island(Panel):
     CHECK = 2.0  # seconds between looks at a full-screen app
 
     def __init__(self, url: str, bar: "Bar", settings=None):
-        self.settings = settings  # remembers where you dragged it
+        self.settings = settings
         # pywebview makes windows at least 200 x 100 unless told otherwise (measured: the island came out huge)
         # Two guards, so the corners go on every PC: the page is transparent around the oval it draws (on PCs whose
         # graphics card composes the page on its own, Windows' cut does not reach it: seen on a 150% Windows 11),
@@ -239,12 +242,7 @@ class Island(Panel):
                 log.exception("cannot shape the island")
 
     def _place(self) -> None:
-        hwnd = self._hwnd()
-        pos = getattr(self.settings, "island_pos", None)
-        if pos:  # where you left it (the middle of the island stays there when it widens)
-            winsys.move_window(hwnd, pos[0] - winsys.window_rect(hwnd)[2] // 2, pos[1])
-        else:
-            winsys.place_top_center(hwnd, ISLAND_TOP)
+        winsys.place_top_center(self._hwnd(), ISLAND_TOP)
         self._shape()
 
     def _shape(self) -> None:
@@ -264,33 +262,6 @@ class Island(Panel):
             _, _, w, h = winsys.window_rect(hwnd)
             if (w, h) != self._cut or not winsys.has_region(hwnd):
                 self._shape()
-
-    def drag(self) -> None:
-        """Pressed on the logo: the island follows the mouse until the button is let go, then stays there."""
-        self._do("drag", self._drag)
-
-    def _drag(self) -> None:
-        hwnd = self._hwnd()
-        x0, y0 = winsys.cursor_position()
-        left, top, w, _ = winsys.window_rect(hwnd)
-        moved = False
-        while winsys.left_button_down():
-            x, y = winsys.cursor_position()
-            if moved or abs(x - x0) + abs(y - y0) > 4:
-                moved = True
-                winsys.move_window(hwnd, left + x - x0, max(0, top + y - y0))
-            time.sleep(0.01)
-        if moved and self.settings is not None:
-            left, top, w, _ = winsys.window_rect(hwnd)
-            self.settings.island_pos = [left + w // 2, top]
-            self.settings.save()
-
-    def home(self) -> None:
-        """Double click on the logo: back to the top centre."""
-        if self.settings is not None:
-            self.settings.island_pos = None
-            self.settings.save()
-        self._do("place", self._place)
 
     def gaze(self) -> tuple[float, float]:
         """Where the mouse is, seen from Mingo's eyes (the logo on the left): -1..1 across and down."""

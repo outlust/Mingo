@@ -50,6 +50,7 @@ _SOUNDS = [
     (r"you[ -]tube|iu[ -]?tub[e]?|youtub", "youtube"),
     (r"t[i]{1,2}ms", "teams"),
     (r"zum", "zoom"),
+    (r"google[ -]chrome|google[ -]crom[e]?", "chrome"),  # «google chrome non va» is the program, not internet
     (r"crom[e]?", "chrome"),
     (r"spotif(?:ai|i)", "spotify"),
     (r"excell|ex[ -]cel|ecsel", "excel"),
@@ -63,6 +64,9 @@ _SOUNDS = [
     (r"desk[ -]top|destop|desctop|dextop", "desktop"),
     (r"acca di emme i", "hdmi"),
     (r"pi di effe", "pdf"),
+    # «trova il mio CV» said «ci vi»: heard «civi», «C.V.»; «ci vi» only where a CV is meant (not «ci vi siete»)
+    (r"c[iì]v[iì]|c[iì]-v[iì]|c\.\s?v\.?|ci vi(?=\s*(?:$|[.,;?!]|(?:di|del|della|dello|in|che|e|per|aggiornat\w*|"
+     r"nuov\w*|vecchi\w*)\b))", "cv"),
     (r"iu es bi|u es bi", "usb"),
     (r"on[ -]line", "online"),
     (r"off[ -]line", "offline"),
@@ -82,7 +86,8 @@ _SOUNDS = [
     (r"doccato", "bloccato"),
     (r"(?:cerita|certa)(?= su internet)", "cerca"),
 ]
-_SOUNDS_RE = [(re.compile(rf"(?<![\w'’]){a}(?![\w'’])", re.I), b) for a, b in _SOUNDS]
+# (?:…): the edges hold for every way of hearing it, not only the first and the last («windosw» is not «windows»+w)
+_SOUNDS_RE = [(re.compile(rf"(?<![\w'’])(?:{a})(?![\w'’])", re.I), b) for a, b in _SOUNDS]
 # «bingo», «mango»: Mingo misheard, only where you call it (at the start, or before a comma)
 # «grazie mille bingo», «buongiorno mango»: Mingo misheard at the end of a greeting or a thanks
 _NAME_END_RE = re.compile(r"(\b(?:grazie(?:\s+mille|\s+tante)?|ciao|buongiorno|buonasera|salve|ok|perfetto|bravo|brava)[,\s]+)"
@@ -100,6 +105,31 @@ _PAUSE_IN_COMMAND_RE = re.compile(r"(\bnon\s+)?\b(\w+)\s+(?:(?:niente|tipo)\s+)+
 _PAUSE_AFTER_RE = re.compile(r"\b(non|come|che|e)\s+(?:(?:niente|tipo)\s+)+(?!di\b|da\b|più\b|piu\b)", re.I)
 
 
+# «come trovo la password niente del wifi», «cerca niente su internet», «mingo niente mi trovi»: a «niente» in the middle
+# with no «non» before it is a pause. It stays where it means nothing: «non sento niente», «non c'è niente di»,
+# «per niente», «fa niente», «sento niente», «niente di nuovo».
+_NIENTE_MID_RE = re.compile(r"(?<=[\w'’])(\s+)niente(?:\s*,)?\s+(?=([\w'’]+))", re.I)
+_NIENTE_NEGATION_RE = re.compile(r"(?<![\w'’])(?:non|né|mica|nessun\w*|senza|nulla)(?![\w'’])", re.I)
+_NIENTE_TAKERS = {"se", "quando", "perché", "perche", "ma", "ora", "adesso", "per", "quasi", "fa", "o", "con", "e", "di", "da", "nel", "proprio", "più", "piu",
+                  "va", "vanno", "funziona", "funzionano", "sento", "sente", "senti", "vedo", "vede", "vedi", "succede",
+                  "c'è", "ce", "esce", "escono", "parte", "capisco", "trovo", "trova", "serve", "servono", "importa",
+                  "è", "dice", "fatto", "fai", "faccio", "carica", "stampa", "scrive", "legge", "suona", "arriva",
+                  "arrivano", "compare", "appare", "apre", "chiude", "ho", "hai", "ha", "abbiamo", "tutto", "quasi"}
+_NIENTE_BEFORE_THING = {"favore", "piacere", "qualche", "il", "lo", "la", "i", "gli", "le", "un", "una", "uno"}
+_NIENTE_NOT_PAUSE = {"di", "da", "altro", "più", "piu", "male", "paura", "affatto", "meno", "nulla", "niente"}
+
+
+def _niente_mid(m: re.Match) -> str:
+    before = m.string[:m.start()]
+    prev = (re.findall(r"[\w'’]+", before) or [""])[-1].lower()
+    after = m.group(2).lower()
+    if prev in ("per", "da", "di", "a") and after in _NIENTE_BEFORE_THING and not _NIENTE_NEGATION_RE.search(before):
+        return m.group(1)  # «per niente favore», «c'è da niente qualche parte»: «niente» cannot go there
+    if (_NIENTE_NEGATION_RE.search(before) or prev in _NIENTE_TAKERS or after in _NIENTE_NOT_PAUSE):
+        return m.group(0)
+    return m.group(1)
+
+
 _SHORT_VERBS = {"apri", "fai", "dai", "alza", "togli", "crea", "vai", "usa", "dimmi", "leggi", "metti", "trova", "cerca"}
 
 
@@ -109,7 +139,9 @@ def _pause_in_command(m: re.Match) -> str:
         return m.group(0)  # «non fai niente il sabato», «niente di nuovo»
     article = before in ("il", "lo", "la", "i", "gli", "le", "un", "una")
     imperative = before.endswith(("a", "i")) and (before in _vocab() or before in _SHORT_VERBS)
-    if (imperative and article_after) or ((article or imperative) and (after in _vocab() or after in _TECH)):
+    mingos = (after in _vocab() or after in _TECH or after in _ACRONYMS or after in _SHORT_NOUNS
+              or after in ("mio", "mia", "miei", "mie", "tuo", "tua", "suo", "sua"))  # «dimmi il tipo mio ip»
+    if (imperative and article_after) or ((article or imperative) and mingos):
         return (m.group(1) or "") + m.group(2) + " "
     return m.group(0)
 
@@ -117,7 +149,22 @@ def _pause_in_command(m: re.Match) -> str:
 _NAME_RE = re.compile(r"^(\W*(?:ehi |ok |ciao |hey )?(?:mingo,? )?)(?:bingo|mango|mino|ringo|lingo|minio)\b", re.I)
 # letters said one by one: «u s b», «p d f», «h d m i»
 _LETTERS_RE = re.compile(r"(?<![\w'’])((?:[a-z] ){1,4}[a-z])(?![\w'’])", re.I)
-_ACRONYMS = {"usb", "pdf", "hdmi", "sd", "pc", "ip", "dns", "cd", "dvd", "tv", "wc", "vpn", "sms", "pin", "ssd", "ram", "cpu"}
+_SHORT_NOUNS = {"file", "foto", "app", "mail", "sito", "link", "tv", "pc", "wifi", "audio", "rete", "disco", "mouse",
+                "nome", "ora", "data"}
+# «gli aggiornamenti di tipo windows»: «tipo» is a pause before Mingo's words, but not before a kind of file
+# («un file di tipo txt», «del tipo word»)
+_KINDS = {"txt", "pdf", "word", "excel", "testo", "immagine", "immagini", "foto", "file", "documento", "documenti",
+          "csv", "json", "xml", "png", "jpg", "jpeg", "docx", "xlsx", "pptx", "powerpoint", "video", "audio", "musica",
+          "markdown", "md", "odt", "zip", "nota", "foglio", "presentazione", "tabella", "lettera"}
+_OF_TIPO_RE = re.compile(r"(?<![\w'’])(di|del)\s+tipo\s+(?=([\w'’]+))", re.I)
+
+
+def _of_tipo(m: re.Match) -> str:
+    after = m.group(2).lower()
+    if after in _KINDS or after in ("di", "da") or not (after in _vocab() or after in _TECH):
+        return m.group(0)
+    return m.group(1) + " "
+_ACRONYMS = {"usb", "pdf", "cv", "hdmi", "sd", "pc", "ip", "dns", "cd", "dvd", "tv", "wc", "vpn", "sms", "pin", "ssd", "ram", "cpu"}
 # «l audio», «c è», «dov è»: the apostrophe lost
 _APOSTROPHE_RE = re.compile(r"(?<![\w'’])(l|dell|nell|all|sull|dall|quest|quell|dov|cos|c|un)\s+(?=[aeiouàèéìòùh])", re.I)
 # «non ce connessione» (but «non ce la faccio»)
@@ -130,7 +177,15 @@ _E_IS_RE = re.compile(r"(?<=\w )e (?=(?:tutto |troppo |molto |sempre |di nuovo |
                       r"pien|sgranat|sfocat|enorm|piccol|stort|disattivat|attiv|collegat|scollegat|instabil|debol|"
                       r"al contrario|in carica|lentissim|bassissim|bloccat))", re.I)
 # the same word (or two) said twice: «il il», «non mi non mi»
-_TWICE_RE = re.compile(r"(?<![\w'’])(((?:\w+['’])?\w+)(?:\s+(?:\w+['’])?\w+)?)\s+\1(?![\w'’])", re.I)
+_TWICE_RE = re.compile(r"(?<![\w'’])(((?:\w+['’])?\w+['’]?)(?:\s+(?:\w+['’])?\w+['’]?)?)\s+\1(?![\w'’])", re.I)
+# the apostrophe one letter too late: «la'pp», «lo'ra» → «l'app», «l'ora»
+_LATE_APOSTROPHE_RE = re.compile(r"(?<![\w'’])(l)([aeiou])['’](?=\w)", re.I)
+# a preposition heard apart from its article: «nel la cartella», «nel i documenti», «sul il desktop»
+_SPLIT_PREP = {("nel", "la"): "nella", ("nel", "le"): "nelle", ("nel", "i"): "nei", ("nel", "gli"): "negli",
+               ("nel", "il"): "nel", ("nel", "lo"): "nello", ("sul", "la"): "sulla", ("sul", "il"): "sul",
+               ("sul", "le"): "sulle", ("del", "la"): "della", ("del", "il"): "del", ("del", "le"): "delle",
+               ("al", "la"): "alla", ("al", "il"): "al", ("dal", "la"): "dalla", ("dal", "il"): "dal"}
+_SPLIT_PREP_RE = re.compile(r"(?<![\w'’])(nel|sul|del|al|dal)\s+(la|le|i|gli|il|lo)(?![\w'’])", re.I)
 _TWICE_OK = {"ciao", "no", "sì", "piano", "pian", "via", "bene", "molto", "poco", "subito", "presto", "ah", "oh"}
 
 
@@ -139,7 +194,19 @@ def _no_twice(m: re.Match) -> str:
 
 
 def fix(text: str) -> str:
-    """The request without what speaking added (fillers, repeats, words heard wrong, lost apostrophes)."""
+    """The request without what speaking added (fillers, repeats, words heard wrong, lost apostrophes).
+    Repeated until nothing changes: one cleaning uncovers the next («niente bingo mostrami»: without «niente» the
+    name is first, «blocca il tipo tipo pc»: without the repeat «tipo» is a pause)."""
+    s = text
+    for _ in range(4):
+        cleaned = _fix_once(s)
+        if cleaned == s:
+            break
+        s = cleaned
+    return s or text
+
+
+def _fix_once(text: str) -> str:
     if not text:
         return text
     s = text
@@ -157,6 +224,7 @@ def fix(text: str) -> str:
         s = pattern.sub(word, s)
     s = _PAUSE_IN_COMMAND_RE.sub(_pause_in_command, s)
     s = _PAUSE_AFTER_RE.sub(r"\1 ", s)
+    s = _OF_TIPO_RE.sub(_of_tipo, s)
     s = _LETTERS_RE.sub(lambda m: m.group(1).replace(" ", "") if m.group(1).replace(" ", "").lower() in _ACRONYMS
                         else m.group(1), s)
     s = _C_E_RE.sub("c'", s)
@@ -164,13 +232,17 @@ def fix(text: str) -> str:
     s = _NON_CE_RE.sub("non c'è ", s)
     s = _SWAPPED_RE.sub(_unswap, s)
     s = _E_IS_RE.sub("è ", s)
+    s = _LATE_APOSTROPHE_RE.sub(lambda m: m.group(1) + "'" + m.group(2), s)
+    s = _SPLIT_PREP_RE.sub(lambda m: _SPLIT_PREP.get((m.group(1).lower(), m.group(2).lower()), m.group(0)), s)
     s = _APOSTROPHE_RE.sub(lambda m: m.group(0) if m.group(1).lower() == "un" else m.group(1) + "'", s)
     s = re.sub(r"un'(?=[aeiou])", "un'", s)
     for _ in range(2):
         s = _TWICE_RE.sub(_no_twice, s)
+    s = re.sub(r"\b(più|piu)\s+(piano|forte)\s+\2\b", r"\1 \2", s, flags=re.I)
     s = re.sub(r"\s+([,.?!])", r"\1", s)
     s = re.sub(r"^[\s,.;:…]+", "", s)
     s = re.sub(r"\s{2,}", " ", s).strip()
+    s = _NIENTE_MID_RE.sub(_niente_mid, s)
     if re.match(r"(?:niente|zero)\b", s, re.I) and not _niente_thing(s):  # «niente, apri chrome»: a pause
         s = re.sub(r"^(?:(?:niente|zero)[\s,.…!]*)+", "", s, flags=re.I)
         s = _OPENING_RE.sub("", s)
@@ -233,7 +305,11 @@ def _unswap(m: re.Match) -> str:
 _TECH = {"windows", "wifi", "bluetooth", "download", "desktop", "chrome", "spotify", "webcam", "touchpad", "mouse",
          "router", "screenshot", "youtube", "teams", "zoom", "excel", "word", "update", "online", "offline", "hotspot",
          "airpods", "headset", "please", "fahrenheit", "celsius", "trackpad", "antivirus", "firewall", "email", "password", "hdmi"}
-_WORD_RE = re.compile(r"(?<![\w'’])([a-zàèéìòù]{5,})(?![\w'’])", re.I)
+# after an apostrophe too: «l'aggionramento»
+_WORD_RE = re.compile(r"(?<![\w])([a-zàèéìòù]{5,})(?![\w'’])", re.I)
+# real words that are, one swap away, a word that starts Mingo's commands: «quanti gironi mancano», «cosa hai
+# slavato», «seganti che»: the command word was meant (not «prefetto»: it is said as itself)
+_SWAP_NOT = {"prefetto"}
 
 
 _VOCAB: set[str] = set()
@@ -321,22 +397,64 @@ def _known(word: str) -> bool:
     return word in _TECH or italian.known(word)
 
 
-def swaps(text: str) -> str:
+def swaps(text: str, names: bool = True) -> str:
     """Two letters swapped («vetnola», «aggoirnato», «winodws»): put back when exactly one swap makes a known word.
     Words with a capital in the middle of a sentence are names, and stay as they are."""
     def fix(m: re.Match) -> str:
         w = m.group(1)
         if w[:1].isupper() and text[:m.start()].strip(" «\"'"):  # a name (not the first word)
             return w
+        if re.search(r"\b(?:dott|dottor|dottore|dottoressa|signor|signora|signore|sig|avvocato|avv|ingegner|ing|"
+                     r"professor|professoressa|prof)\W*$", text[:m.start()], re.I):
+            return w  # «il dottor binachi»: a surname, written as said
         low = w.lower()
-        if _known(low) or low in _vocab():
+        if low in _vocab() or low in _SWAP_NOT:
             return w
         found = {low[:i] + low[i + 1] + low[i] + low[i + 2:] for i in range(len(low) - 1) if low[i] != low[i + 1]}
-        found = [c for c in found if c in _vocab()] or [c for c in found if _known(c) and c[:6] in _stems()]
+        if _known(low):
+            # a real word, but one swap from a word that starts a command or names a part of the PC: «quanti gironi
+            # mancano», «la batterai finisce subito»
+            found = [c for c in found if c in _swap_targets()]
+        elif _known(low.capitalize()):
+            if not names:
+                return w  # a name, kept as it is
+            found = [c for c in found if c in _vocab()]  # «il mirco delle cuffie»; but «torino» is a town, not «tornio»
+        else:
+            found = ([c for c in found if c in _vocab()] or [c for c in found if _known(c) and c[:6] in _stems()]
+                     or [c for c in found if _known(c)])
         if len(found) != 1:
             return w
         return found[0].capitalize() if w[:1].isupper() else found[0]
+    text = _SHORT_SWAP_RE.sub(_short_swap, text)
     return _WORD_RE.sub(fix, text)
+
+
+# short words swapped after an apostrophe or said alone: «l'pap», «l'roa», «l'dhmi», «la sub» → «l'app», «l'ora»…
+_SHORT_TARGETS = {"app", "ora", "hdmi", "usb", "wifi", "mail", "file", "foto", "audio", "sito", "rete"}
+_SHORT_SWAP_RE = re.compile(r"(?<=[lL]['’])([a-z]{3,4})(?![\w'’])|(?<![\w'’])([a-z]{3,4})(?=\s+(?:non|è|e)\b)")
+
+
+def _short_swap(m: re.Match) -> str:
+    w = m.group(1) or m.group(2)
+    if w in _SHORT_TARGETS or _known(w):
+        return m.group(0)
+    found = [c for c in _SHORT_TARGETS if len(c) == len(w) and c != w and sorted(c) == sorted(w)
+             and sum(a != b for a, b in zip(c, w)) == 2]
+    return found[0] if len(found) == 1 else m.group(0)
+
+
+_SWAP_TARGETS: set[str] = set()
+
+
+def _swap_targets() -> set[str]:
+    if not _SWAP_TARGETS:
+        from mingo.understanding import problems
+        from mingo.understanding.router import COMMAND_WORDS
+
+        _SWAP_TARGETS.update(COMMAND_WORDS)
+        _SWAP_TARGETS.update(n for n in problems._SIMPLE_BY_NOUN if " " not in n and len(n) >= 5)
+        _SWAP_TARGETS.difference_update(_SWAP_NOT)
+    return _SWAP_TARGETS
 
 
 _NUMBER_WORD = re.compile(r"(?<![\w'’])([a-zàèéìòù]+)(?![\w'’])", re.I)

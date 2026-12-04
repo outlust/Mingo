@@ -280,8 +280,8 @@ def test_notes_become_study_notes_from_your_own_lines():
                     "3. La Terra è rotonda gira intorno sole"]  # grouped after the facts were checked
     lines = review.outline_lines(data)
     assert lines[:3] == [("h", "Il sistema solare", None), ("p", "Sole", None), ("d", "Stella al centro del sistema solare", None)]
-    assert lines[3][1] == "La Terra è rotonda gira intorno sole" and lines[3][2].startswith("Mingo: avevi scritto «la terra è piatta»")
-    assert lines[4:6] == [("p", "Fatto di idrogeno", None), ("d", "Elio", None)] or lines[4][1].startswith("Fatto di")
+    assert lines[3] == ("p", "Fatto di idrogeno, elio", None)  # in the notes' order
+    assert lines[4][1] == "La Terra è rotonda gira intorno sole" and lines[4][2].startswith("Mingo: avevi scritto «la terra è piatta»")
     assert lines[-2] == ("h", review.CHECK_TITLE, None)
     text = review.outline_text(lines)
     assert text.startswith("IL SISTEMA SOLARE\n• Sole\n    – Stella al centro del sistema solare\n")
@@ -299,7 +299,7 @@ def test_no_line_is_ever_lost():
     assert len(calls) == 2  # 40 lines per request
     texts = [p["testo"] for s in data["sezioni"] for p in s["punti"]]
     assert sorted(texts) == sorted(f"Riga {i} con qualche parola" for i in range(1, 46))
-    assert [s["titolo"] for s in data["sezioni"]] == ["Qualche parola", "Altri appunti"]  # joined and kept
+    assert [s["titolo"] for s in data["sezioni"]] == ["Qualche parola"]  # joined, a forgotten line in its place
 
 
 def test_a_cut_answer_keeps_the_notes():
@@ -380,6 +380,35 @@ def test_the_document_is_the_last_window_you_used():
 ])
 def test_asking_for_the_open_document(text, mode):
     assert route(text).name == "doc_work" and route(text).args == {"mode": mode}
+
+
+@pytest.mark.parametrize("text,query", [
+    ("trasforma il file appunti sul desktop", "appunti sul desktop"),
+    ("sistemami il file lezione3.md in appunti ordinati", "lezione3.md"),
+    ("trasforma il file storia negli appunti da studiare", "storia"),
+    ("trasforma il file appunti in uno schema", "appunti"),
+    ("fai uno schema del file appunti sul desktop", "appunti sul desktop"),
+])
+def test_a_named_file_is_the_one_worked_on(text, query):
+    """«trasforma il file appunti sul desktop»: that file, not the window used last."""
+    assert route(text).name == "doc_work" and route(text).args == {"mode": "outline", "query": query}
+
+
+@pytest.mark.parametrize("text,query", [
+    ("correggi il contenuto di appunti sul desktop", "appunti sul desktop"),
+    ("correggi gli errori nel file appunti", "appunti"),
+    ("correggi il testo di appunti.txt", "appunti.txt"),
+    ("correggi tutto il contenuto del file relazione", "relazione"),
+])
+def test_correcting_a_file_by_name(text, query):
+    """«correggi il contenuto di appunti sul desktop»: the file, not the box to paste a text in."""
+    assert route(text).name == "correct_file" and route(text).args == {"query": query}
+
+
+@pytest.mark.parametrize("text", ["correggi gli errori in questo testo", "correggi il testo della mail che ho scritto",
+                                  "correggi gli errori in questa frase", "correggi il testo: ciao a tuti"])
+def test_a_text_to_correct_is_not_a_file(text):
+    assert route(text).name == "write"
 
 
 def test_other_correction_requests_still_work():
@@ -470,10 +499,11 @@ def test_words_words_own_dictionary_fixes_typos_before_the_ai():
     doc, raw = word("Il propio compito è studiare la Rivoluzone di Robespiere ogni giorno.\rSecondo paragrafo giusto.",
                     typos={"propio": "proprio", "Rivoluzone": "Rivoluzione", "Robespiere": "Robespierre"})
     result = office.correct_word(doc, lambda t: seen.append(t) or None)
-    # names in the middle of a sentence are left to you; the AI reads the cleaner text
-    assert raw.text.startswith("Il proprio compito è studiare la Rivoluzone di Robespiere ogni giorno.\r")
-    assert seen[0] == "Il proprio compito è studiare la Rivoluzone di Robespiere ogni giorno."
-    assert result["words"] == 1 and doc.app.undo_steps == 1
+    # a misspelt name LibreOffice's dictionary knows («Robespiere») and a common word with its capital
+    # («Rivoluzone») are fixed by Mingo's own dictionary; the AI reads the cleaner text
+    assert raw.text.startswith("Il proprio compito è studiare la Rivoluzione di Robespierre ogni giorno.\r")
+    assert seen[0] == "Il proprio compito è studiare la Rivoluzione di Robespierre ogni giorno."
+    assert result["words"] >= 1 and doc.app.undo_steps == 1
 
 
 def test_a_document_in_another_language_does_not_get_italian_suggestions():
@@ -597,3 +627,64 @@ def test_an_edit_is_skipped_if_you_typed_there_meanwhile():
     w, doc = word("XIl sole e una stella.")  # "X" typed after the sentence was read: the places moved
     w.apply(0, "Il sole e una stella.", "Il Sole è una stella.", [(3, 7, "nome proprio")])
     assert doc.text == "XIl sole e una stella.\r" and doc.highlights == [] and doc.comments == []
+
+
+@pytest.mark.parametrize("text", ["fammi uno schema", "fai uno schema", "fammi lo schema",
+                                  "trasforma il documento in uno schema"])
+def test_asking_for_a_schema_in_few_words(text):
+    assert route(text).name == "doc_work" and route(text).args == {"mode": "outline"}
+
+
+def test_the_last_and_of_a_list_is_one_more_item():
+    from mingo.packages.documents.review import split_line
+    assert split_line("Il ciclo dell'acqua ha quattro fasi: evaporazione, condensazione, precipitazione e raccolta.")[1] \
+        == ["Evaporazione", "Condensazione", "Precipitazione", "Raccolta"]
+    assert split_line("Le cause: crisi economica, debito dello Stato e privilegi di nobiltà e clero.")[1] \
+        == ["Crisi economica", "Debito dello Stato", "Privilegi di nobiltà e clero"]
+    assert split_line("Ingredienti: pane e burro")[1] == ["Pane e burro"]  # not a list: left whole
+
+
+def test_a_note_with_an_arrow_or_a_bracket_is_not_cut_at_its_and():
+    from mingo.packages.documents.review import split_line
+    assert split_line("piu richieste: apri spotify e alza il volume, che ore sono e che tempo fa -> fa tutte e 2")[1] \
+        == ["Apri spotify e alza il volume", "Che ore sono e che tempo fa -> fa tutte e 2"]
+    assert split_line("resta intera: cerca file di mario e luigi, fai screenshot e mandalo (lo = il primo)")[1][-1] \
+        == "Fai screenshot e mandalo (lo = il primo)"
+
+
+def test_a_title_made_of_its_only_line_is_not_written_twice():
+    # the AI's title says nothing of the lines: the title is the line itself, and the line is not repeated under it
+    data = review.outline(FakeLLM({"sezioni": [{"titolo": "Varie cose", "righe": [1]},
+                                               {"titolo": "Sistema solare", "righe": [2]}]}, fixes={}),
+                          "mingo novita 4/12\nsistema solare: sole, pianeti")
+    assert data["sezioni"][0] == {"titolo": "Mingo novità 4/12", "punti": []}  # accent put right
+    assert data["sezioni"][1]["punti"] == [{"testo": "Sole", "dettagli": []}, {"testo": "Pianeti", "dettagli": []}]
+
+
+def test_the_notes_keep_their_order_their_blocks_and_their_lists():
+    seen = []
+
+    def answer(user):
+        seen.append(user)
+        if len(seen) == 1:  # the causes first, and a title that is not about the notes
+            return {"sezioni": [{"titolo": "Cause della rivoluzione", "righe": [2]},
+                                {"titolo": "Fasi della rivoluzione", "righe": [1]}, {"titolo": "Homo sapiens", "righe": [3]}]}
+        return {"sezioni": [{"titolo": "Napoleone", "righe": [1]}]}
+    data = review.outline(FakeLLM(answer, fixes={}), "rivoluzione francese\nfasi:\n- monarchia 1791\n- repubblica 1792\n"
+                                                     "cause: debito, privilegi\nnn si sa xke\n\nnapoleone 1799")
+    assert len(seen) == 2 and "apoleone" not in seen[0]  # the blank line is a border
+    assert data["sezioni"] == [
+        {"titolo": "Rivoluzione francese", "punti": []},  # the notes' title stays on top
+        {"titolo": "Fasi della rivoluzione", "punti": [{"testo": "Fasi", "dettagli": ["Monarchia 1791", "Repubblica 1792"]}]},
+        {"titolo": "Cause della rivoluzione", "punti": [{"testo": "Cause", "dettagli": ["Debito", "Privilegi"]},
+                                                        {"testo": "Non si sa perché", "dettagli": []}]},  # no heading of its own
+        {"titolo": "Napoleone", "punti": [{"testo": "Napoleone 1799", "dettagli": []}]}]
+
+
+@pytest.mark.parametrize("hurried,right", [("nn lo so xke", "non lo so perché"), ("cmq ok", "comunque ok"),
+    ("convocati da luigi XVI x trovare soldi", "convocati da luigi XVI per trovare soldi"),
+    ("energia (ATP) x la cellula", "energia (ATP) per la cellula"), ("asse x della funzione", "asse x della funzione"),
+    ("3 x 4 = 12", "3 x 4 = 12"), ("una rete NN", "una rete NN")])
+def test_the_abbreviations_of_notes(hurried, right):
+    from mingo.tools import italian
+    assert italian.common_mistakes(hurried) == right

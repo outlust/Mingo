@@ -42,6 +42,11 @@ def drive_needed(core) -> dict:
 # ---- rules (their order is in router.RULES) ----------------------------------
 
 def rule_send_to_phone(raw, n, said, original):
+    # «manda il file contratto sul telefono»: a file reaches the phone through Drive (the Mingo folder)
+    f = re.match(r"(?:mingo,?\s+)?(?:manda|mandami|invia|inviami|passa|passami|metti|mettimi)\s+(.+?)\s+(?:al|sul|nel|sullo)\s+"
+                 r"(?:mio\s+)?(?:telefono|cellulare|telefonino|smartphone)\W*$", raw, re.I)
+    if f and re.search(r"\b(?:file|documento|foto|pdf|contratto|bolletta|fattura|lettera|referto|ricetta)\b", f.group(1), re.I):
+        return Intent("drive_upload", {"query": f.group(1).strip(" .,:?!")})
     m = re.match(r"(?:mingo,?\s+)?(?:manda|invia|scrivi|passa)\s+(?:al|sul|nel)\s+(?:telefono|cellulare|telefonino)\s*[:,]?\s*(.+)", raw, re.I)
     if m:
         return Intent("send_to_phone", {"text": m.group(1).strip()})

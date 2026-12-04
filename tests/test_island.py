@@ -50,9 +50,21 @@ def test_after_stop_the_island_says_it_is_thinking():
 
     a = Assistant()
     a.voice_state = "listening"
-    a.recorder.active = False
+    a.recorder.active, a.recorder.state = False, "done"
     view = a.island_view()
     assert view["kind"] == "think" and view["text"] == "Ci penso…"
+
+
+def test_the_island_says_wait_until_the_microphone_really_listens():
+    """Words said before the microphone is open are lost: «Un attimo…» first, «Ti ascolto…» when it listens."""
+    from mingo.core.assistant import Assistant, VOICE_LISTENING, VOICE_WAIT
+
+    a = Assistant()
+    a.voice_state = "listening"
+    for state, text in (("", VOICE_WAIT), ("opening", VOICE_WAIT), ("hearing", VOICE_LISTENING)):
+        a.recorder.state = state
+        view = a.island_view()
+        assert view["text"] == text and view["voice"] is True, state
 
 
 def test_the_island_opens_like_a_zip():
@@ -74,3 +86,48 @@ def test_the_island_hides_unless_told_otherwise():
     a.set_setting("island_autohide", False)
     assert a.settings.island_autohide is False
     assert any(i["key"] == "island_autohide" for i in a.settings_view()["items"])
+
+
+def test_while_talking_there_is_send_and_cancel():
+    """Talking to the island: the paper plane sends what you said, ■ next to it throws it away."""
+    talking = {"text": "Ti ascolto…", "kind": "mic", "busy": True, "voice": True}
+    box = n.layout(talking)
+    assert "cancel" in box and box["cancel"][2] <= box["talk"][0]
+    for name in ("cancel", "talk", "chat", "menu"):
+        left, top, right, bottom = box[name]
+        assert n.hit(talking, (left + right) / 2, (top + bottom) / 2) == name
+    assert "cancel" not in n.layout({"text": ""}) and "cancel" not in n.layout({"text": "x", "kind": "mic"})
+    n.render(talking, 1.5)
+
+
+def test_the_island_view_offers_cancel_only_while_it_listens():
+    from mingo.core.assistant import Assistant
+
+    a = Assistant()
+    a.voice_state = "listening"
+    a.recorder.active = True
+    assert a.island_view()["voice"] is True
+    a.recorder.cancelled = True
+    view = a.island_view()
+    assert view["text"] == "Annullato." and not view.get("voice")
+
+
+def test_cancel_throws_away_what_was_said(monkeypatch):
+    """■: the recording stops and nothing is understood or done."""
+    from mingo.audio import voice
+    from mingo.core.assistant import Assistant
+
+    a = Assistant()
+    monkeypatch.setattr(a.whisper, "status", lambda: {"state": "ready"})
+    monkeypatch.setattr(a, "start_voice_upgrade", lambda: None)
+    monkeypatch.setattr(a.whisper, "transcribe", lambda *_a, **_k: pytest.fail("cancelled words were understood"))
+    monkeypatch.setattr(a, "handle", lambda text: pytest.fail("cancelled words were done"))
+
+    def record(**_kw):
+        a.recorder.cancel()  # ■ pressed while talking
+        return b"RIFF"
+    monkeypatch.setattr(a.recorder, "record", record)
+    assert a.voice_turn() == {"cancelled": True}
+    assert a.island_message[0] == "Annullato."
+    assert a.recorder.cancelled is False and a.voice_state == ""
+    assert isinstance(voice.Recorder().cancelled, bool)

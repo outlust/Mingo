@@ -2,6 +2,7 @@ import hashlib
 import heapq
 import logging
 import os
+import queue
 import sqlite3
 import threading
 import time
@@ -38,6 +39,7 @@ CLOUD_ATTRIBUTES = 0x1000 | 0x40000 | 0x400000
 FULL_HASH_LIMIT = 256 * 1024 * 1024
 MAX_INDEXED_FILES = 400_000
 INDEX_MAX_AGE = 6 * 3600
+WATCHED_MAX_AGE = 24 * 3600  # with the watcher on: only a safety net
 
 KIND_WORDS = {
     "pdf": {".pdf"}, "word": {".doc", ".docx", ".odt"}, "excel": {".xls", ".xlsx", ".csv", ".ods"},
@@ -122,6 +124,15 @@ class FileIndex:
         self.building = False
         self._vocab = finder.Vocabulary(set())
         self._vocab_of = -1.0  # last_build the vocabulary was made from
+        row = self.db.execute("SELECT value FROM meta WHERE key = 'build_seconds'").fetchone()
+        self.build_seconds = row[0] if row else None  # how long the last full scan took
+        # the watcher: Windows tells Mingo at once when a file is added, deleted, moved or changed in the folders
+        self.watching = False
+        self._observer = None
+        self._watched: list[str] = []
+        self._polling = False
+        self._events: "queue.Queue[tuple]" = queue.Queue()
+        self._missed: list[tuple] = []  # what changed while a full scan was running: replayed on the new table
 
     def build(self) -> int:
         """Rebuilds the index in batches into a side table, then swaps it in: low memory, search keeps working."""
@@ -157,10 +168,16 @@ class FileIndex:
                 self.db.execute("ALTER TABLE files_new RENAME TO files")
                 self.db.execute("CREATE INDEX IF NOT EXISTS idx_name ON files(name)")
                 self.last_build = time.time()
+                self.build_seconds = self.last_build - started
                 self.db.execute("INSERT OR REPLACE INTO meta VALUES ('last_build', ?)", (self.last_build,))
+                self.db.execute("INSERT OR REPLACE INTO meta VALUES ('build_seconds', ?)", (self.build_seconds,))
+                missed, self._missed = self._missed, []
+                self._apply(missed)  # the changes seen during the scan, which may have missed them
                 self.db.commit()
             log.info("file index: %d files in %.1fs", count, time.time() - started)
             self.vocabulary()  # ready before the first search
+            if self.watching:
+                self.watch(allow_polling=self._polling)  # a folder added in the settings is watched too
             return count
         finally:
             self.building = False
@@ -191,8 +208,131 @@ class FileIndex:
                     self.db.execute("DELETE FROM files WHERE path = ?", (old,))
             self.db.commit()
 
-    def is_stale(self, max_age: float = INDEX_MAX_AGE) -> bool:
+    def is_stale(self, max_age: float | None = None) -> bool:
+        if max_age is None:  # watched: every change is already in, a full scan once a day only to be safe
+            max_age = WATCHED_MAX_AGE if self.watching else INDEX_MAX_AGE
         return time.time() - self.last_build > max_age
+
+    # ---- the watcher -----------------------------------------------------------------------------------------
+
+    def watch(self, allow_polling: bool = False) -> bool:
+        """Keeps the index right as files change, instead of waiting for the next full scan.
+        The full scan still runs once a day: Windows may drop changes when thousands happen at once."""
+        try:
+            from watchdog.events import FileSystemEventHandler
+            from watchdog.observers import Observer
+        except ImportError:
+            return False
+        roots = sorted({str(r) for r in self.roots_provider() if Path(r).is_dir()}, key=len)
+        roots = [r for r in roots if not any(r.startswith(o + os.sep) for o in roots if o != r)]  # not twice
+        if self.watching and roots == self._watched:
+            return True
+        index = self
+
+        class Handler(FileSystemEventHandler):
+            def on_any_event(self, event):
+                if event.event_type in ("created", "deleted", "modified", "moved"):
+                    index._events.put((event.event_type, os.fsdecode(event.src_path),
+                                       os.fsdecode(getattr(event, "dest_path", "") or ""), event.is_directory))
+
+        observer = Observer()
+        if "Polling" in type(observer).__name__ and not allow_polling:
+            # Windows' change notifications are missing: polling every folder all the time would load the PC
+            log.warning("file watcher: no change notifications here, the index is refreshed by full scans")
+            return False
+        observer.daemon = True
+        try:
+            for root in roots:
+                observer.schedule(Handler(), root, recursive=True)
+            observer.start()
+        except Exception:
+            log.exception("file watcher unavailable: the index is refreshed by full scans")
+            return False
+        old, self._observer, self._watched, self._polling = self._observer, observer, roots, allow_polling
+        if old:
+            old.stop()
+        if not self.watching:
+            self.watching = True
+            threading.Thread(target=self._drain, name="file-watch", daemon=True).start()
+            log.info("file watcher on %d folders", len(roots))
+        return True
+
+    def stop_watching(self) -> None:
+        self.watching = False
+        if self._observer:
+            self._observer.stop()
+            self._observer = None
+        self._watched = []
+
+    def _drain(self) -> None:
+        """Changes come in bursts (a save is several events): applied together, a moment later."""
+        while self.watching:
+            try:
+                batch = [self._events.get(timeout=1.0)]
+            except queue.Empty:
+                continue
+            time.sleep(0.3)
+            while True:
+                try:
+                    batch.append(self._events.get_nowait())
+                except queue.Empty:
+                    break
+            try:
+                with self._lock:
+                    if self.building:
+                        self._missed += batch
+                    self._apply(batch)
+                    self.db.commit()
+            except Exception:
+                log.exception("file watcher: could not apply %d changes", len(batch))
+
+    def _skipped(self, path: str) -> bool:
+        for root in self._watched:
+            if path.startswith(root + os.sep):
+                parts = path[len(root) + 1:].split(os.sep)
+                return any(p.startswith((".", "~$")) or p.lower() in SKIP_DIRS for p in parts)
+        return True  # not under a watched folder
+
+    def _apply(self, events: list[tuple]) -> None:
+        """Called with self._lock held."""
+        for kind, src, dest, is_dir in events:
+            if kind == "moved":
+                self._forget(src)
+                if is_dir or os.path.isdir(dest):
+                    self._add_tree(dest)
+                else:
+                    self._add(dest)
+            elif kind == "deleted":
+                self._forget(src)
+            elif is_dir:
+                if kind == "created":
+                    self._add_tree(src)  # a folder copied or moved in from elsewhere: its files arrive with it
+            else:
+                self._add(src)
+
+    def _add(self, path: str) -> None:
+        if self._skipped(path) or not os.path.isfile(path):
+            return
+        try:
+            st = os.stat(path)
+        except OSError:
+            return  # gone already (a temporary file)
+        p = Path(path)
+        self.db.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?, ?, ?)",
+                        (path, normalize(p.stem), p.suffix.lower(), st.st_size, st.st_mtime))
+        if self._vocab_of == self.last_build:
+            self._vocab.add(finder.tokens(normalize(p.stem)))
+
+    def _add_tree(self, folder: str) -> None:
+        if self._skipped(folder):
+            return
+        for entry in _walk(Path(folder)):
+            self._add(entry.path)
+
+    def _forget(self, path: str) -> None:
+        """A file, or a whole folder (on Windows a deleted folder may not say it was one)."""
+        prefix = path + os.sep
+        self.db.execute("DELETE FROM files WHERE path = ? OR substr(path, 1, ?) = ?", (path, len(prefix), prefix))
 
     def build_async(self) -> None:
         if not self.building:
@@ -219,6 +359,11 @@ class FileIndex:
             self.build_async()
         finder.add_typos(q, self.vocabulary())
         rows = self._candidates(q)
+        folders = user_folders()
+        place_roots = [str(folders[label]) + os.sep for label in q.places if label in folders]
+        rows += self._fresh(q, [Path(p) for p in place_roots] or
+                            [folders[k] for k in ("Desktop", "Download", "Documenti") if k in folders],
+                            {r[0] for r in rows})
         if not rows and q.words:
             rows = self._fallback_walk(priority or [])
         roots = sorted((str(r) for r in self.roots_provider()), key=len, reverse=True)
@@ -230,14 +375,22 @@ class FileIndex:
             return []
 
         prio = [str(p.resolve()) + os.sep for p in (priority or []) if p.exists()]
-        folders = user_folders()
-        place_roots = [str(folders[label]) + os.sep for label in q.places if label in folders]
         ranked = finder.rank(q, rows, folder_tokens, prio, place_roots)
         return [
             {"path": r[0], "name": Path(r[0]).name, "folder": str(Path(r[0]).parent),
              "size": human_size(r[1]), "modified": time.strftime("%d/%m/%Y", time.localtime(r[2]))}
             for r in ranked[:limit]
         ]
+
+    def recent(self, exts: list[str], limit: int = 6) -> list[dict]:
+        """The files with these extensions changed last, the newest first (the one you are working on)."""
+        if not exts:
+            return []
+        with self._lock:
+            rows = self.db.execute(f"SELECT path, size, mtime FROM files WHERE ext IN ({','.join('?' * len(exts))}) "
+                                   "ORDER BY mtime DESC LIMIT ?", (*exts, limit * 2)).fetchall()
+        return [{"path": p, "name": Path(p).name, "folder": str(Path(p).parent), "size": human_size(s),
+                 "modified": time.strftime("%d/%m/%Y", time.localtime(m))} for p, s, m in rows if Path(p).exists()][:limit]
 
     def by_name(self, name: str) -> list[Path]:
         """Files with exactly this name, the most recently changed first (the one you are working on)."""
@@ -251,6 +404,10 @@ class FileIndex:
         """Files whose name or folders contain any of the words (or their variants): ranking comes after."""
         name_terms = sorted(set().union(*(c.name_terms() for c in q.words))) if q.words else []
         folder_terms = sorted(set().union(*(c.folder_terms() for c in q.words))) if q.words else []
+        # a word that is in the path of the searched folders themselves (the Windows user name, as in
+        # C:/Users/vaona) would match every file: only the folders inside them count
+        roots_text = " ".join(normalize(str(r)) for r in self.roots_provider())
+        folder_terms = [t for t in folder_terms if t not in roots_text]
         where, params = [], []
         if name_terms or folder_terms:
             where.append("(" + " OR ".join(["instr(name, ?) > 0"] * len(name_terms) + ["path LIKE ?"] * len(folder_terms)) + ")")
@@ -262,8 +419,35 @@ class FileIndex:
             where.append("mtime > ?")
             params.append(time.time() - q.recent_days * 86400)
         sql = "SELECT path, size, mtime FROM files" + (" WHERE " + " AND ".join(where) if where else "")
+        # the files with more of the words in their name first, so the limit never drops them for newer ones
+        order = " ORDER BY " + ("(" + " + ".join(["(instr(name, ?) > 0)"] * len(name_terms)) + ") DESC, "
+                                if name_terms else "")
         with self._lock:
-            return self.db.execute(sql + " ORDER BY mtime DESC LIMIT 3000", params).fetchall()
+            return self.db.execute(sql + order + "mtime DESC LIMIT 3000", params + name_terms).fetchall()
+
+    def _fresh(self, q: "finder.Query", folders: list[Path], known: set[str]) -> list[tuple]:
+        """Files made or saved after the last index build (it is rebuilt every few hours), looked up on the disk:
+        «appunti.txt» created on the Desktop a minute ago must be found, not older «appunti» elsewhere.
+        Only the top of the folders where new files land, so it stays fast."""
+        terms = sorted(set().union(*(c.name_terms() for c in q.words))) if q.words else []
+        if not terms:
+            return []
+        since = self.last_build - 60
+        found = []
+        for folder in folders:
+            for entry in _walk(folder, max_depth=1):
+                p = Path(entry.name)
+                if entry.path in known or (q.exts and p.suffix.lower() not in q.exts) or \
+                        not any(t in normalize(p.stem) for t in terms):
+                    continue
+                try:
+                    st = entry.stat()
+                except OSError:
+                    continue
+                if max(st.st_mtime, st.st_ctime) >= since:  # ctime on Windows: when it was created or copied here
+                    found.append((entry.path, st.st_size, st.st_mtime))
+                    known.add(entry.path)
+        return found
 
     def _fallback_walk(self, priority: list[Path]) -> list[tuple]:
         """While the index is still being built, look in the remembered places directly."""
@@ -381,7 +565,7 @@ def move_to_quarantine(log: ActionLog, paths: list[Path], reason: str) -> tuple[
             freed += size
         except OSError:
             continue
-    action_id = batch.commit(f"{reason}: {moved} file messi da parte ({human_size(freed)})")
+    action_id = batch.commit(f"{reason}: {moved} file {'messo' if moved == 1 else 'messi'} da parte ({human_size(freed)})")
     return action_id, moved, freed
 
 
@@ -413,7 +597,7 @@ def apply_plan(log: ActionLog, folders: list[Path], items: list[dict], summary: 
         if not src.exists() or src.parent not in folders:
             continue
         try:
-            batch.move(src, Path(item["dest"]))
+            batch.move(src, Path(item["dest"]), new_name=item.get("new_name"))
             moved += 1
         except OSError:
             continue

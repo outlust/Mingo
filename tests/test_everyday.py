@@ -196,7 +196,9 @@ def test_cancelling_one_reminder_keeps_the_others():
     ("mi ricordi giovedì che c'è la visita dal cardiologo alle dieci e mezza", datetime(2026, 10, 29, 10, 30),
      "c'è la visita dal cardiologo"),
 ])
-def test_reminders_said_as_people_say_them(text, due, what):
+def test_reminders_said_as_people_say_them(text, due, what, monkeypatch):
+    parse = everyday.parse_reminder  # the rule asks it with today's date: the same day as the test
+    monkeypatch.setattr(everyday, "parse_reminder", lambda t, now=None: parse(t, now or NOW))
     assert route(text).name == "reminder", text
     assert everyday.parse_reminder(text, NOW) == (due, what)
 

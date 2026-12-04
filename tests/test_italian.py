@@ -118,3 +118,37 @@ def test_foreign_words_and_names_are_not_typos(right):  # found in the 10 000 se
 @pytest.mark.parametrize("right", ["Ne parla socrate qui.", "Lo disse giovanni ieri.", "Studia platone."])
 def test_names_written_small_are_not_typos(right):  # found in the outline test: "socrate" became "scorate"
     assert tidy(right) == right[:1].upper() + right[1:]
+
+
+def test_the_classic_spelling_slips_are_fixed_without_the_ai():
+    """m before p and b, k for ch/c, a double letter typed once: the words that are not Italian only."""
+    from mingo.packages.documents import review
+
+    text = ("Oggi ho fatto la spesa e ho conprato il pane, il latte e qualke mela.\n"
+            "Domani devo andare dal dotore alle nove e poi tornare a casa per studdiare.")
+    assert review.sure_fix(text)[0] == (
+        "Oggi ho fatto la spesa e ho comprato il pane, il latte e qualche mela.\n"
+        "Domani devo andare dal dottore alle nove e poi tornare a casa per studiare.")
+    for wrong, right in [("inpossibile", "impossibile"), ("kasa", "casa"), ("aqua", "acqua"), ("abiamo", "abbiamo"),
+                         ("machina", "macchina")]:
+        assert italian.spelling_fix(wrong) == right
+    for word in ("spesa", "sono", "latte", "tavolo", "miso"):
+        assert italian.spelling_fix(word) is None  # Italian words stay as they are
+    assert italian.spelling_fix("dark") is None and italian.spelling_fix("pulisic") is None  # never a letter cut
+
+
+def test_a_letter_too_many_in_a_long_word_and_a_common_word_with_its_capital():
+    """«fortosintesi», «prievilegi», «evaporazionde»: one Italian word a letter away. «la Rivoluione francese»:
+    not a name. A real name in the middle of a sentence stays as written."""
+    assert typos("La fase oscura della fortosintesi produce glucosio.") == "La fase oscura della fotosintesi produce glucosio."
+    assert typos("I prievilegi di nobiltà e clero.") == "I privilegi di nobiltà e clero."
+    assert typos("Le fasi: evaporazionde e condensazione.") == "Le fasi: evaporazione e condensazione."
+    assert typos("La Rivoluione francese inizia nel 1789.") == "La Rivoluzione francese inizia nel 1789."
+    assert typos("Il Terrore di Robespiere dura un anno.") == "Il Terrore di Robespierre dura un anno."  # LibreOffice knows it
+    assert typos("Ne parlavo con Gianni e con Kowalczyk.") == "Ne parlavo con Gianni e con Kowalczyk."  # a name stays
+
+
+def test_gl_written_l_and_the_double_on_the_wrong_letter():
+    assert typos("La presa della Bastilia.") == "La presa della Bastiglia."
+    assert typos("La fase luminosa produce ATP e osiggeno.") == "La fase luminosa produce ATP e ossigeno."
+    assert italian.spelling_fix("miso") is None and italian.spelling_fix("spesa") is None

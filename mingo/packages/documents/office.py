@@ -13,6 +13,7 @@ import threading
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 
 from mingo.desktop import winsys
 from mingo.engines.engine import EngineUnavailable
@@ -23,7 +24,8 @@ from . import review
 log = logging.getLogger(__name__)
 
 WORD_CLASS = "OpusApp"
-NOT_DOCUMENTS = {"CabinetWClass", "ExploreWClass", "#32770", "TaskManagerWindow", "Windows.UI.Core.CoreWindow"}
+NOT_DOCUMENTS = {"CabinetWClass", "ExploreWClass", "#32770", "TaskManagerWindow", "Windows.UI.Core.CoreWindow",
+                 "CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass"}  # terminals: commands, not a text to fix
 WD_YELLOW, WD_NO_HIGHLIGHT = 7, 0
 STYLES = {"h": -2, "p": -49, "d": -50}  # Heading 1, List Bullet, List Bullet 2 (the same in every language)
 WD_NORMAL = -1
@@ -39,6 +41,7 @@ class Target:
     hwnd: int
     title: str
     word: bool
+    path: str = ""  # a file open in Word, found by its name: that document, whatever its window
 
     @property
     def name(self) -> str:
@@ -243,6 +246,10 @@ class WordDoc:
 
 def _find_document(app, target: Target):
     try:
+        if target.path:  # only that file: by its path, or by its exact name (a OneDrive file's path is a web address)
+            docs = list(app.Documents)
+            return (next((d for d in docs if str(d.FullName).lower() == target.path.lower()), None)
+                    or next((d for d in docs if str(d.Name).lower() == Path(target.path).name.lower()), None))
         for w in app.Windows:
             try:
                 if int(w.Hwnd) == target.hwnd:

@@ -84,7 +84,8 @@ PROBLEMS = [
 PROBLEMS += [
     {"id": "overheat",
      "about": r"\b(?:pc|computer|portatile|ventol\w*)\b",
-     "broken": r"\b(?:scotta|scottano|bollente|caldissim\w*|surriscald\w*|rumore\s+di\s+ventola|ventola\s+(?:fortissim\w*|rumoros\w*))\b",
+     "broken": r"\b(?:scotta|scottano|bollente|caldissim\w*|surriscald\w*|(?:si\s+)?scalda\w*\s+(?:troppo|tanto|molto|parecchio)|"
+               r"e\s+(?:troppo|molto|tanto)\s+cald[oa]|rumore\s+di\s+ventola|ventola\s+(?:fortissim\w*|rumoros\w*))\b",
      "examples": ["il computer fa un rumore di ventola fortissimo e scotta", "il portatile scotta", "il pc si surriscalda"],
      "guide": "Appoggia il portatile su un tavolo, non sul letto o sul divano, e lascia libere le fessure. Chiudi i "
               "programmi che non usi: con il pulsante qui sotto ti mostro quelli che pesano. Se è sempre così, serve una "
@@ -100,6 +101,41 @@ PROBLEMS += [
               "disinstalla quello che non conosci; poi fai una scansione con Sicurezza di Windows (Windows Defender).",
      "settings": "apps",
      "first": False},
+    {"id": "wont_shutdown",
+     "about": r"\b(?:pc|computer|portatile|notebook)\b",
+     "broken": r"non\s+si\s+(?:vuole\s+)?spegne\w*|non\s+riesco\s+a\s+(?:lo\s+)?spegner\w*|resta\s+acces\w*\s+.*spegn",
+     "examples": ["il computer non si spegne", "non riesco a spegnere il pc", "il portatile non si vuole spegnere"],
+     "guide": "Salva quello che stai facendo e chiudi i programmi: a volte uno di loro ferma lo spegnimento (se Windows "
+              "scrive «Questa app impedisce l'arresto», premi «Arresta comunque»). Se sta installando gli aggiornamenti, "
+              "aspetta che finisca. Se è proprio bloccato, tieni premuto il tasto di accensione per 10 secondi.",
+     "first": False},
+    {"id": "app_wont_open",
+     "about": r"\b(?:chrome|edge|firefox|word|excel|powerpoint|outlook|programma|programmi|app|applicazione|whatsapp|zoom|"
+              r"teams|skype|spotify|acrobat|reader)\b",
+     "broken": r"non\s+si\s+(?:apre|aprono|avvia|avviano)|non\s+(?:mi\s+)?part\w+|non\s+(?:riesco\s+ad?\s+)?apr\w*",
+     "examples": ["chrome non si apre", "word non si apre", "excel non si avvia"],
+     "guide": "Prima prova la cosa più semplice: riavvia il PC, spesso basta. Se ancora non si apre: Impostazioni › App › "
+              "App installate › i tre puntini accanto al programma › «Opzioni avanzate» › «Ripristina». Se non c'è, "
+              "disinstallalo e rimettilo dal sito ufficiale o dal Microsoft Store.",
+     "first": False},
+    {"id": "strange_noise",
+     "about": r"\b(?:pc|computer|portatile|notebook|disco)\b",
+     "broken": r"rumor\w*\s+stran\w*|fa\s+(?:un\s+)?(?:gran\s+)?rumore|ronza\w*|fischi\w*|ticchett\w*|\bclic\s+clic\b",
+     "examples": ["il computer fa un rumore strano", "il pc ronza", "il portatile fischia"],
+     "guide": "Se soffia forte come un phon è la ventola: il PC lavora tanto o è pieno di polvere (tienilo su un piano "
+              "rigido e libero). Se senti un ticchettio o dei clic ripetuti, può essere il disco che si sta rovinando: "
+              "fai subito una copia dei file importanti su una chiavetta o un disco esterno e fallo vedere a un tecnico.",
+     "first": False},
+    {"id": "windows_activation",
+     "about": r"\b(?:windows|attivazion\w*)\b",
+     "broken": r"\battiva(?:re|rlo)?\s+(?:di\s+)?windows\b|\bwindows\s+(?:non\s+)?(?:e\s+)?(?:attivat\w*|da\s+attivare)|"
+               r"\battivazione\b|licenz\w*|product\s+key|codice\s+(?:prodotto|di\s+attivazione)",
+     "examples": ["mi chiede di attivare windows", "è comparsa la scritta attiva windows",
+                  "windows dice che la licenza è scaduta"],
+     "guide": "Apri Impostazioni › Sistema › Attivazione: se il PC è stato comprato con Windows, di solito basta essere "
+              "collegati a internet e si attiva da solo. Non pagare siti o persone che ti chiamano e non scaricare "
+              "«attivatori»: sono truffe o virus. Nel dubbio chiedi al negozio dove l'hai comprato.",
+     "first": False},
 ]
 
 
@@ -107,7 +143,8 @@ PROBLEMS += [
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
-    ("install", r"install\w*\s+(?:un\s+|una\s+|le\s+|i\s+|gli\s+|dei\s+|delle\s+|nuov[ei]\s+)?(?:programm\w*|app|applicazion\w*|software|gioc\w*)|scaricare\s+(?:un\s+)?(?:programma|app)",
+    ("install", r"install\w*\s+(?:un\s+|una\s+|le\s+|i\s+|gli\s+|dei\s+|delle\s+|nuov[ei]\s+)?(?:programm\w*|app|applicazion\w*|software|gioc\w*)|scaricare\s+(?:un\s+)?(?:programma|app)|"
+                r"metter\w*\s+(?:un\s+|una\s+|i\s+|le\s+|dei\s+|delle\s+)?(?:nuov[oaie]\s+)?(?:programm\w*|app|applicazion\w*|gioc\w*)",
      "Il modo più sicuro è il Microsoft Store: cerca l'app e premi «Installa». Altrimenti scaricala solo dal sito "
      "ufficiale, apri il file da Download e segui «Avanti». Prima di aprirlo posso controllarlo io.",
      {"settings": "ms-windows-store:"}),
@@ -152,6 +189,7 @@ ACTIONS = [
     ("lock", r"\b(?:blocca|bloccami)\s+(?:il\s+|lo\s+)?(?:pc|computer|schermo|portatile)\b|\bblocco\s+schermo\b"),
     ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
     ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b|"
+                 r"\bchiudi\s+tutto\s+e\s+spegni\b|"
                  r"^spegni(?:lo)?(?:\s+pure)?$"),  # «spegni pure» alone: the PC, asked with the button
     ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|^riavvia(?:lo)?(?:\s+pure)?$"),
     ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by)\b|"
@@ -159,7 +197,7 @@ ACTIONS = [
               r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+a\s+dormire\b|"
               r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
               r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b|\b(?:metti|manda)\s+in\s+pausa\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
-    ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+)?cestino\b"),
+    ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+|la\s+cartella\s+(?:del\s+)?)?cestino\b"),
     ("pc_info", r"\b(?:che|quale|quanta|quanto|quali)\b.*\b(?:ram|memoria|processore|cpu|scheda\s+video|windows|sistema\s+operativo|"
                 r"versione\s+di\s+windows|modello\s+del\s+pc)\b.*\b(?:ho|ha|c\s+e|monta|il\s+(?:mio\s+)?pc)\b|"
                 r"\b(?:che|quale)\s+(?:pc|computer|portatile)\s+ho\b|\bcaratteristiche\s+del\s+(?:mio\s+)?(?:pc|computer)\b"),
@@ -176,7 +214,8 @@ def rule_close_program(raw, n, said, original):
 
 
 def rule_performance(raw, n, said, original):
-    if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n):
+    if re.search(r"\b(lent[oaie]\b|lentissim|rallent|velocizz|prestazion|performance|bloccat|scatta|processi\b|ram\b|ventola|si blocca)", n) \
+            or re.search(r"\b(?:pc|computer|portatile|notebook)\b.*\bva\s+(?:troppo\s+|molto\s+|cosi\s+)?piano\b", n):
         return Intent("performance")
 
 

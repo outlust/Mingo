@@ -73,6 +73,8 @@ def main() -> None:
 
     assistant = Assistant()
     assistant.start_background()
+    if not headless:
+        assistant.recorder.warm()  # the first press of the microphone does not lose the first words
     if "--no-model" not in args:
         _maybe_download_models(assistant)
 
@@ -160,6 +162,13 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         except Exception:
             log.exception("island unavailable: Mingo stays in the tray")
     server.island = island
+    glow = None
+    try:
+        from mingo.desktop.screen_glow import attach
+
+        glow = attach(bar, assistant.settings)  # after the island: preserve its visibility listener
+    except Exception:
+        log.exception("screen glow unavailable")
     background = Background(assistant)
     assistant.throttled = background.throttled  # the packages' jobs say a thing once in a while (pc: health_watch)
 
@@ -169,6 +178,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
             tray.stop()
         if menu:
             menu.destroy()
+        if glow:
+            glow.destroy()
         if island:
             island.destroy()
         bar.destroy()
@@ -190,6 +201,10 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         "M": bar.toggle,  # the chat
         "D": lambda: assistant.act("dictation_toggle", {}),  # dictation into the program in front
         "C": lambda: assistant.act("correct_selection", {}),  # correct the selected text
+        # during a live transcription: mark what is being said, take the slide on screen
+        "I": lambda: assistant.act("live_mark", {"kind": "important", "from_key": True}),
+        "N": lambda: assistant.act("live_mark", {"kind": "unclear", "from_key": True}),
+        "F": lambda: assistant.act("live_picture", {"from_key": True}),
     })
     hotkey_ok = keys.get("M", False)
     log.info("desktop ready: %s, hotkeys %s, show at start %s", "island" if island else "tray", keys, show_at_start)
@@ -213,4 +228,8 @@ def _run_desktop(assistant: Assistant, server: MingoServer, show_at_start: bool)
         if island and not settings.tutorial_done:  # how it works, in four quick steps (once; then from the menu)
             threading.Timer(2.0, lambda: bar.show(tutorial=True)).start()
 
-    webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))
+    try:
+        webview.start(on_ready, private_mode=False, storage_path=str(data_dir() / "webview"))
+    finally:
+        if glow:
+            glow.destroy()

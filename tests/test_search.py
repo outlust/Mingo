@@ -83,3 +83,37 @@ def test_unrelated_files_stay_out():
     _file(docs / "vacanze sardegna.docx")
     _file(docs / "lista spesa.txt")
     assert _index().search("dichiarazione dei redditi") == []
+
+
+def test_a_word_of_the_user_folder_path_does_not_hide_an_old_file(tmp_path, monkeypatch):
+    """«trova il CV di Mario Rossi» with the Windows user «rossi»: every path has «rossi» in it. The old CV must
+    still be found, not dropped for thousands of newer files (the search keeps 3000 candidates)."""
+    root = tmp_path / "rossi" / "Desktop"
+    cv = _file(root / "lavoro" / "CV_rossi_mario.pdf", days=400)
+    for i in range(3100):  # newer files, under the same user folder
+        _file(root / "progetto" / f"modulo{i}.py", days=1)
+    index = files.FileIndex(lambda: [root])
+    index.build()
+    assert _names(index.search("il cv di Mario Rossi"))[0] == cv.name
+
+
+def test_curriculum_finds_the_cv_and_documents_come_before_program_files(tmp_path):
+    root = tmp_path / "Desktop"
+    _file(root / "app" / "data" / "cv", days=1)  # a program's data file, newer
+    _file(root / "CV_mario.pdf", days=300)
+    index = files.FileIndex(lambda: [root])
+    index.build()
+    assert _names(index.search("il mio curriculum"))[0] == "CV_mario.pdf"
+
+
+def test_a_file_made_after_the_index_is_found_and_the_exact_name_on_the_desktop_first(tmp_path):
+    """«trasforma il file appunti sul desktop»: appunti.txt was made a minute ago (the index is rebuilt every
+    few hours) and older «appunti_…» files sit in Desktop/ITS/…: the new one on the Desktop itself comes first."""
+    desktop = user_folders()["Desktop"]
+    for i in range(3):
+        _file(desktop / "ITS" / "Linux" / f"appunti_GOAT_{i}.md", days=2)
+    index = _index()
+    index.last_build = time.time() - 3600  # built an hour ago...
+    fresh = _file(desktop / "appunti.txt", days=0)  # ...and the file made now
+    for q in ("appunti sul desktop", "appunti", "il file appunti.txt"):
+        assert _names(index.search(q))[0] == fresh.name, q

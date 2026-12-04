@@ -1,4 +1,5 @@
 import ipaddress
+import logging
 import os
 import re
 import subprocess
@@ -8,6 +9,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from mingo.core.config import IS_WINDOWS
+
+log = logging.getLogger(__name__)
 
 BRANDS = {
     "poste": {"poste.it", "posteitaliane.it", "postepay.it"},
@@ -68,6 +71,9 @@ RISKY_EXT = {
 }
 MACRO_EXT = {".docm", ".xlsm", ".pptm"}
 DOC_LOOKING = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".jpg", ".jpeg", ".png", ".txt", ".mp4", ".mp3", ".zip"}
+# Formats people open without thinking: if the bytes are something else, it matters (mingo/tools/inspector.py)
+BYTES_CHECKED = DOC_LOOKING | {".pptx", ".odt", ".ods", ".odp", ".rtf", ".gif", ".bmp", ".webp", ".heic", ".rar",
+                               ".7z", ".wav", ".mov", ".avi", ".csv"}
 
 HOMOGLYPHS = str.maketrans({
     "0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "7": "t", "8": "b", "|": "l", "!": "i",
@@ -232,6 +238,23 @@ def check_file(path: Path) -> dict:
         reasons.append((60, "Il nome del file contiene spazi o caratteri nascosti per ingannare."))
     if re.search(r"crack|keygen|patch|activator|free.?download|kms", lower):
         reasons.append((40, "Il nome fa pensare a programmi «craccati»: sono la fonte più comune di virus."))
+
+    # What the bytes say, only for files that look like a document, a photo or an archive: measured on 3 849 real
+    # files, code and settings files (.java, .py, .yml…) are often «text of another kind», and a .tmp that is an
+    # installer is normal. Those are not warnings.
+    if ext in BYTES_CHECKED:
+        try:
+            from mingo.tools.inspector import inspect_packet
+            pkt = inspect_packet(path)
+        except Exception:
+            log.warning("the inspector could not read %s", path.name, exc_info=True)
+            pkt = None
+        if pkt is not None and pkt.estensione_incoerente:
+            if pkt.pericoloso:
+                reasons.append((90, f"Il file si chiama «{ext}» ma in realtà è un programma ({pkt.descrizione}): "
+                                    "è un trucco dei virus, non aprirlo."))
+            elif not (pkt.mime or "").startswith(("text/", "application/json")):  # text of another kind: harmless
+                reasons.append((35, f"Il file si chiama «{ext}» ma dentro c'è altro ({pkt.descrizione})."))
 
     origin = zone_identifier(path)
     source = origin.get("HostUrl") or origin.get("ReferrerUrl")

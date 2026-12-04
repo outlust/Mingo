@@ -1,0 +1,51 @@
+# Add-ons: expert notes the AI gets only when a request needs them (mingo/understanding/addons.py).
+#
+# They are used when no action of Mingo does what is asked and the AI answers in words. The notes are written in
+# English on purpose (fewer tokens with the Qwen tokenizer, small models follow English instructions better);
+# the AI still answers in Italian. Keywords are matched on the request without accents and in lower case, on
+# whole words; a final * matches the start of a word («formul*» = formula, formule).
+#
+# To add one: a Markdown file in this folder + an entry here, then `python -m pytest tests/test_addons.py`.
+
+[settings]
+threshold = 0.6       # 1 keyword: the note is given. Below it, no guess: the AI answers with no note
+sure = 0.8            # 2+ keywords: the request is surely a question for the AI, the action classification is skipped
+history = 3           # how many of the last requests are read
+history_weight = 0.6  # older requests count less: a new topic wins over an old keyword
+max_tokens = 1300     # all the notes of one answer together: the 8 GB PCs have a 4096-token context
+
+[addons.excel]
+file = "excel.md"
+label = "Excel e fogli di calcolo"
+answer_tokens = 450
+keywords = ["excel", "foglio di calcolo", "foglio elettronico", "fogli di calcolo", "formul*", "cella", "celle",
+            "cerca.vert", "cerca vert", "cerca.x", "vlookup", "pivot", "somma.se", "conta.se", "xlsx",
+            "blocca riquadri", "formattazione condizionale", "menu a tendina", "elenco a discesa",
+            "convalida dati", "rimuovi duplicati", "testo in colonne", "libreoffice calc", "google sheets"]
+
+[addons.email]
+file = "email.md"
+label = "Posta: Outlook, Gmail"
+answer_tokens = 450
+keywords = ["outlook", "gmail", "posta elettronica", "casella di posta", "risposta automatica",
+            "risposte automatiche", "fuori sede", "fuori ufficio", "firma della mail", "firma nella mail",
+            "firma delle mail", "firma email", "allegat*", "ccn", "copia nascosta", "inoltr*", "richiama*",
+            "spam", "posta indesiderata", "invito alla riunione", "calendario condiviso", "pec"]
+
+[addons.scrittura]
+file = "scrittura.md"
+label = "Mail e lettere di lavoro"
+answer_tokens = 650
+keywords = ["mail", "email", "e-mail", "lettera", "scrivimi", "scrivi una", "scrivere una", "rispondere a",
+            "come rispondo", "sollecit*", "formale", "cliente", "clienti", "fornitore", "fornitori", "reclamo",
+            "disdetta", "circolare", "comunicazione", "ringraziament*", "scuse", "messaggio al", "messaggio per"]
+
+[addons.personale]
+file = "personale.md"
+label = "Ufficio del personale (HR)"
+answer_tokens = 550
+keywords = ["hr", "risorse umane", "ufficio del personale", "ufficio personale", "dipendent*",
+            "permess*", "malattia", "assunzion*", "assumere", "colloqui*", "candidat*", "curriculum", "cv",
+            "annuncio di lavoro", "offerta di lavoro", "onboarding", "nuovo assunto", "nuova assunta",
+            "dimission*", "licenziament*", "contratto di lavoro", "ccnl", "busta paga", "cedolino", "turni",
+            "straordinari", "preavviso", "tredicesima", "tfr", "smart working", "lavoro agile"]

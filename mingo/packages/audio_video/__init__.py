@@ -100,6 +100,11 @@ def act_media_prev(core) -> dict:
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
+    ("video_call", r"videochiamat\w*|video\s+chiamat\w*|(?:collegar\w*|entrar\w*|partecipar\w*|usar\w*)\s+(?:a|in|su|con)?\s*"
+                   r"(?:zoom|teams|meet|skype)|(?:riunione|lezione)\s+(?:online|su\s+zoom|su\s+teams|su\s+meet)",
+     "Con WhatsApp sul computer: apri la chat della persona e premi l'icona della videocamera in alto. Per Zoom, Teams o "
+     "Meet: apri il link dell'invito che ti hanno mandato (nella mail o nel messaggio), premi «Partecipa» e, se lo "
+     "chiede, consenti microfono e videocamera. Se non ti sentono, dimmi «il microfono non va».", None),
     ("share_screen", r"condivid\w*\s+(?:lo\s+)?schermo|mostrare\s+lo\s+schermo\s+in\s+(?:chiamata|videochiamata)",
      "In Teams, Zoom o Meet c'è il pulsante «Condividi» (un riquadro con la freccia): scegli lo schermo o la finestra.", None),
 ]
@@ -109,7 +114,7 @@ HOWTO = [
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
     ("volume_set", r"\b(?:volume|audio|suono)\b.*?\b(?:a|al|allo|sul|fino\s+a)\s+"
-                   r"(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|cento|massimo|meta)\b"),
+                   r"(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|ottanta|novanta|cento|massimo|minimo|meta)\b"),
     ("volume_up", r"^(?:piu|ancora)\s+(?:volume|audio|forte)$|\b(?:alza(?:mi)?|aumenta|sali|piu\s+alto|piu\s+forte|volume\s+su|alzare)\b.*\b(?:volume|audio|suono|musica)\b|"
                   r"\b(?:volume|audio)\s+(?:piu\s+)?(?:alto|su|forte)\b|^alza\b.*\b(?:troppo\s+(?:basso|piano)|non\s+sento)\b|"
                   r"^(?:piu\s+forte|alza(?:lo)?|volume\s+piu\s+alto)$|^alza(?:lo)?\s+(?:un\s+(?:po|pochino|pochettino|attimo)|di\s+piu|ancora)$"),
@@ -122,7 +127,8 @@ ACTIONS = [
     ("media_pause", r"\b(?:metti\s+in\s+pausa|pausa)\b.*\b(?:musica|canzone|video|brano|spotify|youtube|film|podcast)\b|"
                     r"\b(?:ferma|stoppa|fermami)\b.*\b(?:musica|canzone|video|brano|film|podcast)\b|"
                     r"^(?:pausa|metti\s+(?:in\s+)?pausa|stop\s+musica)$"),
-    ("media_play", r"\b(?:riprendi|fai\s+ripartire|riparti|play|continua|rimetti|fai\s+partire)\b.*\b(?:musica|canzone|video|brano|spotify|film|podcast)\b|"
+    # «rimetti la canzone di prima» is the one before (media_prev)
+    ("media_play", r"^(?!.*\b(?:di\s+prima|precedente)\b).*?\b(?:riprendi|fai\s+ripartire|riparti|play|continua|rimetti|fai\s+partire)\b.*\b(?:musica|canzone|video|brano|spotify|film|podcast)\b|"
                    r"^(?:play|riprendi)$"),
     ("media_next", r"\b(?:prossima|successiva|salta|avanti|next|cambia)\b.*\b(?:canzone|brano|traccia|pezzo)\b|"
                    r"\b(?:canzone|brano|traccia)\s+(?:successiv\w*|dopo|seguente)\b|^(?:salta|prossima)$"),

@@ -5,7 +5,7 @@ import threading
 import pytest
 
 from mingo.core.assistant import Assistant
-from mingo.audio.live import LiveSession, mixed_blocks, stamp, to_16k_mono
+from mingo.audio.live import LiveSession, paired_blocks, stamp, to_16k_mono
 from mingo.packages import study as study_package
 from mingo.understanding.router import route
 from mingo.audio.voice import BLOCK
@@ -18,12 +18,14 @@ def test_pc_audio_becomes_what_the_recogniser_wants():
     assert len(array.array("h", to_16k_mono(bytes(4410 * 2), 1, 44100))) == 1600
 
 
-def test_microphone_and_pc_audio_are_mixed():
+def test_microphone_and_pc_audio_stay_apart():
     stop = threading.Event()
     a = iter([array.array("h", [100] * BLOCK).tobytes()] * 3)
-    b = iter([array.array("h", [32000] * BLOCK).tobytes()] * 3)
-    first = array.array("h", next(mixed_blocks(stop, a, b)))
-    assert first[0] == 32100 or first[0] == 32767 or first[0] in (100, 32000)
+    b = iter([array.array("h", [32000] * BLOCK).tobytes()] * 5)  # the call goes on after the microphone stops
+    pairs = list(paired_blocks(stop, a, b))
+    assert len(pairs) >= 5 and all(len(p) == 2 for p in pairs)
+    assert array.array("h", pairs[0][0])[0] == 100 and array.array("h", pairs[0][1])[0] == 32000
+    assert set(array.array("h", pairs[-1][0])) == {0}  # the microphone stopped: silence, the call still heard
 
 
 def _speech(n, voice=4000):
@@ -67,7 +69,7 @@ def test_a_quiet_voice_far_from_the_microphone_is_not_lost():
     cuts = [p for b in talk for p in long.feed(b)] + long.flush()
     from mingo.audio.voice import wav_seconds
 
-    lengths = [wav_seconds(wav) for _, wav in cuts]
+    lengths = [wav_seconds(wav) for _, wav, _ in cuts]
     assert sum(lengths) == pytest.approx(30.0) and all(4 <= x <= 12 for x in lengths[:-1])  # nothing lost
 
 
@@ -238,3 +240,80 @@ def test_a_stopped_ai_during_the_exam_gives_a_normal_reply():
     answer = a.handle("una risposta")
     assert answer["kind"] == "warn" and "si è fermato" in answer["text"]
     assert a.handle("basta")["text"].startswith("Interrogazione chiusa")
+
+
+def test_soft_words_are_not_cut_and_talking_at_once_does_not_raise_the_noise():
+    """You start talking as soon as you press, and some words are said softly: none of them is thrown away."""
+    from mingo.audio.voice import BLOCK, PhraseDetector, wav_seconds
+
+    loud = array.array("h", [3000, -3000] * (BLOCK // 2)).tobytes()
+    soft = array.array("h", [250, -250] * (BLOCK // 2)).tobytes()
+    quiet = bytes(BLOCK * 2)
+
+    class FakeSilero:  # a voice in the loud and in the soft blocks (less sure in the soft ones)
+        available = True
+
+        def score(self, block):
+            return 0.9 if block == loud else 0.35 if block == soft else 0.0
+
+    d = PhraseDetector(60, 180, speech=FakeSilero())
+    for chunk in [loud] * 20 + [soft] * 20 + [loud] * 10 + [quiet] * 50:  # 2 s, 2 s said softly, 1 s, then silence
+        d.feed(chunk)
+    assert d.noise is None or d.noise <= PhraseDetector.NOISE_CAP  # the first blocks were a voice, not the room
+    assert wav_seconds(d.wav()) >= 5.0  # the 2 soft seconds are all there (before: cut to 0.8 s)
+
+
+def test_whisper_may_use_more_cores_than_the_ai():
+    from mingo.engines.machine import Machine, engine_threads
+
+    assert engine_threads(Machine(12, 16), cap=10) == 10
+    assert engine_threads(Machine(12, 16)) == 8
+
+
+def test_in_a_call_each_line_says_who_spoke_and_the_echo_is_left_out(tmp_path):
+    """Without headphones the microphone hears the call from the speakers too: that sentence is written once, as
+    theirs. What only the microphone heard is yours."""
+    quiet, voice = array.array("h", [20] * BLOCK).tobytes(), array.array("h", [4000] * BLOCK).tobytes()
+    echo = array.array("h", [900] * BLOCK).tobytes()
+    pairs = ([(quiet, quiet)] * 4 + [(echo, voice)] * 30 + [(quiet, quiet)] * 8  # they speak, the mic hears it
+             + [(voice, quiet)] * 30 + [(quiet, quiet)] * 50)  # then you, alone
+    said = ["Buongiorno a tutti, iniziamo la riunione.", "buongiorno a tutti iniziamo la riunione",
+            "Io avrei una domanda sul bilancio."]
+    whisper = FakeWhisper(said)
+    lines, ended = [], threading.Event()
+    session = LiveSession(lambda: whisper, "both", "Riunione", tmp_path, lambda t, x: lines.append(x),
+                          lambda s, reason: ended.set(), blocks=lambda stop: iter(pairs))
+    session.start()
+    assert ended.wait(5)
+    assert lines == ["Altri: Buongiorno a tutti, iniziamo la riunione.", "Io: Io avrei una domanda sul bilancio."]
+    assert session.echoes == 1
+    text = session.path.read_text(encoding="utf-8")
+    assert "Io:** buongiorno" not in text and "**[00:00] Altri:** Buongiorno" in text and " Io:** Io avrei" in text
+
+
+def test_the_course_words_and_what_was_just_said_guide_the_recogniser(tmp_path):
+    prompts = []
+
+    class Listening(FakeWhisper):
+        def transcribe(self, wav, prompt="", raw=False):
+            prompts.append(prompt)
+            return super().transcribe(wav, prompt, raw)
+    whisper = Listening(["Robespierre guida i giacobini contro i girondini.", "Poi viene il Terrore."])
+    ended = threading.Event()
+    session = LiveSession(lambda: whisper, "mic", "Storia", tmp_path, lambda t, x: None, lambda s, r: ended.set(),
+                          blocks=lambda stop: iter(_speech(2)))
+    session.glossary = ["Robespierre", "girondini", "Bastiglia"]
+    session.start()
+    assert ended.wait(5)
+    assert prompts[0] == ("Trascrizione di una lezione in italiano, con punteggiatura e maiuscole corrette. "
+                          "Termini della lezione: Robespierre, girondini, Bastiglia.")
+    assert prompts[1] == ("Termini della lezione: Robespierre, girondini, Bastiglia. "
+                          "Robespierre guida i giacobini contro i girondini.")
+
+
+def test_a_sentence_written_twice_in_a_row_is_kept_once():
+    from mingo.audio.live import without_repeats
+
+    twice = "Il citocromo C lavora nel mitocondrio. Il citocromo C lavora nel mitocondrio."
+    assert without_repeats(twice) == "Il citocromo C lavora nel mitocondrio."
+    assert without_repeats("Sì. No. Sì.") == "Sì. No. Sì."  # only one right after the other

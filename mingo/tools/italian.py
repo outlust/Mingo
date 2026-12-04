@@ -26,6 +26,9 @@ RULES = [
     (r"\bc(?:è|e')\b", "c'è"),
     (r"\bsopratutto\b", "soprattutto"),
     (r"\bpropio\b", "proprio"),
+    # the abbreviations of notes and chats; «x» only before an article or a verb («asse x» is a letter)
+    (r"(?-i:\b[nN]n\b)", "non"), (r"\bx(?:k|ch)[eéè]\b", "perché"), (r"\bcmq\b", "comunque"),
+    (r"(?<=[a-zà-ù)] )(?-i:x)(?= (?:il|lo|la|i|gli|le|l'|un|una|uno|tutt[oaie]|[a-zà-ù]+(?:are|ere|ire))\b)", "per"),
     # the textbook mistakes the word list does not see as mistakes ("aqua" is in it) or cannot guess
     (r"\baqua\b", "acqua"), (r"\bsquol(a|e)\b", r"scuol\1"), (r"\bquor(e|i)\b", r"cuor\1"),
     (r"\bscenz(a|e)\b", r"scienz\1"), (r"\bareo\b", "aereo"), (r"\bareoport(o|i)\b", r"aeroport\1"),
@@ -142,6 +145,7 @@ def _edit(word: str, new: str) -> str:
     return "changed"
 
 
+LONG_WORD = 8  # letters: from here a word with one single Italian neighbour is a typo of it
 SURE_DOUBLE = 3  # ...or this many times, when the fix only doubles a letter
 SURE = 10  # the fix must be this many times more common than any other word one letter away (measured)
 
@@ -160,13 +164,16 @@ def best_fix(word: str) -> str | None:
     best = ranked[0]
     second = words[ranked[1]] if len(ranked) > 1 else 0
     kind = _edit(low, best)
+    # a long word with one single Italian word a letter away: «fortosintesi», «prievilegi», «evaporazionde» (a
+    # letter too many in the middle). Short words have many neighbours and stay as they are (halal, miso, tesina)
+    lonely = len(low) >= LONG_WORD and len(ranked) == 1 and kind in ("dropped", "swapped", "added")
     if kind in ("changed", "accent"):
         return None
-    if kind == "dropped":  # only a letter typed twice ("giiraffe", "stranne"): not "halal" -> "hall", "miso" -> "mio"
+    if kind == "dropped" and not lonely:  # only a letter typed twice ("giiraffe", "stranne"): not "halal" -> "hall"
         j = next((j for j in range(len(best)) if low[j] != best[j]), len(best))
         if not (0 < j < len(low) - 1 and low[j] in (low[j - 1], low[j + 1])) and not (j == len(best) and low[-1] == low[-2]):
             return None
-    alone = len(ranked) == 1 and kind in ("dropped", "swapped")  # "giiraffe": nothing else is near
+    alone = lonely or (len(ranked) == 1 and kind in ("dropped", "swapped"))  # "giiraffe": nothing else is near
     i = next((i for i in range(len(low)) if low[i] != best[i]), len(low)) if kind == "added" else 0
     doubled = kind == "added" and 0 < i < len(low) and (best[i] in (best[i - 1], best[i + 1]) or best[i:i + 2] == "cq")
     sure = SURE_DOUBLE if doubled else SURE  # a double letter typed once (piza, apena) is the classic slip
@@ -175,6 +182,64 @@ def best_fix(word: str) -> str | None:
     if word[:1].isupper() and (best[:1] != low[:1] or best[:-1] == low or best[-1:] != low[-1:]):
         return None  # a name: "David" is not "Davide"
     return best
+
+
+_CONSONANTS = "bcdfglmnprstvz"
+
+
+def spelling_fix(word: str, proper: bool = False) -> str | None:
+    """The classic spelling slips of Italian, which best_fix leaves alone because they change a letter:
+    «conprato» (m before p and b), «qualke», «perke» (k for ch/c), «dotore», «aqua» (a double letter or the cq
+    written single), «Bastilia» (gl written l), «osiggeno» (the double on the wrong letter). Only for a word that is
+    not Italian, and only when exactly one Italian word comes out (the most common by far when more do).
+    proper: a word with its capital mid-sentence, which may become a place or a name («Bastiglia»)."""
+    low = word.lower()
+    if len(low) < 4 or not low.isalpha() or known(low) or (proper and known(low.capitalize())):
+        return None  # «spesa» is not «spessa»: an Italian word is never touched
+    found: set[str] = set()
+    words = _words()
+
+    def keep(candidate: str, common: int = 0) -> None:
+        accented = {"e": "é", "a": "à", "o": "ò", "i": "ì", "u": "ù"}.get(candidate[-1])  # perke › perché
+        for c in (candidate, candidate[:-1] + accented if accented else ""):
+            if c and c != low and (known(c) or (proper and known(c.capitalize()))) and \
+                    (not common or (words and words[c] >= common)):
+                found.add(c)
+                return
+
+    fixed = re.sub(r"n(?=[pb])", "m", low)  # conprato, inpossibile, canbio
+    fixed = re.sub(r"k(?=[ei])", "ch", fixed)  # qualke, perke, ki
+    fixed = fixed.replace("k", "c")  # kasa
+    if fixed != low:
+        keep(fixed)
+    if not found:
+        for i in range(1, len(fixed) - 1):  # dotore, maciina: one consonant typed once instead of twice
+            if fixed[i] in _CONSONANTS and fixed[i - 1] != fixed[i] != fixed[i + 1] and fixed[i - 1] in "aeiou":
+                # a common word only: «miso» (the Japanese soup) is not the rare «misso». A long word is
+                # rarely a foreign one that happens to double into Italian: «clorofila» is «clorofilla»
+                keep(fixed[:i + 1] + fixed[i:], common=1000 if len(low) < 7 else 0)
+        q = fixed.find("qu")
+        if q > 0 and fixed[q - 1] != "c":
+            keep(fixed[:q] + "c" + fixed[q:], common=1000)  # aqua, aquisto
+    if not found:
+        # «gl» written «l» before i + vowel: Bastilia, famila (famiglia), moliera (mogliera)
+        for m in re.finditer(r"(?<!g)li(?=[aeou])", fixed):
+            keep(fixed[:m.start()] + "g" + fixed[m.start():], common=1000 if len(low) < 7 else 0)
+    if not found:
+        # the double on the wrong letter: osiggeno (ossigeno), sorpresa ok, colleggio › collegio
+        for m in re.finditer(r"([bcdfglmnprstvz])\1", fixed):
+            single = fixed[:m.start()] + fixed[m.start() + 1:]
+            for i in range(1, len(single) - 1):
+                if (single[i] in _CONSONANTS and i != m.start() and single[i - 1] in "aeiou"
+                        and single[i - 1] != single[i] != single[i + 1]):
+                    keep(single[:i + 1] + single[i:], common=1000 if len(low) < 7 else 0)
+    if len(found) == 1:
+        return next(iter(found))
+    if found and words:
+        ranked = sorted(found, key=lambda c: words[c], reverse=True)
+        if words[ranked[0]] >= SURE * max(words[ranked[1]], 1):
+            return ranked[0]
+    return None
 
 
 def _plain(word: str) -> str:
@@ -275,12 +340,21 @@ def typos(text: str) -> str:
         w = m.group(0)
         low = w.lower()
         mid_sentence = m.start() > 0 and not re.search(r"[.!?]\s*$", text[:m.start()])
-        if len(low) < 4 or (w[0].isupper() and mid_sentence):
+        if len(low) < 4:
             return w
+        if w[0].isupper() and mid_sentence:
+            # a name, unless it is a long common word misspelt with its capital («la Rivoluione francese»)
+            if len(low) < LONG_WORD or not _hunspell() or known(w) or known(low):
+                return w
+            new = best_fix(w)
+            if new and words[new] >= 1000:
+                return _keep_case(w, new)
+            new = spelling_fix(w, proper=True)  # «la presa della Bastilia»: a spelling slip, not another name
+            return _keep_case(w, new) if new else w
         if _hunspell():
             if known(w) or known(low) or known(low.capitalize()):
                 return w  # a name written small ("socrate", "giovanni") is not a typo (measured on notes)
-            new = best_fix(w)
+            new = spelling_fix(w) or best_fix(w)
             return _keep_case(w, new) if new else w
         if low in words:
             return w

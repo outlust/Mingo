@@ -77,6 +77,8 @@ function fitWindow() {
 function setBusy(delta) {
   state.busy = Math.max(0, state.busy + delta);
   $("avatar").classList.toggle("busy", state.busy > 0 || state.listening);
+  MingoUI.setActivity(state.listening ? "listening" : state.busy ? "working" : "idle");
+  $("activity-label").textContent = state.listening ? "Ti ascolto" : state.busy ? "Un attimo…" : "";
 }
 
 function hideBar() {
@@ -273,15 +275,26 @@ function liveBlock(b) {
   const lines = el("div", { class: "live-lines", "aria-live": "polite" },
     el("p", { class: "live-wait", text: "Aspetto che qualcuno parli…" }));
   const behind = el("span", { class: "live-behind" });
+  const note = el("span", { class: "live-note", role: "status" });
+  const tool = (label, hint, action, args) => {
+    const b = el("button", { class: "live-tool", type: "button", title: hint, text: label });
+    b.onclick = () => runAction(action, args, true);
+    return b;
+  };
+  const tools = el("div", { class: "live-tools" },
+    tool("⭐ Importante", "Segna la frase che stai sentendo (Ctrl+Alt+I)", "live_mark", { kind: "important" }),
+    tool("❓ Non ho capito", "Segna la frase: alla fine te la spiego (Ctrl+Alt+N)", "live_mark", { kind: "unclear" }),
+    tool("📷 Foto della slide", "Mette nel testo la finestra con le slide, a questo minuto (Ctrl+Alt+F)", "live_picture", {}),
+    note);
   const box = el("div", { class: "live on" },
     el("div", { class: "live-head" }, el("i", { class: "live-dot" }), el("strong", { text: b.title }), clock, behind),
-    lines);
+    lines, tools);
   clearInterval(live.timer);
   live.timer = setInterval(() => {
     const s = Math.floor((Date.now() - started) / 1000);
     clock.textContent = `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
   }, 1000);
-  live.box = { box, lines, behind };
+  live.box = { box, lines, behind, note };
   return box;
 }
 
@@ -297,6 +310,14 @@ function liveLine(ev) {
   fitWindow();
 }
 
+function liveNote(ev) {
+  if (!live.box) return;
+  const { note } = live.box;
+  note.textContent = ev.text;
+  clearTimeout(note.timer);
+  note.timer = setTimeout(() => { note.textContent = ""; }, 4000);
+}
+
 function liveEnded() {
   clearInterval(live.timer);
   if (live.box) {
@@ -309,18 +330,20 @@ function liveEnded() {
 // ---- chat ------------------------------------------------------------------------
 
 function showEmptyChat() {
+  $("frame").dataset.conversation = "false";
   $("clear").disabled = true;
   const name = MingoUI.get().user_name;
   const suggestions = [["search", "Trova un file", "trova "], ["gauge", "PC lento?", "il pc è lento"], ["pen", "Correggi un testo", "correggi un testo"]];
   chat.replaceChildren(el("div", { class: "welcome", "data-empty": "1" },
     el("h1", { text: name ? `Ciao, ${name}.` : "Ciao!" }),
-    el("p", { text: "Di cosa hai bisogno?" }),
+    el("p", { text: "Ti do una mano. Da dove partiamo?" }),
     el("div", { class: "welcome-actions" }, suggestions.map(([icon, label, command]) =>
       el("button", { class: "welcome-action", type: "button", onclick: () => command.endsWith(" ") ? prefill(command) : send(command) },
         mingoIcon(icon), el("span", { text: label }))))));
 }
 
 function clearEmpty() {
+  $("frame").dataset.conversation = "true";
   const empty = chat.querySelector("[data-empty]");
   if (empty) empty.remove();
   $("clear").disabled = false;
@@ -370,6 +393,8 @@ function showStartOf(node) {
 }
 
 function clearChat() {
+  // the bin forgets the conversation too: after it, «correggilo» does not mean the file of before
+  api("/api/action", { action: "clear_context", args: {} }).catch(() => {});
   progressBars.clear();
   showEmptyChat();
   MingoUI.showSkin("idle");
@@ -534,6 +559,7 @@ async function pollEvents() {
         renderReply({ text: ev.text, kind: "warn" });
       }
       if (ev.type === "live_line") liveLine(ev);
+      if (ev.type === "live_note") liveNote(ev);
       if (ev.type === "live_state" && !ev.active) liveEnded();
       if (ev.type === "live_info") renderReply({ text: ev.text });
       if (ev.type === "live_done") renderReply(ev.reply);
@@ -564,6 +590,7 @@ window.mingo = {
     refreshStatus();
     refreshSpeak();
     MingoUI.refresh();
+    MingoUI.greet();
     if (!chat.children.length) showEmptyChat();
     if (opts.command) {
       if (opts.command.endsWith(" ")) prefill(opts.command);
@@ -668,4 +695,5 @@ window.addEventListener("mingo:appearance", () => {
   pollEvents();
   fitWindow();
   input.focus();
+  MingoUI.greet();
 })();

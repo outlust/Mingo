@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<!-- The «Mingo» tab of Word. Each onAction is a Sub of mingo.bas; packaging/make_word_tab.py builds Mingo.dotm. -->
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui">
+  <ribbon>
+    <tabs>
+      <tab id="MingoTab" label="Mingo">
+        <group id="MingoDocumento" label="Questo documento">
+          <button id="MingoCorreggi" label="Correggi" size="large" imageMso="Spelling" onAction="MingoCorreggi"
+                  screentip="Correggi il documento"
+                  supertip="Mingo corregge gli errori e segna i concetti sbagliati di questo documento. Ctrl+Z torna a com'era."/>
+          <button id="MingoSchematizza" label="Schematizza" size="large" imageMso="Bullets" onAction="MingoSchematizza"
+                  screentip="Appunti in ordine"
+                  supertip="Mingo trasforma gli appunti presi di fretta in appunti da studiare: titoli, punti e dettagli. Ctrl+Z torna a com'era."/>
+        </group>
+        <group id="MingoMentreScrivi" label="Mentre scrivi">
+          <button id="MingoLiveAccendi" label="Correggimi mentre scrivo" imageMso="ReviewTrackChanges"
+                  onAction="MingoLiveAccendi"
+                  supertip="Ogni frase finita viene corretta appena ti fermi; quella che stai scrivendo non la tocca."/>
+          <button id="MingoLiveSpegni" label="Smetti di correggere" imageMso="Cancel" onAction="MingoLiveSpegni"
+                  supertip="Ferma la correzione mentre scrivi."/>
+        </group>
+        <group id="MingoChat" label="Mingo">
+          <button id="MingoChiedi" label="Chiedi a Mingo" size="large" image="mingo" onAction="MingoChiedi"
+                  supertip="Apre la chat di Mingo."/>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

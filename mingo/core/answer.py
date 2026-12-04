@@ -25,6 +25,11 @@ HELP_EXAMPLES = [
 ]
 
 
+def count(n: int, one: str, many: str) -> str:
+    """«1 file messo da parte», «3 file messi da parte»: the number with the words that agree with it."""
+    return f"{n} {one if n == 1 else many}"
+
+
 def btn(label: str, action: str, args: dict | None = None, style: str = "ghost", confirm: str | None = None) -> dict:
     return {"label": label, "action": action, "args": args or {}, "style": style, "confirm": confirm}
 

@@ -18,11 +18,12 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 |---|---|---|
 | «ciao», «buongiorno», «salve mingo» | `greeting` | «Ciao! Sono qui. Dimmi cosa ti serve, a voce o scrivendo.» con 6 esempi |
 | «buonanotte mingo, vado a dormire», «ciao, a domani» | `greeting` (`night`) | «Buonanotte! Riposa bene…»: un saluto, **non** sospende il PC |
-| «grazie», «grazie mille», «perfetto», «bravo», «grazie Mingo sei stato bravissimo», «ok» | `thanks` | «Di niente! Se ti serve altro, sono qui.» |
+| «grazie», «grazie mille», «perfetto», «bravo», «grazie Mingo sei stato bravissimo», «ok», «sei bravo», «sei proprio gentile» | `thanks` | «Di niente! Se ti serve altro, sono qui.» |
 | «come stai?», «come va», «tutto bene?», «buongiorno caro, come stai oggi?» | `how_are_you` | «Tutto bene, grazie! Il tuo PC è tranquillo e io sono pronto. Cosa facciamo?» con 4 esempi |
+| «cosa hai fatto oggi?», «che novità ci sono?», «cosa hai fatto mentre ero via?» | `what_i_did` | «Ecco cosa ho fatto ultimamente:» con le azioni della settimana (dal registro `core.log`, con «Annulla» dove si può ancora) e gli avvisi delle Novità; se non c'è niente, «In questi giorni non ho fatto niente da solo…» |
 | «aiuto» (da solo o all'inizio), «cosa sai fare?», «come funziona» | `help` | «Ecco cosa so fare…» con l'elenco completo |
 | «non svuotare il cestino», «il wifi non lo staccare», «lascialo acceso», «ma adesso no» | `dont_act` | «Va bene, non tocco niente.» (sul cestino o sul cancellare anche «Io non cancello mai niente senza chiedertelo.»): nessun controllo, nessuna azione |
-| «la lavatrice fa un rumore strano», «sai cucinare la pasta e fagioli?» (senza IA, nessuna regola li prende) | nessuno: `do_smalltalk`, chiamato dal nucleo prima di «Non ho capito» | «Io mi occupo del computer, per questo non posso aiutarti. Se ti serve qualcosa sul PC, dimmelo!» (con «Che bella notizia!» davanti per «si sposa», «laureata»…). Solo se il modellino dice `niente`, la frase ha almeno 6 parole e nessuna parola del PC, e non sembra un seguito («sì vai», «e poi?») |
+| «la lavatrice fa un rumore strano», «sai cucinare la pasta e fagioli?» (senza IA, nessuna regola li prende) | nessuno: `do_smalltalk`, chiamato dal nucleo prima di «Non ho capito» | «Io mi occupo del computer, per questo non posso aiutarti. Se ti serve qualcosa sul PC, dimmelo!» (con «Che bella notizia!» davanti per «contenta», «felice»). Una buona notizia («mio nipote si è laureato!», «si sposa», «è nato») ha invece sempre «Che bella notizia! Complimenti!», anche se è corta. Per il resto solo se il modellino dice `niente`, la frase ha almeno 6 parole e nessuna parola del PC, e non sembra un seguito («sì vai», «e poi?») |
 | «ma tu leggi le mie cose? mandi tutto su internet?» | nessuno: `do_smalltalk` | «No: tutto resta sul tuo computer, non mando niente in giro…» |
 | «chi era Garibaldi?», «dammi una ricetta per la torta» (solo con l'IA) | `chat` | la risposta dell'IA |
 
@@ -37,11 +38,11 @@ Restano nel **nucleo**, anche a pacchetto spento: «Non ho capito bene» con i p
 
 ## Regole e posizione in RULES
 
-Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"conversation"`: `rule_greeting`, `rule_thanks`, `rule_how_are_you` sono subito dopo `rule_undo`, in cima (sono frasi intere, `fullmatch`); `rule_help` sta dopo le regole di `documents` e `study` e prima di `rule_everyday`. `rule_dont_act` sta subito dopo `rule_pc_do` (che tiene «non spegnere il computer» = annulla lo spegnimento programmato) e prima di `rule_fix_pc`, che altrimenti vedrebbe «cestino» o «wifi» e partirebbe col controllo. `chat` non ha una regola: lo sceglie solo il ripiego IA del router («nessuna delle precedenti»), oppure `intent_from_llm` quando «write» non ha un testo da correggere.
+Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `router.RULES` le mette in ordine, segnate `"conversation"`: `rule_greeting`, `rule_thanks`, `rule_how_are_you`, `rule_what_i_did` sono subito dopo `rule_undo`, in cima (sono frasi intere, `fullmatch`); `rule_help` sta dopo le regole di `documents` e `study` e prima di `rule_everyday`. `rule_dont_act` sta subito dopo `rule_pc_do` (che tiene «non spegnere il computer» = annulla lo spegnimento programmato) e prima di `rule_fix_pc`, che altrimenti vedrebbe «cestino» o «wifi» e partirebbe col controllo. `chat` non ha una regola: lo sceglie solo il ripiego IA del router («nessuna delle precedenti»), oppure `intent_from_llm` quando «write» non ha un testo da correggere.
 
 ## Intent e pulsanti
 
-- `do_greeting`, `do_thanks`, `do_how_are_you`, `do_help`, `do_chat(text)`. Per `chat` il nucleo passa la frase intera (`handle`).
+- `do_greeting`, `do_thanks`, `do_how_are_you`, `do_what_i_did`, `do_help`, `do_chat(text)`. Per `chat` il nucleo passa la frase intera (`handle`).
 - Nessun pulsante suo. Gli esempi cliccabili (`chips`) mandano la frase come se l'avessi scritta.
 
 ## Uso dell'IA

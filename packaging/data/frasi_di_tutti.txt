@@ -1,0 +1,1509 @@
+# Frasi come le dice chi sa poco di computer, per etichetta: insegnano al modellino (packaging/train_classifier.py) a
+# riconoscere la richiesta detta in tanti modi. Ogni etichetta comincia con «## etichetta | come la descrive il
+# pulsante «Intendi…?»» (la descrizione si può lasciare vuota se il modello ne ha già una).
+# Non metterci le frasi delle prove (le frasi di prova si scrivono a parte e non si mettono mai qui).
+
+## fix_pc:printer |
+la stampante non stampa
+ho mandato a stampare ma non succede niente
+la stampante è accesa ma non esce nessun foglio
+premo stampa e la macchina sta ferma
+la stampante dice che è offline
+mi si è inceppata la carta nella stampante
+la stampante fa rumore ma il foglio esce bianco
+le pagine escono tutte macchiate
+non riesco a stampare il modulo del comune
+il computer non trova più la stampante
+la stampante non vuole saperne di stampare
+ho cambiato le cartucce e adesso non stampa più
+stampa solo metà pagina
+devo stampare un biglietto ma la stampante non parte
+dalla stampante non viene fuori niente
+la stampa resta in coda e non parte mai
+i fogli escono storti e tutti stropicciati
+la stampante di casa non va più da ieri
+mi esce scritto errore di stampa
+stampa i colori sbagliati
+la stampante senza fili non si collega più
+ho comprato una stampante nuova ma il computer non la vede
+manca l'inchiostro ma ho appena messo la cartuccia nuova
+
+## fix_pc:mic |
+il microfono non funziona
+quando parlo gli altri non mi sentono
+in videochiamata mi vedono ma non mi sentono
+mia figlia dice che parlo e non arriva la mia voce
+il computer non prende la mia voce
+quando detto non scrive niente perché non mi sente
+gli altri mi sentono malissimo, tutto gracchiante
+la mia voce arriva lontanissima
+nella riunione su teams non sentono quello che dico
+devo urlare per farmi sentire
+il microfono delle cuffie non prende
+su skype i miei nipoti non mi sentono parlare
+mi dicono che sono muta quando parlo al computer
+la voce mia non passa
+parlo ma la barretta del microfono non si muove
+non mi sentono su whatsapp dal computer
+il microfono si sente a scatti
+quando parlo esce un fischio
+mi sentono con l'eco
+
+## fix_pc:webcam |
+la telecamera non funziona
+in videochiamata non mi vedono
+al posto della mia faccia c'è un riquadro nero
+la webcam del portatile non si accende
+mio nipote mi sente ma non mi vede
+nella chiamata su zoom non appare la mia immagine
+la lucina della telecamera resta spenta
+la telecamera fa vedere tutto sfocato
+mi vedono capovolto
+mi vedono tutto scuro e non si capisce niente
+la fotocamera del computer non parte
+dice che la telecamera è usata da un altro programma
+non riesco a farmi vedere su meet
+il computer dice che non trova nessuna telecamera
+la mia faccia non compare sullo schermo durante la chiamata
+
+## fix_pc:audio |
+non si sente niente
+dal computer non esce nessun suono
+il computer è diventato muto
+metto un film e non sento le voci
+le casse non suonano più
+non sento la musica
+le cuffie non si sentono
+l'audio del portatile non va
+non sento niente dagli altoparlanti
+youtube va ma è tutto senza suono
+il volume è al massimo ma non sento niente
+si sente gracchiare tutto
+l'audio va e viene
+il suono è bassissimo anche al massimo
+non sento la voce di chi mi chiama
+le canzoni partono ma sono mute
+la radio sul computer non si sente più
+l'audio si sente tutto distorto
+dalle cuffiette non arriva nessun suono
+il computer ha perso la voce
+non sento i suoni di windows
+
+## fix_pc:internet |
+internet non va
+non mi si apre nessun sito
+il wifi non funziona
+non riesco a collegarmi a internet
+in basso c'è il mappamondo col divieto
+internet va lentissimo
+la connessione salta in continuazione
+il computer non trova la rete di casa
+nessun sito si carica
+la rete va e viene
+ho la linea ma il computer non naviga
+il router ha tutte le luci accese ma non va internet
+il segnale del wifi è debolissimo
+mi esce scritto nessuna connessione a internet
+il portatile non si collega al modem
+le pagine restano bianche e girano all'infinito
+il wifi c'è ma internet no
+da quando hanno cambiato il modem non navigo più
+non riesco a leggere la posta perché non c'è internet
+il computer non vede più il wifi
+internet si stacca ogni cinque minuti
+
+## fix_pc:mouse |
+il mouse non funziona
+la freccina non si muove
+il cursore è bloccato
+muovo il mouse ma la freccia sta ferma
+il touchpad del portatile non risponde
+la freccia salta da tutte le parti
+il mouse clicca da solo
+il tasto del mouse non clicca più
+la freccina va a scatti
+non vedo più la freccina sullo schermo
+il mouse senza filo non va
+il puntatore si muove lentissimo
+il doppio clic non funziona
+la freccia trema e non sta mai ferma
+il tappetino sotto la tastiera non muove la freccia
+quando tocco il touchpad non succede niente
+il tasto destro del mouse non fa niente
+la freccia è sparita
+
+## fix_pc:keyboard |
+la tastiera non funziona
+quando scrivo escono lettere sbagliate
+alcuni tasti non scrivono
+non riesco a fare la chiocciola
+la tastiera scrive i simboli al posto delle lettere
+premo i tasti e non succede niente
+scrive tutto in maiuscolo
+le lettere accentate non escono
+un tasto è rimasto incastrato
+la tastiera scrive due volte la stessa lettera
+non riesco a scrivere i numeri
+scrivo la a ed esce la q
+la tastiera è impazzita
+i tasti della tastiera non rispondono più
+non funziona la barra spaziatrice
+il tasto invio non va
+la tastiera senza fili non scrive
+
+## fix_pc:usb |
+la chiavetta non si vede
+attacco la chiavetta ma non succede niente
+il computer non riconosce la chiavetta
+l'hard disk esterno non viene fuori
+la pennetta usb non si apre
+metto dentro la chiavetta e non si apre niente
+dice che la chiavetta deve essere formattata
+la porta usb non funziona
+il disco esterno fa rumore ma non si apre
+non trovo la chiavetta dentro il computer
+la scheda della macchina fotografica non si legge
+il telefono attaccato col cavo non si vede
+la chiavetta usb dice errore
+
+## fix_pc:bluetooth |
+il bluetooth non funziona
+le cuffie bluetooth non si collegano
+il computer non trova le cuffie senza filo
+le casse senza filo non si abbinano
+il bluetooth non trova niente
+l'altoparlante senza fili non si abbina al computer
+il bluetooth è sparito dalle impostazioni
+le cuffiette si collegano al telefono ma non al computer
+il bluetooth si stacca da solo
+non c'è più il tasto del bluetooth
+
+## fix_pc:wireless_input | Il mouse o la tastiera senza fili non funziona
+il mouse senza fili non va più
+la tastiera senza filo non scrive
+ho cambiato le pile al mouse ma non funziona
+il mouse con la chiavetta piccola non si muove
+il mouse wireless è morto
+la tastiera senza cavo scrive a scatti
+
+## fix_pc:keyboard_switch | La tastiera ha cambiato lingua da sola
+la tastiera ha cambiato lingua da sola
+in basso c'è scritto eng e scrive le lettere strane
+la tastiera è passata all'inglese
+mi è cambiata la lingua della tastiera
+scrive con la tastiera americana
+in basso è comparso ita e eng e scrive tutto sbagliato
+
+## fix_pc:mouse_scroll | La rotellina del mouse non fa scorrere la pagina
+la rotellina del mouse non funziona
+la pagina non scorre con la rotella
+giro la rotellina e la pagina non va giù
+la rotellina scorre al contrario
+la rotella del mouse salta
+
+## fix_pc:usb_eject |
+non riesco a togliere la chiavetta in sicurezza
+dice che la chiavetta è in uso e non la posso togliere
+non c'è il pulsante per rimuovere la chiavetta
+
+## fix_pc:overwrite_mode |
+scrivo e mi si cancellano le lettere dopo
+quando scrivo in mezzo a una parola si mangia le lettere
+scrivendo sostituisce le lettere invece di aggiungerle
+
+## fix_pc:browser_zoom |
+la pagina è diventata enorme
+è tutto ingrandito su internet
+le pagine web sono minuscole
+google è diventato gigante
+il sito si vede piccolissimo
+
+## fix_pc:browser_cache |
+il sito mi fa vedere la pagina vecchia
+la pagina non si aggiorna
+vedo ancora le cose di ieri sul sito
+
+## fix_pc:browser_only |
+internet va ma chrome non apre i siti
+con edge va ma con chrome no
+solo un programma per internet non funziona
+
+## fix_pc:cert_error | Un sito dice che la connessione non è privata
+il sito dice che la connessione non è privata
+mi esce un avviso di certificato non valido
+chrome dice che il sito non è sicuro e non me lo apre
+esce una pagina rossa con scritto attenzione connessione non sicura
+
+## fix_pc:dns_error | Un sito dice che il server non si trova
+mi dice che non trova l'indirizzo del sito
+esce scritto impossibile raggiungere il sito
+il sito non si trova, dice errore dns
+dice server non trovato
+
+## fix_pc:attachment_open | Un allegato della mail non si apre
+non riesco ad aprire l'allegato della mail
+mi hanno mandato un documento per posta e non si apre
+clicco sull'allegato e non succede niente
+l'allegato della posta è un file strano che non si apre
+la foto che mi hanno mandato per mail non si vede
+
+## fix_pc:browser_popups |
+mi escono continuamente avvisi in basso a destra
+il browser mi riempie di notifiche
+saltano fuori finestrelle di pubblicità
+mi compaiono messaggi di siti che non conosco
+
+## fix_pc:browser_passwords |
+chrome non ricorda le password
+devo rimettere la password ogni volta sui siti
+il browser non mi salva più le password
+
+## fix_pc:audio_balance |
+sento solo da una cassa
+nelle cuffie sento da un orecchio solo
+il suono esce solo da una parte
+
+## fix_pc:second_monitor |
+il secondo schermo non si vede
+ho attaccato la televisione al computer ma non si vede niente
+il monitor grande non si accende col portatile
+il proiettore non prende l'immagine
+col cavo hdmi non va
+lo schermo esterno resta nero
+
+## fix_pc:display_rotated |
+lo schermo si è messo in verticale
+vedo tutto capovolto
+l'immagine è sottosopra
+devo piegare la testa per leggere lo schermo
+
+## fix_pc:display_resolution |
+lo schermo è tutto sgranato
+le immagini sono sfocate
+si vede tutto allungato
+lo schermo non riempie tutto, ci sono le bande nere
+è tutto enorme e non ci sta niente
+la risoluzione è sbagliata
+
+## fix_pc:brightness |
+lo schermo è scurissimo
+lo schermo è troppo luminoso
+non riesco a cambiare la luce dello schermo
+lo schermo si scurisce da solo
+vedo tutto buio
+la luce dello schermo mi acceca
+lo schermo è diventato scuro scuro
+la luminosità non si regola
+
+## fix_pc:offscreen_window |
+una finestra è finita fuori dallo schermo
+la finestra è scappata via e non la vedo
+il programma è aperto ma non si vede, è fuori
+non riesco a riportare la finestra al centro
+
+## fix_pc:blank_window |
+il programma si apre tutto bianco
+la finestra è vuota, non c'è niente dentro
+si apre una finestra bianca e basta
+
+## fix_pc:graphics_glitch |
+lo schermo fa le righe
+lo schermo sfarfalla
+vedo dei colori strani sullo schermo
+ci sono dei quadratini colorati dappertutto
+lo schermo tremola
+
+## fix_pc:black_screen |
+accendo il computer e lo schermo resta nero
+il computer è acceso ma non vedo niente
+sento la ventola ma lo schermo è nero
+lo schermo non si accende più
+dopo il logo diventa tutto nero
+si vede solo la freccina su fondo nero
+
+## fix_pc:blue_screen | Lo schermo diventa blu con un errore
+mi è uscita la schermata blu
+lo schermo è diventato blu con una faccina triste
+il computer si blocca con lo schermo blu e si riavvia
+compare una pagina blu con scritto che c'è un problema
+ogni tanto esce tutto blu con le scritte bianche
+
+## fix_pc:taskbar |
+è sparita la barra in basso
+non vedo più la barra delle applicazioni
+la barra con l'orologio non c'è più
+la barra in basso è bloccata
+la barra di sotto si è spostata di lato
+non trovo più le icone in basso
+
+## fix_pc:small_text | Le scritte sono troppo piccole
+i caratteri sullo schermo sono troppo piccini
+non riesco a leggere, è tutto piccolino
+vorrei le lettere più grandi
+è tutto scritto in piccolo, non ci vedo
+i caratteri sono minuscoli
+fammi le lettere più grosse
+
+## fix_pc:start_menu |
+il menu start non si apre
+premo il tasto di windows e non succede niente
+la ricerca in basso non funziona
+clicco sulla bandierina e non si apre niente
+
+## fix_pc:desktop_icons |
+sono sparite le icone dal desktop
+la scrivania del computer è rimasta vuota
+le iconcine sono diventate enormi
+le icone si sono mischiate tutte
+il desktop è vuoto, non c'è più niente
+
+## fix_pc:updates |
+gli aggiornamenti non finiscono mai
+windows si sta aggiornando da ore
+l'aggiornamento dice errore
+il computer vuole sempre aggiornarsi
+resta fermo su aggiornamento in corso
+non riesco a installare gli aggiornamenti
+ogni volta che spengo mi dice aggiorna e spegni
+
+## fix_pc:battery |
+la batteria non si carica
+il portatile dura pochissimo
+la batteria si scarica in un attimo
+metto in carica ma la percentuale non sale
+la batteria è sempre al cinque per cento
+il portatile si spegne appena stacco la spina
+il caricabatterie non funziona
+la batteria è ferma all'ottanta per cento
+
+## fix_pc:time |
+l'ora del computer è sbagliata
+il computer segna un'altra data
+l'orologio in basso è indietro
+l'ora è un'ora avanti
+la data è sbagliata
+dopo il cambio dell'ora il computer è rimasto indietro
+
+## fix_pc:frozen_app |
+il programma si è bloccato
+word non risponde più
+chrome è congelato
+il programma è fermo e non si chiude
+è tutto bloccato, non riesco a fare niente
+la finestra dice non risponde
+excel si è inchiodato
+la rotellina gira e non succede niente
+outlook si è impallato
+
+## fix_pc:uninstall_blocked |
+non riesco a togliere un programma
+il programma non si disinstalla
+provo a cancellare il programma ma dà errore
+
+## fix_pc:boot_slow |
+il computer ci mette tantissimo ad accendersi
+all'accensione devo aspettare dieci minuti
+la mattina il computer non parte mai, ci mette una vita
+si accende lentissimo
+
+## fix_pc:app_language |
+il programma è diventato in inglese
+word mi parla in un'altra lingua
+è tutto scritto in tedesco
+windows si è messo in inglese
+
+## fix_pc:login_password |
+non riesco a entrare nel computer
+ho dimenticato la password del computer
+mi dice password sbagliata all'accensione
+non mi fa entrare in windows
+il pin non funziona più
+
+## fix_pc:overheat | Il PC scalda troppo o la ventola è rumorosa
+il portatile è bollente
+la ventola gira fortissimo e il computer è caldissimo
+il computer si scalda tantissimo e poi si spegne
+sotto il portatile è caldo da non poterlo toccare
+il computer soffia aria caldissima
+
+## fix_pc:adware | Escono pubblicità e programmi strani
+mi escono pubblicità dappertutto
+si aprono da sole pagine di pubblicità
+è comparso un programma che non ho mai messo
+la pagina iniziale di internet è cambiata da sola
+mi si è installata una barra strana nel browser
+
+## fix_pc:wont_shutdown | Il PC non si spegne
+il computer non si spegne
+gli do spegni ma lui niente, sempre acceso
+non riesco a spegnere il portatile
+il computer si riaccende da solo dopo che lo spengo
+resta sulla scritta arresto in corso
+
+## fix_pc:app_wont_open | Un programma non si apre
+il programma non si apre
+clicco su word e non parte
+l'icona del programma non fa niente
+excel non si avvia più
+provo ad aprire la posta e non si apre
+
+## fix_pc:strange_noise | Il PC fa un rumore strano
+il computer fa un rumore strano
+sento un ronzio dal computer
+dal portatile esce un ticchettio
+il computer fischia
+fa un rumore come di grattare
+
+## fix_pc:windows_activation | Windows dice che non è attivato
+mi dice di attivare windows
+in basso a destra c'è scritto attiva windows
+windows dice che la licenza è scaduta
+mi chiede il codice di attivazione
+
+## fix_pc:long_path |
+dice che il nome del file è troppo lungo
+non posso copiare perché il percorso è troppo lungo
+
+## fix_pc:wrong_app |
+le foto si aprono con il programma sbagliato
+il pdf si apre con word
+il file si apre con un programma che non voglio
+
+## fix_pc:file_in_use |
+non posso cancellare il file perché è in uso
+dice che il file è aperto in un altro programma
+non riesco a spostare la cartella, dice che è usata
+
+## fix_pc:archive |
+non riesco ad aprire il file zip
+mi hanno mandato un file rar e non si apre
+il file compresso non si apre
+
+## fix_pc:recycle_bin |
+il cestino non si svuota
+il cestino dà errore
+il cestino è sparito dal desktop
+
+## fix_pc:deleted_by_mistake | Ho cancellato un file per sbaglio
+ho eliminato per errore un file del lavoro
+mi sono sparite delle cose che ho eliminato io per errore
+ho svuotato il cestino e c'era una cosa importante
+ho cancellato la cartella sbagliata
+ho perso il file che ho eliminato per distrazione
+
+## fix_pc:clicked_link | Ho cliccato su un link sospetto
+ho cliccato su un link strano
+ho aperto un link in un messaggio e ho paura che sia una truffa
+ho schiacciato su un collegamento in una mail che non conoscevo
+ho cliccato su un messaggio delle poste che forse era falso
+ho aperto una cosa sospetta da un sms
+
+## fix_pc:strange_mail | Ho ricevuto una mail strana
+mi è arrivata una mail strana
+ho ricevuto una mail che dice che ho vinto un premio
+una mail della banca mi chiede i dati, è vera?
+mi scrivono che il mio pacco è bloccato e devo pagare
+mi è arrivata una mail minacciosa
+
+## fix_pc:stolen_password | Qualcuno ha preso la mia password
+mi hanno rubato la password
+qualcuno è entrato nella mia posta
+i miei amici ricevono messaggi strani da me
+mi hanno hackerato il profilo
+qualcuno usa il mio account
+
+## fix_pc:mail_login | Non riesco a entrare nella posta
+non riesco a entrare nella mia posta
+ho dimenticato la password della mail
+la posta non mi fa entrare
+non riesco ad accedere a gmail
+mi dice che la password della mail è sbagliata
+
+## pc_do:volume_up |
+alza il volume
+metti più forte
+non sento bene, alza
+alzami un po' l'audio
+più forte per favore
+tira su il volume
+aumenta il suono
+la musica è troppo bassa, alzala
+fammi sentire più forte
+dai un po' più di voce al computer
+voglio sentire meglio, alza
+il film si sente piano, alza
+
+## pc_do:volume_down |
+abbassa il volume
+metti più piano
+è troppo forte, abbassa
+abbassami l'audio
+la musica è troppo alta
+un po' più basso per favore
+mi rimbomba nelle orecchie, abbassa
+il computer urla, abbassalo
+cala il volume
+è troppo rumoroso, metti piano
+scendi con il volume
+il video si sente troppo forte
+
+## pc_do:mute |
+togli l'audio
+fai stare zitto il computer
+silenzio
+metti muto
+spegni il suono
+non voglio sentire niente, togli la voce
+zitto computer
+leva tutti i suoni
+basta rumore dal computer
+azzera il volume
+
+## pc_do:unmute |
+rimetti l'audio
+ridai la voce al computer
+togli il muto
+riattiva il suono
+voglio risentire l'audio
+fallo parlare di nuovo
+
+## pc_do:media_pause |
+metti in pausa
+ferma la musica
+ferma il video un attimo
+stop alla canzone
+blocca il filmato
+aspetta, ferma tutto quello che suona
+
+## pc_do:media_play |
+fai ripartire la musica
+riprendi il video
+continua la canzone
+rimetti in moto il filmato
+vai avanti a suonare
+
+## pc_do:media_next |
+passa alla canzone dopo
+metti la prossima
+salta questa canzone
+canzone successiva
+avanti un'altra
+
+## pc_do:media_prev |
+torna alla canzone di prima
+rimetti quella di prima
+canzone precedente
+indietro di una canzone
+
+## pc_do:brightness_up |
+alza la luminosità
+schiarisci lo schermo
+lo schermo è buio, illuminalo
+metti lo schermo più chiaro
+voglio vedere meglio, accendi di più lo schermo
+aumenta la luce del monitor
+dammi più luce
+
+## pc_do:brightness_down |
+abbassa la luminosità
+lo schermo è troppo chiaro, abbassalo
+scurisci lo schermo
+mi fa male agli occhi la luce, abbassala
+metti lo schermo meno luminoso
+riduci la luce dello schermo
+meno luce sullo schermo
+
+## pc_do:screenshot |
+fai una foto dello schermo
+fotografa lo schermo
+cattura quello che vedo
+fai uno screenshot
+salvami l'immagine di quello che c'è sullo schermo
+voglio una fotografia di questa pagina
+scatta una foto alla schermata
+
+## pc_do:dark_mode |
+metti il tema scuro
+fai lo sfondo delle finestre nero
+voglio le finestre scure
+metti la modalità notte nelle finestre
+fai tutto scuro con le scritte bianche
+
+## pc_do:light_mode |
+metti il tema chiaro
+rimetti le finestre bianche
+torna al colore chiaro
+togli il tema scuro
+
+## pc_do:show_desktop |
+fammi vedere la scrivania
+abbassa tutte le finestre
+mostra il desktop
+togli di mezzo tutte le finestre
+voglio vedere lo sfondo
+
+## pc_do:open_app |
+aprimi word
+apri la calcolatrice
+fammi partire excel
+apri il programma della posta
+voglio aprire chrome
+avvia il blocco note
+apri il programma per le foto
+
+## pc_do:open_folder |
+fammi vedere i download
+apri le immagini
+aprimi la cartella della musica
+voglio vedere la cartella dei video
+apri la scrivania
+
+## pc_do:battery_level |
+quanta batteria c'è
+quanto mi resta di batteria
+la batteria a quanto è
+quanto dura ancora il portatile
+è carico il computer
+quanta carica ha il portatile
+
+## pc_do:bluetooth_on |
+accendi il bluetooth
+attiva il bluetooth
+metti il bluetooth
+fai partire il bluetooth
+
+## pc_do:bluetooth_off |
+spegni il bluetooth
+togli il bluetooth
+disattiva il bluetooth
+
+## pc_do:wifi_on |
+accendi il wifi
+attiva internet senza fili
+riattiva il wifi
+metti il wifi
+
+## pc_do:wifi_off |
+spegni il wifi
+stacca internet
+togli il wifi
+disattiva la rete
+
+## pc_do:ip_address |
+qual è il mio indirizzo ip
+dimmi l'ip del computer
+che indirizzo ha il computer in rete
+
+## pc_do:pc_info |
+che computer ho
+quanta memoria ha il computer
+che windows ho
+dimmi com'è fatto il mio computer
+che processore c'è nel computer
+il mio computer è vecchio?
+
+## pc_do:lock |
+blocca il computer
+chiudi a chiave il computer
+metti il lucchetto al computer
+blocca lo schermo che vado via un attimo
+
+## pc_do:shutdown |
+spegni tutto
+chiudi tutto e spegni
+per oggi basta, spegni
+spegni il portatile
+fai spegnere il pc
+
+## pc_do:restart |
+riavvia il computer
+spegni e riaccendi il computer
+riavvia tutto
+
+## pc_do:sleep |
+metti il computer a dormire
+sospendi il computer
+fai riposare il pc
+metti in pausa il computer che torno dopo
+metti in sospensione
+
+## pc_do:shutdown_cancel |
+non spegnere più il computer
+annulla lo spegnimento
+ho cambiato idea, non spegnere
+
+## pc_do:empty_bin |
+svuota il cestino
+butta via tutto quello che c'è nel cestino
+pulisci il cestino
+cancella le cose nel cestino
+
+## performance |
+il computer è lento
+il computer va piano
+è diventato lentissimo
+ci mette una vita ad aprire le cose
+è lento come una lumaca
+il portatile si trascina
+il computer arranca
+tutto va a rilento
+è pesante il computer
+il computer è diventato una tartaruga
+perché il computer è così lento
+il computer si impunta continuamente
+fa fatica a fare tutto
+
+## space |
+libera spazio
+il disco è pieno
+non ho più spazio sul computer
+il computer è pieno
+quanto spazio ho
+fai un po' di posto
+non posso salvare perché è tutto pieno
+fai pulizia nel disco
+mi dice spazio insufficiente
+
+## pc_security |
+il computer è protetto
+ho l'antivirus
+controlla se ho preso un virus
+il computer è sicuro
+ho paura di avere un virus
+l'antivirus è acceso
+qualcuno può entrare nel mio computer
+il firewall è attivo
+
+## check_downloads |
+controlla i file che ho scaricato
+le cose scaricate sono pericolose
+ho scaricato un file, è un virus?
+guarda se nei download c'è qualcosa di brutto
+
+## help |
+cosa sai fare
+come mi puoi aiutare
+che cosa fai tu
+aiutami, non so da dove cominciare
+cosa ti posso chiedere
+a cosa servi
+
+## greeting |
+ciao
+buongiorno
+buonasera mingo
+ehi ciao
+salve
+ciao mingo come va la giornata
+
+## thanks |
+grazie
+grazie mille
+grazie tante sei gentile
+molto gentile grazie
+sei un tesoro grazie
+
+## how_are_you |
+come stai
+tutto bene mingo
+come va oggi
+stai bene
+
+## time |
+che ore sono
+che ora è
+sai dirmi che ora si è fatta
+è già tardi? che ora è
+
+## reminders_list |
+quali promemoria ho
+cosa mi devi ricordare
+che appuntamenti mi hai segnato
+fammi vedere i promemoria
+
+## niente | Non fare niente: frase fuori tema, negata («non spegnere») o non una richiesta
+non chiudere niente
+non togliere l'audio
+non svuotare il cestino
+non riavviare
+no lascia stare
+niente, ho sbagliato
+lascia perdere
+mi piace la musica classica
+oggi è una bella giornata
+mia nipote si sposa a giugno
+ho fatto la torta di mele
+il gatto dorme sul divano
+il frigorifero non raffredda
+la televisione in salotto non si accende
+la lavastoviglie perde acqua
+la macchina non parte
+mio marito russa
+ho mal di testa
+devo andare dal dottore
+la luce in cucina non va
+spegni la luce in cucina
+il telefono di casa squilla
+stasera vengono i nipoti
+la radio in macchina non funziona
+ieri ho visto un bel film
+non so cosa cucinare
+ho perso le chiavi di casa
+il cane abbaia sempre
+
+## howto:phone_photos | Come si passano le foto dal telefono al computer
+come metto le foto del telefono sul computer
+voglio passare le foto dal cellulare al computer
+mi insegni a scaricare le foto del telefonino sul pc
+le foto del telefono come le porto sul computer
+come trasferisco le fotografie dallo smartphone
+
+## howto:usb_copy |
+come metto un file sulla chiavetta
+voglio copiare i documenti sulla pennetta
+mi spieghi come salvo le foto sulla chiavetta
+come si passa una cartella sul disco esterno
+non so come mettere le cose sulla chiavetta usb
+
+## howto:print |
+come si stampa
+mi insegni a stampare un documento
+come faccio a stampare questa pagina
+non so stampare la foto
+come si manda in stampa una mail
+
+## howto:eject |
+come tolgo la chiavetta senza rovinarla
+si può sfilare la chiavetta così
+come si rimuove in sicurezza la pennetta
+
+## howto:bluetooth_off | Come si spegne il Bluetooth
+come si spegne il bluetooth
+dove si toglie il bluetooth
+come disattivo il bluetooth
+
+## howto:pair_bluetooth |
+come collego le cuffie senza filo
+mi insegni ad attaccare le casse bluetooth
+come si abbina un altoparlante al computer
+come metto in collegamento il mouse bluetooth
+come faccio a connettere le cuffiette
+
+## howto:add_printer |
+come aggiungo una stampante nuova
+ho comprato una stampante, come la collego
+come si installa la stampante
+mi spieghi come mettere la stampante sul computer
+
+## howto:scan |
+come si scansiona un foglio
+voglio fare la scansione di un documento
+come metto sul computer un foglio di carta
+come si usa lo scanner
+
+## howto:whatsapp_photo | Come si manda una foto su WhatsApp dal computer
+come mando una foto su whatsapp dal computer
+come si allega una foto in whatsapp
+voglio mandare un'immagine su whatsapp
+
+## howto:whatsapp | Come si usa WhatsApp sul computer
+come si usa whatsapp sul computer
+voglio whatsapp sul pc
+come metto whatsapp sul computer
+come collego whatsapp del telefono al computer
+
+## howto:wifi_on |
+come si accende il wifi
+dove si attiva internet senza fili
+come rimetto il wifi
+
+## howto:reopen_tab |
+ho chiuso una pagina per sbaglio, come la riapro
+come si riapre la scheda che ho chiuso
+come recupero la pagina di internet appena chiusa
+
+## howto:connect_wifi |
+come mi collego al wifi
+come si mette la password del wifi
+come collego il computer alla rete di casa
+come si entra in una rete nuova
+
+## howto:wifi_password |
+qual è la password del wifi
+come trovo la parola chiave della rete
+dove vedo la password di internet
+
+## howto:default_browser |
+come metto chrome come principale
+come cambio il programma che apre internet
+voglio che i siti si aprano sempre con firefox
+
+## howto:browser_history |
+come vedo i siti che ho visitato
+come si cancella la cronologia
+dove trovo le pagine che ho guardato ieri
+
+## howto:incognito |
+come si naviga in incognito
+come apro una finestra segreta su internet
+come navigo senza lasciare tracce
+
+## howto:bookmark |
+come salvo un sito nei preferiti
+come metto la stellina a una pagina
+voglio ritrovare questo sito, come lo salvo
+
+## howto:zoom_page |
+come ingrandisco la pagina di internet
+come faccio la pagina più grande
+come si rimpicciolisce un sito
+
+## howto:clear_cache |
+come si cancellano i cookie
+come pulisco la memoria del browser
+come si svuota la cache
+
+## howto:attachment |
+come si mette un file attaccato alla mail
+come mando una foto per posta
+come metto un documento nella mail
+come aggiungo un allegato
+mi insegni a spedire un file con la posta
+
+## howto:video_call | Come si fa una videochiamata
+come si fa una videochiamata
+come chiamo mia figlia con la telecamera
+come si usa zoom
+come entro in una riunione su teams
+come faccio a vedere i nipoti dal computer
+
+## howto:share_screen |
+come faccio vedere il mio schermo agli altri
+come si condivide lo schermo
+come mostro quello che vedo in videochiamata
+
+## howto:record_screen |
+come registro un video dello schermo
+come si filma quello che faccio sul computer
+
+## howto:split_screen |
+come metto due finestre una accanto all'altra
+come si divide lo schermo in due
+voglio due programmi affiancati
+
+## howto:second_screen |
+come collego un altro schermo
+come attacco il televisore al computer
+come si usa un secondo monitor
+
+## howto:screenshot |
+come si fa una foto dello schermo
+come si fa lo screenshot
+come catturo la schermata
+
+## howto:copy_paste |
+come si copia e incolla
+come si copia una frase
+come sposto un testo da una parte all'altra
+come faccio copia incolla
+
+## howto:select_all |
+come seleziono tutto
+come si evidenzia tutto il testo
+come prendo tutto insieme
+
+## howto:undo |
+come torno indietro di una cosa
+come si annulla quello che ho fatto
+ho sbagliato, come rimetto come prima
+c'è un tasto per tornare indietro
+
+## howto:wallpaper |
+voglio un'altra immagine dietro le icone
+voglio mettere una foto dei nipoti come sfondo
+come si cambia l'immagine della scrivania
+
+## howto:switch_windows |
+come passo da una finestra all'altra
+come torno al programma di prima
+come si cambia finestra
+
+## howto:emoji |
+come si mettono le faccine
+come scrivo gli emoji
+dove trovo le faccine sorridenti
+
+## howto:clipboard |
+come vedo le cose che ho copiato
+dove vanno le cose copiate
+come si apre la cronologia degli appunti
+
+## howto:keyboard_language |
+come cambio la lingua della tastiera
+come metto la tastiera in italiano
+come passo alla tastiera inglese
+
+## howto:special_chars |
+come si fa la chiocciola
+come scrivo la e accentata
+come si fa l'euro con la tastiera
+dove sono gli accenti
+
+## howto:night_light |
+come metto la luce gialla di sera
+come si accende la luce notturna
+come tolgo la luce blu dello schermo
+
+## howto:text_size |
+come ingrandisco le scritte
+come si fanno le lettere più grandi
+come si cambia la grandezza del testo
+
+## howto:dark_mode |
+come si mette il tema scuro
+come faccio le finestre nere
+come si cambia in modalità scura
+
+## howto:do_not_disturb |
+come tolgo le notifiche
+come faccio a non farmi disturbare
+come spengo gli avvisi che arrivano
+
+## howto:update |
+come si aggiorna windows
+come faccio gli aggiornamenti
+devo aggiornare il computer, come si fa
+
+## howto:sleep_settings |
+come faccio a non far spegnere lo schermo così presto
+come cambio quando il computer va a dormire
+il computer si addormenta subito, come lo cambio
+
+## howto:install |
+come si installa un programma
+come metto un programma nuovo
+come si scarica e mette un'applicazione
+
+## howto:uninstall |
+come si toglie un programma
+come cancello un'applicazione che non uso
+come si disinstalla
+
+## howto:task_manager |
+come apro gestione attività
+come vedo i programmi aperti che pesano
+
+## howto:close_frozen |
+come chiudo un programma bloccato
+come si chiude una finestra che non risponde
+il programma è fermo, come lo chiudo
+
+## howto:lock |
+come si blocca il computer
+come metto il lucchetto al pc quando vado via
+
+## howto:change_password |
+come cambio la password del computer
+come metto una password nuova
+
+## howto:new_user |
+come creo un utente per mio nipote
+come si aggiunge un altro utente
+
+## howto:startup_apps |
+come tolgo i programmi che partono all'accensione
+come faccio a non far partire tutto quando accendo
+
+## howto:safe_mode |
+come si accende in modalità provvisoria
+come avvio il computer in modo sicuro
+
+## howto:reset_pc |
+come rimetto il computer come nuovo
+come si ripristina il computer
+come resetto tutto
+
+## howto:windows_version |
+che versione di windows ho
+come vedo se ho windows 10 o 11
+
+## howto:schedule_shutdown |
+come faccio spegnere il computer da solo fra un'ora
+come si programma lo spegnimento
+
+## howto:shutdown | Come si spegne il PC
+come si spegne il computer
+dove si spegne il pc
+come spengo il portatile nel modo giusto
+
+## howto:unzip |
+come apro un file zip
+come si estrae un file compresso
+come si scompatta
+
+## howto:zip |
+come comprimo una cartella
+come si fa uno zip
+come faccio i file più piccoli per mandarli
+
+## howto:rename |
+come cambio il nome a un file
+come si rinomina una cartella
+come do un altro nome alla foto
+
+## howto:downloads_folder | Dove finiscono i file scaricati
+dove vanno le cose che scarico
+dove finisce il file che ho scaricato
+dove trovo i download
+
+## howto:bin_explain | A cosa serve il cestino
+a cosa serve il cestino
+cosa succede quando butto un file nel cestino
+le cose nel cestino si possono riprendere
+
+## howto:empty_bin |
+come si svuota il cestino
+come butto via del tutto le cose nel cestino
+
+## howto:recover_deleted |
+come recupero un file cancellato
+come riprendo una foto dal cestino
+si può ritrovare un documento eliminato
+
+## howto:backup |
+come faccio una copia di sicurezza
+come salvo tutte le foto da un'altra parte
+come si fa il backup
+
+## howto:open_with |
+come scelgo con che programma aprire un file
+come apro il file con un altro programma
+
+## howto:extensions |
+come vedo il tipo di file
+come si vedono le estensioni
+
+## howto:hidden_files |
+come vedo i file nascosti
+come faccio comparire le cartelle nascoste
+
+## howto:scam | Come riconoscere una truffa
+come capisco se è una truffa
+come riconosco le truffe su internet
+mi vogliono fregare? come lo capisco
+
+## howto:scam_link | Come capire se un link è falso
+come capisco se un link è falso
+questo collegamento è sicuro da aprire?
+come riconosco un link truffa
+
+## howto:phishing | Come riconoscere una mail falsa
+come capisco se una mail è falsa
+come riconosco una mail truffa
+la mail delle poste è vera o finta
+
+## howto:fake_virus_popup | Un avviso dice che il PC ha un virus
+mi è comparso un avviso che dice che ho un virus e devo chiamare un numero
+una finestra dice che il computer è infetto
+lampeggia un messaggio di virus con un numero di telefono
+
+## howto:scam_call | Una telefonata di un finto tecnico
+un finto tecnico di windows mi ha telefonato
+un tecnico al telefono dice che il mio computer ha problemi
+mi chiamano dicendo che sono dell'assistenza windows
+
+## howto:scam_remote_access | Qualcuno vuole entrare nel PC da lontano
+uno vuole che installo anydesk
+vogliono che scarichi teamviewer per aiutarmi da lontano
+un signore vuole il codice per entrare nel mio computer
+
+## howto:scam_clicked | Ho dato i miei dati a un truffatore
+ho dato i dati della carta a un sito falso
+ho detto il codice della banca a uno al telefono
+credo di aver dato la password a un truffatore
+
+## howto:change_email_password | Come si cambia la password della posta
+come cambio la password della mail
+voglio mettere una password nuova alla posta
+
+## howto:dangerous_file | Come capire se un file è pericoloso
+questo file è pericoloso?
+come capisco se un file è un virus
+posso aprire questo file o è brutto
+
+## howto:pirate_program | Scaricare programmi gratis da siti strani
+posso scaricare word gratis da un sito
+i programmi craccati sono pericolosi
+ho trovato un sito che regala i programmi a pagamento
+
+## howto:found_usb | Ho trovato una chiavetta
+ho trovato una chiavetta per strada, la posso usare
+mi hanno regalato una pennetta trovata, è sicura
+
+## howto:virus_shutdown | Credo di avere un virus, cosa faccio
+credo di avere un virus cosa faccio
+il computer ha un virus devo spegnerlo
+penso che il pc sia infetto, aiuto
+
+## howto:card_cloned | La carta di credito è stata usata da altri
+mi hanno clonato la carta
+ci sono pagamenti sulla carta che non ho fatto
+qualcuno usa la mia carta su internet
+
+## howto:page_numbers |
+come metto i numeri alle pagine
+come si numerano le pagine in word
+
+## howto:toc |
+come faccio l'indice in word
+come si mette il sommario
+
+## howto:save_pdf |
+come salvo in pdf
+come trasformo il documento in pdf
+
+## howto:excel_sum |
+come si fa la somma in excel
+come sommo una colonna
+
+## howto:excel_average | Come si fa la media in Excel
+come si fa la media in excel
+come calcolo la media dei numeri nella tabella
+
+## howto:excel_percent |
+come si fa la percentuale in excel
+
+## howto:excel_freeze |
+come blocco la prima riga in excel
+come faccio restare ferma l'intestazione
+
+## howto:dictation |
+come si scrive parlando
+come detto al computer invece di scrivere
+posso scrivere con la voce?
+
+## fix_pc:printer |
+la stampante si accende e si rispegne
+è uscito un foglio tutto righe
+la stampante continua a dire carta esaurita ma la carta c'è
+la stampante mi tira fuori fogli bianchi
+non riesco più a fare le copie con la stampante
+la stampante del computer fa i capricci
+
+## fix_pc:mic |
+mio figlio dice che mi sente a tratti quando parlo
+nelle chiamate dicono che la mia voce va e viene
+il computer non capisce quando gli parlo
+parlo nel computer ma è come se fossi muto
+la voce mia si sente tutta metallica dall'altra parte
+non mi sentono nemmeno se parlo vicino al portatile
+
+## fix_pc:webcam |
+mia nipote dice che vede solo un cerchio con la mia iniziale
+non mi faccio vedere nelle videochiamate
+la telecamerina sopra lo schermo non va
+quando chiamo su whatsapp dal computer non si vede la mia faccia
+la telecamera mi fa vedere a scatti
+
+## fix_pc:audio |
+i video su facebook sono senza voce
+non sento più il din quando arriva una mail
+il suono si sente con un ronzio fastidioso
+con le cuffie non sento ma senza neanche
+il computer è senza voce
+
+## fix_pc:internet |
+non riesco ad andare su internet
+il computer dice che sono senza rete
+la rotellina gira e la pagina non si apre mai
+il wifi c'è ma non mi fa entrare in nessun sito
+ho spento e riacceso il modem ma internet non torna
+youtube si ferma sempre a caricare
+non arrivano più le mail perché manca la connessione
+il simbolo del wifi ha una crocetta
+
+## fix_pc:mouse |
+il mouse si è bloccato e non si muove niente
+devo cliccare dieci volte perché funzioni
+il mouse non risponde più ai miei movimenti
+il mouse col filo non va più
+
+## fix_pc:keyboard |
+il tastierino coi numeri non funziona
+quando scrivo le parole escono attaccate
+i tasti sono duri e non scrivono
+non mi escono più gli accenti
+la tastiera scrive al contrario
+
+## fix_pc:battery |
+il portatile si spegne all'improvviso anche se dice che è carico
+la lucina del caricatore non si accende
+la batteria cala in fretta
+devo tenerlo sempre attaccato alla corrente sennò si spegne
+la batteria è sempre rossa
+
+## fix_pc:frozen_app |
+word è diventato bianco e dice che non risponde
+la finestra si è congelata
+il programma resta fermo con la clessidra
+non riesco a fare niente dentro il programma, è tutto fermo
+excel si è piantato mentre scrivevo
+
+## fix_pc:updates |
+windows mi chiede sempre di riavviare per aggiornare
+l'aggiornamento è fermo al trenta per cento da ore
+mi dice che l'aggiornamento non è riuscito
+dopo l'aggiornamento il computer non va più bene
+gli aggiornamenti non si scaricano
+
+## fix_pc:taskbar |
+la barra delle applicazioni non risponde ai clic
+la barra di sotto è diventata enorme
+non vedo più l'ora e le iconcine giù in basso
+
+## fix_pc:desktop_icons |
+non ci sono più le icone sullo schermo
+le iconcine sullo sfondo sono scomparse
+il desktop si è svuotato da solo
+
+## fix_pc:brightness |
+lo schermo si vede scurissimo anche di giorno
+la luce del monitor è sparata al massimo
+non riesco ad abbassare la luce dello schermo
+lo schermo è diventato poco luminoso
+non riesco ad alzare la luce del portatile
+
+## fix_pc:small_text |
+le lettere sullo schermo sono piccolissime
+non ci vedo, scrive troppo piccolo
+le scritte del computer sono diventate minuscole
+i menu sono scritti così piccoli che non leggo
+
+## fix_pc:overheat |
+il portatile scalda tantissimo sulle gambe
+il computer è caldo come un forno
+il computer diventa bollente dopo poco
+
+## fix_pc:deleted_by_mistake |
+mi è partito il cancella su un documento importante
+ho buttato nel cestino una cosa che mi serviva
+
+## fix_pc:wont_shutdown |
+il portatile non vuole spegnersi
+devo tenere premuto il tasto per spegnerlo
+
+## fix_pc:usb |
+la pennetta non viene vista dal computer
+ho messo la chiavetta ma non compare da nessuna parte
+il disco esterno non si legge più
+la chiavetta si accende ma il computer non la trova
+
+## fix_pc:bluetooth |
+l'altoparlante bluetooth non lo trova
+il computer non vede le mie cuffiette
+non riesco a collegare il mouse senza filo col bluetooth
+
+## pc_do:volume_down |
+abbassa che è troppo forte
+il volume è troppo alto
+mi assorda, abbassa un po'
+metti la voce più bassa
+è troppo alto il suono del computer
+fai più piano
+
+## pc_do:volume_up |
+è troppo basso, non sento niente
+non si sente bene, metti più forte
+alza la voce che sono un po' sorda
+aumenta un pochino che non capisco
+il volume è troppo basso
+
+## pc_do:brightness_down |
+è troppo luminoso, abbassa la luce
+lo schermo è troppo chiaro
+abbassa la luce dello schermo che mi acceca
+metti lo schermo un po' più scuro
+
+## pc_do:brightness_up |
+non vedo niente, schiarisci
+metti più luce che non ci vedo
+
+## pc_do:shutdown |
+spegni che ho finito
+ho finito per oggi, spegni tutto
+spegnilo per favore
+chiudi tutto il computer che esco
+basta per stasera, spegni
+
+## pc_do:restart |
+riavvia che si è bloccato tutto
+riavvia il portatile
+spegni e riaccendi
+fai un riavvio
+
+## pc_do:empty_bin |
+butta tutto quello che c'è nel cestino
+cancella definitivamente le cose nel cestino
+fai pulizia nel cestino
+
+## pc_do:open_app |
+mi apri excel per i conti
+apri internet
+fammi partire la posta
+
+## pc_do:open_folder |
+apri la cartella dei download
+fammi vedere le cartelle delle foto
+
+## performance |
+il computer è lentissimo da quando l'ho comprato
+è così lento che mi addormento
+per aprire una foto devo aspettare un'eternità
+ci mette anni a fare tutto
+il portatile è diventato una lumaca
+il computer non va avanti, è lentissimo
+tutto si blocca e riparte piano piano
+è lento in maniera esagerata
+
+## space |
+il disco c è pieno
+voglio liberare un po' di posto
+il computer è stracolmo di roba
+cancella le cose inutili per fare spazio
+
+## pc_security |
+ho preso un virus
+il computer è infetto?
+c'è qualcuno dentro il mio computer?
+fammi un controllo dei virus
+sono protetto dai virus
+
+## niente |
+ho comprato un computer nuovo a mio nipote
+il computer di mio figlio è più veloce
+oggi ho imparato a usare il computer
+mi piacciono i programmi di cucina in tv
+non spegnere la luce
+non chiudere la porta
+la stampa del giornale di oggi
+mia figlia lavora al computer tutto il giorno
+il dottore mi ha detto di camminare
+la mia amica ha il portatile rosso
+
+## niente |
+il frigorifero fa un ronzio strano
+la macchina fa un rumore strano quando freno
+il forno fa un rumore strano
+la lavastoviglie fa un rumore forte
+il motorino fa un rumore strano
+la cappa della cucina fa rumore
+il condizionatore fischia
+l'asciugatrice fa un rumore strano, chi chiamo
+il ventilatore di casa fa un rumore strano
+la porta del garage cigola
+il rubinetto gocciola, chi devo chiamare
+la televisione si sente male, chi chiamo
+
+## howto:excel_percent |
+come calcolo la percentuale in una tabella excel
+come si fa il per cento in excel

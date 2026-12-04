@@ -126,10 +126,10 @@ def test_voice_model_follows_the_pc(monkeypatch):
     from mingo.engines import machine
 
     monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=8, ram_gb=16)))
-    assert config.default_voice_model()["file"] == "ggml-medium-q5_0.bin"
+    assert config.default_voice_model()["file"] == "ggml-large-v3-turbo-q5_0.bin"
     # a saved setting from an older version is upgraded on a capable PC...
     (config.data_dir() / "settings.json").write_text(json.dumps({"voice_model": {"file": "ggml-small-q5_1.bin", "name": "x", "url": "y"}}))
-    assert config.Settings.load().voice_model == config.VOICE_MODELS["medium"]
+    assert config.Settings.load().voice_model == config.VOICE_MODELS["turbo"]
     # ...and stays light on a weak one
     monkeypatch.setattr(machine.Machine, "now", classmethod(lambda cls: machine.Machine(cores=2, ram_gb=8)))
     assert config.Settings.load().voice_model == config.VOICE_MODELS["small"]
@@ -202,3 +202,23 @@ def test_heavy_jobs_wait_for_windows_to_finish_starting(monkeypatch):
     assert background._pc_is_busy()
     monkeypatch.setattr(background.psutil, "boot_time", lambda: time.time() - 3600)
     assert not background._pc_is_busy()
+
+
+def test_a_slow_voice_steps_down_one_model_at_a_time(monkeypatch):
+    """turbo too slow on this PC › medium (not straight to small); medium too slow › small."""
+    from mingo.core import config
+    from mingo.core.assistant import Assistant
+
+    a = Assistant()
+    for start, then in (("turbo", "medium"), ("medium", "small")):
+        a.settings.voice_model = dict(config.VOICE_MODELS[start])
+        a.whisper = a._new_whisper()
+        monkeypatch.setattr(a.whisper, "too_slow", lambda: True)
+        monkeypatch.setattr(a, "start_voice_upgrade", lambda: None)
+        a._check_voice_speed()
+        assert a.settings.voice_model["file"] == config.VOICE_MODELS[then]["file"] and a.settings.voice_choice == then
+        assert config.Settings.load().voice_model["file"] == config.VOICE_MODELS[then]["file"]  # it stays so
+    a.whisper = a._new_whisper()
+    monkeypatch.setattr(a.whisper, "too_slow", lambda: True)
+    a._check_voice_speed()
+    assert a.settings.voice_choice == "small"  # nothing lighter than small

@@ -52,6 +52,8 @@ Filename: "{cmd}"; Parameters: "/C taskkill /IM Mingo.exe /F"; Flags: runhidden;
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\Mingo\models"
+; the "Mingo" tab of Word (mingo/packages/documents/word_tab.py)
+Type: files; Name: "{userappdata}\Microsoft\Word\STARTUP\Mingo.dotm"
 
 [Code]
 const

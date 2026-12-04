@@ -50,7 +50,9 @@ def rule_create_file(raw, n, said, original):
     # the words to write are taken as said («scrivi dentro dentro la scatola…» is not a repeat)
     made = (original and original != said and compose.parse_create(original)) or compose.parse_create(said) \
         or compose.parse_create(raw)
-    if made and (made["content"] or made["name"] != "Nota di Mingo"):
+    if made and (made["content"] or made["name"] != "Nota di Mingo"
+                 or re.match(r"(?:mingo,?\s+)?(?:crea|creami|fammi|fai|prepara|preparami)\s+(?:un|una)\s+(?:nuov[oa]\s+)?"
+                             r"(?:file|documento|nota)\b", n)):
         return Intent("create_file", made)
 
 
@@ -62,14 +64,15 @@ def rule_everyday(raw, n, said, original):
         return Intent("reminders_list")
     if re.search(r"\b(annulla|cancella|togli|ferma|elimina)\b.*\b(promemoria|timer|sveglia|sveglie)\b", n):
         return Intent("reminders_cancel", {"text": raw})
-    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami)\b|\b(?:mi|me lo|me la) ricordi\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
+    if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami|dimmi di|chiamami|fammi ricordare)\b|\b(?:mi|me lo|me la) ricordi\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
             and everyday.parse_reminder(raw):
         return Intent("reminder", {"text": raw})
     m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
     if m:
         return Intent("set_city", {"city": (m.group(1) or m.group(2)).strip(" .!?")})
     if re.search(r"\b(meteo|che tempo|tempo fara|tempo fa oggi|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
-                 r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di))\b", n):
+                 r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di|c\W*e)|che temperatura|"
+                 r"quanti gradi (?:ci sono|fa|fara|faranno))\b", n):
         return Intent("weather", {"text": raw})
     if re.search(r"\bfara (domani|oggi|stasera|dopodomani|nel weekend|questo weekend)\b", n) and everyday.find_city(raw):
         return Intent("weather", {"text": raw})  # "(che) tempo farà domani a Milano", even if "tempo" was misheard
@@ -89,7 +92,30 @@ def rule_everyday(raw, n, said, original):
     return None
 
 
+# the sites people open by name: «apri youtube», «vai su facebook», «portami sul sito delle poste»
+KNOWN_SITES = {
+    "youtube": "https://www.youtube.com", "facebook": "https://www.facebook.com", "google": "https://www.google.it",
+    "gmail": "https://mail.google.com", "instagram": "https://www.instagram.com", "amazon": "https://www.amazon.it",
+    "netflix": "https://www.netflix.com", "wikipedia": "https://it.wikipedia.org", "whatsapp": "https://web.whatsapp.com",
+    "whatsapp web": "https://web.whatsapp.com", "poste": "https://www.poste.it", "poste italiane": "https://www.poste.it",
+    "inps": "https://www.inps.it", "agenzia delle entrate": "https://www.agenziaentrate.gov.it",
+    "fascicolo sanitario": "https://www.fascicolosanitario.gov.it", "ebay": "https://www.ebay.it",
+    "subito": "https://www.subito.it", "booking": "https://www.booking.com", "trenitalia": "https://www.trenitalia.com",
+    "raiplay": "https://www.raiplay.it", "mediaset infinity": "https://mediasetinfinity.mediaset.it",
+    "repubblica": "https://www.repubblica.it", "corriere": "https://www.corriere.it", "outlook": "https://outlook.live.com",
+    "hotmail": "https://outlook.live.com", "libero mail": "https://login.libero.it", "maps": "https://www.google.it/maps",
+    "google maps": "https://www.google.it/maps", "meteo": "https://www.ilmeteo.it", "spid": "https://www.spid.gov.it",
+}
+_SITE_RE = re.compile(r"(?:apri|aprimi|vai|andiamo|portami|mettimi|fammi vedere|voglio vedere|voglio andare)\s+"
+                      r"(?:(?:sulla|sul|su|alla|al|a|in)\s+)?(?:(?:il\s+)?sito\s+(?:(?:della|delle|dell'|del|di)\s*)?|"
+                      r"(?:la\s+)?pagina\s+(?:(?:della|delle|del|di)\s+)?)?(?:l'|(?:il|lo|la|le|i)\s+)?"
+                      r"([a-zà-ù][a-zà-ù' ]{2,29}?)\s*(?:\.\w+)?$")
+
+
 def rule_url_open(raw, n, said, original):
+    m = _SITE_RE.fullmatch(n.strip(" !?.,"))
+    if m and m.group(1).strip() in KNOWN_SITES:
+        return Intent("open_site", {"url": KNOWN_SITES[m.group(1).strip()]})
     url = browser.find_url(raw)
     if url:
         if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
@@ -102,6 +128,16 @@ def rule_web_search(raw, n, said, original):
     m = re.search(r"\b(?:cerca|cercami|trova|trovami)\s+(?:su internet|online|sul web|in rete|su google|in internet)\s+(.+)", raw, re.I) \
         or re.search(r"\b(?:cerca|cercami)\s+(.+?)\s+(?:su internet|online|sul web|in rete|su google)\s*$", raw, re.I) \
         or re.match(r"(?:google|googla)\s+(.+)", raw, re.I)
+    if m:
+        return Intent("web_search", {"query": m.group(1).strip(" ?.")})
+
+
+def rule_web_question(raw, n, said, original):
+    # «cerca chi ha vinto la partita», «cerca quando apre la posta»: a question to know is looked for on the internet,
+    # not among the files (but «cerca dove ho messo la bolletta» is the person's own). After the PC's own checks:
+    # «cerca cosa rallenta il computer» is Mingo's check, not Google
+    m = re.match(r"(?:mingo,?\s+)?(?:cerca|cercami)\s+((?:chi|come|quando|dove|perch[eé]|quant[oaie]|qual[ei]?|cosa|"
+                 r"che cosa)\b(?!.*\b(?:ho|hai|avevo|abbiamo|mio|mia|miei|mie|mi|me)\b).+)", raw, re.I)
     if m:
         return Intent("web_search", {"query": m.group(1).strip(" ?.")})
 

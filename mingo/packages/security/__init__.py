@@ -49,6 +49,42 @@ def stop(core) -> None:
 
 # Scams: a fixed warning, nothing done (a button at most). Tried by rule_scam before everything else, and by the
 # core's «come si fa» engine (howto.ORDER). (id, what the sentence says, the answer, extra: {"do": request}).
+# Things that happened, told as they happened («ho cliccato un link strano»): a guide each, in problems.ORDER
+PROBLEMS = [
+    {"id": "clicked_link", "group": "Truffe",
+     "about": r"\b(?:link|collegamento|allegato|sito)\b",
+     "broken": r"\bho\s+(?:cliccato|aperto|premuto|toccato|schiacciato)\b",
+     "examples": ["ho cliccato su un link strano", "ho aperto un allegato strano", "ho premuto un link che mi hanno mandato"],
+     "guide": "Chiudi la pagina. Se non hai scritto niente (password, dati della carta, codici) di solito non succede "
+              "niente. Se li hai scritti: chiama subito la banca al numero sulla carta e cambia la password, dal telefono "
+              "o da un altro computer. Se hai scaricato un file, dimmi «controlla i download».",
+     "first": False},
+    {"id": "strange_mail", "group": "Truffe",
+     "about": r"\b(?:mail|email|messaggio|sms|messaggino|posta)\b",
+     "broken": r"\b(?:stran\w*|sospett\w*|fals\w*|finta|finto|truff\w*|minacc\w*|urgent\w*)\b",
+     "examples": ["mi è arrivata una mail strana dalle poste", "ho ricevuto un messaggio sospetto", "è arrivata una mail falsa"],
+     "guide": "Non cliccare niente e non rispondere. Una mail è falsa quando mette fretta («entro 24 ore»), promette premi, "
+              "minaccia (conto bloccato, multa), ha errori di italiano o chiede dati, codici o soldi. Banche e Poste non "
+              "chiedono mai dati per mail. Se c'è un indirizzo, scrivimelo e lo controllo senza aprirlo.",
+     "first": False},
+    {"id": "stolen_password", "group": "Truffe",
+     "about": r"\b(?:password|account|profilo|facebook|whatsapp|mail|posta)\b",
+     "broken": r"\b(?:rubat\w*|hackerat\w*|bucat\w*|clonat\w*|violat\w*)\b",
+     "examples": ["mi hanno rubato la password", "mi hanno hackerato facebook", "mi hanno bucato la mail"],
+     "guide": "Cambia subito la password da un dispositivo sicuro (per esempio il telefono): entra nel sito › «Account» o "
+              "Impostazioni › «Sicurezza» › «Cambia password», e scegline una nuova, lunga, mai usata altrove. Se la "
+              "stessa password la usavi anche altrove, cambiala anche lì. Se c'entra la banca, chiamala subito.",
+     "first": False},
+    {"id": "mail_login", "group": "Posta",
+     "about": r"\b(?:mail|email|posta|gmail|libero|outlook|hotmail)\b",
+     "broken": r"non\s+(?:riesco\s+(?:piu\s+)?ad?\s+)?(?:entr\w*|acced\w*)|non\s+mi\s+fa\s+(?:piu\s+)?entrare|password\s+sbagliat\w*",
+     "examples": ["non riesco a entrare nella mail", "la mail non mi fa entrare", "dice password sbagliata nella posta"],
+     "guide": "Controlla che Bloc Maiusc sia spento (la password distingue maiuscole e minuscole). Poi premi «Password "
+              "dimenticata?» sotto il campo della password: ti mandano un codice sul telefono o su un'altra mail per "
+              "sceglierne una nuova. Se pensi che qualcuno te l'abbia rubata, cambiala da lì e dimmelo.",
+     "first": False},
+]
+
 HOWTO = [
     ("scam", r"\b(?:mail|email|messaggio|sms|dice)\b.*\bho\s+vinto\b|\bpagare\s+(?:solo\s+)?la\s+spedizione\b|"
              r"\b(?:mail|messaggio|sms|pacco)\b.*\bdati\s+della\s+carta\b",
@@ -72,7 +108,8 @@ HOWTO = [
                   r"(?=.*\b(?:codic\w*|entrar\w*|password|pin|collegar\w*|install\w*|bonific\w*)\b)",
      "Riattacca. La banca, le Poste e Microsoft non chiedono mai codici e non chiedono di entrare nel computer. Non "
      "dare nessun codice. Se hai dubbi, chiama tu la banca al numero scritto sulla carta.", None),
-    ("scam_remote_access", r"\b(?:anydesk|teamviewer|supremo)\b.*\b(?:banca|poste|hanno|signore|tizio)\b|"
+    ("scam_remote_access", r"(?=.*\b(?:anydesk|teamviewer|supremo|ultraviewer|rustdesk|quick\s?support)\b)"
+                           r"(?=.*\b(?:banca|poste|hanno|signore|signora|tizio|tecnico|microsoft|chiesto|detto|operatore)\b)|"
                            r"\bmi\s+stanno\s+entrando\b|\b(?:qualcuno|stanno)\b.*\bentra\w*\s+nel\s+(?:mio\s+)?(?:pc|computer)\b",
      "Stacca subito internet: con «Fallo tu» spengo il Wi-Fi (se c'è il cavo di rete, staccalo). Poi disinstalla "
      "AnyDesk o il programma che ti hanno fatto mettere, chiama la banca al numero scritto sulla carta e cambia le "
@@ -139,7 +176,10 @@ def rule_pc_security(raw, n, said, original):
                  r"\b(controlla|verifica)\b.*\b(sicurezza|protezione)\b.*\b(pc|computer)|\bfirewall\b|"
                  # «ho l'antivirus?», «controlla se il computer ha virus», «dimmi che il computer è a posto»
                  r"\b(ho|c'? ?e) l'? ?antivirus\b|\b(controlla|verifica)\b.*\b(pc|computer|portatile)\b.*\bvirus|"
-                 r"\b(pc|computer|portatile) (e|sia) a posto\b", n):
+                 r"\b(pc|computer|portatile) (e|sia) a posto\b|"
+                 r"\b(?:pc|computer|portatile)\b.*\b(?:ha|hanno|ci sono|c'? ?e|preso)\b.*\bvirus\b|"
+                 r"\b(?:sono|siamo|e) (?:protett\w*|al sicuro) (?:dai|contro i|dagli) (?:virus|hacker|attacchi)\b|"
+                 r"^(?:ho|ci sono|c'? ?e|ho preso|abbiamo preso|ha preso) (?:dei |i |un |qualche |qualcosa come un )?virus\W*$", n):
         return Intent("pc_security")
 
 
@@ -238,8 +278,11 @@ def do_check_downloads(core) -> dict:
     recent = sorted((p for p in folder.iterdir() if p.is_file()), key=lambda p: p.stat().st_mtime, reverse=True)[:40]
     results = [security.check_file(p) for p in recent]
     flagged = [r for r in results if r["level"] != "sicuro"]
+    if not results:
+        return reply("Nella cartella Download non ci sono file da controllare.", kind="ok")
     if not flagged:
-        return reply(f"Ho controllato gli ultimi {len(results)} file scaricati: nessun segnale di pericolo.", kind="ok")
+        many = f"gli ultimi {len(results)} file scaricati" if len(results) > 1 else "l'ultimo file scaricato"
+        return reply(f"Ho controllato {many}: nessun segnale di pericolo.", kind="ok")
     verb = "merita" if len(flagged) == 1 else "meritano"
     return reply(f"Su {len(results)} file scaricati, {len(flagged)} {verb} attenzione:",
                  *[file_verdict(r) for r in flagged[:10]], kind="warn")

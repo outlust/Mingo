@@ -215,6 +215,87 @@ def check_word_connection():
         results["pywin32 installed"] = False
 
 
+def check_live_into_word():
+    """The live transcription written into a document open in Word, and into a closed .docx opened by Word
+    afterwards (it must not be damaged). Only where Word is installed: the CI runner has none."""
+    import tempfile
+    from pathlib import Path
+
+    import pythoncom
+    import win32com.client
+
+    from mingo.packages.documents import office, writers
+
+    pythoncom.CoInitialize()
+    try:
+        app = win32com.client.DispatchEx("Word.Application")
+    except Exception as exc:
+        print("no Word here, live transcription into Word not checked:", exc)
+        return
+    try:
+        folder = Path(tempfile.mkdtemp())
+        from PIL import Image
+
+        slide = folder / "slide 00.16.png"
+        Image.new("RGB", (1600, 900), "navy").save(slide)
+        doc = app.Documents.Add()
+        doc.Content.Text = "Appunti miei.\rRiga in grassetto"
+        doc.Paragraphs.Last.Range.Font.Bold = True
+        doc.SaveAs2(str(folder / "aperto.docx"))
+        target = office.Target(int(doc.ActiveWindow.Hwnd), str(doc.ActiveWindow.Caption) + " - Word", True)
+        errors = []
+
+        def write():  # in its own thread, as the transcription does
+            w = writers.WordWriter(target)
+            try:
+                w.begin("Lezione · mercoledì 2 dicembre 2026, ore 21:05", "Trascrizione dal vivo di Mingo.")
+                w.line("00:12", "Prima frase.", marks=["important"])
+                w.line("00:15", "Seconda frase.")
+                w.mark("00:15", "unclear")
+                w.picture("00:16", slide)
+                w.end("Fine della trascrizione.")
+            except Exception as exc:
+                errors.append(exc)
+        t = threading.Thread(target=write)
+        t.start()
+        t.join(30)
+        paras = [(str(p.Range.Text).replace("/", "").strip(), p.Range.Font.Bold) for p in doc.Paragraphs]
+        lights = [int(p.Range.HighlightColorIndex) for p in doc.Paragraphs]
+        shapes = doc.InlineShapes.Count
+        width = float(doc.InlineShapes(1).Width) if shapes else 0
+        usable = float(doc.PageSetup.PageWidth - doc.PageSetup.LeftMargin - doc.PageSetup.RightMargin)
+        print("Word paragraphs:", ascii(paras), lights, "pictures", shapes, width, usable, errors)
+        results["live transcription into Word"] = (not errors and paras[1] == ("Riga in grassetto", -1)
+                                                   and paras[3:5] == [("Trascrizione dal vivo di Mingo.", 0),
+                                                                      ("⭐ [00:12] Prima frase.", 0)]
+                                                   and paras[5][0] == "❓ [00:15] Seconda frase."
+                                                   and paras[6][0].startswith("[00:16]")
+                                                   and paras[-1] == ("Fine della trascrizione.", 0)
+                                                   and lights[4:] == [7, 3, 0, 0]
+                                                   and shapes == 1 and abs(width - usable) < 2)
+        doc.Close(SaveChanges=0)
+        closed = folder / "chiuso.docx"
+        d = app.Documents.Add()
+        d.Content.Text = "Testo di prima."
+        d.SaveAs2(str(closed))
+        d.Close()
+        w = writers.DocxFileWriter(closed)
+        w.begin("Lezione", "Nota.")
+        w.line("00:05", "Una frase con & e <simboli>.", marks=["important"])
+        w.line("00:09", "Seconda.")
+        w.mark("00:09", "unclear")
+        w.picture("00:16", slide)
+        reopened = app.Documents.Open(str(closed))
+        texts = [str(p.Range.Text).replace("/", "").strip() for p in reopened.Paragraphs]
+        print("closed .docx reopened:", ascii(texts), "pictures", reopened.InlineShapes.Count)
+        results["live transcription into a closed .docx"] = (
+            texts == ["Testo di prima.", "Lezione", "Nota.", "⭐ [00:05] Una frase con & e <simboli>.",
+                      "❓ [00:09] Seconda.", "[00:16]"] and reopened.InlineShapes.Count == 1)
+        reopened.Close(SaveChanges=0)
+    finally:
+        app.Quit(SaveChanges=0)
+
+
 def scenario():
     time.sleep(1.0)
     winsys.type_text(EXPECTED + "XY")
@@ -239,6 +320,7 @@ def scenario():
 
     check_notepad()
     check_word_connection()
+    check_live_into_word()
     check_natural_voice()
     check_dictionary()
     check_pc_security()
@@ -280,7 +362,7 @@ def scenario():
 
 
 threading.Thread(target=scenario, daemon=True).start()
-root.after(20000, root.destroy)  # never hang the job
+root.after(40000, root.destroy)  # never hang the job (starting Word takes a few seconds)
 root.mainloop()
 for name, ok in results.items():
     print(("OK   " if ok else "FAIL ") + name)

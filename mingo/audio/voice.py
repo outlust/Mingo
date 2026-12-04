@@ -48,7 +48,7 @@ class Whisper(ManagedServer):
         return len(self.recent) == self.recent.maxlen and min(self.recent) > SLOW_SECONDS
 
     def command(self, binary: Path) -> list[str]:
-        threads = engine_threads()
+        threads = engine_threads(cap=10)  # measured on a 12-core laptop: 10 threads ~14% faster than 8
         return [
             str(binary), "-m", str(self.loaded_model), "--host", "127.0.0.1", "--port", str(self.port),
             "-l", "it", "-t", str(threads), "-nt",
@@ -188,9 +188,12 @@ class PhraseDetector:
         self.seen = 0
         self.reset()
 
+    NOISE_CAP = 800.0  # a room is never louder than this: higher means the user was already talking
+
     def reset(self) -> None:
         self.frames: list[bytes] = []
         self.talking: list[bool] = []  # for each frame: was someone talking
+        self.silent: list[bool] = []  # for each frame: clearly nobody (only these are cut from long pauses)
         self.first = self.last = None
         self.quiet = 0
 
@@ -206,12 +209,19 @@ class PhraseDetector:
         self.frames.append(chunk)
         self.talking.append(False)
         if self.seen <= self.CALIBRATION:
-            self.noise = lvl if self.noise is None else min(self.noise, lvl)
+            # the room's noise: not from blocks with a voice in them (you may start talking at once)
+            if not (self.speech.available and voice >= Speech.THRESHOLD):
+                quiet = min(lvl, self.NOISE_CAP)
+                self.noise = quiet if self.noise is None else min(self.noise, quiet)
+            self.silent.append(False)
             return False
         if self.speech.available:
             talking = voice >= Speech.THRESHOLD and lvl > (self.noise or 0) * 1.5
         else:
             talking = lvl > max(300.0, (self.noise or 0) * 3)
+        # clearly nobody: no voice for the detector and not louder than the room (a soft word is not silence)
+        self.silent.append(not talking and (not self.speech.available or voice < 0.2)
+                           and lvl <= max((self.noise or 0) * 2, 150.0))
         if talking:
             self.talking[-1] = True
             if self.first is None:
@@ -222,6 +232,7 @@ class PhraseDetector:
         else:
             del self.frames[:-self.PRE_ROLL - 1]  # waiting: keep just a little air, not minutes of silence
             del self.talking[:-self.PRE_ROLL - 1]
+            del self.silent[:-self.PRE_ROLL - 1]
         if self.spoke and (self.quiet >= self.needed_silence() or len(self.frames) >= self.max_blocks):
             return True
         return False
@@ -241,8 +252,8 @@ class PhraseDetector:
         the recogniser slower and makes it invent text)."""
         start, end = max(0, self.first - self.PRE_ROLL), self.last + 6
         kept, quiet = [], 0
-        for frame, talk in zip(self.frames[start:end], self.talking[start:end]):
-            quiet = 0 if talk else quiet + 1
+        for frame, silent in zip(self.frames[start:end], self.silent[start:end]):
+            quiet = quiet + 1 if silent else 0  # only real silence is shortened: soft words are kept
             if quiet <= self.KEEP_PAUSE:
                 kept.append(frame)
         return to_wav(normalize(b"".join(kept)))
@@ -254,6 +265,22 @@ class Recorder:
     def __init__(self):
         self.stop_event = threading.Event()
         self.active = False
+        self.cancelled = False  # ■ in the island: what was said is thrown away (reset by whoever listens)
+        # "" not yet, "opening" the microphone is being opened, "hearing" it listens now, "done" finished:
+        # the island says «Un attimo…» until it really listens (words said before are lost)
+        self.state = ""
+
+    @staticmethod
+    def warm() -> None:
+        """At start, in the background: loads the microphone library and the voice detector, so pressing the
+        microphone the first time does not lose the first words while they load (~0.5 s measured)."""
+        def load():
+            try:
+                import sounddevice  # noqa: F401
+                Speech()
+            except Exception:
+                pass
+        threading.Thread(target=load, name="voice-warm", daemon=True).start()
 
     def _stream(self):
         try:
@@ -272,10 +299,11 @@ class Recorder:
         detector = PhraseDetector(silence_after_speech, max_seconds, adaptive=adaptive)
         wait_blocks = round(wait_for_speech * RATE / BLOCK)
         self.stop_event.clear()
-        self.active = True
+        self.active, self.state = True, "opening"
         try:
             with self._stream() as stream:
-                while not self.stop_event.is_set():
+                self.state = "hearing"
+                while not self.stop_event.is_set() and not self.cancelled:
                     chunk, _ = stream.read(BLOCK)
                     if detector.feed(bytes(chunk)) or (not detector.spoke and detector.seen > wait_blocks):
                         break
@@ -284,8 +312,8 @@ class Recorder:
         except Exception as exc:
             raise EngineUnavailable("no_mic") from exc
         finally:
-            self.active = False
-        return detector.wav() if detector.spoke else b""
+            self.active, self.state = False, "done"
+        return detector.wav() if detector.spoke and not self.cancelled else b""
 
     def phrases(self, silence_after_speech: float = 1.0, max_seconds: float = 25.0):
         """Dictation: yields each phrase as soon as the user pauses, until stop(). The microphone stays open,
@@ -310,6 +338,11 @@ class Recorder:
             self.active = False
 
     def stop(self) -> None:
+        self.stop_event.set()
+
+    def cancel(self) -> None:
+        """Stop and throw away what was said: nothing is sent."""
+        self.cancelled = True
         self.stop_event.set()
 
 

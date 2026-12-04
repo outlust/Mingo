@@ -54,6 +54,9 @@ class MingoServer:
                 a.recorder.stop()  # pressed again: I finished talking, go on now
             elif not (a.voice_state or a.recorder.active):
                 threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
+        elif op == "cancel":  # ■ while talking to the island: throw it away, nothing is sent
+            if a.voice_state == "listening":
+                a.recorder.cancel()
         elif op in ("expand", "chat") and island:
             island.expand()
         elif op == "more" and self.shell:  # «Leggi tutto»: the whole answer, in the chat
@@ -62,10 +65,6 @@ class MingoServer:
             self.menu.show()
         elif op == "size" and island:
             island.set_wide(bool(data.get("wide")))
-        elif op == "drag" and island:
-            island.drag()
-        elif op == "home" and island:
-            island.home()
 
     def stop(self) -> None:
         self.httpd.shutdown()

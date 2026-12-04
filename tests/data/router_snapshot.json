@@ -537,7 +537,7 @@
 [
 "where_is",
 {
-"query": "sta la fattura di amazon"
+"query": "fattura di amazon"
 }
 ]
 ],
@@ -1072,7 +1072,7 @@
 [
 "where_is",
 {
-"query": "sta la bolletta della luce"
+"query": "bolletta della luce"
 }
 ]
 ],
@@ -1292,7 +1292,7 @@
 [
 "where_is",
 {
-"query": "sta la garanzia della lvaatrice"
+"query": "garanzia della lavatrice"
 }
 ]
 ],
@@ -1358,7 +1358,7 @@
 [
 "explain",
 {
-"term": "entropai"
+"term": "entropia"
 }
 ]
 ],
@@ -1456,7 +1456,7 @@
 [
 "where_is",
 {
-"query": "sta la fattura di amazon"
+"query": "fattura di amazon"
 }
 ]
 ],
@@ -1758,7 +1758,7 @@
 [
 "where_is",
 {
-"query": "sta la tesina di storia"
+"query": "tesina di storia"
 }
 ]
 ],
@@ -2078,7 +2078,7 @@
 [
 "where_is",
 {
-"query": "sta il file excel delle spese"
+"query": "file excel delle spese"
 }
 ]
 ],
@@ -2162,7 +2162,7 @@
 [
 "remember_fact",
 {
-"fact": "luca è allergcio alle noci"
+"fact": "luca è allergico alle noci"
 }
 ]
 ],
@@ -2673,7 +2673,7 @@
 [
 "where_is",
 {
-"query": "sta la foto del passaporto"
+"query": "foto del passaporto"
 }
 ]
 ],
@@ -2745,7 +2745,7 @@
 [
 "remember_fact",
 {
-"fact": "il meccainco si chiama gino"
+"fact": "il meccanico si chiama gino"
 }
 ]
 ],
@@ -3224,7 +3224,7 @@
 [
 "where_is",
 {
-"query": "sta il certificato medico"
+"query": "certificato medico"
 }
 ]
 ],
@@ -3425,7 +3425,7 @@
 [
 "web_search",
 {
-"query": "la ricetta del tiramsiù"
+"query": "la ricetta del tiramisù"
 }
 ]
 ],
@@ -3611,7 +3611,7 @@
 [
 "where_is",
 {
-"query": "sta la ricetta medica"
+"query": "ricetta medica"
 }
 ]
 ],
@@ -4059,7 +4059,12 @@
 ],
 [
 "quanti gironi mancano a pasqua subito",
-null
+[
+"countdown",
+{
+"text": "quanti giorni mancano a pasqua"
+}
+]
 ],
 [
 "per favoer perché il pc è così lento?",
@@ -4152,7 +4157,7 @@ null
 [
 "where_is",
 {
-"query": "sta la garanzia della lavatrice"
+"query": "garanzia della lavatrice"
 }
 ]
 ],
@@ -7465,9 +7470,9 @@ null
 [
 "apri youtube",
 [
-"find_file",
+"open_site",
 {
-"query": "youtube"
+"url": "https://www.youtube.com"
 }
 ]
 ],
@@ -8771,7 +8776,7 @@ null
 [
 "open_site",
 {
-"url": "youtube.com"
+"url": "https://www.youtube.com"
 }
 ]
 ],
@@ -11512,7 +11517,14 @@ null
 ],
 [
 "leggimi il file lista della spesa",
-null
+[
+"read_file",
+{
+"query": "lista della spesa",
+"summary": false,
+"aloud": false
+}
+]
 ],
 [
 "salva comprare il latte le uova e il pane in un file chiamato compiti in formato testo nei download",
@@ -12250,7 +12262,7 @@ null
 [
 "where_is",
 {
-"query": "sta il preventivo del bagno"
+"query": "preventivo del bagno"
 }
 ]
 ],
@@ -12658,7 +12670,7 @@ null
 [
 "recall",
 {
-"query": "cladaia"
+"query": "caldaia"
 }
 ]
 ],
@@ -12983,7 +12995,14 @@ null
 ],
 [
 "Leggimi il file appunti.",
-null
+[
+"read_file",
+{
+"query": "appunti",
+"summary": false,
+"aloud": false
+}
+]
 ],
 [
 "per favore dov e finita la busta paga di marzo please",
@@ -13160,7 +13179,7 @@ null
 [
 "find_file",
 {
-"query": "il referto delle anlaisi"
+"query": "il referto delle analisi"
 }
 ]
 ],
@@ -13852,7 +13871,7 @@ null
 [
 "where_is",
 {
-"query": "sta l'isee"
+"query": "isee"
 }
 ]
 ],
@@ -15135,7 +15154,10 @@ null
 ],
 [
 "non alzare il volume",
-null
+[
+"dont_act",
+{}
+]
 ],
 [
 "riavvia chrome",
@@ -15243,7 +15265,10 @@ null
 ],
 [
 "non mi bloccare lo schermo",
-null
+[
+"dont_act",
+{}
+]
 ],
 [
 "lascia stare il volume",
@@ -18673,7 +18698,13 @@ null
 ],
 [
 "l'ultimo",
-null
+[
+"open_shown",
+{
+"n": 5,
+"where": false
+}
+]
 ],
 [
 "quello il primo",
@@ -18790,7 +18821,7 @@ null
 [
 "open_shown",
 {
-"n": 1,
+"n": 5,
 "where": true
 }
 ]
@@ -18850,7 +18881,7 @@ null
 [
 "open_shown",
 {
-"n": 1,
+"n": 5,
 "where": true
 }
 ]
@@ -18912,11 +18943,23 @@ null
 ],
 [
 "in che cartella si trova",
-null
+[
+"open_shown",
+{
+"n": 1,
+"where": true
+}
+]
 ],
 [
 "mostramelo nella cartella",
-null
+[
+"open_shown",
+{
+"n": 1,
+"where": true
+}
+]
 ],
 [
 "cerca il primo",

@@ -6,9 +6,10 @@ Aiuta a scrivere bene, nella chat e dentro i programmi di Windows:
 
 - **un testo incollato nella chat** («correggi questo testo: …», «rendi formale: …», «semplifica…», «riassumi…»): lo riscrive con l'IA e mostra le differenze;
 - **il documento aperto** («correggi il documento che ho aperto», «sistemami gli appunti», «correzione live»): trova la finestra su cui stavi lavorando (Word, Obsidian, Blocco note…), chiede prima di toccarla, poi corregge, trasforma gli appunti in appunti ordinati da studiare, oppure corregge ogni frase mentre scrivi;
-- **un file** («correggi il file relazione.docx»): Word, LibreOffice, PowerPoint, Markdown o testo; mostra le correzioni e le applica solo col pulsante, con «Annulla»;
+- **un file** («correggi il file relazione.docx», «correggi l'excel delle spese»): Word, Excel (il testo delle celle, non numeri e formule), PowerPoint, LibreOffice (Writer, Calc, Impress), Markdown o testo; mostra le correzioni e le applica solo col pulsante, con «Annulla». Un **PDF** non si cambia: il testo (righe riunite in paragrafi) corretto va in un file Word nuovo «nome (corretto).docx» nella stessa cartella; un PDF scansionato o con password lo dice (`docfix.NoText`);
 - **una parola** («come si scrive Chanel?», «scrivimi Chanel»): la compita lettera per lettera o la scrive dove stavi scrivendo;
-- le due **scorciatoie** di Windows: Ctrl+Alt+D (dettatura nel programma davanti) e Ctrl+Alt+C (corregge il testo selezionato in qualsiasi programma).
+- le due **scorciatoie** di Windows: Ctrl+Alt+D (dettatura nel programma davanti) e Ctrl+Alt+C (corregge il testo selezionato in qualsiasi programma);
+- la **scheda «Mingo» in Word**: Correggi, Schematizza (chiede prima di riscrivere), Correggimi mentre scrivo / Smetti di correggere, Chiedi a Mingo (apre la chat su quel documento: per mezz'ora «correggilo», «correggi», «fammi lo schema» lavorano lì, a meno che tu non nomini un altro file; `act_doc_from_word`). Lavora sul documento in primo piano, senza la domanda «Vuoi modificare…?»: il pulsante premuto in quel documento è già la risposta. La risposta di Mingo compare nella barra di stato di Word; se Mingo è spento, Word lo dice.
 
 È un pacchetto **extra** (regole, `do_`, `act_`). Prima tutto questo era in `assistant.py`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md).
 
@@ -22,9 +23,10 @@ Guide «come si fa» (`HOWTO`, 8): `page_numbers`, `toc`, `save_pdf` (anche «co
 | «correggi un testo» (senza testo) | `write` | l'editor nella chat, dove incollarlo |
 | «correggi il documento che ho aperto», «correggi il file aperto», «rileggi il testo che sto scrivendo» | `doc_work` (`correct`) | «Vuoi modificare «…»?» con «Sì, vai» e gli altri documenti aperti |
 | «sistemami gli appunti», «schematizza questo documento» | `doc_work` (`outline`) | come sopra, per gli appunti da studiare |
+| «correggilo», «correggi» | `doc_work` (`correct`) | il documento davanti (o quello da cui hai premuto «Chiedi a Mingo») |
 | «correzione live», «correggimi mentre scrivo» | `doc_work` (`live`) | come sopra, solo Word e gli editor che ricaricano il file |
 | «ferma la correzione» | `doc_live_stop` | spegne la correzione mentre scrivi |
-| «correggi il file relazione», «correggi tesi.docx» | `correct_file` | le correzioni da applicare, oppure «Quale documento correggo?» |
+| «correggi il file relazione», «correggi tesi.docx», «correggi il pdf del verbale», «controlla gli errori nella presentazione vendite» | `correct_file` | le correzioni da applicare, oppure «Quale documento correggo?» |
 | «come si scrive Chanel?» | `spell` | «Si scrive «Chanel»: C - H - A - N - E - L.» con «Scrivilo dove stavo scrivendo» |
 | «scrivimi Chanel», «digita Chanel» | `type_here` | «Scritto: «Chanel».» (la parola va nella finestra di prima) |
 
@@ -47,7 +49,8 @@ Le regole sono in `__init__.py` (le regex di prima, spostate da `router.py`); `r
 
 ## Intent e pulsanti
 
-- `do_write`, `do_doc_work`, `do_doc_live_stop`, `do_correct_file`, `do_spell`, `do_type_here`.
+- `do_write`, `do_doc_work`, `do_doc_live_stop`, `do_correct_file`, `do_spell`, `do_type_here`, `do_dictation(stop)`: «detta nel documento», «avvia la dettatura», «scrivi quello che dico» la accendono, «fine dettatura», «basta dettatura» la spengono (come Ctrl+Alt+D, tornando nel programma usato per ultimo; `rule_dictation`, prima di `rule_type_here`).
+- Il testo dopo i due punti («correggi questo testo: …») è preso com'era scritto: la pulizia della voce (`heard.py`) serve a capire la richiesta, non tocca il testo da correggere. Il router prova `rule_write` per prima quando la richiesta comincia con «correggi/semplifica/riassumi… :», così le parole del testo non fanno partire altre regole.
 - `act_write`: il pulsante dell'editor della chat («Correggi», «Formale»…).
 - `act_doc_pick`: trova il documento aperto e chiede (anche dal menu: «Correggi il file aperto», «Correggi e schematizza», «Correzione live»). `act_doc_run`: «Sì, vai» / «No, «…»». `act_doc_live_stop`: «Ferma la correzione live».
 - `act_correct_file`: «Correggi questo» (anche dalla ricerca dei file di `files`) e «Riprova»; `act_apply_file_fix`: «Applica le correzioni al file».
@@ -64,7 +67,31 @@ Usa i pulsanti del nucleo `copy_text` («Copia»), `undo` («Annulla») e quelli
 
 ## Strumenti offerti
 
-Nessuno (`TOOLS = {}`).
+Li usa la trascrizione dal vivo del pacchetto `study`, per scrivere nel documento su cui stai lavorando.
+
+| Nome | Firma | Cosa restituisce |
+|---|---|---|
+| `places_to_write` | `(core)` | i documenti in cui la trascrizione può scrivere, il più probabile per primo (al massimo 4): quello aperto in Word, la nota aperta in Obsidian, Typora o MarkText, il file aperto nel Blocco note (scheda davanti), il file appena nominato, i documenti cambiati negli ultimi due giorni (`_likely_documents`, modo `"transcribe"`). Guarda prima le finestre usate da quando Mingo è partito, poi le altre aperte (`winsys.open_windows`). Ognuno è `{"kind": "word", "name", "hwnd", "title"}`, `{"kind": "notepad", "name", "hwnd", "title", "program"}` oppure `{"kind": "file", "name", "where", "path", "program"}`. Lascia fuori i file aperti in un programma che non li ricarica (VS Code, Notepad++): le righe non si vedrebbero e salvando sparirebbero. |
+| `writer_for` | `(core, place)` | lo «scrittore» di `writers.py` per quel documento; `ValueError` se il file non c'è più o non è Word, Markdown o testo |
+
+Gli scrittori (`writers.py`) aggiungono in fondo, senza toccare il resto, nel formato del tipo di file:
+
+- **Word aperto**: tramite Word, in sottofondo. Un titolo in stile «Titolo 2», una riga grigia in corsivo, poi un paragrafo per frase con il minuto in grigio. Il paragrafo in cui stai scrivendo non viene mai riempito.
+- **.md**: `## titolo`, la nota in corsivo e ogni frase con `**[mm:ss]**`.
+- **.txt**: `=== titolo ===` e una riga per frase con `[mm:ss]`. La codifica (UTF-8 o quella vecchia del Blocco note) e gli a capo restano quelli del file.
+- **Blocco note aperto**: dentro la sua casella di testo, con i messaggi standard di Windows (`winsys.editor_box`, `box_append`), senza prendere la tastiera: il cursore e la selezione restano dove erano. Le righe come in un .txt. Solo nella scheda davanti: con un'altra scheda davanti aspettano. Il file lo salvi tu.
+- **.docx chiuso**: i paragrafi entrano in `document.xml` prima delle impostazioni di pagina, con lo stile «heading 2» del file («Titolo2» nei file italiani). Se il file nel frattempo viene aperto in Word, Mingo continua tramite Word.
+
+In una riunione (microfono e audio del PC insieme) ogni frase dice chi parla: «Io:» o «Altri:» in grassetto. I segni messi durante la lezione:
+
+| | Word aperto | .docx chiuso | .md | .txt |
+|---|---|---|---|---|
+| «Importante» | ⭐ e evidenziato in giallo | ⭐ e evidenziato in giallo | `⭐ **[mm:ss]** …` | `(!) [mm:ss] …` |
+| «Non ho capito» | ❓ e evidenziato in azzurro | ❓ e evidenziato in azzurro | `❓ **[mm:ss]** …` | `(?) [mm:ss] …` |
+| segno su una frase già scritta | cercata dalla fine per il minuto | ❓/⭐ davanti al paragrafo | davanti alla riga se il file non è stato toccato da altri; se no una riga sotto: «⭐ *Importante: la frase delle 12:34*» | come .md |
+| foto della slide | dentro il documento, larga quanto la pagina | dentro il file (`word/media/mingo-N.png`) | in «<nota> - immagini» accanto alla nota, con il link | il percorso della foto |
+
+Per i file su disco Mingo scrive solo quando il file è fermo da 2 secondi, così non si scontra con il salvataggio dell'editor.
 
 ## Strumenti usati
 
@@ -73,6 +100,10 @@ Nessuno di altri pacchetti (`USES = []`). Dal nucleo: `core.llm`, `core.llm_miss
 ## Impostazioni e lavori automatici
 
 Nessuna impostazione sì/no del pacchetto (`SETTINGS = {}`): «Correzione anche con l'IA» è di `Settings.ai_correction`. Nessun lavoro automatico (`JOBS = {}`).
+
+All'avvio (`start`) Mingo mette la scheda in Word (`word_tab.install`): copia `word/Mingo.dotm` nella cartella di avvio di Word (`%APPDATA%\Microsoft\Word\STARTUP`), dove Word lo carica a ogni apertura con le macro considerate attendibili. Solo se Word c'è, e solo se il file è cambiato; con Word aperto il modello è in uso e si aggiorna al prossimo avvio. Il disinstallatore lo toglie.
+
+La scheda è fatta da `word/ribbon.xml` (i pulsanti) e `word/mingo.bas` (le macro: leggono porta e chiave della sessione da `instance.json` e chiamano `/api/action` con `doc_run` o `doc_live_stop`, oppure `/api/bar` per aprire la chat). `Mingo.dotm` si ricostruisce con `python packaging/make_word_tab.py` (serve Word: non è nella build della CI) e si mette nel commit.
 
 Lo stato sta in `core.state["documents"]`: `live_fix` (la correzione mentre scrivi accesa) e `busy` (un documento in lavorazione). Il nucleo li legge per l'isola («Correggo mentre scrivi…», «Lavoro sul documento…») e per la pagina iniziale (`live_fix_status`).
 
@@ -107,3 +138,6 @@ Ultima misura (2026-11-18, spostamento nel pacchetto): `intent_corpus` e `fixit_
 - Il menu dell'app mostra «Correggi il file aperto», «Correggi e schematizza» e «Correzione live» anche a pacchetto spento: premuti, dicono che è spento.
 - La dettatura (Ctrl+Alt+D) e la correzione del testo selezionato funzionano solo su Windows; la correzione live solo in Word e negli editor che ricaricano il file da soli.
 - Un solo documento alla volta (`busy`) e una sola correzione live.
+- Un file Word aperto in Word è bloccato: chiesto per nome («schematizza il file guidof»), Mingo lo cambia dentro Word (`_held_open`, `office.Target.path`). Se lo blocca un altro programma, chiede di chiuderlo.
+- Lo schema degli appunti tiene il loro ordine e i blocchi separati da una riga vuota; la prima riga corta («rivoluzione francese») resta il titolo in cima, le righe «- …» dopo una riga che finisce con «:» sono i suoi dettagli. L'IA sceglie solo i gruppi dentro un blocco e i titoli (fatti di parole degli appunti, una nuova al massimo); una riga senza un titolo suo va con quelle prima. Le abbreviazioni sicure («nn», «xké», «cmq», «x» prima di un articolo o di un verbo) si sciolgono anche senza IA.
+- La scheda in Word compare alla prima apertura di Word dopo che Mingo l'ha messa; con Word già aperto, va chiuso e riaperto.

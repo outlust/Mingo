@@ -55,7 +55,7 @@ PROBLEMS = [
      "broken": r"(?<!escono\s)(?<!esce\s)fuori\s+(?:dallo|dal|dello)?\s*schermo|fuori\s+dal\s+monitor|non\s+(?:si\s+)?vede\s+la\s+finestra|"
                r"non\s+vedo\s+(?:la\s+)?finestr\w*|finestr\w*\s+(?:invisibil\w*|sparit\w*|che\s+non\s+si\s+vede)|"
                r"apert\w*\s+ma\s+non\s+(?:lo\s+|la\s+)?vedo|apert\w*\s+ma\s+(?:la\s+finestra\s+)?non\s+si\s+vede|nell\s+altro\s+schermo|"
-               r"finestra\s+non\s+si\s+vede|(?:staccat\w*|scollegat\w*|tolto)\s+(?:il\s+)?(?:secondo\s+|altro\s+)?(?:monitor|schermo)\b"
+               r"finestra\s+non\s+si\s+vede|finit\w*\s+fuori\b|(?:staccat\w*|scollegat\w*|tolto)\s+(?:il\s+)?(?:secondo\s+|altro\s+)?(?:monitor|schermo)\b"
                r".*\bnon\s+(?:si\s+)?(?:vede|vedo|trovo|compare)",
      "examples": ["la finestra di word è fuori dallo schermo", "excel è aperto ma non lo vedo",
                   "ho staccato il secondo monitor e la finestra non si vede"],
@@ -82,11 +82,21 @@ PROBLEMS = [
     {"id": "black_screen", "group": "Schermo",
      "about": r"\b(?:schermo|monitor|display)\b",
      "broken": r"nessun\s+segnale|no\s+signal|non\s+(?:da|ha|c\s+e)\s+segnale|"
-               r"(?:si\s+accende|acces\w*|ventol\w*|spi[ae]|luci)\b.*\b(?:ner[oa]|spent[oa]|non\s+si\s+vede\s+niente|buio)",
+               r"(?:si\s+accende|acces\w*|ventol\w*|spi[ae]|luci)\b.*\b(?:ner[oa]|spent[oa]|non\s+si\s+vede\s+niente|buio)|"
+               r"^(?:lo\s+|il\s+)?(?:schermo|monitor)\s+(?:e|resta|rimane|diventa|e\s+diventat[oa])\s+(?:tutto\s+)?(?:ner[oa]|buio)\W*$",
      "examples": ["il monitor dice nessun segnale", "il pc si accende ma lo schermo resta nero", "lo schermo dice no signal"],
      "guide": "Se il PC è acceso ma lo schermo resta nero: 1) premi il tasto di accensione del monitor; 2) controlla il cavo "
               "di corrente; 3) stacca e riattacca il cavo video (HDMI o DisplayPort) da tutte e due le parti; 4) sul PC fisso "
               "con scheda video, il cavo va nella scheda video (in basso), non nell'uscita della scheda madre (in alto).",
+     "first": False},
+    {"id": "blue_screen", "group": "Schermo",
+     "about": r"\b(?:schermo|schermata|monitor|computer|pc)\b",
+     # the blue screen of an error, not «lo schermo meno blu la sera» (the night light)
+     "broken": r"\bschermat\w*\s+blu\b|\b(?:e|diventat\w*)\s+(?:tutto\s+|tutta\s+)?blu\b|faccina\s+triste",
+     "examples": ["lo schermo è tutto blu", "è uscita la schermata blu", "il computer si è fermato con la schermata blu"],
+     "guide": "La schermata blu vuol dire che Windows si è fermato per un errore e poi riparte da solo. Se è successo una "
+              "volta, non preoccuparti. Se capita spesso: stacca le chiavette e gli apparecchi attaccati da poco, fai gli "
+              "aggiornamenti di Windows e, se continua, portalo da un tecnico con una foto della schermata.",
      "first": False},
 ]
 
@@ -125,7 +135,7 @@ HOWTO = [
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
     ("brightness_set", r"\bluminosita\b.*?\b(?:a|al|allo|sul)\s+(\d{1,3}|dieci|venti|trenta|quaranta|cinquanta|sessanta|settanta|"
-                       r"ottanta|novanta|cento|massimo|meta)\b"),
+                       r"ottanta|novanta|cento|massimo|meta)\b|\bschermo\s+al\s+(massimo)\s+(?:della\s+)?luminosita\b"),
     ("brightness_up", r"\b(?:alza|aumenta|piu)\b.*\bluminosita\b|^luminosita\s+(?:su|piu\s+alta|alta|al\s+massimo)$|\bschermo\s+piu\s+(?:luminoso|chiaro)\b"),
     ("brightness_down", r"\b(?:abbassa|diminuisci|riduci|meno)\b.*\bluminosita\b|^luminosita\s+(?:giu|piu\s+bassa|bassa)$|\bschermo\s+(?:piu|meno)\s+(?:scuro|luminoso)\b"),
 ]

@@ -2,11 +2,12 @@
 import os
 import re
 import subprocess
+import threading
 import time
 from pathlib import Path
 
 from mingo.core.answer import btn, reply, undo_block
-from mingo.core.config import IS_WINDOWS, user_folders
+from mingo.core.config import IS_WINDOWS, screenshots_dir, user_folders
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
 from mingo.tools import docfix, files, security, system
@@ -71,6 +72,14 @@ PROBLEMS = [
      "guide": "Prova a dirmi «svuota il cestino». Se Windows dà ancora errore, il cestino è rovinato: apri il Prompt dei "
               "comandi come amministratore e scrivi  rd /s /q C:\\$Recycle.Bin  poi Invio (Windows lo ricrea pulito).",
      "first": False},
+    {"id": "deleted_by_mistake", "group": "File cancellati",
+     "about": r"\b(?:file|foto|fotografi\w*|documento|documenti|cartella|cartelle|lettera|video)\b|\bho\s+(?:cancellato|eliminato|buttato)",
+     "broken": r"(?:cancellat\w*|eliminat\w*|buttat\w*)\b.*\bper\s+sbaglio|per\s+sbaglio\b.*\b(?:cancellat\w*|eliminat\w*|buttat\w*)|"
+               r"\bho\s+(?:cancellato|eliminato|buttato)\s+(?:via\s+)?(?:tutt\w*|un\w*|il|la|i|le|l)\b",
+     "examples": ["ho cancellato un file per sbaglio", "ho eliminato per sbaglio le foto", "ho buttato via una cartella"],
+     "guide": "Niente paura: quasi sempre è nel Cestino. Apri il Cestino sul desktop, trova il file, tasto destro › "
+              "«Ripristina» e torna dov'era. Se l'ho spostato io, dimmi «annulla».",
+     "first": False},
 ]
 
 
@@ -96,13 +105,13 @@ def _folder_names(paths: list[Path]) -> str:
 FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
                         r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
                         r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
-                        r"modulo|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
+                        r"modulo|foglio|fogli|tasse|dichiarazion|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
                         r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
 
 
 def rule_where_is(raw, n, said, original):
-    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I) \
-        or re.search(r"\bdov['’ ]?(è|e'|e|sono)\s+(?:finit[oaie]\s+|andat[oaie]\s+)?(?:le |i |gli |la |il |lo |l'|quel |quella )?(.+)",
+    m = re.search(r"dove (sono|ho messo|si trova(?:no)?|trovo|tengo|stanno|sta|ho salvato|e'|è)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I) \
+        or re.search(r"\b(?:dov['’ ]\s*|dove\s+|dov(?=è))(è|e'|e|sono)\s+(?:finit[oaie]\s+|andat[oaie]\s+)?(?:le |i |gli |la |il |lo |l'|quel |quella )?(.+)",
                      raw, re.I)
     if m and not re.search(r"\bdov['’ ]?(?:è|e)\??\s*$", raw, re.I):
         return Intent("where_is", {"query": m.group(2).strip(" ?.")})
@@ -115,6 +124,46 @@ def rule_duplicates(raw, n, said, original):
         return Intent("duplicates", {"folder": find_folder_word(raw)})
 
 
+# «svuota la cartella degli screenshot», «cancella gli screenshot», «elimina i file nei download»
+REMOVE = r"(?:cancell|elimin|svuot|butt|rimuov|togl|togli|sbarazz)\w*"
+SCREENSHOTS = r"(?:screenshot|screen\s*shot|schermat\w*|catture\s+(?:dello|di)\s+schermo)"
+
+
+def rule_empty_folder(raw, n, said, original):
+    from mingo.understanding.router import FOLDER_WORDS  # inside: the router imports this package
+
+    if not re.match(rf"(?:no,?\s+|mingo,?\s+|allora\s+|ora\s+|adesso\s+|per favore\s+)*{REMOVE}\b", n) \
+            or re.search(r"\b(?:cestino|cronologia|cache|appunti|notifich\w*)\b", n):
+        return None  # «svuota il cestino» and the like are something else
+    if re.search(rf"\b{SCREENSHOTS}\b", n):
+        return Intent("empty_folder", {"folder": "Screenshot"})
+    m = re.search(r"\b(?:la\s+cartella|cartella|tutti\s+i\s+file|i\s+file|tutto|il\s+contenuto)\s+"
+                  r"(?:(?:di|del|della|dei|degli|delle|in|nella|nel|nei|dalla|dal|dai|sulla|sul)\s+)?(?:la\s+|il\s+|i\s+)?(\w+)", n) \
+        or re.match(rf"{REMOVE}\s+(?:il|la|i|gli|le)\s+(\w+)$", n)
+    if m and m.group(1) in FOLDER_WORDS:
+        return Intent("empty_folder", {"folder": FOLDER_WORDS[m.group(1)]})
+
+
+# «leggi il file appunti sul desktop», «cosa c'è scritto nel documento verbale», «riassumi il pdf contratto»
+READ_VERB = (r"(?:leggi|leggimi|rileggimi|fammi\s+leggere|fammi\s+vedere\s+cosa\s+c\W*e\s+scritto|"
+             r"cosa\s+c\W*e\s+scritto|che\s+cosa\s+c\W*e\s+scritto|cosa\s+dice|che\s+cosa\s+dice|"
+             r"riassumi|riassumimi|fammi\s+(?:un|il)\s+riassunto|di\s+cosa\s+parla|di\s+che\s+parla)")
+READ_WHAT = r"(?:il\s+|nel\s+|del\s+|dal\s+|lo\s+|la\s+|nella\s+|della\s+)?(?:file|documento|testo|pdf|word)\s+(.+)"
+
+
+def rule_read_file(raw, n, said, original):
+    if "://" in raw or re.search(r"\b(?:mail|email|messaggi|notifiche|appunti\s+copiati)\b", n):
+        return None  # a web page or the mail: not a file
+    m = re.search(rf"\b{READ_VERB}\b(?:\s+ad\s+alta\s+voce)?\s+{READ_WHAT}", n) \
+        or re.search(rf"\b{READ_VERB}\b(?:\s+ad\s+alta\s+voce)?\s+(?:il\s+|la\s+)?([\w ()'-]+\.(?:txt|md|docx?|odt|pdf|rtf))\b", raw, re.I)
+    if not m:
+        return None
+    query = re.sub(r"\s+(?:ad\s+alta\s+voce|per\s+favore|grazie)\s*$", "", m.group(1).strip(" ?.!\"'«»"))
+    summary = bool(re.search(r"\b(?:riassum|riassunto|di\s+cosa\s+parla|di\s+che\s+parla|cosa\s+dice|che\s+cosa\s+dice)", n))
+    aloud = bool(re.search(r"\bad\s+alta\s+voce\b", n))
+    return Intent("read_file", {"query": query, "summary": summary, "aloud": aloud})
+
+
 def rule_organize(raw, n, said, original):
     from mingo.understanding.router import organize_args  # inside: the router imports this package
 
@@ -122,11 +171,17 @@ def rule_organize(raw, n, said, original):
     everything = re.search(r"\b(ordina|metti in ordine|riordina|sistema|organizza|fai ordine)\s+(?:un po' )?"
                            r"(tutto|tutti i (?:miei )?file|tutte le (?:mie )?cartelle|i miei file|le mie cartelle)\b", n)
     if everything or re.search(r"\b(ordina|metti in ordine|metti a posto|riordina|sistema|sistemami|organizza|fai ordine|fai (?:un po' )?"
-                               r"(?:di )?ordine|pulisci)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|immagini|foto)", n):
+                               r"(?:di )?ordine|pulisci|fai (?:un po' )?(?:di )?pulizia)\b.*\b(cartell|download|scaricati|desktop|scrivania|documenti|"
+                               r"immagini|foto)", n):
         return Intent("organize", organize_args(raw, everything=bool(everything)))
 
 
+# «Win+Spazio», «Alt+Spazio», «il tasto spazio», «barra spazio»: a key, not the space on the disk
+KEY_SPACE = re.compile(r"\b(?:win|windows|tasto\s+windows|alt|ctrl|control|maiusc|shift|tasto|barra)\s*(?:\+|e|piu|con)?\s*spazio\b")
+
+
 def rule_space(raw, n, said, original):
+    n = KEY_SPACE.sub(" ", n)
     if re.search(r"\b(spazio|disco (?:c:? |c['’])?(?:(?:e|è) )*(?:quasi |tutto |completamente )?pieno|liberare|libera|occupa|file grandi|file pesanti|pulizia)\b", n) \
             or re.search(r"\bfile\b.*\b(?:piu |più )?(?:pesant|grand)i\b", n):
         return Intent("space")
@@ -134,13 +189,13 @@ def rule_space(raw, n, said, original):
 
 def rule_find_file(raw, n, said, original):
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
-                 r"trovami|trovare|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
+                 r"trovami|trovare|ritrova|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
                  r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
         or re.match(r"(?:mingo,?\s+)?(?:non trovo (?:più |piu )?|che fine ha(?:nno)? fatto |c['’ ]?(?:è|e) da qualche parte |"
                     r"mi serve |mi servono |ho bisogno del(?:la|lo|l')? ?|ho scaricato .{0,40}?(?=\b(?:un|una|il|la)\b))(.+)",
                     raw, re.I)
     if m and (re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|"
-                       r"trova|trovami|trovare|ritrovare|apri|aprimi|aprire|recuperami|ritrovami)", raw, re.I)
+                       r"trova|trovami|trovare|ritrova|ritrovare|apri|aprimi|aprire|recuperami|ritrovami)", raw, re.I)
               or FILE_WORDS.search(normalize(m.group(1)))):
         query = re.sub(r",?\s*(dov['’]?(?:è|e)|dove (?:si trova|sta))\??\s*$", "", m.group(1), flags=re.I)
         return Intent("find_file", {"query": query.strip(" ?.,")})
@@ -148,7 +203,19 @@ def rule_find_file(raw, n, said, original):
 
 # ---- finding and opening files ----------------------------------------------------------
 
+#  «quel documento con scritto rachele piccoli», «il file che contiene 345469»: what is written inside, not the name
+WRITTEN_INSIDE = re.compile(r"\b(?:con (?:sopra |dentro )?scritt[oa]|che contiene|che contengono|dove c['’ ]?(?:è|e) "
+                            r"scritto|in cui c['’ ]?(?:è|e)(?: scritto)?|che parla(?:no)? di|che dice)\s+(.+)", re.I)
+
+
 def do_find_file(core, query: str) -> dict:
+    m = WRITTEN_INSIDE.search(query)
+    if m:
+        words = m.group(1).strip(" ?.,«»\"'")
+        inside = winsearch.search(words, core.roots())
+        if inside:
+            return reply(f"{len(inside)} file {'contiene' if len(inside) == 1 else 'contengono'} «{words}»:", file_list(core, [file_row(p) for p in inside]))
+        query = words  # nothing inside (or Windows does not index there): maybe it is in the name
     place = core.memory.find_place(query)
     priority = [place[1]] if place else []
     priority += [p for p in core.memory.places().values() if p not in priority]
@@ -156,7 +223,7 @@ def do_find_file(core, query: str) -> dict:
     if not results:  # no name matches: what is written inside, from the index Windows already keeps
         inside = winsearch.search(query, core.roots())
         if inside:
-            return reply(f"Nessun nome corrisponde, ma {len(inside)} file parlano di «{query}» al loro interno:",
+            return reply(f"Nessun nome corrisponde, ma {len(inside)} file {'parla' if len(inside) == 1 else 'parlano'} di «{query}» al loro interno:",
                          file_list(core, [file_row(p) for p in inside]))
     if not results and core.index.building:
         return reply("Sto ancora imparando dove sono i tuoi file (succede solo la prima volta). Riprova tra un minuto.")
@@ -260,13 +327,88 @@ def do_duplicates(core, folder: str | None = None) -> dict:
         "Tengo l'originale (quello più vecchio e fuori da Download) e metto le copie da parte: "
         "puoi annullare in qualsiasi momento.",
         {"type": "list", "items": items},
-        {"type": "buttons", "buttons": [btn(f"Togli {len(to_move)} copie", "dup_apply", {"plan": pid}, style="primary")]},
+        {"type": "buttons", "buttons": [btn("Togli la copia" if len(to_move) == 1 else f"Togli {len(to_move)} copie", "dup_apply", {"plan": pid}, style="primary")]},
     )
 
 
 def act_dup_apply(core, plan: str) -> dict:
     data = core.take_plan(plan, "duplicates")
     return core.quarantine([Path(p) for p in data["paths"]], "Ho tolto i file doppi")
+
+
+def do_empty_folder(core, folder: str) -> dict:
+    """«svuota la cartella degli screenshot»: the files in it go to the safe area (30 days, then the Recycle Bin),
+    only after «Sì», and with Annulla. The folders inside it are left alone."""
+    path = screenshots_dir() if folder == "Screenshot" else core.resolve_folder(folder)
+    shown = "Immagini › Screenshot" if folder == "Screenshot" else folder
+    if not path.is_dir() or not files.is_allowed(path, core.roots()):
+        return reply(f"Non trovo la cartella {shown}.", kind="warn")
+    inside = sorted((p for p in path.iterdir() if p.is_file() and not p.name.startswith((".", "~$"))
+                     and p.name.lower() != "desktop.ini"), key=lambda p: p.stat().st_mtime, reverse=True)
+    if not inside:
+        return reply(f"La cartella {shown} è già vuota.", kind="ok")
+    size = sum(p.stat().st_size for p in inside)
+    pid = core.make_plan("quarantine", paths=[str(p) for p in inside], reason=f"Ho svuotato {shown}")
+    folders_left = sum(1 for p in path.iterdir() if p.is_dir())
+    note = f" Le {folders_left} sottocartelle restano dove sono." if folders_left else ""
+    items = [{"icon": "file", "title": p.name, "subtitle": files.human_size(p.stat().st_size)} for p in inside[:6]]
+    if len(inside) > 6:
+        items.append({"icon": "file", "title": f"… e altri {len(inside) - 6}", "subtitle": ""})
+    return reply(
+        f"Tolgo {len(inside)} file da {shown} ({files.human_size(size)})?{note} Restano in un'area sicura per 30 "
+        "giorni, poi vanno nel Cestino: puoi annullare.",
+        {"type": "list", "items": items},
+        {"type": "buttons", "buttons": [btn(f"Sì, togli {len(inside)} file", "quarantine_apply", {"plan": pid}, style="primary"),
+                                        btn("Apri la cartella", "open_location", {"path": str(path)})]},
+        kind="warn")
+
+
+READ_LIMIT = 4000  # characters shown in the chat: a long document is opened instead
+READABLE = {".txt", ".md", ".markdown", ".doc", ".docx", ".odt", ".rtf", ".pdf", ".csv"}
+
+
+def do_read_file(core, query: str, summary: bool = False, aloud: bool = False) -> dict:
+    """«leggi il file appunti sul desktop»: what is written in it, in the chat (aloud if asked), or a summary."""
+    results = [r for r in core.index.search(query) if Path(r["path"]).suffix.lower() in READABLE]
+    if not results:
+        return reply(f"Non trovo un documento da leggere per «{query}». Prova con un'altra parola del nome.", kind="warn")
+    return act_read_file(core, results[0]["path"], summary=summary, aloud=aloud,
+                         others=[r["path"] for r in results[1:4]])
+
+
+def act_read_file(core, path: str, summary: bool = False, aloud: bool = False, others: list | None = None) -> dict:
+    from mingo.tools.textract import extract_text
+
+    p = Path(path)
+    if not p.is_file() or not files.is_allowed(p, core.roots()):
+        return reply("Questo file non lo trovo più tra le tue cartelle.", kind="warn")
+    text = extract_text(p).strip()
+    if not text:
+        return reply(f"In «{p.name}» non trovo testo da leggere (forse è una scansione o è protetto).", kind="warn")
+    buttons = [btn("Apri il file", "open_file", {"path": str(p)}, style="primary")]
+    if not summary and len(text) > 600:
+        buttons.append(btn("Riassumilo", "read_file", {"path": str(p), "summary": True}))
+    if summary:
+        if core.llm.status()["state"] not in ("ready", "running"):
+            return core.llm_missing("missing")
+        from mingo.tools import writing
+        body = core.llm.chat(writing.PROMPTS["riassumi"] + " /no_think", text[:9000], max_tokens=500)
+        head = f"«{p.name}» in breve:"
+    else:
+        body = text if len(text) <= READ_LIMIT else text[:READ_LIMIT].rsplit("\n", 1)[0] + "\n\n…"
+        head = f"Ecco cosa c'è scritto in «{p.name}»" + (" (l'inizio: è lungo, il resto lo vedi aprendolo):" if len(text) > READ_LIMIT else ":")
+    buttons.append(btn("Leggimelo ad alta voce", "read_aloud", {"text": body}))
+    buttons += [btn(f"No, «{Path(o).name}»", "read_file", {"path": o, "summary": summary}) for o in (others or [])]
+    if aloud:
+        act_read_aloud(core, body)
+    return reply(f"{head}\n\n{body}", {"type": "buttons", "buttons": buttons}, kind="info") | {"silent": aloud}
+
+
+def act_read_aloud(core, text: str) -> dict:
+    if not core.speaker.available:
+        return reply("Su questo PC non riesco a leggere ad alta voce.", kind="warn")
+    threading.Thread(target=core.speaker.say, args=(text[:READ_LIMIT],), name="read-aloud", daemon=True).start()
+    return reply("Te lo leggo.", kind="ok") | {"silent": True}
 
 
 def act_quarantine_apply(core, plan: str) -> dict:
@@ -337,10 +479,16 @@ def act_organize_apply(core, plan: str) -> dict:
         raise PermissionError("Questa cartella non la tocco.")
     items = [i for i in data["items"] if files.is_allowed(Path(i["dest"]), roots)]
     where = _folder_names(folders)
-    summary = f"Ho messo in ordine {where}: {len(items)} file divisi per argomento"
+    summary = f"Ho messo in ordine {where}: {len(items)} file {'sistemato' if len(items) == 1 else 'divisi per argomento'}"
     action_id, moved = files.apply_plan(core.log, folders, items, summary)
     core.reindex_moves(action_id)
     return reply(f"Fatto! Ho sistemato {moved} file di {where} per argomento.", undo_block(action_id), kind="ok")
+
+
+def _italian_name(folder: dict) -> str:
+    """«Downloads», «Documents» on the disk are «Download», «Documenti» in Windows (and in Mingo's words)."""
+    by_name = {p.name.lower(): label for label, p in user_folders().items()}
+    return by_name.get(folder["name"].lower(), folder["name"])
 
 
 def do_space(core) -> dict:
@@ -350,7 +498,7 @@ def do_space(core) -> dict:
         {"label": "Spazio libero", "value": f"{perf['disk_free']} su {perf['disk_total']}",
          "level": "alta" if perf["disk_free_percent"] < 10 else "media" if perf["disk_free_percent"] < 20 else "ok"},
         {"label": "File temporanei", "value": perf["temp"], "level": "ok"},
-    ] + [{"label": f["name"], "value": f["size"], "level": "ok"} for f in report["folders"][:4]]}]
+    ] + [{"label": _italian_name(f), "value": f["size"], "level": "ok"} for f in report["folders"][:4]]}]
     if report["old_installers"]:
         total = sum(f["bytes"] for f in report["old_installers"])
         pid = core.make_plan("quarantine", paths=[f["path"] for f in report["old_installers"]], reason="Vecchi file di installazione")
@@ -371,7 +519,8 @@ def do_space(core) -> dict:
 # ---- jobs (JOBS; run by the core's engines/background.py) ------------------------------------
 
 def job_index_refresh(core) -> None:
-    if core.index.is_stale(max_age=5 * 3600):
+    # watched (Windows tells Mingo every change at once): a full scan once a day, just to be safe
+    if core.index.is_stale(max_age=23 * 3600 if core.index.watching else 5 * 3600):
         core.index.build()
 
 
@@ -422,9 +571,10 @@ HOWTO = [
     ("zip", r"\bzip\w*|comprim\w*|compress\w*|archivio\s+zip|file\s+zip|cartella\s+compressa|ridurre\s+(?:il\s+)?peso\s+di\s+una\s+cartella",
      "Tasto destro sulla cartella (o sui file) › «Comprimi in» › «File ZIP» (su Windows 10: «Invia a» › «Cartella "
      "compressa»). Per aprire uno ZIP: tasto destro › «Estrai tutto».", None),
-    ("rename", r"rinomin\w*|cambiare\s+(?:il\s+)?nome\s+(?:a\s+|di\s+)?(?:un\s+)?(?:file|cartella)|cambio\s+nome\s+a\s+un\s+file",
+    ("rename", r"rinomin\w*|cambiare\s+(?:il\s+)?nome\s+(?:a\s+|di\s+|al\s+|alla\s+)?(?:un\s+|una\s+|il\s+|la\s+|questo\s+|questa\s+)?(?:file|cartella|documento|foto)|cambio\s+nome\s+a\s+un\s+file",
      "Clicca una volta sul file e premi F2, scrivi il nuovo nome e Invio.", None),
-    ("downloads_folder", r"a\s+finire\b.*\b(?:scaric\w*|allegat\w*|download)|(?:scaric\w*|allegat\w*)\b.*\bdove\s+(?:va|vanno|finisc\w*)",
+    ("downloads_folder", r"a\s+finire\b.*\b(?:scaric\w*|allegat\w*|download)|(?:scaric\w*|allegat\w*)\b.*\bdove\s+(?:va|vanno|finisc\w*)|"
+                          r"\bdove\s+(?:va|vanno|finisc\w*)\b.*\b(?:scaric\w*|allegat\w*|download)",
      "I file scaricati (anche gli allegati delle mail) finiscono nella cartella Download. Te la apro io.",
      {"do": "apri i download"}),
     ("bin_explain", r"cestino\b.*\b(?:devo|bisogna|va)\s+svuot\w*|svuot\w*\b.*\bo\s+no\b",
@@ -450,7 +600,7 @@ HOWTO = [
 # The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
-    ("open_folder", r"(?:\b(?:apri|aprimi|mostrami|vai\s+(?:nei|nella|in))\s+|^(?=(?:la\s+)?cartella\s))(?:(?:la\s+)?cartella\s+(?:dei\s+|delle\s+)?|i\s+|le\s+|la\s+|gli\s+)?"
+    ("open_folder", r"(?:\b(?:apri|aprimi|mostrami|fammi\s+vedere|vai\s+(?:nei|nella|in))\s+|^(?=(?:la\s+)?cartella\s))(?:(?:la\s+)?cartella\s+(?:dei\s+|delle\s+)?|i\s+|le\s+|la\s+|gli\s+)?"
                     r"(download|downloads|scaricati|documenti|desktop|scrivania|immagini|foto|musica|video)\b(?!\s+\w+\s+\w+)"),
 ]
 

@@ -157,9 +157,9 @@ class Batch:
             path.mkdir(parents=True)
             self.ops.append({"op": "mkdir", "path": str(path)})
 
-    def move(self, src: Path, dst_dir: Path) -> Path:
+    def move(self, src: Path, dst_dir: Path, new_name: str | None = None) -> Path:
         self.mkdir(dst_dir)
-        dst = unique_path(dst_dir / src.name)
+        dst = unique_path(dst_dir / (new_name or src.name))
         shutil.move(str(src), str(dst))
         self.ops.append({"op": "move", "src": str(src), "dst": str(dst)})
         # Saved at the first move and every 5: if Mingo or the PC stops halfway, the moves done can be undone.

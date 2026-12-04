@@ -67,15 +67,18 @@ Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CL
 | ✅ | **Correzione in qualsiasi programma**: selezioni il testo, premi **Ctrl+Alt+C** e viene sostituito con la versione corretta (Ctrl+Z per tornare indietro) | Ctrl+Alt+C | Sì |
 | ✅ | **Correggi il file aperto**: Mingo capisce da solo su quale documento stai lavorando (anche tra più finestre Word), chiede «Vuoi modificare …?» e corregge errori, stile e concetti sbagliati (evidenziati con un commento) | Menu, «correggi il file aperto» | Sì |
 | ✅ | **Correggi e schematizza**: gli appunti presi di fretta diventano appunti da studiare (titoli, punti, dettagli), con i concetti capiti male corretti e segnati in «Da ricontrollare» | Menu, «schematizza» | Sì |
+| ✅ | **Scheda «Mingo» in Word**: Correggi, Schematizza, Correggimi mentre scrivo e Chiedi a Mingo, nella barra in alto di Word, sul documento che hai davanti | Word, scheda «Mingo» | Sì (schematizza) |
 | ✅ | **Correzione live in Word, Obsidian, VS Code, Notepad++, Typora**: ogni frase finita viene corretta appena ti fermi, mai quella che stai scrivendo; nei file Markdown codice, link e tag restano intatti | Menu, «correggimi mentre scrivo» | Sì |
-| ✅ | **Correzione nei file**: Word (.docx), LibreOffice (.odt), PowerPoint (.pptx), Markdown (.md) e testo (.txt), con la formattazione intatta e *Annulla* | «correggi il file relazione» | Sì |
+| ✅ | **Correzione nei file**: Word (.docx), Excel (.xlsx), PowerPoint (.pptx), LibreOffice (.odt, .ods, .odp), Markdown (.md) e testo (.txt), con la formattazione intatta e *Annulla*. I **PDF** non si toccano: il testo corretto va in un file Word nuovo accanto, «nome (corretto).docx» | «correggi il file relazione», «correggi l'excel delle spese», «correggi il pdf del verbale» | Sì |
 | ✅ | **Si adatta al PC**: sceglie IA, voce e memoria da core e RAM (dai 12 GB un'IA più intelligente, Qwen3-4B Instruct: nelle prove 14 concetti sbagliati su 14 e 20 errori comuni su 21), motori a bassa priorità con un core sempre libero, metà dei core a batteria, IA leggera se la memoria è poca; se un modello è lento lo misura e passa da solo a quello leggero. Profilo scelto a mano in Impostazioni → Prestazioni | Automatico | Sì |
+| 🔁 | **Converte i file** in un altro formato, lasciando l'originale com'è: Word ↔ PDF, Excel ↔ CSV ↔ PDF, PowerPoint → PDF, CSV ↔ JSON ↔ XML, foto ↔ PNG/JPG e foto → PDF. Usa Word, Excel e PowerPoint del PC (o LibreOffice), il resto senza programmi; se manca un passaggio diretto li concatena (Excel → CSV → XML) | «converti il contratto in pdf», «trasforma clienti.csv in xml», «fai diventare questo word un pdf» | No |
 | 🧠 | **Memoria** in file Markdown compatibili con **Obsidian** (`Documenti\Mingo`) | «ricorda che le fatture sono in C:\Lavoro\Fatture» | No |
 | 🕒 | **Vita di tutti i giorni**: ora, che giorno è, quanto manca a una data o a una festa, calcoli e percentuali, conversioni (km, kg, °C…) | «quanti giorni mancano a Natale?», «quanto fa il 22% di 350?» | No |
 | ⏰ | **Timer e promemoria** che suonano anche dopo un riavvio | «ricordami tra 10 minuti di togliere la pasta», «sveglia alle 7» | No |
 | 🌦️ | **Meteo** di oggi, domani o della settimana (Open-Meteo: niente account, esce solo il nome della città) | «abito a Bologna», «domani piove?» | No |
 | 🛠️ | **Assistente IT**: capisce i problemi del PC detti come vengono («non va internet», «audio rotto», «la stampante non stampa», «la finestra è fuori dallo schermo») e li controlla dalle cose più semplici: riaccende il Wi-Fi spento, sposta l'audio sulle cuffie, raddrizza lo schermo, svuota la coda di stampa, riporta le finestre nello schermo; per il resto spiega i passi e apre la pagina giusta di Windows. Più di 40 problemi, compresi quelli della lista del team | «il wifi non va», «sento solo da una cuffia» | No |
 | 💻 | **Azioni sul PC**: volume, luminosità, Wi-Fi e Bluetooth, screenshot, tema scuro, blocca, spegni o riavvia (con conferma), svuota cestino, apri programmi e cartelle | «alza il volume», «wifi off», «spegni il pc tra un'ora» | No |
+| 💬 | **Chiedi come ti viene**: un ordine, una domanda gentile o un desiderio valgono uguale («cerca la bolletta», «potresti cercarmi la bolletta?», «mi trovi la bolletta?», «vorrei che mi trovassi la bolletta»); più richieste in una frase si fanno tutte, con una risposta sola; «non voglio che apri word» non fa niente | «che ore sono e che tempo fa?», «spegni il wifi e il bluetooth» | No |
 | ❓ | **Come si fa**: più di 60 guide brevi con il pulsante «Fallo tu» quando Mingo può farlo da solo | «come faccio uno screenshot?» | No |
 | 🎣 | **Protezione ClickFix**: blocca i comandi truffa che i siti copiano negli appunti («premi Win+R e incolla»), mostra quale comando e chi l'ha avviato, e permette di consentirlo se era tuo | automatico | No |
 
@@ -100,8 +103,13 @@ mingo/
 │   └── config.py               impostazioni e cartelle
 ├── understanding/
 │   ├── heard.py → router.py    capire: pulizia della voce, poi regole (istantanee, senza IA)
+│   ├── plain.py                le parole di tutti i giorni in quelle di Mingo («la freccina», «la spazzatura», «è una lumaca»)
+│   ├── asking.py               il modo di chiedere come ordine («potresti cercarmi…?» → «cerca…») e più richieste in una frase
+│   ├── context.py · learned.py la conversazione per «correggilo», «quello di prima»; le scelte insegnate con «Intendi…?»
 │   ├── problems.py             i problemi del PC: quale è e come si risolve
-│   └── classifier.py           modello minuscolo per le frasi che le regole non capiscono
+│   ├── classifier.py           modello minuscolo per le frasi che le regole non capiscono
+│   ├── catalog.py              cosa sa fare Mingo, per l'IA (i pacchetti aggiungono le loro azioni con SKILLS)
+│   └── addons.py               le note per l'IA quando nessuno script fa la cosa (vedi docs/addon.md)
 ├── engines/
 │   ├── llm.py · engine.py      IA locale (llama.cpp), solo per ciò che le regole non capiscono
 │   ├── machine.py              quali modelli e quanti core usare su questo PC
@@ -115,7 +123,7 @@ mingo/
 │   ├── appearance.py           aspetto di Mingo (colori, tema) e costumi durante le attività
 │   └── server.py               API locale su 127.0.0.1 con token segreto per sessione
 ├── cloud/                      Google Drive e ponte tra due IA
-├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation, documents, study, phone), vedi docs/pacchetti.md
+├── packages/                   parti facoltative (everyday, devices, internet, audio_video, screen, desktop, updates, battery, pc, files, security, memory, conversation, documents, study, phone, conversions), vedi docs/pacchetti.md
 ├── tools/
 │   ├── fixit.py                assistente IT: gli attrezzi di Windows dei controlli
 │   ├── pcdo.py · howto.py      motori delle azioni sul PC e delle guide «come si fa» (azioni e guide sono nei pacchetti: ACTIONS, HOWTO)
@@ -125,6 +133,7 @@ mingo/
 │   ├── italian.py · hunspell/  la lingua italiana (dizionario, e/è, accenti)
 │   └── browser.py · system.py · ocr.py · textract.py
 ├── data/classifier/            i pesi del modello minuscolo
+├── addons/                     le note per l'IA: Excel, posta, mail e lettere, ufficio del personale
 └── ui/                         interfaccia HTML/CSS/JS
 packaging/                      build (PyInstaller + Inno Setup) e banchi di prova
 tests/                          test automatici (pytest)
@@ -140,6 +149,7 @@ tests/                          test automatici (pytest)
 | `packaging/heldout_corpus.py` (set a, b, c, d) | frasi scritte **senza** guardare le regole, e quelle in cui un'azione sbagliata farebbe danni («non spegnere il pc») |
 | `packaging/voice_corpus.py` | centinaia di migliaia di richieste con gli effetti della voce (intercalari, ripetizioni, parole sentite male) |
 | `fixit_corpus.py` · `skills_corpus.py` · `create_corpus.py` · `intent_corpus.py` | problemi del PC, azioni e guide, nuovi file, richieste di tutti i giorni |
+| `packaging/train_classifier.py` + `packaging/data/frasi_di_tutti.txt` | addestra il modello minuscolo sulle frasi come le dice la gente (non è un banco: si rilancia dopo aver aggiunto frasi) |
 | `voice_accuracy.py` | voci italiane vere lette da Whisper (in CI) |
 
 Si lanciano con `python packaging/<nome>.py [quante frasi]`. Regola: una modifica non deve far scendere nessun banco, e le azioni pericolose sbagliate devono restare **zero**.

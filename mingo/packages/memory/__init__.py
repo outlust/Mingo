@@ -36,6 +36,10 @@ RECALL_SCHEMA = {"type": "object", "properties": {"righe": {"type": "array", "it
 PATH_RE = re.compile(r"([a-zA-Z]:[\\/][^\n\"']*|\\\\[^\n\"']+|~[\\/][^\n\"']*|/[^\s\"'][^\n\"']*)")
 
 
+# what follows «ricordami» when it asks instead of telling: «cosa ti avevo detto», «dove ho messo», «quando…»
+ASKS = re.compile(r"(?:cosa|che cosa|cos['’ ]|quale?|qual['’ ]|dove|quando|chi|come|quanto|quanti|quante|se)\b", re.I)
+
+
 def _after(pattern: str, text: str) -> str:
     m = re.search(pattern, text, re.I)
     return text[m.end():].strip(" :,.?!\"'«»") if m else ""
@@ -66,8 +70,12 @@ def rule_remember_link(raw, n, said, original):
 
 
 def rule_remember_fact(raw, n, said, original):
-    if re.match(r"(?:mingo,?\s+)?(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\b", n):
-        fact = _after(r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni a mente|annota(?:ti)?)\s*(?:solo\s+)?(che|di)?", raw)
+    # «tienilo a mente: il codice del cancello è 4521», «segnati questo: …»
+    start = r"(ricorda(?:ti|mi)?|memorizza|segna(?:ti)?|tieni(?:lo|la)? a mente|tieni presente|annota(?:ti)?)"
+    if re.match(r"(?:mingo,?\s+)?" + start + r"\b", n):
+        fact = _after(start + r"(?:\s+(?:questo|questa cosa))?\s*:?\s*(?:solo\s+)?(che|di)?", raw)
+        if fact and ASKS.match(fact) and ":" not in fact:
+            return None  # «ricordami cosa ti avevo detto su Marta», «ricordami dove ho messo…»: a question (recall)
         if fact:
             return Intent("remember_fact", {"fact": fact})
     # «il numero del dottor Rossi è 035 223344, tienilo a mente»

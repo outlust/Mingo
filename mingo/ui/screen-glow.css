@@ -1,0 +1,121 @@
+/* A transparent monitor-sized surface; never apply this stylesheet to the chat. */
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent !important;
+  pointer-events: none;
+}
+
+#mingo-screen-glow {
+  --glow-depth: clamp(14px, 3.2vmin, 38px);
+  --glow-radius: 0px;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  border-radius: var(--glow-radius);
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 360ms ease-out, visibility 0s linear 360ms;
+}
+
+#mingo-screen-glow[data-active="true"] {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 560ms ease-out, visibility 0s;
+}
+
+.glow-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: var(--glow-depth);
+  transform-origin: 0 0;
+  background: linear-gradient(to bottom,
+    rgb(246 132 180 / .4), rgb(233 92 156 / .13) 18%,
+    rgb(221 76 142 / .045) 48%, transparent 100%);
+}
+
+.glow-edge--right {
+  left: 100%;
+  width: 100vh;
+  transform: rotate(90deg);
+}
+
+.glow-edge--bottom {
+  left: 100%;
+  top: 100%;
+  transform: rotate(180deg);
+}
+
+.glow-edge--left {
+  top: 100%;
+  width: 100vh;
+  transform: rotate(270deg);
+}
+
+/* Only narrow, prepainted patches move. No full-screen blur or JS animation loop. */
+.glow-edge::before, .glow-edge::after {
+  content: "";
+  position: absolute;
+  inset: 0 10%;
+  background: radial-gradient(ellipse at 50% 0%,
+    rgb(255 180 210 / .82), rgb(246 104 168 / .34) 25%,
+    rgb(220 65 139 / .1) 52%, transparent 72%);
+  opacity: .68;
+  animation: mingo-edge-drift 18s ease-in-out infinite alternate;
+  animation-play-state: paused;
+}
+
+.glow-edge::after {
+  inset: 0 20%;
+  background: radial-gradient(ellipse at 50% 0%,
+    rgb(247 95 162 / .56), rgb(226 68 141 / .15) 38%, transparent 72%);
+  animation-name: mingo-edge-return;
+  animation-duration: 23s;
+  animation-delay: -9s;
+}
+
+.glow-edge--right::before { animation-delay: -6s; }
+.glow-edge--bottom::before { animation-delay: -12s; }
+.glow-edge--left::before { animation-delay: -18s; }
+.glow-edge--right::after { animation-delay: -15s; }
+.glow-edge--bottom::after { animation-delay: -21s; }
+.glow-edge--left::after { animation-delay: -3s; }
+
+.glow-rim {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(255 181 212 / .48),
+              inset 0 0 5px 1px rgb(240 111 172 / .28);
+}
+
+#mingo-screen-glow[data-active="true"][data-motion="on"] .glow-edge::before,
+#mingo-screen-glow[data-active="true"][data-motion="on"] .glow-edge::after {
+  animation-play-state: running;
+}
+
+#mingo-screen-glow[data-motion="off"] { transition: none; }
+#mingo-screen-glow[data-motion="off"] .glow-edge::before,
+#mingo-screen-glow[data-motion="off"] .glow-edge::after { animation: none; }
+
+@keyframes mingo-edge-drift {
+  from { transform: translateX(-28%); opacity: .56; }
+  to { transform: translateX(28%); opacity: .86; }
+}
+
+@keyframes mingo-edge-return {
+  from { transform: translateX(36%); opacity: .7; }
+  to { transform: translateX(-36%); opacity: .45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #mingo-screen-glow { transition: none; }
+  #mingo-screen-glow .glow-edge::before,
+  #mingo-screen-glow .glow-edge::after { animation: none; }
+}

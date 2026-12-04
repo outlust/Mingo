@@ -2,7 +2,7 @@
 
 Mingo è un assistente in italiano per Windows 10/11 che gira tutto in locale: niente abbonamenti, niente account, nessun LLM in cloud. È pensato per chi usa il PC per lavoro ma non è un esperto. Non ha una finestra principale: vive in un'«isola» in alto sullo schermo, oppure nella tray come ripiego.
 
-Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle regole vanno subito allo strumento giusto; solo quelle non capite vanno all'LLM, che può scegliere solo tra 33 azioni con risposta JSON vincolata.
+Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle regole vanno subito allo strumento giusto; solo quelle non capite vanno all'LLM, che può scegliere solo tra le azioni dei pacchetti accesi (`catalog.available`), con risposta JSON vincolata.
 
 ## Cartelle
 
@@ -12,6 +12,8 @@ Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle rego
 | `mingo/desktop/server.py` | `MingoServer`: API HTTP locale su 127.0.0.1, porta casuale, token |
 | `mingo/core/assistant.py` | `Assistant` (~730 righe): la macchina che smista richieste e pulsanti ai pacchetti, voce, isola, Annulla, impostazioni; `EventBus` |
 | `mingo/understanding/router.py`, `heard.py` | Regole testo → `Intent`; pulizia del parlato |
+| `mingo/understanding/asking.py`, `plain.py` | Il modo di chiedere riscritto come ordine e le frasi con più richieste; le parole di tutti i giorni in quelle di Mingo |
+| `mingo/understanding/classifier.py`, `context.py`, `learned.py` | Modello minuscolo; la conversazione per «correggilo»; le scelte insegnate con «Intendi…?» (vedi [flusso-richiesta.md](flusso-richiesta.md)) |
 | `mingo/engines/llm.py`, `engine.py` | Client di llama-server; `ManagedServer` che avvia e spegne i motori, `Download` con sha256 |
 | `mingo/engines/machine.py`, `config.py` | Profilo hardware (`plan()`), modelli, percorsi, `Settings` |
 | `mingo/audio/voice.py`, `speech.py` | Microfono + Silero VAD + Whisper; voce Piper o SAPI |

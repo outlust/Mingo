@@ -8,14 +8,16 @@ const { runInNewContext } = require("node:vm");
 const script = readFileSync(join(__dirname, "../mingo/ui/appearance.js"), "utf8");
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function browser() {
+function browser(chat = false) {
   const animations = [], decodes = [], classes = new Set();
+  const timers = new Map(), events = {};
+  let timerId = 0;
   const reduced = { matches: false, addEventListener(_, callback) { this.change = callback; } };
   const logo = { setAttribute() {}, classList: {
     toggle(name, on) { on ? classes.add(name) : classes.delete(name); },
     remove(name) { classes.delete(name); }
   } };
-  const img = { src: "/ui/mingo.webp", complete: true, naturalWidth: 384,
+  const img = { id: chat ? "mascot" : "menu-mascot", src: "/ui/mingo.png", complete: true, naturalWidth: 384,
     animate(frames, options) {
       let finish, reject;
       const animation = { frames, options, cancelled: false,
@@ -26,21 +28,24 @@ function browser() {
     }
   };
   const document = { hidden: false, documentElement: { dataset: {} },
+    addEventListener(name, fn) { events[name] = fn; },
     body: { classList: { contains: () => true } },
     querySelectorAll: selector => selector === "[data-mingo-mascot]" ? [img] : [],
     getElementById: id => id === "island-logo" ? logo : null };
   const window = { dispatchEvent() {} };
   runInNewContext(script, { window, document, URLSearchParams, location: { search: "" },
+    setTimeout(fn, ms) { const id = ++timerId; timers.set(id, { fn, ms }); return id; },
+    clearTimeout(id) { timers.delete(id); },
     matchMedia: () => reduced, CustomEvent: class {},
     Image: class { decode() { return new Promise(resolve => decodes.push({ src: this.src, resolve })); } }
   });
-  return { ui: window.MingoUI, img, animations, decodes, document, reduced, classes };
+  return { ui: window.MingoUI, img, animations, decodes, document, reduced, classes, timers, events };
 }
 
 test("costume loads before fading, lasts across polls, and fades back to the gaze sprite", async () => {
   const b = browser();
   b.ui.showSkin("search");
-  assert.equal(b.img.src, "/ui/mingo.webp");
+  assert.equal(b.img.src, "/ui/mingo.png");
   assert.equal(b.animations.length, 0);
   b.decodes[0].resolve();
   await flush();
@@ -61,7 +66,7 @@ test("costume loads before fading, lasts across polls, and fades back to the gaz
   await flush();
   b.animations[3].finish();
   await flush();
-  assert.equal(b.img.src, "/ui/mingo.webp");
+  assert.equal(b.img.src, "/ui/mingo.png");
   assert.ok(!b.classes.has("has-skin"));
 });
 
@@ -130,4 +135,41 @@ test("an interrupted return to idle cannot hide a newer return animation", async
   b.animations[2].finish();
   await flush();
   assert.ok(!b.classes.has("has-skin"));
+});
+
+async function finishTransition(b, decodeIndex = b.decodes.length - 1) {
+  b.decodes[decodeIndex].resolve();
+  await flush();
+  b.animations.at(-1).finish();
+  await flush();
+  b.animations.at(-1).finish();
+  await flush();
+}
+
+test("a costume wins over a gesture and completion cannot replay an old greeting", async () => {
+  const b = browser(true);
+  b.ui.greet();
+  b.ui.setActivity("working");
+  assert.equal(b.timers.size, 0);
+  b.ui.showSkin("search");
+  await finishTransition(b);
+  // The earlier greeting finishes decoding after the costume: it must stay cancelled.
+  b.decodes[0].resolve(); await flush();
+  assert.equal(b.img.src, "/ui/skins/ricerca_file_mingo.webp");
+  b.ui.setActivity("idle");
+  assert.equal(b.img.src, "/ui/skins/ricerca_file_mingo.webp");
+  b.ui.apply({ animations: false });
+  b.ui.showSkin("idle");
+  assert.equal(b.img.src, "/ui/mingo.png");
+});
+
+test("greeting, voice and requests keep the still mascot: no animated gesture", async () => {
+  const chat = browser(true);
+  chat.ui.greet();
+  chat.ui.setActivity("listening");
+  chat.ui.setActivity("working");
+  await flush();
+  assert.equal(chat.img.src, "/ui/mingo.png");
+  assert.equal(chat.animations.length, 0);
+  assert.equal(chat.decodes.length, 0);
 });

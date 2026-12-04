@@ -27,6 +27,7 @@
 | `packaging/*_corpus.py` | Frasi sintetiche: intent 10k, voice 100k, heldout 300k, simple 300k, fixit 50k, skills 50k, create 50k. Stampano «SBAGLIATA» e «non capita» | `python packaging/<x>.py [n] [--show N] [--seed S]` |
 | `packaging/italian_corpus.py` | Correzione italiana su Tatoeba; `train` genera `omofoni.json.gz` | `make`, `train`, `rules`, `languagetool`, `ai` |
 | `packaging/voice_accuracy.py`, `voice_bench.py`, `vad_check.py`, `voice_scenarios.py` | WER e tempi Whisper, VAD con rumore, voce end-to-end | Windows reale |
+| `packaging/make_word_tab.py` | Costruisce `mingo/packages/documents/word/Mingo.dotm`, la scheda «Mingo» di Word, da `ribbon.xml` e `mingo.bas`. Accende per un momento, in un Word nascosto suo, «Considera attendibile l'accesso al modello a oggetti dei progetti VBA» e lo rimette com'era | Windows con Word, dopo aver cambiato la scheda |
 | `packaging/island_check.py`, `windows_check.py`, `fixit_check.py`, `live_check.py`, `outline_bench.py` | Isola, integrazioni Windows, riparazioni, servizi online, schemi | Windows reale |
 
 ## Modelli

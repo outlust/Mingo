@@ -30,7 +30,7 @@ window.fetch = async (path, options = {}) => {
       if (data.op === 'talk') { preview.kind = preview.kind === 'mic' ? 'idle' : 'mic'; preview.text = preview.kind === 'mic' ? 'Ti ascolto…' : ''; }
     }
     result = { kind: preview.kind, text: preview.text, skin: preview.skin, busy: preview.kind === 'mic', appearance: preview.prefs };
-  } else if (path === '/api/gaze') result = { x: 0, y: 0 };
+  } else if (path === '/api/gaze') result = preview.gaze;
   else if (path === '/api/status') result = preview.status;
   else if (path === '/api/home') result = { ...preview.status, tasks: preview.tasks, news: [] };
   else if (path === '/api/settings') result = { items: [], appearance: preview.prefs };
@@ -89,11 +89,22 @@ def build():
 const defaults = { user_name: 'Pietro', assistant_name: 'Mingo', color: 'rose', theme: 'dark', size: 'medium', animations: true };
 let saved; try { saved = JSON.parse(localStorage.getItem('mingo-ui-preview')); } catch {}
 const engine = { state:'ready', download:{active:false}, size:'1 GB' };
-window.MingoPreview = { assets, prefs:{...defaults,...saved}, kind:'idle', text:'', skin:'idle', status:{llm:engine,voice:engine,version:'anteprima'}, tasks:[{icon:'search',label:'Trova un file',text:'trova '},{icon:'gauge',label:'Il PC è lento?',text:'il pc è lento'},{icon:'disk',label:'Libera spazio',text:'libera spazio'}],
+window.MingoPreview = { assets, prefs:{...defaults,...saved}, gaze:{x:0,y:0}, kind:'idle', text:'', skin:'idle', status:{llm:engine,voice:engine,version:'anteprima'}, tasks:[{icon:'search',label:'Trova un file',text:'trova '},{icon:'gauge',label:'Il PC è lento?',text:'il pc è lento'},{icon:'disk',label:'Libera spazio',text:'libera spazio'}],
 openChat(opts={}) {const f=document.getElementById('chat-frame'); f.hidden=false; f.contentWindow.mingo?.onShow(opts);},
 openMenu(){const f=document.getElementById('menu-frame');f.hidden=false;f.contentWindow.renderAppearance?.();},
 setSkin(skin,linger=false){clearTimeout(this.skinTimer);this.skin=skin;document.getElementById('skin').value=skin;for(const key of ['chat','menu','island'])document.getElementById(key+'-frame').contentWindow.MingoUI?.update({skin,appearance:this.prefs});if(linger&&skin!=='idle')this.skinTimer=setTimeout(()=>this.setSkin('idle'),20000);}};
-for(const key of ['chat','menu','island']) document.getElementById(key+'-frame').srcdoc=documents[key];
+function followPointer(event, frame) {
+  const offset = frame ? frame.getBoundingClientRect() : {left:0,top:0};
+  const island = document.getElementById('island-frame').getBoundingClientRect();
+  const clamp = value => Math.max(-1,Math.min(1,value));
+  MingoPreview.gaze = {x:clamp((event.clientX+offset.left-island.left-18)/240),y:clamp((event.clientY+offset.top-island.top-15)/180)};
+}
+document.addEventListener('pointermove', event => followPointer(event));
+for(const key of ['chat','menu','island']) {
+  const frame = document.getElementById(key+'-frame');
+  frame.addEventListener('load',()=>frame.contentDocument.addEventListener('pointermove',event=>followPointer(event,frame)));
+  frame.srcdoc=documents[key];
+}
 document.getElementById('menu-frame').addEventListener('load',()=>MingoPreview.openMenu());
 document.getElementById('open-chat').onclick=()=>MingoPreview.openChat();document.getElementById('open-menu').onclick=()=>MingoPreview.openMenu();
 const skins={idle:'A riposo',search:'Ricerca file',security:'Sicurezza',organize:'Organizzazione',diagnostic:'Diagnostica',performance:'Prestazioni',modify:'Modifiche',backup:'Memoria e recupero',clean:'Pulizia',screenshot:'Screenshot',transfer:'Trasferimento'};

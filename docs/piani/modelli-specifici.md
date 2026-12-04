@@ -376,3 +376,202 @@ Sostituisce i passi 2–4 del «Piano concreto» qui sopra, quelli che parlavano
 - **Il PC vecchio non è stato provato.** Mancano l'avvio a freddo da disco meccanico, una CPU vecchia vera e un PC da 4 GB. I tempi «vecchio PC» sono una simulazione (1 core dello stesso processore) o una stima.
 - **Le regole.** I 44 errori delle regole restano finché non si correggono (Piano, passo 1). Quanto tempo ci mettono le regole a frase non è stato misurato qui.
 - **L'encoder.** I tempi di addestramento (166 min) hanno una causa non chiarita. Una sola epoca (circa 18 min) probabilmente basterebbe, ma è una stima: non è stato provato.
+
+## Riaddestramento sulle frasi di tutti i giorni (2026-11-29)
+
+Lo script di addestramento ora è nel repository: `packaging/train_classifier.py`. Impara da `packaging/data/frasi_di_tutti.txt`, circa 1.100 frasi scritte come le dice chi sa poco di computer, divise per etichetta, e dai corpora etichettati con le risposte delle regole. Oltre ai vettori delle parole legge anche le radici delle parole («scott-» per «scotta» e «scottava»). Riceve la frase già tradotta da `plain.py`. Conosce 214 etichette, contro le 187 di prima: tra queste i problemi e le guide aggiunti dopo il primo addestramento.
+
+Le prove sono due gruppi di 60 frasi nuove, scritte prima dell'addestramento e mai messe nei dati:
+
+- il gruppo 5, usato anche per scegliere come addestrare;
+- il gruppo 6, guardato una volta sola.
+
+| | Giuste in automatico | Col pulsante «Intendi…?» giusto | Perse | Sbagliate |
+|---|---|---|---|---|
+| Gruppo 5, modello vecchio | 47 | 1 | 6 | 6 |
+| Gruppo 5, modello nuovo | 43 | 8 | 3 | 6 |
+| Gruppo 6, modello vecchio | 46 | 1 | 4 | 9 |
+| Gruppo 6, modello nuovo | 41 | 7 | 3 | 9 (8 con il blocco degli ordini negati) |
+
+Il modello da solo, senza regole, sul gruppo 6:
+
+- **vecchio:** prima scelta giusta 46, giusta tra le prime 3 in 49 casi, sicuro e sbagliato 6 volte;
+- **nuovo:** prima scelta giusta 42, giusta tra le prime 3 in 55 casi, sicuro e sbagliato 3 volte.
+
+Cosa si legge:
+
+- **Il modello nuovo agisce da solo meno spesso, ma sbaglia meno quando è sicuro.** In più propone molto più spesso il pulsante giusto.
+- **Quasi tutti gli errori che restano sono delle regole**, che rispondono prima del modello (per esempio «schermata blu» letta come screenshot). Un modello di riserva non li può correggere.
+- **Il limite è nei vettori delle parole:** spezzano le parole italiane in pezzi senza significato («sile·n·zio»). Sulle frasi messe da parte la prima scelta è giusta circa una volta su due. Servirebbero molte più frasi per etichetta, oppure un modello che conosca l'italiano (l'IA grande).
+
+## Il dubbio tra regole e modello e le scelte ricordate (2026-11-30)
+
+Le regole rispondono per prime, quindi il modello non poteva correggere i loro errori. Ora, se il modello è sicuro di un'altra cosa, Mingo chiede con due pulsanti invece di eseguire la risposta delle regole (`classifier.doubts`, `Assistant._doubt`). E quando la persona sceglie un pulsante, Mingo lo ricorda per le stesse parole (`mingo/understanding/learned.py`).
+
+Il criterio: prima scelta del modello ≥ 0,5 e almeno 10 volte più probabile della risposta delle regole, frase di almeno 3 parole. È stato scelto guardando i gruppi 5, 6 e 7, quindi questi numeri non sono una prova pulita. Il gruppo 7 (60 frasi nuove) è stato scritto prima del codice; il primo criterio provato (≥ 0,9 e regole < 0,03) lì non è mai scattato.
+
+| | Risposte sbagliate | Domande in più dove le regole avevano ragione |
+|---|---|---|
+| Gruppi 5 + 6 + 7, senza il dubbio | 17 | — |
+| Gruppi 5 + 6 + 7, con il dubbio | 12 | 3 (su circa 115), sempre con il pulsante giusto |
+| Le 2.032 frasi della fotografia del router | — | 3, tutte con un dubbio sensato (scritte piccole o risoluzione, icone) |
+
+Nello stesso passo: «non riesco a leggere», «non le leggo» vanno ora alle scritte piccole come «non ci vedo» (la vista, non la risoluzione).
+
+Cosa resta:
+
+- **Il dubbio scatta solo se il modello è abbastanza sicuro e la sua scelta si può eseguire.** Dei 10 errori delle regole rimasti (senza le frasi da non eseguire), in 7 la prima scelta del modello era giusta. Però era troppo incerta, oppure era un'azione che chiede un dettaglio: «apri la cartella con le cose scaricate» (quale cartella) e «dove ho messo la lettera» (cosa cercare). Il modello non sa darlo.
+- **Le scelte ricordate non si possono misurare con frasi scritte a tavolino:** servono le frasi vere di chi usa Mingo.
+
+## Le regole o l'IA? (2026-12-03)
+
+La domanda: togliere le regole a parole chiave e far decidere tutto all'IA (Qwen3-4B, 2-3 secondi), tenendo le regole solo per i comandi corti. Misurato su 273 frasi: i gruppi 5, 6, 7 (problemi del PC) e il gruppo 8 (96 frasi di tutti i giorni, scritte prima di guardare i risultati).
+
+| Come decide Mingo | Giuste | Sbagliate | Chiede | Non capite |
+|---|---|---|---|---|
+| Prima: regole, poi l'IA | 196 | 50 | 9 | 18 |
+| L'IA decide le frasi lunghe (più di 4 parole) | 154 | 101 | 0 | 18 |
+| L'IA da sola | 140 | 100 | 0 | 33 |
+
+L'IA da sola sbaglia un'azione una volta su tre: «zittisci il computer» → chiudere un programma, «apri youtube» → cercare un file, «chi ha scritto i promessi sposi» → le cose ricordate. Le regole restano quindi il primo passo. Le correzioni fatte:
+
+- **Le domande per sapere vanno all'IA che risponde** (`router.ASKS_OPINION`): «è vero che…», «che differenza c'è tra…», «conviene…». Di queste prendono solo le regole della conversazione, della memoria, di ogni giorno e dello studio. Prima «spiegami la differenza tra ram e disco» apriva il controllo della velocità del PC.
+- **«traduci…: testo»:** il testo dopo i due punti non si legge come un comando («dove si trova la stazione» cercava un file).
+- **«ricordami cosa ti avevo detto…»** è una domanda (recall), non una cosa da salvare.
+- **«come si scrive qual è»** va allo spelling prima dei problemi della tastiera.
+- **La descrizione di `chat` per l'IA:** prima «nessuna delle precedenti», ora cosa vuol dire (cultura generale, consigli, scrivere, tradurre…).
+- **L'azione scelta dall'IA si esegue solo se il modello piccolo la ha tra le sue prime 3** (`Assistant._check_ai`). Altrimenti Mingo chiede, con «Nessuna: rispondimi e basta». E un ordine di non fare («non abbassare il volume») non esegue mai niente.
+
+| Sulle stesse 273 frasi | Giuste | Azioni sbagliate eseguite | Chiede | Non capite |
+|---|---|---|---|---|
+| Prima | 196 | 50 | 9 | 18 |
+| Regole corrette + IA nuova | 208 | 44 | 10 | 11 |
+| + controllo dell'IA con il modello piccolo | 209 | 14 + 8 risposte dell'IA al posto di un'azione | 22 (+ 9 senza il pulsante giusto) | 11 |
+
+Nessuna delle 2.032 frasi della fotografia del router cambia risposta.
+
+## I comandi semplici: quasi mai sbagliati (2026-12-03)
+
+L'obiettivo: alza il volume, luminosità, screenshot, blocca, spegni, apri un programma… Mingo li deve fare giusti, oppure chiedere, mai sbagliare.
+
+| Cosa non andava | Esempio | Ora |
+|---|---|---|
+| Le regole conoscevano frasi intere, non i pezzi | «diminuisci la luce dello schermo», «puoi alzare la voce del computer», «è troppo forte, abbassa» | `pcdo._frame`: verbo (alza/aumenta/abbassa/riduci… o più/meno) + cosa (volume, audio, suono, luce, luminosità…) |
+| Gli errori di battitura | «alsa il volume», «blocca il compiuter», «svuota il cestinno» | `pcdo._typo_fixed`: solo verso le parole dei comandi, mai una parola italiana vera (`tools/italian`), solo se l'altra metà dell'ordine è scritta giusta |
+| Il dubbio del modello piccolo su ordini chiari | «diminuisci l'audio» → «intendi un problema dell'audio?» | `pcdo.is_order`: un ordine detto chiaramente non si mette in dubbio |
+| L'IA e il modello piccolo ingannati dal verbo | «abbassa la serranda», «alza la cornetta» → abbassa/alza il volume | un'azione sul PC si esegue solo se la riconoscono le regole; se la vede solo l'IA, Mingo chiede |
+| Qualcun altro che fa la cosa | «il vicino alza sempre la musica» | `pcdo._SOMEONE_DOES` |
+| Un altro apparecchio | «il volume del telefono è basso» → il problema audio del PC | `problems._OTHER_DEVICE` (non l'hotspot del telefono né il televisore come schermo) |
+| «non svuotarlo», «attivami» | «non svuotarlo il cestino» → problema del cestino | il «non» con «-arlo», e «-mi» tolto dal verbo |
+
+Misure (per i gruppi 10 e 11 le frasi sono servite anche a correggere: il numero vero è quello del gruppo 12, scritto dopo e misurato una volta prima dei ritocchi):
+
+| Gruppo | Prima | Dopo |
+|---|---|---|
+| 10: 150 comandi semplici | 130 giuste, 5 sbagliate, 15 chiede o non capisce | 147 giuste, 0 sbagliate |
+| 11: 76 comandi e frasi trabocchetto | 70 giuste, 4 sbagliate (solo regole) | 74 giuste, 2 sbagliate innocue |
+| 12: 60 nuove (40 comandi, 20 trabocchetti) | solo regole: 54 giuste, 3 sbagliate | con l'IA: 56 giuste, 1 sbagliata innocua, 2 domande, 1 non capita |
+| 5-9: 330 frasi di ogni tipo | 253 giuste, 18 sbagliate | 257 giuste, 14 sbagliate |
+
+Le sbagliate innocue: «chiudi la porta» (Mingo risponde che non c'è nessun programma aperto con quel nome), «apri il cancello» (cerca un file). Le 2.032 frasi della fotografia del router non cambiano.
+
+## La tabella dei comandi del PC (2026-12-03)
+
+Prima ogni azione del PC aveva la sua lista di frasi (le regex `ACTIONS` dei pacchetti): «abbassa la luminosità» sì, «riduci la luce dello schermo» no. Ora c'è anche una tabella unica in `mingo/tools/pcdo.py`, provata dopo le liste:
+
+- `_VERBS`: i tipi di verbo e le loro parole (accendi/attiva/abilita… = on, spegni/disattiva/stacca… = off, riavvia/riaccendi = restart, metti in pausa/stoppa = pause…);
+- `_THINGS`: le cose, nell'ordine in cui si provano, e cosa fa a ciascuna ogni tipo di verbo (wifi: on → wifi_on, off → wifi_off; pc: shut → shutdown, restart → restart, lock → lock…);
+- il verbo deve essere all'inizio, la cosa subito dopo (in mezzo solo parole vuote: «subito», «un po'», «tutto»…), e dopo la cosa solo una coda innocua («per favore», «tra 10 minuti», «che mi allontano»). Così «spegni la luce del computer», «apri word della tesi», «metti a dormire il bambino» non sono ordini per il PC;
+- `_SAID_ALONE` e `_ALONE`: le richieste senza verbo («prossimo brano», «quanta carica ho?») e in una parola («spegniti»).
+
+Le liste restano davanti alla tabella perché sono verificate sulle 2.032 frasi della fotografia del router: nessuna cambia. Un nuovo modo di dire un comando è una parola in più nella tabella. Velocità: 0,2 ms a richiesta.
+
+Sono stati corretti nello stesso passo, per tutte le azioni del PC:
+
+- un'opinione o una domanda non è un ordine («mi piace la modalità scura», «la modalità scura fa bene agli occhi?»): prima metteva il tema scuro;
+- un ordine per un altro apparecchio non è per il PC («metti in pausa il film in tv», «alza il volume della radio»);
+- «spegni» il PC solo con spegni/arresta/chiudi («stacca il computer» è staccare la spina), «tutto» si riduce a icona solo con «riduci a icona/minimizza» («abbassa tutto» non è il desktop);
+- «ferma spotify» resta «chiudi Spotify», come voleva tests/test_skills.py.
+
+| Gruppo | Prima | Dopo |
+|---|---|---|
+| 13: 138 frasi, tutte le 30 azioni + trabocchetti (scritte prima del codice; usate poi per due ritocchi) | 103 giuste, 11 sbagliate, 24 non capite | 133 giuste, 4 sbagliate, 1 non capita |
+| 14: 90 frasi scritte dopo la tabella, misurate una volta | 79 giuste, 8 sbagliate, 3 non capite | 86 giuste (con la domanda alla risposta dell'IA), 4 sbagliate |
+| 135 frasi trabocchetto con i verbi dei comandi | — | nessuna diventa un'azione del PC |
+| Gruppi 10-14 insieme (514 frasi) | — | 498 giuste, 5 non capite, 11 sbagliate: 10 innocue (una ricerca di file, «non trovo nessun programma "porta"») e uno screenshot |
+
+Quello che resta: oggetti di casa presi per file o programmi («apri il garage» cerca un file, «chiudi il gas» cerca un programma aperto con quel nome).
+
+## La forma della richiesta (2026-12-03)
+
+Gli errori che restavano non dipendevano da cosa si chiede, ma da come lo si chiede. Le regole dei pacchetti conoscono l'ordine all'imperativo («cerca la bolletta»). Il modo gentile, la domanda o il desiderio cadevano invece una volta su due: «potresti cercarmi la bolletta?», «mi trovi la bolletta?», «vorrei che mi trovassi la bolletta», «ho bisogno di trovare la bolletta», «cercare la bolletta». Sul gruppo 15, solo regole:
+
+| Forma | Giuste prima |
+|---|---|
+| ordine diretto | 53 su 59 |
+| puoi / potresti / riusciresti… | 21 su 45 |
+| vorrei / ho bisogno di / devo… | 15 su 38 |
+| «mi trovi…?», «me la apri…?» | 8 su 13 |
+
+Invece di aggiungere le varianti in ogni regex di ogni pacchetto, c'è un passo unico prima delle regole, `mingo/understanding/asking.py`.
+
+- **`as_order`** riscrive il modo di chiedere come l'ordine che le regole conoscono. Esempi: «potresti cercarmi la bolletta?» → «cerca la bolletta», «me la apri la cartella?» → «apri la cartella», «vorrei che ti ricordassi che…» → «ricordati che…», «non voglio che apri word» → «non aprire word». Cambia solo il modo di chiedere: quello che si chiede (il nome di un file, un fatto) resta com'è stato detto.
+- **Come sono fatti i verbi:** ogni verbo è una riga in `VERBS` (infinito e imperativo). Da questi si costruiscono le altre forme: cercarmi, cerchi, cercheresti, cercassi…
+- **Cosa resta com'è:**
+  - una domanda per sapere («devo spegnere il computer ogni sera?»);
+  - un racconto («devo mandare la foto ma non so come si fa»);
+  - cosa sa fare Mingo («sai aprire i pdf?»);
+  - «ti ricordi…?»;
+  - l'aiuto per farlo da sé («mi aiuti a…», cioè la guida).
+- **`router.route` prova prima l'ordine, poi la frase com'è.** Se l'ordine non porta a niente, nulla cambia rispetto a prima. Fa eccezione la richiesta che è una lezione: «voglio togliere quel programma» resta la guida, non diventa «togli».
+- **Un ordine di non fare** («non aprire word», «non devi alzare il volume», «non voglio che fai uno screenshot») non esegue niente (`asking.says_not` → `dont_act`). Prima queste frasi andavano all'IA, o facevano proprio l'azione. Fa eccezione solo «non dire…»: «non dire niente a nessuno, il codice è 4581» è un fatto da ricordare.
+- **Le parole di cortesia all'inizio** («per piacere», «gentilmente», «buongiorno caro,») ora si tolgono tutte (`router.POLITE_START`).
+- **Due richieste in una frase** (`asking.splits`, `router.route_many`, `Assistant._run_many`): ogni pezzo viene capito da solo e le risposte si uniscono in una (`answer.together`). Esempi: «apri spotify e alza il volume», «che ore sono e che tempo fa?», «spegni il wifi e il bluetooth» (il verbo detto una volta vale per tutti e due). La frase si divide solo se:
+  - il primo pezzo è una richiesta che finisce lì (un'azione, una domanda con la sua risposta: `ENDS_THERE`);
+  - un pezzo detto senza verbo è dello stesso tipo del primo;
+  - un'azione del PC dentro una frase lunga è detta come ordine (`pcdo.is_order`);
+  - il secondo pezzo è una richiesta vera (non in `NOT_ASKED`): non un saluto, un «non fare», né «scrivi ciao». «Scrivi ciao» scrive nella finestra che c'era davanti, e subito dopo «apri chrome» è ancora quella di prima, magari un documento.
+
+  Restano intere, ad esempio:
+  - «ricordami di comprare il pane e il latte»;
+  - «cerca il file di mario e luigi»;
+  - «metti in ordine il desktop e i download»;
+  - «fai uno screenshot e mandalo sul telefono»: il «-lo» si appoggia al primo pezzo;
+  - «spegni il bluetooth e il wifi non va»;
+  - «è comparsa una schermata blu, poi riavvia»;
+  - «apri chrome e scrivi ciao»: apre solo Chrome, come prima.
+
+  Una richiesta ripetuta si esegue una volta sola: «metti in pausa la musica e il video» premuto due volte farebbe ripartire la musica. Con due conferme («sì vai») nella stessa risposta, «sì» non preme nessuno dei due pulsanti. Il «poi», l'«anche» che uniscono le richieste non fanno pensare alla conversazione (`asking.unjoined`): prima, dopo una prima risposta, «quanto fa 12 diviso 4 e poi quanto fa 7 per 8» andava all'IA con la conversazione e tornava «Non ho capito il calcolo».
+
+Misure. Le frasi sono state scritte prima del codice. Il gruppo 15 è servito anche a correggere. Il numero vero è quello del gruppo 16, misurato una volta sola a lavoro finito.
+
+Cosa vuol dire «prima»: senza il nuovo passo. I piccoli ritocchi alle regole fatti nello stesso lavoro ci sono già e valgono 2 frasi sul gruppo 15:
+- «cerca chi ha vinto…» è una ricerca su internet (`everyday.rule_web_question`, provata dopo i controlli del PC: «cerca cosa rallenta il computer» resta il controllo di Mingo);
+- «è meglio…?» è una domanda per l'IA;
+- «ritrova»;
+- le parole di cortesia.
+
+Per il percorso intero, la risposta dell'IA (Qwen3-4B) è stata raccolta una volta per ogni frase. Le risposte sono le stesse prima e dopo.
+
+| Gruppo | Prima | Dopo |
+|---|---|---|
+| 15: 204 frasi di ogni forma (usate anche per correggere), solo regole | 127 giuste, 57 non capite, 14 sbagliate, 6 a metà | 181 giuste, 17 non capite, 5 sbagliate, 1 a metà |
+| 15, regole + IA | 160 giuste, 33 sbagliate, 6 a metà, 5 non capite | 188 giuste, 13 sbagliate, 1 a metà, 2 non capite |
+| **16: 123 frasi nuove, misurate una volta**, solo regole | 64 giuste, 38 non capite, 14 sbagliate, 7 a metà | 99 giuste, 19 non capite, 5 sbagliate |
+| **16, regole + IA** | 86 giuste, 29 sbagliate, 7 a metà, 1 non capita | **110 giuste, 13 sbagliate** |
+| 5-15: 1.054 frasi, solo regole, con e senza il nuovo passo | 870 giuste, 46 sbagliate, 132 non capite | 920 giuste, 37 sbagliate, 91 non capite; nessuna peggiora |
+
+Dettagli sulle misure:
+- Nel percorso intero l'azione scelta dall'IA è contata come eseguita. Nel Mingo vero `_check_ai` chiede quando il modello piccolo non è d'accordo, quindi alcune delle sbagliate diventano domande.
+- Fotografia del router (2.057 frasi + 50 seguiti): cambiano solo «non alzare il volume» e «non mi bloccare lo schermo», che prima andavano all'IA e ora non fanno niente.
+- Le parole che `heard` legge dalle regole passano da 2.267 a 2.271. Tra le nuove: «cortesia» e «gentilmente».
+- Dopo le misure, una revisione del codice ha trovato e corretto tre casi, ciascuno con il suo test in `tests/test_asking.py`: «non voglio che fai uno screenshot» faceva lo screenshot; «cerca cosa rallenta il computer» andava su internet; «apri chrome e scrivi ciao» scriveva nella finestra di prima. La fotografia del router non cambia.
+- Velocità: `as_order` + `splits` sotto 1 ms a frase. Una frase doppia costa 1-2 ms. Una frase da 8 pezzi costa 26 ms. Oltre 40 parole la frase non si divide, perché è un testo dettato.
+
+Quello che resta, sul gruppo 16:
+- un pronome che si appoggia a un pezzo prima («mia nipote mi ha mandato la ricetta, me la cerchi?»);
+- un errore di battitura nel verbo del modo di chiedere («puoi acendere il wifi»);
+- un desiderio su una cosa invece di un ordine («desidero che il volume sia più basso»);
+- l'IA che usa le cose ricordate per domande di cultura generale («quanti anni ha il papa», «chi ha scritto i promessi sposi»).
+
+Restano anche buchi di singole regole, lasciati apposta perché il lavoro era sul modo di chiedere. Esempi: «annulla l'ultima cosa che hai fatto», «tutto quello che dice il professore», «mandami sul cellulare…».

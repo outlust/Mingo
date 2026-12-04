@@ -1,4 +1,5 @@
 """Reads the first lines of common documents so Mingo can tell what they are about (all local)."""
+import html
 import logging
 import re
 import zipfile
@@ -31,7 +32,7 @@ def _office(path: Path, parts: list[str]) -> str:
             if part in names:
                 with z.open(part) as f:  # read only the start: a tiny file can unpack to hundreds of MB
                     xml = f.read(400_000).decode("utf-8", errors="ignore")
-                chunks.append(re.sub(r"<[^>]+>", " ", xml))
+                chunks.append(html.unescape(re.sub(r"<[^>]+>", " ", xml)))  # «&gt;», «&amp;»: the characters
             if sum(len(c) for c in chunks) > MAX_CHARS * 2:
                 break
     return " ".join(chunks)
@@ -40,17 +41,26 @@ def _office(path: Path, parts: list[str]) -> str:
 def _pdf(path: Path) -> str:
     try:
         from pypdf import PdfReader
-    except ImportError:
+        reader = PdfReader(str(path))
+        if reader.is_encrypted:
+            return ""
+        text = []
+        for page in reader.pages[:2]:
+            text.append(page.extract_text() or "")
+            if sum(len(t) for t in text) > MAX_CHARS:
+                break
+        res = " ".join(text).strip()
+        if res:
+            return res
+    except Exception:
+        pass
+
+    # Fallback su motore nativo zlib stream di inspector
+    try:
+        from mingo.tools.inspector import extract_text_native
+        return extract_text_native(path)
+    except Exception:
         return ""
-    reader = PdfReader(str(path))
-    if reader.is_encrypted:
-        return ""
-    text = []
-    for page in reader.pages[:2]:
-        text.append(page.extract_text() or "")
-        if sum(len(t) for t in text) > MAX_CHARS:
-            break
-    return " ".join(text)
 
 
 def extract_text(path: Path) -> str:

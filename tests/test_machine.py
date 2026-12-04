@@ -17,8 +17,8 @@ def pc(monkeypatch, cores, ram, battery=False):
     (4, 3.8, "leggero", "small", "small"),   # 4 GB of RAM
     (4, 7.8, "medio", "small", "medium"),    # the average work PC
     (4, 11.8, "medio", "large", "medium"),   # 12 GB: room for the smarter AI
-    (6, 15.7, "forte", "large", "medium"),   # 16 GB, 6 cores
-    (8, 31.8, "forte", "large", "medium"),
+    (6, 15.7, "forte", "large", "turbo"),    # 16 GB, 6 cores: the most precise voice
+    (8, 31.8, "forte", "large", "turbo"),
 ])
 def test_the_pc_decides_the_models(cores, ram, tier, brain, voice):
     p = plan(Machine(cores, ram))

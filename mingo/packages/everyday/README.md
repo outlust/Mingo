@@ -25,6 +25,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 | «annulla il timer», «togli il promemoria della torta» (solo quello: se non è chiaro quale, chiede), «annulla tutti i promemoria» | `reminders_cancel` |
 | «crea un file sul desktop chiamato spesa e dentro scrivi latte e pane» | `create_file` |
 | «cerca su internet orari farmacia» | `web_search` |
+| «cerca chi ha vinto lo scudetto», «cerca quando apre la posta» (una domanda per sapere, non sui propri file) | `web_search` |
 | «apri www.comune.bologna.it» | `open_site` |
 | «riassumi www.ilpost.it/…» | `read_page` |
 
@@ -34,6 +35,8 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 |---|---|
 | «trova la foto della pioggia» | `find_file` (nucleo): `rule_everyday` si ferma se la frase comincia con trova, cerca, apri o dove |
 | «cerca il pdf della banca» | `find_file` (nucleo): senza «su internet» non è una ricerca sul web |
+| «cerca dove ho messo la bolletta» | `where_is` (nucleo): «ho», «mio», «mi» dicono che è una cosa della persona |
+| «cerca cosa rallenta il computer», «cerca quale cartella occupa più spazio» | `performance`, `space`: `rule_web_question` viene dopo i controlli del PC |
 | «questo sito è sicuro? poste-ita1iane.com» | `check_url` (sicurezza): `rule_url_check` viene prima di `rule_url_open` |
 | «ricordati che le fatture sono in Documenti» | `remember_place` (pacchetto `memory`): «ricordati» senza un'ora non è un promemoria |
 | «dove ho messo il contratto» | `where_is` (nucleo) |
@@ -48,6 +51,7 @@ Le regole sono in `__init__.py`; l'ordine lo decide solo la lista `RULES` di `mi
 | `rule_everyday` | dopo studio e aiuto, prima di telefono e dei ricordi | «ricordami tra 10 minuti…» è un promemoria, non un ricordo da salvare |
 | `rule_url_open` | tra `rule_url_check` e `rule_url_any` (sicurezza) | prima si controlla se un sito è sicuro, poi si apre o si riassume; un indirizzo da solo si controlla |
 | `rule_web_search` | dopo le regole degli indirizzi, prima del riordino | «cerca su internet…» non deve finire nella ricerca dei file, che è l'ultima regola |
+| `rule_web_question` | dopo i controlli del PC e la scrittura, subito prima di `rule_find_file` | «cerca chi ha vinto…» va su internet e non tra i file, ma «cerca cosa rallenta il computer» resta il controllo di Mingo |
 
 Le regole ricevono `(raw, n, said, original)`: la frase pulita, normalizzata, come è stata detta e come è arrivata.
 

@@ -2,7 +2,7 @@
 import re
 from datetime import datetime
 
-from mingo.core.answer import HELP_EXAMPLES, reply, say_date
+from mingo.core.answer import HELP_EXAMPLES, btn, reply, say_date
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
 
@@ -28,7 +28,8 @@ CHAT_SYSTEM = (
 
 # ---- rules (their order is in router.RULES) ----------------------------------
 
-GREET = r"(?:ciao|salve|buongiorno|buonasera|buonanotte|buona notte|hey|ehi|ei)(?: mingo| caro| cara)*[,!.? ]*"
+DEAR = r"(?: mingo| caro| cara| tesoro| bello| bella| bellissimo| carissimo| carissima| amico mio| amico| mio| tesorino)"
+GREET = r"(?:ciao|salve|buongiorno|buonasera|buonanotte|buona notte|hey|ehi|ei)" + DEAR + r"*[,!.? ]*"
 
 
 def rule_greeting(raw, n, said, original):
@@ -41,7 +42,7 @@ def rule_greeting(raw, n, said, original):
 def rule_thanks(raw, n, said, original):
     # «grazie Mingo, sei stato bravissimo», «ok»
     if re.fullmatch(r"(grazie( mille| tante| infinite| di tutto)?|ti ringrazio|perfetto|ottimo|bravo|brava|gentilissimo|"
-                    r"ok grazie|ok|okay)( mingo)?[,!.? ]*((sei|sei stato|sei stata)( proprio| davvero)? (bravissimo|bravissima|"
+                    r"ok grazie|ok|okay|sei (?:proprio |davvero |molto )?(?:bravo|brava|bravissimo|bravissima|gentile|gentilissimo|gentilissima|un tesoro|un amico|simpatico|simpatica))(?:" + DEAR + r")*[,!.? ]*((sei|sei stato|sei stata)( proprio| davvero)? (bravissimo|bravissima|"
                     r"bravo|brava|gentilissimo|gentilissima|gentile|un tesoro|un angelo)( mingo)?[!.? ]*)?", n):
         return Intent("thanks")
 
@@ -49,6 +50,38 @@ def rule_thanks(raw, n, said, original):
 def rule_how_are_you(raw, n, said, original):
     if re.fullmatch(f"(?:{GREET})?" + r"(come stai|come va|tutto bene|come ti senti)( mingo| caro| cara)?( oggi)?[?!. ]*", n):
         return Intent("how_are_you")
+
+
+# «cosa hai fatto oggi?», «che novità ci sono?»: what the menu's «Novità» shows, asked in words
+WHAT_I_DID = re.compile(r"(?:mingo,?\s+)?(?:cosa|che cosa|che) (?:hai fatto|hai sistemato|hai combinato|hai spostato|"
+                        r"ho fatto con te)(?: (?:oggi|ieri|stamattina|questa settimana|di recente|da solo|mentre ero via|"
+                        r"per me))*\W*|(?:che |ci sono )?novita(?: ci sono| oggi)?\W*|(?:fammi vedere|mostrami) "
+                        r"(?:cosa hai fatto|le novita)\W*")
+
+
+def rule_what_i_did(raw, n, said, original):
+    if WHAT_I_DID.fullmatch(n):
+        return Intent("what_i_did")
+
+
+def do_what_i_did(core) -> dict:
+    """The last things Mingo did (with «Annulla» where it can still be undone) and its news of the week."""
+    import time
+
+    week = time.time() - 7 * 86400
+    done = [a for a in core.log.recent(20) if a["ts"] > week][:8]
+    news = core.news.recent(4)
+    if not done and not news:
+        return reply("In questi giorni non ho fatto niente da solo: nessun file spostato, nessun avviso. Tutto tranquillo.")
+    today = datetime.now().date()
+    items = []
+    for a in done:
+        when = datetime.fromtimestamp(a["ts"])
+        day = "oggi" if when.date() == today else say_date(when.date(), today)
+        items.append({"title": a["summary"], "subtitle": f"{day} alle {when:%H:%M}" + (" · annullato" if a["undone"] else ""),
+                      "buttons": [btn("Annulla", "undo", {"id": a["id"]})] if a["undoable"] else None})
+    items += [{"title": i["text"], "subtitle": "avviso"} for i in news]
+    return reply("Ecco cosa ho fatto ultimamente:", {"type": "list", "items": items})
 
 
 def rule_help(raw, n, said, original):
@@ -103,6 +136,10 @@ PC_WORDS = re.compile(r"\b(computer|pc|portatile|schermo|monitor|file|cartell\w*
                       r"abbass\w*|foto|video|mingo|cestino|whatsapp|document\w*|scriv\w*|scritt\w*|apri\w*|excel|word)\b")
 
 
+GOOD_NEWS = re.compile(r"\b(si sposa|sposat\w|laureat\w|promoss\w|e nat[oa]|diplomat\w|aspetta un bambino|"
+                       r"aspettiamo un bambino|sono diventat[oa] (?:nonn[oa]|bisnonn[oa]))")
+
+
 def do_smalltalk(core, text: str) -> dict | None:
     """Not understood and not about the PC («la lavatrice fa un rumore strano»): a kind word instead of «Non ho
     capito». Called by the core before «Non ho capito»; None when it may be a PC request after all."""
@@ -112,6 +149,8 @@ def do_smalltalk(core, text: str) -> dict | None:
     if re.search(r"\b(leggi le mie|mandi (?:tutto|le mie|i miei)|mi spii|privacy)\b", n):
         return reply("No: tutto resta sul tuo computer, non mando niente in giro. Vado su internet solo quando me lo "
                      "chiedi tu, per esempio per il meteo.")
+    if GOOD_NEWS.search(n) and not PC_WORDS.search(n):  # «mio nipote si è laureato!»: even when it is short
+        return reply("Che bella notizia! Complimenti! Se ti serve qualcosa sul PC, sono qui.")
     try:
         label, p = (classifier.top(text, 1) or [("", 0)])[0]
     except Exception:  # a missing model file: just «Non ho capito»
@@ -120,18 +159,28 @@ def do_smalltalk(core, text: str) -> dict | None:
     if label != "niente" or p < 0.5 or PC_WORDS.search(n) or len(n.split()) < 6 \
             or re.match(r"(?:e|no|si|ok|quell\w*|non ho capito)\b", n):
         return None
-    news = "Che bella notizia! " if re.search(r"\b(si sposa|sposat\w|laureat\w|promoss\w|e nat[oa]|content[oa]|felice)\b", n) else ""
+    news = "Che bella notizia! " if re.search(r"\b(content[oa]|felice)\b", n) else ""
     return reply(news + "Io mi occupo del computer, per questo non posso aiutarti. Se ti serve qualcosa sul PC, dimmelo!",
                  {"type": "chips", "items": HELP_EXAMPLES[:4]})
 
 
 def do_chat(core, text: str) -> dict:
+    """No action of Mingo does it: the AI answers, with the add-ons that fit the request (mingo/addons/).
+
+    The system prompt never changes, so llama-server keeps it computed between requests; what changes (the
+    add-ons, today's date, the city) goes into the user turn, before the request."""
+    from mingo.understanding import addons
+
+    picked = addons.pick(list(core.recent) or [text])
+    addons.note_unscripted(text, picked)
     now = datetime.now()
     live = CHAT_LIVE.format(today=say_date(now.date(), now.date()) + f" {now.year}",
                             now=f"{now.hour}:{now.minute:02d}",
                             city=f" L'utente abita a {core.settings.city}." if core.settings.city else "")
+    spoken = core.voice_mode and not picked.addons  # a mail or a formula is read on screen, not cut to two sentences
     short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "
-             "dillo nella seconda frase in poche parole.") if core.voice_mode else ""
-    answer = core.llm.chat(CHAT_SYSTEM.replace(" /no_think", " ") + live + short + " /no_think", text,
-                           max_tokens=160 if core.voice_mode else 400, temperature=0.4)
+             "dillo nella seconda frase in poche parole.") if spoken else ""
+    user = "\n\n".join(part for part in (addons.render(picked), f"[{live}{short}]", text) if part)
+    answer = core.llm.chat(CHAT_SYSTEM, user, max_tokens=160 if spoken else max(400, picked.answer_tokens),
+                           temperature=0.2 if picked.addons else 0.4)
     return reply(answer)

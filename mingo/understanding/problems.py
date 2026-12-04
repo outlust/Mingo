@@ -25,21 +25,32 @@ BROKEN = (r"(?:non\s+(?:(?:mi|ci|si|me|gli|le|lo|la|ne|piu|proprio|riesco\s+a|ri
            r"riconosc\w*|rilev\w*|trov\w*|colleg\w*|conn\w*|accend\w*|apr\w*|esc\w*|prend\w*|accoppi\w*|abbin\w*|"
            r"navig\w*|entr\w*|aggiorn\w*|muove|muov\w*|scriv\w*|clicc\w*|compar\w*|appar\w*|segnal\w*|c\s+e|e\s+piu|"
            r"and\w*|us\w*|attiv\w*|ricev\w*)"
-           r"|e\s+(?:rott\w*|mort\w*|bloccat\w*|impallat\w*|sparit\w*|spent\w*|lent\w*|muto|disattivat\w*)"
+           r"|(?:e|sono)(?:\s+(?:diventat\w*|rimast\w*))?\s+(?:rott\w*|mort\w*|bloccat\w*|impallat\w*|sparit\w*|spent\w*|"
+           r"lent\w*|mut[oaie]|disattivat\w*)"
            r"|continua\s+a\s+\w+|e\s+impazzit\w*|e\s+fermo|si\s+ferma|va\s+e\s+viene"
            r"|si\s+(?:e\s+)?(?:bloccat\w*|blocca|impalla\w*|spent\w*|spegne|disconnett\w*|scollega\w*|stacca\w*|"
            r"interromp\w*|disattiva\w*)"
            r"|(?:ha|hanno)\s+smesso|smesso\s+di|va\s+male|funziona\s+male|da\s+errore|errore|problem\w*|guast\w*|"
            r"aiut\w*|come\s+(?:risolvo|sistemo)|cosa\s+(?:faccio|devo\s+fare)|sistema\w*|ripara\w*|"
            r"risolv\w*|muto|mutat\w*|zitto|niente|nulla|nessun\w*|senza|scollegat\w*|disconness\w*|offline|cade|cadono|"
-           r"salta|saltano|lent\w*|lentissim\w*|non\s+c\s+e|manca|assente|limitat\w*|instabile)")
+           r"salta|saltano|sparisc\w*|scompar\w*|lent\w*|lentissim\w*|non\s+c\s+e|manca|assente|limitat\w*|instabile)")
 
 # not a problem to fix: a search, a command, a question about something else
 _NOT_A_PROBLEM = re.compile(r"^(?:cerca|cercami|cercare|trova|trovami|apri|aprimi|chiudi|chiudimi|crea|creami|scrivi|"
                             r"scrivimi|metti|mettimi|alza|abbassa|che\s+tempo|quanto\s+manca|ricordami|traduci|"
-                            r"ricorda|ricordati|segnati|segna|memorizza|annota|annotati|tieni\s+a\s+mente)\b"
+                            r"ricorda|ricordati|segnati|segna|memorizza|annota|annotati|tieni\s+a\s+mente|"
+                            r"quanto\s+fa|quanto\s+fanno|calcola\w*|quant\s+e\s+il|quanto\s+e\s+il)\b"
                             r"|\bsu\s+internet\b.*\b(?:ricett\w*|come\s+si\s+fa|cerca|notizie|prezzo)\b")
 
+
+
+# the sound, the battery, the screen of another device: not the PC's («il volume del telefono è basso»). Only
+# these: «l'hotspot del telefono non va» (the PC's internet) and «il televisore col cavo HDMI resta nero» (a second
+# screen) are PC problems.
+_OTHER_DEVICE = re.compile(r"\b(?:volume|audio|suono|suoneria|batteria|luminosita|schermo|display|memoria)\s+"
+                           r"(?:del|della|dello|dell|di)\s+(?:mio\s+|mia\s+)?(?:telefono|telefonino|cellulare|smartphone|"
+                           r"iphone|tablet|ipad|televisione|televisore|tv|radio|macchina|auto|orologio)\b")
+_THIS_PC = re.compile(r"\b(?:pc|computer|portatile|notebook|laptop|windows)\b")
 
 
 # the words that tell the problem: one wrong letter in them is forgiven («schremo», «bluetotoh»)
@@ -151,7 +162,7 @@ def _simple(n: str) -> str | None:
 # wins. In it, first=True problems go before the others and first=False after them (the old pcguide «before» flag).
 ORDER = [
     # the team's guides checked first: «la finestra è fuori dallo schermo» is not the resolution
-    "wireless_input", "mouse_scroll", "offscreen_window", "small_text", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
+    "wireless_input", "keyboard_switch", "mouse_scroll", "offscreen_window", "small_text", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
     "browser_only", "audio_balance", "usb_eject", "long_path", "blank_window", "cert_error", "dns_error",
     "browser_popups", "graphics_glitch",
     # the problems Mingo checks and fixes (fixit), the most specific first
@@ -160,7 +171,8 @@ ORDER = [
     # the other guides
     "black_screen", "uninstall_blocked", "browser_passwords", "wrong_app", "file_in_use", "overwrite_mode",
     "boot_slow", "archive", "recycle_bin", "app_language", "login_password", "overheat", "adware",
-    "attachment_open",
+    "attachment_open", "blue_screen", "wont_shutdown", "app_wont_open", "strange_noise", "windows_activation",
+    "deleted_by_mistake", "clicked_link", "strange_mail", "stolen_password", "mail_login",
 ]
 
 
@@ -205,10 +217,12 @@ def match(text: str) -> str | None:
     n = re.sub(r"^(?:ehi\s+|ok\s+|allora\s+|senti\s+|scusa\s+|mingo\s+|aiuto\s+|aiutami\s+|help\s+|dai\s+|per\s+favore\s+|"
                r"perfavore\s+|ti\s+prego\s+|puoi\s+|potresti\s+)+", "", n)
     # «non svuotare il cestino», «non abbassare la luminosità»: an order not to do something, not a problem
-    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti|piu)\s+)*\w+(?:are|ere|ire)(?:lo|la|li|le|mi|ci)?\b", n):
+    if re.match(r"(?:no\s+)?non\s+(?:(?:mi|ci|lo|la|li|le|ti|piu)\s+)*\w+(?:are|ere|ire|(?:ar|er|ir)(?:lo|la|li|le|mi|ci|ne))\b", n):
         return None
     if not n or (_NOT_A_PROBLEM.search(n) and not re.search(r"\b(?:non|problema|aiut)\w*\b", n)):
         return None
+    if _OTHER_DEVICE.search(n) and not _THIS_PC.search(n):
+        return None  # «il volume del telefono è basso»: not the PC's, Mingo cannot fix it
     fixed = _fix_typos(n)
     attempts = (fixed, n) if fixed != n else (n,)
     for attempt in attempts:

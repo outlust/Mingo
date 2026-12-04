@@ -31,6 +31,13 @@ DEFAULT_MODEL = LLM_MODELS["small"]
 # Measured on Italian sentences (packaging/voice_accuracy.py): medium makes fewer mistakes than small but is
 # about 3 times slower, so it is used only where the PC has the cores to answer in a few seconds.
 VOICE_MODELS = {
+    # measured on a Core Ultra 7 (12 cores), 8 spoken Italian commands: half the wrong words of medium
+    # (10% against 22%), about 2 s more per phrase on the CPU. For the strong PCs only.
+    "turbo": {
+        "name": "Whisper large-v3-turbo (Q5_0)", "file": "ggml-large-v3-turbo-q5_0.bin", "size": "574 MB",
+        "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        "sha256": "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2",
+    },
     "medium": {
         "name": "Whisper medium (Q5_0)", "file": "ggml-medium-q5_0.bin", "size": "540 MB",
         "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium-q5_0.bin",
@@ -139,6 +146,26 @@ def user_folders() -> dict[str, Path]:
     return folders
 
 
+SCREENSHOTS_GUID = "{B7BEDE81-DF94-4682-A7D8-57A52620B86F}"
+
+
+def screenshots_dir() -> Path:
+    """Windows' own screenshot folder (Win+Stamp saves there): «Pictures\Screenshots», which Explorer shows as
+    «Screenshot» in Italian. Never a second folder next to it with the same name on screen."""
+    if IS_WINDOWS and "MINGO_HOME_OVERRIDE" not in os.environ:
+        try:
+            found = _windows_known_folder(SCREENSHOTS_GUID)
+        except OSError:
+            found = None
+        if found:
+            return found
+    pictures = user_folders()["Immagini"]
+    for name in ("Screenshots", "Screenshot"):
+        if (pictures / name).is_dir():
+            return pictures / name
+    return pictures / "Screenshots"
+
+
 def vault_dir() -> Path:
     path = user_folders()["Documenti"] / "Mingo"
     path.mkdir(parents=True, exist_ok=True)
@@ -167,10 +194,9 @@ class Settings:
     island_autohide: bool = True  # the island shows when the mouse goes to the top of the screen  # the mini tutorial opens by itself until it is seen once
     city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
-    search_engine: str = "auto"  # "auto" = the one of your default browser; or google, brave, bing, duckduckgo, ecosia
-    island_pos: list | None = None  # where you dragged the island ([x, y] on the screen); None = top centre
+    search_engine: str = "auto"  # "auto": Google, or Brave/DuckDuckGo/Ecosia if that is your browser; or a name of ENGINES
     ai_correction: bool = False  # off: only the sure corrections (rules, dictionary, learnt table), instant
-    voice_choice: str = ""  # "" = chosen for this PC; "small" = the precise voice turned out too slow here
+    voice_choice: str = ""  # "" = chosen for this PC; "medium"/"small" = the more precise one turned out too slow here
     brain_choice: str = ""  # "" = chosen for this PC; "small" = the big AI turned out too slow here
     clickfix_allowed: list[str] = field(default_factory=list)  # commands you said were yours: never stopped again
     packages: dict = field(default_factory=dict)  # package NAME -> on/off; a missing name is on
@@ -182,7 +208,7 @@ class Settings:
         """The models the profile wants, unless one was measured too slow on this PC."""
         p = self.plan()
         self.model = dict(LLM_MODELS["small" if self.brain_choice == "small" else p.brain])
-        self.voice_model = dict(VOICE_MODELS["small" if self.voice_choice == "small" else p.voice])
+        self.voice_model = dict(VOICE_MODELS[self.voice_choice if self.voice_choice in VOICE_MODELS else p.voice])
 
     def context(self) -> int:
         return self.llm_context or self.plan().context

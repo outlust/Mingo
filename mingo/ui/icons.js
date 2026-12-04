@@ -32,7 +32,8 @@ const MINGO_ICONS = {
   chevron: '<path d="M9 6l6 6-6 6"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>',
-  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  send: '<path d="M4 4l17 8-17 8 2.5-8z"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2.5"/>',
 };
 
 function mingoIcon(name, cls = "") {

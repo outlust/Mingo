@@ -17,6 +17,10 @@ from mingo.understanding import heard, router
     ("apri tipo crom", "apri chrome"),
     ("per faovre apri word", "per favore apri word"),
     ("ehi mango chiudi spotify", "ehi mingo chiudi spotify"),
+    ("trova il file Matteo Vaona civi", "trova il file Matteo Vaona cv"),  # «CV» said «ci vi»
+    ("trova il file Matteo Vaona ci vi", "trova il file Matteo Vaona cv"),
+    ("mandami il ci vi di Giulia", "mandami il cv di Giulia"),
+    ("trova il C.V. aggiornato", "trova il cv aggiornato"),
 ])
 def test_what_speaking_adds_is_taken_away(said, meant):
     assert heard.fix(said) == meant
@@ -25,6 +29,7 @@ def test_what_speaking_adds_is_taken_away(said, meant):
 @pytest.mark.parametrize("said", [
     "non sento niente", "che tipo di file è", "crea un file di tipo txt", "si è bloccato chrome",
     "Ascolta la lezione e scrivi tutto", "non ce la faccio", "ciao ciao", "il mango è buono",
+    "ci vi siete tutti?", "ci vi porto io",
 ])
 def test_the_words_that_matter_stay(said):
     assert heard.fix(said) == said
@@ -68,7 +73,8 @@ def test_what_whisper_really_wrote(said, problem):
     ("la vetnola fa rumore", "la ventola fa rumore"), ("Winodws non si aggiorna", "Windows non si aggiorna"),
     ("un timer di cinque minuit", "un timer di cinque minuti"), ("le immagiin please", "le immagini please"),
     ("fa freddo a torino", "fa freddo a torino"),  # a town is not a typo of «tornio»
-    ("ricordati che Marco è allergico", "ricordati che Marco è allergico"), ("cosa hai slavato", "cosa hai slavato"),
+    ("ricordati che Marco è allergico", "ricordati che Marco è allergico"), ("cosa hai slavato", "cosa hai salvato"),  # a real word, but «salvato» starts a command
+    ("fa freddo a tornio", "fa freddo a tornio"), ("la garanzia della lvaatrice", "la garanzia della lavatrice"),
 ])
 def test_two_swapped_letters(said, meant):
     assert heard.swaps(said) == meant

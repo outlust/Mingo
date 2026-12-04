@@ -588,6 +588,155 @@ def window_info(hwnd: int) -> tuple[str, str] | None:
     return cls.value, title.value
 
 
+def open_windows() -> list[int]:
+    """The visible top-level windows with a title (not Mingo's, not dialogs), front to back: also those not used
+    since Mingo started, which the foreground history does not know."""
+    if not IS_WINDOWS:
+        return []
+    user32 = _user32()
+    me = os.getpid()
+    found: list[int] = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+    def each(hwnd, _):
+        pid = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if (pid.value != me and user32.IsWindowVisible(hwnd) and not user32.GetWindow(hwnd, 4)
+                and user32.GetWindowTextLengthW(hwnd) > 0):
+            found.append(int(hwnd))
+        return True
+
+    user32.EnumWindows(proc(each), 0)
+    return found
+
+
+# ---- the text box of Notepad: written without taking the keyboard -----------------------------------------
+# Notepad's box takes the standard edit messages from another program (Windows carries their text across): Mingo
+# appends at the end and puts your cursor and selection back where they were, so you can keep typing.
+
+EDIT_CLASSES = ("RichEditD2DPT", "Edit")  # Notepad of Windows 11 (one box per tab: the visible one), the old one
+WM_GETTEXT, WM_GETTEXTLENGTH, EM_GETSEL, EM_SETSEL, EM_REPLACESEL = 0x0D, 0x0E, 0xB0, 0xB1, 0xC2
+
+
+def _send():
+    user32 = _dll("user32")
+    user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user32.SendMessageW.restype = ctypes.c_ssize_t
+    return user32.SendMessageW
+
+
+def editor_box(hwnd: int) -> int | None:
+    """The text box of a Notepad window: of its tab in front."""
+    user32 = _dll("user32")
+    found: list[int] = []
+    proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    cls = ctypes.create_unicode_buffer(64)
+
+    def each(child, _):
+        user32.GetClassNameW(child, cls, 64)
+        if cls.value in EDIT_CLASSES and user32.IsWindowVisible(child):
+            found.append(int(child))
+        return True
+
+    user32.EnumChildWindows(wintypes.HWND(hwnd), proc(each), 0)
+    return found[0] if found else None
+
+
+def box_text(box: int) -> str:
+    send = _send()
+    n = send(box, WM_GETTEXTLENGTH, 0, 0)
+    buf = ctypes.create_unicode_buffer(n + 1)
+    send(box, WM_GETTEXT, n + 1, ctypes.addressof(buf))
+    return buf.value
+
+
+def box_append(box: int, text: str) -> None:
+    """Adds `text` at the end of the box; your cursor and selection stay where they were."""
+    send = _send()
+    start, end = wintypes.DWORD(), wintypes.DWORD()
+    send(box, EM_GETSEL, ctypes.addressof(start), ctypes.addressof(end))
+    size = send(box, WM_GETTEXTLENGTH, 0, 0)
+    send(box, EM_SETSEL, size, size)
+    buf = ctypes.create_unicode_buffer(text)
+    send(box, EM_REPLACESEL, 1, ctypes.addressof(buf))  # 1: Ctrl+Z in Notepad takes it away
+    send(box, EM_SETSEL, start.value, end.value)
+
+
+def window_title(hwnd: int) -> str | None:
+    """The title of a window, None if it is closed."""
+    user32 = _dll("user32")
+    user32.IsWindow.argtypes = [wintypes.HWND]
+    if not user32.IsWindow(hwnd):
+        return None
+    buf = ctypes.create_unicode_buffer(512)
+    user32.GetWindowTextW(wintypes.HWND(hwnd), buf, 512)
+    return buf.value
+
+
+def window_picture(hwnd: int):
+    """A picture (PIL) of one window as it looks, even when another window covers it (Windows draws it for us,
+    browsers and PowerPoint too); None if it is minimised or cannot be drawn. In real pixels, at any scaling."""
+    from PIL import Image
+
+    user32, gdi32 = _dll("user32"), _dll("gdi32")
+    user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
+    user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+    before = user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(-4))  # per monitor v2: the window's real size
+    try:
+        user32.IsIconic.argtypes = [wintypes.HWND]
+        if user32.IsIconic(hwnd):
+            return None
+        rect = wintypes.RECT()
+        user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
+        user32.GetWindowRect(hwnd, ctypes.byref(rect))
+        w, h = rect.right - rect.left, rect.bottom - rect.top
+        if w < 50 or h < 50:
+            return None
+        user32.GetDC.restype = wintypes.HDC
+        user32.GetDC.argtypes = [wintypes.HWND]
+        gdi32.CreateCompatibleDC.restype = wintypes.HDC
+        gdi32.CreateCompatibleDC.argtypes = [wintypes.HDC]
+        gdi32.CreateCompatibleBitmap.restype = wintypes.HBITMAP
+        gdi32.CreateCompatibleBitmap.argtypes = [wintypes.HDC, ctypes.c_int, ctypes.c_int]
+        gdi32.SelectObject.argtypes = [wintypes.HDC, wintypes.HGDIOBJ]
+        gdi32.SelectObject.restype = wintypes.HGDIOBJ
+        user32.PrintWindow.argtypes = [wintypes.HWND, wintypes.HDC, wintypes.UINT]
+        gdi32.GetDIBits.argtypes = [wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT, ctypes.c_void_p,
+                                    ctypes.c_void_p, wintypes.UINT]
+        gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+        gdi32.DeleteDC.argtypes = [wintypes.HDC]
+        user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+        screen = user32.GetDC(None)
+        dc = gdi32.CreateCompatibleDC(screen)
+        bitmap = gdi32.CreateCompatibleBitmap(screen, w, h)
+        old = gdi32.SelectObject(dc, bitmap)
+        try:
+            if not user32.PrintWindow(hwnd, dc, 2):  # PW_RENDERFULLCONTENT: what the GPU draws too
+                return None
+
+            class BITMAPINFOHEADER(ctypes.Structure):
+                _fields_ = [("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
+                            ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD),
+                            ("biCompression", wintypes.DWORD), ("biSizeImage", wintypes.DWORD),
+                            ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
+                            ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD)]
+            info = BITMAPINFOHEADER(ctypes.sizeof(BITMAPINFOHEADER), w, -h, 1, 32, 0, 0, 0, 0, 0, 0)  # top-down
+            buf = ctypes.create_string_buffer(w * h * 4)
+            if not gdi32.GetDIBits(dc, bitmap, 0, h, buf, ctypes.byref(info), 0):
+                return None
+            picture = Image.frombuffer("RGB", (w, h), buf.raw, "raw", "BGRX", 0, 1)
+            if picture.convert("L").getextrema()[1] < 8:
+                return None  # all black: a window that cannot be drawn this way
+            return picture
+        finally:
+            gdi32.SelectObject(dc, old)
+            gdi32.DeleteObject(bitmap)
+            gdi32.DeleteDC(dc)
+            user32.ReleaseDC(None, screen)
+    finally:
+        user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(before))
+
+
 def exe_command() -> str | None:
     if not getattr(sys, "frozen", False):
         return None

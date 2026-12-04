@@ -7,6 +7,8 @@ Tutto quello che riguarda i file della persona:
 - **trova** un file dal nome (o da cosa c'è scritto dentro, con l'indice di Windows) e dice **dov'è** una cosa che gli era stata detta («le bollette sono in …»);
 - **apre** il file o la sua cartella (i pulsanti «Apri» e «Mostra», usati da tutta Mingo) e capisce cosa viene dopo un elenco: «aprilo», «apri il secondo», «fammi vedere dov'è»;
 - **mette in ordine** Download, Desktop e Documenti per argomento, toglie i **file doppi**, mostra dove va lo **spazio** sul disco;
+- nel riordino **segue lo stile della persona** (`user_style.py`): guarda in sola lettura le sottocartelle che ha già in Documenti, Desktop e Immagini e ci mette i file affini («verbale condominio» → `Documenti\Condominio`, voce «stile utente»); usa spazi o trattini bassi nei nomi come fa lei;
+- **riconosce dal contenuto** bollette, fatture, cedolini ed estratti conto anche con nomi come `scan_001.pdf` (l'ispettore, `mingo/tools/inspector.py`), li manda nell'argomento giusto (`INSPECTOR_TOPICS`: un tipo che non conosce resta dov'è) e propone un **nome ordinato** («Bolletta Enel Energia 2024-03-15.pdf»), mostrato nell'anteprima come «vecchio → nuovo». Si rinomina solo con una data letta nel documento (mai quella di oggi o del file) e l'estensione non cambia mai (`tidy_name`);
 - tre **lavori automatici**: tiene aggiornato l'elenco dei file, mette in ordine Download ogni giorno, cerca i doppioni ogni settimana;
 - cinque **guide** su problemi dei file.
 
@@ -101,7 +103,7 @@ I lavori pesanti saltano il giro se il PC è occupato o a batteria sotto il 30%.
 
 ## Cosa si può annullare
 
-Tutto quello che sposta. Riordino (a mano e automatico) passa da `files.apply_plan` e `core.log`; i doppioni da `core.quarantine` (area sicura per 30 giorni, poi Cestino). Ogni risposta ha il pulsante «Annulla»; l'elenco dei file si aggiorna senza rifarlo (`core.reindex_moves`). Non cancella mai niente e tocca solo le cartelle personali (`files.is_allowed`).
+Tutto quello che sposta. Riordino (a mano e automatico) passa da `files.apply_plan` e `core.log`; un file rinominato nel riordino torna con il suo nome di prima; i doppioni da `core.quarantine` (area sicura per 30 giorni, poi Cestino). Ogni risposta ha il pulsante «Annulla»; l'elenco dei file si aggiorna senza rifarlo (`core.reindex_moves`). Non cancella mai niente e tocca solo le cartelle personali (`files.is_allowed`).
 
 ## Telefono
 

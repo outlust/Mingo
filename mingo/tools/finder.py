@@ -6,6 +6,7 @@
 - Months, years and "ieri"/"oggi" match the name or the day the file was saved.
 - Folders count too: "bolletta" finds enel_03.pdf inside a "Bollette" folder.
 """
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -66,9 +67,11 @@ for _group in GROUPS:
     for _word in _group:
         SYNONYMS.setdefault(_word, set()).update(_group - {_word})
 # Where a file is, said in words: these restrict or favour a user folder instead of matching names.
-PLACES = {"download": "Download", "downloads": "Download", "scaricati": "Download", "desktop": "Desktop",
+PLACES = {"download": "Download", "downloads": "Download", "scaricati": "Download", "scaricato": "Download",
+          "scaricata": "Download", "scaricate": "Download", "desktop": "Desktop",
           "scrivania": "Desktop", "documenti": "Documenti"}
-RECENT = {"oggi": 1, "ieri": 2, "recente": 30, "recenti": 30, "ultimo": 30, "ultima": 30, "nuovo": 30, "settimana": 8}
+RECENT = {"oggi": 1, "ieri": 2, "recente": 30, "recenti": 30, "ultimo": 30, "ultima": 30, "ultimi": 30, "ultime": 30,
+          "nuovo": 30, "settimana": 8}
 # Mingo's topic folders and the words that put a file in one (used by organize and by the search).
 TOPICS: dict[str, list[str]] = {
     "Bollette": [
@@ -237,7 +240,9 @@ class Concept:
         """Pieces of names that can match, for the database query (short ones would match everything)."""
         if self.is_date:
             return set()
-        return {self.word} | {t for t in {self.stem} | self.synonyms | self.fuzzy | self.related if len(t) >= 3}
+        # the listed synonyms count even when short («curriculum» › «cv»): the ranking checks whole words
+        return ({self.word} | {t for t in {self.stem} | self.fuzzy | self.related if len(t) >= 3}
+                | {t for t in self.synonyms if len(t) >= 2})
 
     def folder_terms(self) -> set[str]:
         return set() if self.is_date else {t for t in {self.word, self.stem} | self.folders if len(t) >= 4}
@@ -296,9 +301,19 @@ class Vocabulary:
         self.by_prefix: dict[str, set[str]] = {}
         self.buckets: dict[tuple[int, int, str], set[str]] = {}
         for w in self.words:
-            self.by_prefix.setdefault(w[:4], set()).add(w)
-            self.buckets.setdefault((len(w), 0, w[0]), set()).add(w)
-            self.buckets.setdefault((len(w), 1, w[1]), set()).add(w)
+            self._put(w)
+
+    def _put(self, w: str) -> None:
+        self.by_prefix.setdefault(w[:4], set()).add(w)
+        self.buckets.setdefault((len(w), 0, w[0]), set()).add(w)
+        self.buckets.setdefault((len(w), 1, w[1]), set()).add(w)
+
+    def add(self, words) -> None:
+        """The words of a file that just appeared (the index's watcher): no need to rebuild everything."""
+        for w in words:
+            if w.isalpha() and len(w) >= 3 and w not in self.words:
+                self.words.add(w)
+                self._put(w)
 
     def known(self, word: str, stem_: str) -> bool:
         """The word, or a plural/singular of it, is already in some file name."""
@@ -321,6 +336,10 @@ def add_typos(query: Query, vocabulary: Vocabulary) -> None:
         c.fuzzy = vocabulary.close_to(c.word)
 
 
+DOCUMENT_EXTS = {"pdf", "doc", "docx", "odt", "rtf", "txt", "md", "xls", "xlsx", "ods", "csv", "ppt", "pptx", "odp",
+                 "jpg", "jpeg", "png", "heic", "gif", "mp3", "mp4", "mov", "zip", "eml", "msg"}
+
+
 def rank(query: Query, rows: list[tuple[str, int, float]], folder_tokens, prio: list[str], place_roots: list[str]):
     """rows: (path, size, mtime). Returns the rows that match enough, best first.
 
@@ -340,10 +359,17 @@ def rank(query: Query, rows: list[tuple[str, int, float]], folder_tokens, prio: 
         if not words and dates and not all(when):
             continue  # "i file di marzo": here the month is the whole request
         boost = sum(when)
+        file_name = path.replace("\\", "/").rsplit("/", 1)[-1]
+        if "." in file_name and file_name.rsplit(".", 1)[-1].lower() in DOCUMENT_EXTS:
+            boost += 0.1  # a tie between «CV_mario.pdf» and a program's «cv» data file: people look for documents
         if any(path.startswith(p) for p in prio):
             boost += 0.5
         if place_roots and any(path.startswith(p) for p in place_roots):
             boost += 0.8
+            if any(path.startswith(p) and os.sep not in path[len(p):] for p in place_roots):
+                boost += 0.3  # «sul desktop»: on the Desktop itself before Desktop\ITS\Linux\...
+        if words and name and all(any(c.match([t], [], mtime) >= 1.0 for c in words) for t in name):
+            boost += 0.5  # «appunti»: the file called just «appunti» before «appunti_GOAT_Mirko_10»
         scored.append(((hits, sum(quality) + boost, mtime), (path, size, mtime)))
     n = len(words)
     needed = n if n <= 2 else (n + 1) // 2

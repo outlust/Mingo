@@ -26,6 +26,7 @@ log = logging.getLogger(__name__)
 
 UI = Path(__file__).parents[1] / "ui"
 HEIGHT = 30
+VOICE_LISTENING = "Ti ascolto… poi invia o annulla"  # same words as assistant.VOICE_LISTENING
 SMALL = 140
 WIDE = 470
 TOP = 6
@@ -131,7 +132,7 @@ def layout(state: dict) -> dict:
     w, h = (WIDE if wide else SMALL), HEIGHT
     boxes = {"size": (w, h)}
     right = w - 4
-    for name in ("menu", "chat", "talk"):
+    for name in ("menu", "chat", "talk") + (("cancel",) if state.get("voice") else ()):
         boxes[name] = (right - 30, 3, right, 27)
         right -= 32
     boxes["logo"] = (6, 3, 30, 27)
@@ -174,7 +175,9 @@ def _icon(draw: ImageDraw.ImageDraw, name: str, box: tuple, color: tuple, k: flo
         draw.arc((*p(5, 4), *p(19, 18)), start=0, end=180, fill=color, width=width)
         draw.line((*p(12, 18), *p(12, 21)), fill=color, width=width)
     elif name == "stop":
-        draw.rounded_rectangle((*p(7, 7), *p(17, 17)), radius=2 * u, fill=color)
+        draw.rounded_rectangle((*p(5.5, 5.5), *p(18.5, 18.5)), radius=2.5 * u, fill=color)
+    elif name == "send":  # the paper plane of the chat apps
+        draw.polygon((*p(4, 4), *p(21, 12), *p(4, 20), *p(6.5, 12)), fill=color)
     elif name == "chat":
         draw.rounded_rectangle((*p(3, 5), *p(21, 17)), radius=2 * u, outline=color, width=width)
         draw.polygon((*p(6, 16), *p(10, 16.8), *p(5, 21)), fill=color)
@@ -212,8 +215,10 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
     face = face.resize((round(size * k), round(size * k)), Image.Resampling.LANCZOS)
     img.alpha_composite(face, (x, y))
 
-    # the three buttons
-    for name in ("talk", "chat", "menu"):
+    # the buttons: talk, chat, menu, and ■ (cancel) while you talk to it
+    for name in ("cancel", "talk", "chat", "menu"):
+        if name not in box:
+            continue
         bx = tuple(v * k for v in box[name])
         color = ink if hover == name else ink_2
         if name == "talk":
@@ -229,7 +234,10 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
                 draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=hover_bg)
         elif hover == name:
             draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=hover_bg)
-        icon = "stop" if (name == "talk" and kind == "mic") else ("mic" if name == "talk" else name)
+        if name == "talk":
+            icon = ("send" if state.get("voice") else "stop") if kind == "mic" else "mic"
+        else:
+            icon = "stop" if name == "cancel" else name
         _icon(draw, icon, box[name], color, k)
 
     good = (39, 116, 68, 255) if light else OK
@@ -294,7 +302,7 @@ def zip_frame(img: Image.Image, p: float) -> Image.Image:
 def hit(state: dict, x: float, y: float) -> str | None:
     """What is under the point (logical pixels inside the island): a button, the logo, or None."""
     box = layout(state)
-    for name in ("logo", "talk", "chat", "menu", "more"):
+    for name in ("logo", "cancel", "talk", "chat", "menu", "more"):
         if name in box:
             left, top, right, bottom = box[name]
             if left <= x < right and top <= y < bottom:
@@ -396,7 +404,7 @@ WM_DESTROY, WM_TIMER, WM_SETCURSOR, WM_MOUSEMOVE = 0x0002, 0x0113, 0x0020, 0x020
 WM_LBUTTONDOWN, WM_LBUTTONUP, WM_LBUTTONDBLCLK, WM_MOUSELEAVE = 0x0201, 0x0202, 0x0203, 0x02A3
 WM_MOUSEACTIVATE, WM_DPICHANGED, WM_APP, WM_CLOSE = 0x0021, 0x02E0, 0x8000, 0x0010
 MA_NOACTIVATE, CS_DBLCLKS, TME_LEAVE = 3, 0x0008, 0x2
-IDC_ARROW, IDC_HAND, IDC_SIZEALL = 32512, 32649, 32646
+IDC_ARROW, IDC_HAND = 32512, 32649
 ULW_ALPHA, AC_SRC_OVER, AC_SRC_ALPHA = 2, 0, 1
 SW_HIDE, SW_SHOWNOACTIVATE = 0, 4
 TICK = 120  # ms: the eyes, the pulse, what Mingo says
@@ -421,8 +429,7 @@ class NativeIsland:
         self.hwnd = None
         self._jobs: queue.Queue = queue.Queue()
         self._drawn = None
-        self._press = None  # (what, cursor x, y, window x, y) while the button is down
-        self._moved = False
+        self._press = None  # what was pressed, while the button is down
         self._ticks = 0
         self._hold = 0.0
         self._scale = 1.0
@@ -447,20 +454,11 @@ class NativeIsland:
     def start(self) -> None:
         self._post(self._follow)
 
-    def home(self) -> None:
-        if self.settings is not None:
-            self.settings.island_pos = None
-            self.settings.save()
-        self._post(lambda: self._place(force=True))
-
     def expand(self) -> None:
         self.bar.show()
 
     def set_wide(self, wide: bool) -> None:
         pass  # the island widens by itself when it has something to say
-
-    def drag(self) -> None:
-        pass  # dragging is handled by the window itself
 
     def gaze(self) -> tuple[float, float]:
         rect = self._rect()
@@ -547,13 +545,9 @@ class NativeIsland:
             if msg == WM_LBUTTONUP:
                 self._up(_signed(lparam & 0xFFFF), _signed((lparam >> 16) & 0xFFFF))
                 return 0
-            if msg == WM_LBUTTONDBLCLK:
-                if self._what(_signed(lparam & 0xFFFF), _signed((lparam >> 16) & 0xFFFF)) == "logo":
-                    self.home()
-                return 0
             if msg == WM_SETCURSOR:
                 what = self.state.get("hover")
-                cursor = IDC_SIZEALL if what == "logo" else IDC_HAND if what else IDC_ARROW
+                cursor = IDC_HAND if what and what != "logo" else IDC_ARROW
                 user32.SetCursor(user32.LoadCursorW(None, ctypes.c_void_p(cursor)))
                 return 1
             if msg == WM_DPICHANGED:
@@ -581,7 +575,7 @@ class NativeIsland:
                 v = {}
             if not (v.get("kind") == "mic" and time.time() < self._hold):
                 self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
-                                  busy=bool(v.get("busy")), more=bool(v.get("more")),
+                                  busy=bool(v.get("busy")), more=bool(v.get("more")), voice=bool(v.get("voice")),
                                   appearance=v.get("appearance", {}))
                 self._show_skin(v.get("skin", "idle"))
         if self._ticks % 17 == 0:  # a game or a video in full screen, the chat open: step aside
@@ -645,9 +639,8 @@ class NativeIsland:
             return
         self._drawn, self._scale = key, scale
         img = zip_frame(render(self.state, scale), self.opened)
-        if self._anchor is None:  # where it lives: where you left it, else the top centre of the screen
-            pos = getattr(self.settings, "island_pos", None)
-            self._anchor = tuple(pos) if pos else self._top_centre()
+        if self._anchor is None:  # where it lives: the top centre of the screen
+            self._anchor = self._top_centre()
         cx, top = self._anchor
         self._blit(img, cx - img.width // 2, top)  # widening keeps the middle where it was
 
@@ -656,9 +649,9 @@ class NativeIsland:
     def _top_centre(self) -> tuple[int, int]:
         from mingo.desktop import winsys
 
-        pt = wintypes.POINT()
-        user32.GetCursorPos(ctypes.byref(pt))
-        area = winsys.monitor_work_area(pt.x, pt.y) or (0, 0, user32.GetSystemMetrics(0), 0)
+        # the main screen (the one with the taskbar's clock, set in Windows): it always holds the point (0, 0),
+        # whatever screen the mouse is on when Mingo starts
+        area = winsys.monitor_work_area(0, 0) or (0, 0, user32.GetSystemMetrics(0), 0)
         return (area[0] + area[2]) // 2, area[1] + round(TOP * self._dpi_scale())
 
     def _rect(self) -> tuple[int, int, int, int]:
@@ -702,8 +695,7 @@ class NativeIsland:
         self._decide()
 
     def _autohide(self) -> bool:
-        """Hidden until the mouse goes to the top of the screen: only when it lives at the top (dragged lower
-        down, it stays in sight) and unless turned off in the settings."""
+        """Hidden until the mouse goes to the top of the screen, unless turned off in the settings."""
         if not getattr(self.settings, "island_autohide", True):
             return False
         if self._anchor is None:
@@ -734,10 +726,9 @@ class NativeIsland:
 
     def _decide(self) -> None:
         """Open or closed: open while the mouse is at the top or on it, while Mingo listens, thinks or says
-        something, while a costume is on display, or while dragging it."""
+        something, or while a costume is on display."""
         if self._anchor is None:
-            pos = getattr(self.settings, "island_pos", None)
-            self._anchor = tuple(pos) if pos else self._top_centre()
+            self._anchor = self._top_centre()
         now = time.time()
         busy = self.state.get("kind") in ("mic", "think") or bool(self.state.get("text"))
         busy = busy or self.state.get("skin") in SKINS or "skin_from" in self.state
@@ -783,28 +774,12 @@ class NativeIsland:
     def _mouse_move(self, px: int, py: int) -> None:
         tme = TRACKMOUSEEVENT(ctypes.sizeof(TRACKMOUSEEVENT), TME_LEAVE, self.hwnd, 0)
         user32.TrackMouseEvent(ctypes.byref(tme))
-        if self._press and self._press[0] == "logo":
-            pt = wintypes.POINT()
-            user32.GetCursorPos(ctypes.byref(pt))
-            _, cx, cy, wx, wy = self._press
-            if self._moved or abs(pt.x - cx) + abs(pt.y - cy) > 4:
-                self._moved = True
-                left, top, right, _ = self._rect()
-                x, y = wx + pt.x - cx, max(0, wy + pt.y - cy)
-                self._anchor = (x + (right - left) // 2, y)
-                self._draw(force=True)
-            return
         what = self._what(px, py)
         if what != self.state.get("hover"):
             self._set(hover=what)
 
     def _down(self, px: int, py: int) -> None:
-        what = self._what(px, py)
-        pt = wintypes.POINT()
-        user32.GetCursorPos(ctypes.byref(pt))
-        left, top, _, _ = self._rect()
-        self._press = (what, pt.x, pt.y, left, top)
-        self._moved = False
+        self._press = (self._what(px, py),)
         user32.SetCapture(self.hwnd)
 
     def _up(self, px: int, py: int) -> None:
@@ -813,18 +788,16 @@ class NativeIsland:
         if not press:
             return
         what = press[0]
-        if what == "logo":
-            if self._moved and self.settings is not None and self._anchor:
-                self.settings.island_pos = list(self._anchor)
-                self.settings.save()
-            return
-        if what and what == self._what(px, py):
-            op = {"talk": "talk", "chat": "chat", "menu": "menu", "more": "more"}[what]
-            if op == "talk" and self.state.get("kind") == "mic":  # ■: done talking, Mingo works on it now
-                self._set(kind="think", text="Ci penso…", busy=True)
+        if what and what != "logo" and what == self._what(px, py):
+            op = {"talk": "talk", "cancel": "cancel", "chat": "chat", "menu": "menu", "more": "more"}[what]
+            if op == "talk" and self.state.get("kind") == "mic":  # send: done talking, Mingo works on it now
+                self._set(kind="think", text="Ci penso…", busy=True, voice=False)
                 self._hold = time.time() + 1.5  # the next look at Mingo may still say "listening": not for a moment
-            elif op == "talk" and self.state.get("kind") != "think":
-                self._set(kind="mic", text="Ti ascolto… premi ■ quando hai finito")  # at once, not at the next look
+            elif op == "talk" and self.state.get("kind") != "think":  # at once, not at the next look
+                self._set(kind="mic", text="Un attimo…", busy=True, voice=True)  # «Ti ascolto…» once the mic is open
+            elif op == "cancel":  # ■: nothing is sent
+                self._set(kind="say", text="Annullato.", busy=False, voice=False)
+                self._hold = time.time() + 1.5
             threading.Thread(target=self._run_op, args=(op,), name=f"island-{op}", daemon=True).start()
 
     def _run_op(self, op: str) -> None:

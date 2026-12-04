@@ -109,7 +109,8 @@ def test_web_search_uses_your_browser_engine(monkeypatch):
 
     assert browser.engine_for("auto", "BraveHTML") == "brave"
     assert browser.engine_for("auto", "ChromeHTML") == "google"
-    assert browser.engine_for("auto", "MSEdgeHTM") == "bing"
+    assert browser.engine_for("auto", "MSEdgeHTM") == "google"  # Edge opens the search, but not on Bing
+    assert browser.engine_for("bing", "ChromeHTML") == "bing"  # only if you choose it
     assert browser.engine_for("auto", "") == "google"
     assert browser.engine_for("duckduckgo", "BraveHTML") == "duckduckgo"  # a choice of yours wins
     assert browser.search_url("orari farmacia", "brave") == "https://search.brave.com/search?q=orari+farmacia"
@@ -131,7 +132,7 @@ def test_long_answers_said_short_and_read_whole(monkeypatch):
         def chat(self, system, user, schema=None, **kw):
             if schema is not None:  # which action: none, just talk
                 return json.dumps({"intent": "chat", "arg": ""})
-            assert "una o due frasi brevi" in system  # asked aloud: a short answer
+            assert "una o due frasi brevi" in user  # asked aloud: a short answer (in the user turn: the system prompt never changes)
             return "Prima frase. Seconda frase. Terza frase lunghissima con tanti dettagli."
     a.llm = Brain()
     monkeypatch.setattr(a, "listen", lambda quick=False: {"text": "come si fa il pane in casa"})
@@ -271,3 +272,21 @@ def test_the_open_site_button_reaches_the_package(monkeypatch):
     assert opened
     a.settings.packages["everyday"] = False
     assert "spento" in a.act("open_url", {"url": "www.wikipedia.org"})["text"]
+
+
+def test_riprova_asks_the_last_request_again():
+    # «riprova» after an error: the whole request again, not the word «riprova» to understand
+    from mingo.core.assistant import RETRY, Assistant
+
+    core = Assistant()
+    assert core.handle("quanto fa 6 per 7")["text"] == "Fa 42."
+    again = core.handle("riprova")
+    assert again["text"] == "Riprovo: «quanto fa 6 per 7».\n\nFa 42."
+    assert core.handle("l'ho chiuso, riprova")["text"].endswith("Fa 42.")  # and again, the same request
+    for said in ["riprova", "ok riprova", "prova di nuovo", "riprovaci dai", "ho chiuso word, riprova", "rifallo",
+                 "fallo di nuovo adesso"]:
+        assert RETRY.fullmatch(said), said
+    for said in ["riprova a cercare il file della tesi", "prova a spegnere il wifi", "di nuovo il wifi non va"]:
+        assert not RETRY.fullmatch(said), said  # a request of its own
+    core.act_clear_context()
+    assert not core.last_request  # the chat's bin forgets it too

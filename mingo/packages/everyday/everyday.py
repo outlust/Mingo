@@ -218,11 +218,36 @@ def nice(n: float) -> str:
     return f"{n:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".").rstrip("0").rstrip(",")
 
 
+def _vat(t: str) -> str | None:
+    """«15 euro più iva», «100 iva compresa senza iva», «scorpora l'iva da 122», «iva al 10% su 50»."""
+    if not re.search(r"\biva\b", t):
+        return None
+    rate = re.search(r"\biva\s+(?:al\s+)?(\d+(?:\.\d+)?)\s*%?", t)
+    rate = float(rate.group(1)) if rate else 22.0
+    amounts = [float(x) for x in re.findall(r"(?<![\d.])(\d+(?:\.\d+)?)(?!\s*%)", re.sub(r"\biva\s+(?:al\s+)?\d+(?:\.\d+)?\s*%?", " ", t))]
+    if not amounts:
+        return None
+    x = amounts[0]
+    if re.search(r"\b(?:scorpor\w*|senza|tolta|togli\w*|meno|compresa|inclusa|ivato|ivata)\b", t):
+        net = x / (1 + rate / 100)
+        return f"Senza IVA ({nice(rate)}%) {_money(x)} diventa {_money(net)}: l'IVA è {_money(x - net)}."
+    gross = x * (1 + rate / 100)
+    return f"{_money(x)} più IVA al {nice(rate)}% fa {_money(gross)} (di cui IVA {_money(gross - x)})."
+
+
+def _money(x: float) -> str:
+    """18.3 → «18,30 €»: money with its two decimals."""
+    return f"{x:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".") + " €"
+
+
 def calculate(text: str) -> str | None:
     """'quanto fa il 20% di 350', '12 per 7', 'radice quadrata di 81', '3 alla seconda'."""
     t = numbers_to_digits(re.sub(r"\bper ?cento\b", "%", normalize(text)))
     t = re.sub(r"(\d)\.(\d{3})\b", r"\1\2", t)  # 1.500 -> 1500
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)  # 2,5 -> 2.5
+    vat = _vat(t)
+    if vat:
+        return vat
     m = re.search(r"(\d+(?:\.\d+)?) ?(?:%|per ?cento) (?:di|su) (\d+(?:\.\d+)?)", t)
     if m:
         a, b = float(m.group(1)), float(m.group(2))

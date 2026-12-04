@@ -32,6 +32,7 @@ Mingo è un **nucleo piccolo** che capisce la persona e parla con lei, più tant
 | `conversation` | ciao, grazie, «come stai?», «aiuto», la chiacchiera libera con l'IA (**già fatto**; «Non ho capito» e il pulsante `chat` restano nel nucleo) |
 | `documents` | correggere testi e documenti, correzione mentre scrivi, schemi, «come si scrive», dettatura (**già fatto**; `office`, `textdocs`, `review` sono nella sua cartella; il motore della dettatura e gli attrezzi `docfix`, `writing` restano condivisi) |
 | `study` | trascrivere lezioni, riassunti, interrogazioni |
+| `conversions` | un file in un altro formato: Word ↔ PDF, Excel ↔ CSV, CSV ↔ JSON ↔ XML, immagini (**già fatto**, l'originale non si tocca; vedi il suo README) |
 | `phone` | Google Drive e ponte con il telefono (**già fatto**; il trasporto `mingo/cloud/` resta nel nucleo) |
 
 Regola per decidere se serve un pacchetto nuovo: se la persona lo direbbe come «ho un problema con …», è un'area; se l'area esiste già, il problema è **una voce** in quel pacchetto, non un pacchetto nuovo.

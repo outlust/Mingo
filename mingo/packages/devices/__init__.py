@@ -34,7 +34,7 @@ PROBLEMS = [
     {"id": "keyboard", "group": "Tastiera e mouse",
      "about": r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
                 r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
-     "broken": BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|diversi|numeri\s+invece|"
+     "broken": BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|divers[ie]|numeri\s+invece|"
                     r"impazzit\w*|in\s+inglese|in\s+americano|in\s+un\s+altra\s+lingua|layout|"
                     r"esce\s+(?:un\s+)?(?:altr\w*|sbagliat\w*)|altro\s+simbolo|(?:tutto\s+)?in\s+maiuscolo|"
                     r"tutto\s+maiuscolo|riesco\s+a\s+(?:fare|scrivere|trovare)|come\s+(?:si\s+)?(?:fa|scrive)|"
@@ -64,6 +64,24 @@ PROBLEMS = [
               "mettilo in carica); 3) stacca e riattacca la chiavetta USB del ricevitore, meglio in un'altra porta. Se "
               "è Bluetooth, controlla che il Bluetooth del PC sia acceso.",
      "button": ("Accendi il Bluetooth", "pc_do", None, {"action": "bluetooth_on"}),
+     "first": True},
+    # «se premo Win+Spazio mi cambia la tastiera, non lo voglio»: the keyboard languages, not the disk space
+    {"id": "keyboard_switch", "group": "Tastiera e mouse",
+     "about": r"\b(?:win|windows|tasto\s+windows|alt|maiusc|shift)\s+(?:e\s+|piu\s+|con\s+)?(?:spazio|maiusc|shift)\b|"
+              r"\b(?:lingua\s+(?:della\s+|di\s+)?tastiera|layout\s+(?:della\s+)?tastiera|tastiera\s+(?:in\s+)?"
+              r"(?:inglese|americana|us|eng|italiana))\b|\btastier\w*\b",
+     "broken": r"\bcambi\w*\s+(?:la\s+|le\s+)?(?:tastier\w*|lingua|layout)|\b(?:tastier\w*|lingua|layout)\s+(?:mi\s+|si\s+)?"
+               r"cambi\w*|\bpass\w*\s+(?:a|all|alla)\s+(?:tastiera|lingua|inglese)|\bswitch\w*",
+     "examples": ["se premo windows e spazio cambia tastiera non voglio", "win+spazio mi cambia la tastiera",
+                  "la tastiera si cambia da sola in inglese", "come tolgo windows spazio che cambia la lingua della tastiera",
+                  "alt shift mi cambia la tastiera"],
+     "guide": "Win+Spazio (e Alt+Maiusc) passano da una tastiera all'altra. Win+Spazio non si può spegnere, ma se resta "
+              "una sola tastiera non cambia più niente: Impostazioni › Ora e lingua › Lingua e area geografica, accanto a "
+              "«Italiano» premi «…» › «Opzioni lingua» e in «Tastiere» rimuovi tutte tranne «Italiano». Se nell'elenco "
+              "c'è un'altra lingua che non usi (es. English), rimuovi anche quella. Per spegnere Alt+Maiusc: Impostazioni "
+              "› Ora e lingua › Digitazione › Impostazioni avanzate tastiera › «Tasti di scelta rapida della lingua di "
+              "input» › «Cambia sequenza tasti» › «Non assegnato».",
+     "settings": "language",
      "first": True},
     {"id": "mouse_scroll", "group": "Tastiera e mouse",
      # «la rotellina va troppo veloce»: a setting, not a broken mouse
@@ -140,7 +158,7 @@ HOWTO = [
     ("bluetooth_off", r"(?:spegn\w*|disattiv\w*|togli\w*)\s+(?:il\s+)?bluetooth",
      "Sì: Impostazioni › Bluetooth e dispositivi › Bluetooth su «Disattivato». Se il mouse o la tastiera sono senza "
      "fili smetteranno di funzionare. Se vuoi lo spengo io.", {"do": "spegni il bluetooth"}),
-    ("pair_bluetooth", r"(?:collegar\w*|connett\w*|accoppi\w*|abbin\w*)\s+.*\b(?:bluetooth|cuffie|auricolari|airpods|cassa|mouse|tastiera)\b",
+    ("pair_bluetooth", r"(?:collegar\w*|connett\w*|accoppi\w*|abbin\w*|attaccar\w*)\s+.*\b(?:bluetooth|cuffie|auricolari|airpods|cassa|mouse|tastiera)\b",
      "Metti il dispositivo in accoppiamento (tieni premuto il tasto finché la luce lampeggia), poi Impostazioni › "
      "Bluetooth e dispositivi › «Aggiungi dispositivo» › Bluetooth.", {"settings": "ms-settings:bluetooth"}),
     ("add_printer", r"(?:aggiung\w*|install\w*|collegar\w*|configur\w*)\s+.*\bstampant\w*",

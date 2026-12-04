@@ -58,8 +58,8 @@ FIX_SCHEMA = {"type": "object", "properties": {"concetti": CONCEPTS}, "required"
 # with fix() (9 of 10 wrong concepts right, and fix() refuses big rewrites), then the AI only says which lines
 # go together and gives each group a title; points and details are cut from your own lines.
 GROUP_SYSTEM = (
-    "Ti do le righe numerate degli appunti di uno studente. Raggruppale per argomento in sezioni, nell'ordine in cui "
-    "conviene studiarle, e dai a ogni sezione un titolo breve (2-6 parole) fatto con parole che compaiono nelle sue "
+    "Ti do le righe numerate degli appunti di uno studente. Raggruppale per argomento in sezioni, tenendo l'ordine "
+    "delle righe, e dai a ogni sezione un titolo breve (2-6 parole) fatto con parole che compaiono nelle sue "
     "righe. Usa ogni numero una volta sola e non riscrivere le righe. /no_think"
 )
 GROUP_SCHEMA = {
@@ -388,78 +388,132 @@ def split_line(line: str) -> tuple[str, list[str]]:
     m = re.match(r"(.{3,60}?)\s*(?::|\s[-–]\s)\s*(.+)$", line)
     if m and ("," in m.group(2) or ";" in m.group(2)):
         details = [d.strip(" .") for d in re.split(r"[;,]", m.group(2)) if d.strip(" .")]
+        # «…, precipitazione e raccolta»: the list's last «e» is one more item (the first «e» only: in
+        # «debito dello Stato e privilegi di nobiltà e clero» the second «e» is inside an item)
+        # Not when the item says something: «che ore sono e che tempo fa -> fa tutte e 2», «fai screenshot e mandalo
+        # (lo = il primo)» are one note each; an arrow, an equal sign, a bracket, a ? or a ! are not in a list's item
+        if len(details) >= 2 and " e " in details[-1] and not re.search(r"->|=|[()?!]", details[-1]):
+            details[-1:] = [d.strip() for d in details[-1].split(" e ", 1)]
         point = m.group(1).strip()
     elif m:
         point, details = m.group(1).strip(), [m.group(2).strip(" .")]
     else:
         point, details = line, []
+    point = point.rstrip(" :")  # «fasi:» announcing a list
     return point[:1].upper() + point[1:], [d[:1].upper() + d[1:] for d in details]
 
 
-def _groups(llm, lines: list[str]) -> list[tuple[str, list[int]]]:
-    """(title, line numbers) for each section; every line ends up in exactly one section, in a sensible order."""
-    out: list[tuple[str, list[int]]] = []
-    for base in range(0, len(lines), GROUP_LINES):
-        part = lines[base:base + GROUP_LINES]
+def _groups(llm, lines: list[str], breaks: set[int] = frozenset(), notes: str = "") -> list[tuple[str, list[int], bool]]:
+    """(title, line numbers, whether the title is the AI's) for each section, in the order of the notes; every
+    line ends up in exactly one.
+    A blank line in the notes (`breaks`: the lines after one) is a border no section crosses."""
+    sections: list[list] = []  # [the AI's title, rows]
+    of: dict[int, list] = {}  # line -> its section
+    starts = sorted({0, *breaks, *range(0, len(lines), GROUP_LINES)} - {len(lines)})
+    for base, end in zip(starts, starts[1:] + [len(lines)]):
+        part = lines[base:end]
         numbered = "\n".join(f"{i}. {line}" for i, line in enumerate(part, 1))
         try:
             data = json.loads(llm.chat(GROUP_SYSTEM, numbered, max_tokens=600, temperature=0.1, schema=GROUP_SCHEMA))
         except ValueError:
             data = {}
-        used: set[int] = set()
         for s in data.get("sezioni") or []:
             rows = []
             for n in s.get("righe") or []:
-                if isinstance(n, int) and 1 <= n <= len(part) and base + n - 1 not in used:
-                    used.add(base + n - 1)
+                if isinstance(n, int) and 1 <= n <= len(part) and base + n - 1 not in of and base + n - 1 not in rows:
                     rows.append(base + n - 1)
             if rows:
-                out.append((_title(str(s.get("titolo", "")), [lines[r] for r in rows]), rows))
-        missing = [base + i for i in range(len(part)) if base + i not in used]
-        if missing:  # lines the AI forgot are never lost
-            out.append(("Altri appunti" if out else "Appunti", missing))
+                sections.append([str(s.get("titolo", "")), rows])
+                of.update((r, sections[-1]) for r in rows)
+    if not sections:  # the AI said nothing usable: the notes as they are
+        return [("Appunti", list(range(len(lines))), True)]
+    for i in range(len(lines)):  # a line the AI forgot stays where it was, with the line before it
+        if i not in of:
+            if i - 1 in of and i not in breaks:
+                of[i - 1][1].append(i)
+            else:
+                sections.append(["", [i]])
+            of[i] = sections[-1] if of.get(i - 1) is None or i in breaks else of[i - 1]
+    # in the notes' order (measured: asked for the order to study them, the AI put the notes' title last)
+    sections.sort(key=lambda s: min(s[1]))
+    notes = notes or " ".join(lines)  # the notes' title too
+    out = []
+    for title, rows in sections:
+        mine = _title(title, [lines[r] for r in sorted(rows)], notes)
+        out.append((mine, sorted(rows), mine == title.strip()))
     return out
 
 
-def _title(title: str, rows: list[str]) -> str:
-    """The AI's title if it speaks of what is in the lines (measured: it wrote "diritti dell'homo sapiens"),
-    otherwise the start of the first line."""
-    said = {w[:5] for row in rows for w in _plain(row).split()}
+def _title(title: str, rows: list[str], notes: str = "") -> str:
+    """The AI's title if it is made of the notes' words, one new word at most ("Struttura cellulare" for notes on
+    the cell; measured: it wrote "diritti dell'homo sapiens"); otherwise the start of the first line."""
+    said = {w[:5] for w in _plain(notes or " ".join(rows)).split()}
     words = [w for w in _plain(title).split() if len(w) > 3]
-    if title.strip() and words and sum(w[:5] in said for w in words) == len(words):
+    if title.strip() and words and sum(w[:5] not in said for w in words) <= min(1, len(words) - 1):
         return title.strip()
     point = split_line(rows[0])[0]
     return point if len(point) <= 50 else point[:50].rsplit(" ", 1)[0] + "…"
 
 
+def _units(lines: list[str]) -> list[tuple[str, list[str], bool]]:
+    """The lines, with a «- item» list joined to the line that announces it ("fasi:"): (line, its items, whether
+    a blank line comes before it)."""
+    units: list[tuple[str, list[str], bool]] = []
+    blank = False
+    for line in lines:
+        if not line:
+            blank = True
+        elif units and re.match(r"[-•*·–]\s", line) and (units[-1][0].endswith(":") or units[-1][1]):
+            units[-1][1].append(line.lstrip("-•*·– ").strip())
+        else:
+            units.append((line, [], blank))
+            blank = False
+    return units
+
+
 def outline(llm, text: str, on_progress=None, correct=None) -> dict:
     """{"sezioni": [{"titolo", "punti": [{"testo", "dettagli"}]}], "correzioni": [...]} for the whole text.
     The lines are never rewritten (only `correct`ed: by default the sure corrections): the AI only groups them
-    and gives each group a title made of their words."""
+    and gives each group a title made of their words. The notes' order and their blank lines are kept."""
     correct = correct or sure_fix
-    lines = [line for line in text.split("\n") if line.strip()]
+    lines = [line.strip() for line in text.strip().split("\n")]
     fixes, checked = [], []
     for i, line in enumerate(lines, 1):  # first the facts, line by line
         if on_progress:
             on_progress(i, len(lines) + 1)
-        result = correct(line)
+        result = correct(line) if line else None
         if result:
             line, concepts = result
             fixes += concepts
         checked.append(line.strip())
     if on_progress:
         on_progress(len(lines) + 1, len(lines) + 1)
+    units = _units(checked)
     sections = []
-    for title, rows in _groups(llm, checked):  # then the order: only titles and groups come from the AI
+    first = units[0][0] if units else ""
+    if len(units) > 2 and not units[0][1] and len(first.split()) <= 4 and re.fullmatch(r"[\w/.' ]+", first):
+        sections.append({"titolo": first[:1].upper() + first[1:], "punti": []})  # the notes' title: «mitosi»
+        units = units[1:]
+    texts = [line + (" " + "; ".join(items) if items else "") for line, items, _ in units]
+    breaks = {i for i, u in enumerate(units) if u[2]}
+    block_of = [sum(b <= i for b in breaks) for i in range(len(units))]
+    last = None  # the section before, and its block
+    for title, rows, from_ai in _groups(llm, texts, breaks, " ".join(checked)):
         points = []
-        for row in rows:
-            point, details = split_line(checked[row])
-            points.append({"testo": point, "dettagli": details})
+        for row in rows:  # then the order: only titles and groups come from the AI
+            point, details = split_line(units[row][0])
+            points.append({"testo": point, "dettagli": details + [d[:1].upper() + d[1:] for d in units[row][1]]})
+        if not from_ai and last and last[1] == block_of[rows[0]]:  # no title of its own: a heading made of a
+            last[0]["punti"] += points  # whole line («SPEGNI IL WIFI E IL…») is no order: with the lines before it
+            continue
+        if points[0]["testo"].lower() == title.lower().rstrip(" :"):  # the title is that very line: not twice,
+            points[:1] = [{"testo": d, "dettagli": []} for d in points[0]["dettagli"]]  # its details are the points
         same = next((x for x in sections if x["titolo"].lower() == title.lower()), None)
         if same:  # the same topic in another piece of long notes
             same["punti"] += points
         else:
             sections.append({"titolo": title, "punti": points})
+        last = (same or sections[-1], block_of[rows[0]])
     return {"sezioni": sections, "correzioni": fixes}
 
 

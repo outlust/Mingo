@@ -67,19 +67,19 @@ def plan(machine: Machine, profile: str = "auto") -> Plan:
         tier=tier,
         brain=("large" if profile == "forte" else "small") if profile in ("leggero", "medio", "forte")
         else ("large" if machine.ram_gb >= BIG_AI_MIN_RAM_GB and machine.cores >= 4 else "small"),
-        voice="small" if tier == "leggero" else "medium",
+        voice={"leggero": "small", "medio": "medium", "forte": "turbo"}[tier],
         context=8192 if tier == "forte" else 4096,
         idle_seconds={"leggero": 120, "medio": 300, "forte": 600}[tier],
     )
 
 
-def engine_threads(machine: Machine | None = None) -> int:
+def engine_threads(machine: Machine | None = None, cap: int = 8) -> int:
     """Cores for an engine, decided each time it starts: one core stays free for you, half on battery."""
     m = machine or Machine.now()
     threads = m.cores - 1 if m.cores >= 4 else m.cores
     if m.on_battery:
         threads //= 2
-    return max(1, min(threads, 8))
+    return max(1, min(threads, cap))
 
 
 def free_ram_gb() -> float:

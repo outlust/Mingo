@@ -2,7 +2,7 @@
 import re
 
 from mingo.core.answer import btn, reply
-from mingo.core.config import user_folders
+from mingo.core.config import screenshots_dir
 from mingo.tools import pcdo
 
 from .windows import act_show_desktop_icons  # noqa: F401  the «Mostra le icone» button of the desktop_icons guide
@@ -24,7 +24,7 @@ PROBLEMS = [
      "about": r"\bbarra\s+(?:delle\s+applicazioni|di\s+windows|in\s+basso|degli\s+strumenti\s+in\s+basso|(?:di\s+)?sotto)\b|\btaskbar\b|"
               r"\bicone\s+(?:fantasma|vicino\s+all\s+orologio)\b|\borologio\b.*\bicone\b|\barea\s+di\s+notifica\b",
      "broken": r"bloccat\w*|congelat\w*|non\s+(?:risponde|funziona|va|si\s+apre|si\s+clicca)|fantasma|residu\w*|"
-               r"non\s+spariscono|impallat\w*|freez\w*|sparit\w*|non\s+c\s+e\s+piu|non\s+la\s+vedo",
+               r"non\s+spariscono|impallat\w*|freez\w*|sparit\w*|non\s+c\s+e\s+piu|non\s+la\s+vedo|non\s+(?:la\s+)?(?:trovo|vedo)\s+piu",
      "examples": ["la barra delle applicazioni è bloccata", "la taskbar non risponde", "la barra in basso non funziona",
                   "è sparita la barra sotto, quella con le iconcine, non c'è più"],
      "guide": "Se la barra è sparita, porta il mouse in fondo allo schermo: se ricompare è solo nascosta (tasto destro "
@@ -33,10 +33,10 @@ PROBLEMS = [
      "button": ("Riavvia la barra", "restart_explorer", _RESTART, {}),
      "first": True},
     {"id": "small_text", "group": "Scritte piccole",
-     # «le scritte sono piccole, non ci vedo», «falle più grandi»: the eyes, not the screen's resolution (that is
-     # «le scritte sono troppo piccole» alone)
+     # «le scritte sono piccole, non ci vedo», «non riesco a leggere», «falle più grandi»: the eyes, not the screen's
+     # resolution (that is «le scritte sono troppo piccole» alone, or «non si leggono», which can be blurred too)
      "about": r"\b(?:scritte|scritta|testo|caratteri|lettere|cose)\b",
-     "broken": r"\bpiu\s+grand\w*|\bnon\s+ci\s+vedo\b",
+     "broken": r"\bpiu\s+grand\w*|\bnon\s+(?:ci\s+vedo|(?:riesco\s+a\s+|le\s+|li\s+)?legg\w*)\b",
      "examples": ["le scritte sono troppo piccole non ci vedo", "scrivi le cose più grandi che non ci vedo bene",
                   "vorrei le lettere più grandi"],
      "guide": "Per avere le scritte più grandi: Impostazioni › Accessibilità › «Dimensioni testo», sposta il cursore a "
@@ -92,16 +92,18 @@ HOWTO = [
      "Win+Spazio cambia la lingua della tastiera: scegli «Italiano». Per toglierne una: Impostazioni › Ora e lingua › "
      "Lingua e area geografica.", {"settings": "ms-settings:regionlanguage"}),
     ("special_chars", r"chiocciola|cancelletto|parentesi\s+(?:quadr|graff)|tilde|accento\s+grave|e\s+maiuscol\w*\s+accentat\w*|"
-                      r"simbolo\s+(?:dell\s+)?euro|segno\s+(?:dell\s+)?euro",
+                      r"simbolo\s+(?:dell\s+)?euro|segno\s+(?:dell\s+)?euro|\be\s+accentat\w*|\be\s+con\s+l\W?accento|lettere\s+accentat\w*",
      "Sulla tastiera italiana: @ = AltGr+ò, # = AltGr+à, € = AltGr+E, [ ] = AltGr+è e AltGr++, { } = AltGr+Maiusc+è "
      "e AltGr+Maiusc++. Con il tastierino: ~ = Alt+126, ` = Alt+96, È = Alt+0200.", None),
-    ("night_light", r"luce\s+notturna|filtro\s+(?:della\s+)?luce\s+blu|luce\s+blu",
+    ("night_light", r"luce\s+notturna|filtro\s+(?:della\s+)?luce\s+blu|luce\s+blu|meno\s+blu|luce\s+(?:gialla|calda|arancione)|schermo\s+(?:piu\s+)?giall\w*|"
+     r"luce\s+(?:per\s+la\s+|di\s+)sera",
      "Impostazioni › Schermo › «Luce notturna»: la accendi o la programmi la sera.", {"settings": "ms-settings:nightlight"}),
     ("text_size", r"ingrandi\w*\s+(?:il\s+|le\s+|i\s+)?(?:testo|scritte|caratteri|lettere)|scritte\s+piu\s+grandi|testo\s+piu\s+grande|"
                   r"rimpicciol\w*|caratteri\s+piu\s+grandi|ingrandire\s+tutto",
      "Impostazioni › Schermo › «Ridimensionamento» (125% o 150% ingrandisce tutto). Solo il testo: Accessibilità › "
      "Dimensioni testo. In una pagina web: Ctrl e + / Ctrl e −.", {"settings": "ms-settings:display"}),
-    ("dark_mode", r"modalita\s+scura|tema\s+scuro|dark\s+mode",
+    ("dark_mode", r"modalita\s+scura|tema\s+scuro|dark\s+mode|metter\w*\s+(?:lo\s+schermo|tutto|windows|le\s+finestre)\s+(?:nero|nere|scuro|scure|in\s+nero)|"
+     r"sfondo\s+nero\s+(?:e|con\s+le)\s+scritte\s+bianche",
      "Impostazioni › Personalizzazione › Colori › «Scegli la modalità» › Scuro. Oppure dimmi «metti la modalità scura».",
      {"do": "metti la modalità scura"}),
     ("do_not_disturb", r"non\s+disturbare|notifich\w*|togliere\s+le\s+notifiche|silenziare\s+le\s+notifiche",
@@ -114,20 +116,22 @@ HOWTO = [
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
     ("screenshot", r"^foto\s+(?:allo\s+|dello\s+)?schermo$|\b(?:screenshot|screen\s+shot|screen|cattura\s+(?:lo\s+|dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|"
-                   r"istantanea\s+dello\s+schermo|schermata)\b"),
-    ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\btogli\s+(?:la\s+)?modalita\s+scura\b"),
+                   r"istantanea\s+dello\s+schermo|schermata|salva\s+(?:quello|cio)\s+che\s+(?:vedo|c\s+e)\s+(?:sullo|nello)\s+schermo)\b"),
+    ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\b(?:togli|disattiva|leva)\s+(?:la\s+|il\s+)?(?:modalita\s+scura|tema\s+scuro)\b"),
     ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
-    ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|\b(?:riduci|minimizza)\s+tutt[eio]\b"),
+    ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|"
+                     r"^(?:mostrami|mostra|vai|torna)\s+(?:sulla|alla|la)\s+scrivania$|\b(?:riduci|minimizza)\s+tutt[eio]\b"),
     ("open_app", r"\b(?:apri|aprimi|avvia|lancia|fai\s+partire|accendi)\s+(?:il\s+|la\s+|lo\s+|l\s+|le\s+|gli\s+|i\s+|un\s+|una\s+)?"
                  r"(" + "|".join(sorted(map(re.escape, pcdo.APPS), key=len, reverse=True)) + r")\b"
-                 r"(?!\s+(?:del|della|dello|dei|delle|degli|di|che|chiamat\w*|con|sul|sulla|nel|nella|per|in|da)\b)"),
+                 r"(?!\s+(?:del|della|dello|dei|delle|degli|di|che(?!\s+(?:devo|dobbiamo|voglio|vorrei|mi\s+serve|ho\s+bisogno|"
+                 r"mi\s+tocca))|chiamat\w*|con|sul|sulla|nel|nella|per|in|da)\b)"),
 ]
 
 
 # ---- the actions (found by pcdo.match, done here: Assistant.do_pc_do asks for act_<action>) ----------------
 
 def act_screenshot(core) -> dict:
-    path = pcdo.screenshot(user_folders()["Immagini"] / "Screenshot")
+    path = pcdo.screenshot(screenshots_dir())
     return reply("Fatto: ho salvato lo screenshot in Immagini › Screenshot.",
                  {"type": "buttons", "buttons": [btn("Apri", "open_file", {"path": str(path)}, style="primary"),
                                                  btn("Mostra", "open_location", {"path": str(path)}),

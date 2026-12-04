@@ -12,11 +12,12 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from mingo.core.config import user_folders
+from mingo.core.config import screenshots_dir, user_folders
 from mingo.core.memory import Memory, normalize
 from mingo.tools.files import CATEGORIES, IN_PROGRESS_EXT, is_cloud_only
 from mingo.tools.finder import TOPICS  # moved to finder: re-exported for old importers
 from mingo.tools.textract import extract_text
+from . import user_style
 
 log = logging.getLogger(__name__)
 
@@ -92,7 +93,7 @@ def _media_destination(path: Path, mtime: float) -> tuple[str, Path] | None:
     folders = user_folders()
     if ext in CATEGORIES["Immagini"]:
         if any(w in normalize(path.stem) for w in SCREENSHOT_WORDS):
-            return "Screenshot", folders["Immagini"] / "Screenshot"
+            return "Screenshot", screenshots_dir()
         year = photo_year(path, mtime)
         return f"Foto {year}", folders["Immagini"] / str(year)
     if ext in CATEGORIES["Video"]:
@@ -119,9 +120,27 @@ def _ask_ai(llm, name: str, content: str) -> str | None:
     return topic if topic in TOPICS else None
 
 
+# What the inspector recognises from the content (mingo/tools/ispettore_core.py) → Mingo's topic folders
+INSPECTOR_TOPICS = {"Bollette": "Bollette", "Fatture": "Lavoro", "Cedolini": "Lavoro", "Banca": "Banca e pagamenti"}
+
+
+def tidy_name(path: Path, proposed: str, profile: "user_style.UserOrderProfile") -> str | None:
+    """The tidy name the inspector proposes («Fattura Enel 2024-03-15.pdf»), in the person's style, keeping the
+    file's own extension: a name must never change what kind of file it is. None when there is nothing better."""
+    if not proposed:
+        return None
+    from mingo.tools.inspector import sanitize_filename
+
+    name = profile.format_name(sanitize_filename(Path(proposed).stem) + path.suffix)
+    return name if name and Path(name).stem.strip(" ._-") and name != path.name else None
+
+
 def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_seconds: float = 120,
-                  ai_budget: int = 25, time_budget: float = 90.0, group_in_place: bool = False) -> dict:
+                  ai_budget: int = 25, time_budget: float = 90.0, group_in_place: bool = False,
+                  profile: user_style.UserOrderProfile | None = None) -> dict:
     """group_in_place: keep files in `folder`, grouped in topic sub-folders (used for the Desktop)."""
+    if profile is None:
+        profile = user_style.learn_user_order()
     deadline = time.time() + time_budget
     recent = time.time() - min_age_seconds
     items, left = [], []
@@ -148,6 +167,12 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
             installers += 1
             continue
 
+        matched_user_dir = profile.match_folder(path.name, "", ext)
+        if matched_user_dir and matched_user_dir != folder:
+            items.append({"path": str(path), "name": path.name, "dest": str(matched_user_dir),
+                          "label": matched_user_dir.name, "how": "stile utente", "new_name": None})
+            continue
+
         topic, how = topic_by_keywords(path.stem)
         if not topic:
             media = _media_destination(path, st.st_mtime)
@@ -160,9 +185,18 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
                     continue  # e.g. a video already in Video: nothing to do
                 items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": label, "how": "tipo"})
                 continue
+        smart_res = None
         if not topic and ext in TEXT_LIKE and not is_cloud_only(st) and time.time() < deadline:
             content = extract_text(path)
             topic, how = topic_by_keywords(path.stem, content)
+            try:
+                from mingo.tools.inspector import inspect_deep_document
+                smart_res = inspect_deep_document(path, text=content if content else None)
+            except Exception:  # a document the inspector cannot read: the file is sorted as before, never stopped
+                log.warning("the inspector could not read %s", path.name, exc_info=True)
+            if smart_res and not topic and smart_res.sottocartella in INSPECTOR_TOPICS:
+                # only the kinds the inspector is sure of; anything else stays where it is, never a guessed «Lavoro»
+                topic, how = INSPECTOR_TOPICS[smart_res.sottocartella], "ispezione_contenuto"
             if not topic and llm is not None and ai_calls < ai_budget and time.time() < deadline:
                 ai_calls += 1
                 try:
@@ -175,7 +209,9 @@ def plan_by_topic(folder: Path, memory: Memory | None = None, llm=None, min_age_
             dest = folder / topic if group_in_place else topic_destination(topic, memory)
             if Path(dest) == folder:
                 continue  # a remembered place can be this very folder: the file is already where it belongs
-            items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": topic, "how": how})
+            # renamed only with a date read in the document: «Cedolino.pdf» alone says less than the name it had
+            new_name = tidy_name(path, smart_res.nome_ordinato if smart_res and smart_res.data_doc else "", profile)
+            items.append({"path": str(path), "name": path.name, "dest": str(dest), "label": topic, "how": how, "new_name": new_name})
         else:
             left.append(path.name)
     log.info("organize plan for %s: %d to move, %d left, %d AI calls", folder, len(items), len(left), ai_calls)
@@ -187,7 +223,8 @@ def summarize(plan: dict) -> list[dict]:
     groups: dict[str, dict] = {}
     for item in plan["items"]:
         g = groups.setdefault(item["dest"], {"label": item["label"], "dest": item["dest"], "names": [], "how": Counter()})
-        g["names"].append(item["name"])
+        display_name = f"{item['name']} → {item['new_name']}" if item.get("new_name") else item["name"]
+        g["names"].append(display_name)
         g["how"][item["how"]] += 1
     rows = []
     for g in sorted(groups.values(), key=lambda g: (-len(g["names"]), g["label"])):

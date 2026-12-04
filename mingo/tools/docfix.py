@@ -1,5 +1,6 @@
-"""Corrects a document *inside the file*, keeping its formatting: Word (.docx), LibreOffice (.odt), PowerPoint
-(.pptx), Markdown (.md, Obsidian notes) and plain text (.txt).
+"""Corrects a document *inside the file*, keeping its formatting: Word (.docx), LibreOffice (.odt, .ods, .odp),
+PowerPoint (.pptx), Excel (.xlsx), Markdown (.md, Obsidian notes) and plain text (.txt). A PDF cannot be changed
+inside without spoiling its layout: its text is corrected into a new Word file next to it (pdf_to_docx).
 
 Office files store a paragraph as pieces (runs) with their own formatting. Mingo joins the pieces, corrects
 the paragraph, then spreads the corrected letters back over the original pieces with a character diff, so
@@ -15,7 +16,9 @@ import time
 import zipfile
 from pathlib import Path
 
-SUPPORTED = {".docx", ".odt", ".pptx", ".txt", ".md", ".markdown"}
+SUPPORTED = {".docx", ".odt", ".ods", ".odp", ".pptx", ".xlsx", ".txt", ".md", ".markdown", ".pdf"}
+IN_PLACE = SUPPORTED - {".pdf"}  # corrected inside the file; a PDF gets a corrected Word copy instead
+KINDS = "Word, Excel, PowerPoint, LibreOffice, PDF, Markdown o testo"
 MAX_PARAGRAPHS = 400
 MIN_SIMILARITY = 0.8
 
@@ -29,7 +32,12 @@ FORMATS = {
               ("<a:p>",)),
     ".odt": (lambda n: n == "content.xml", re.compile(r"<text:(?P<tag>p|h)[ >].*?</text:(?P=tag)>", re.S),
              re.compile(r"(?<=>)(?P<text>[^<]+)(?=<)"), ("<text:p ", "<text:p>", "<text:h ")),
+    # Excel keeps the text of the cells once, in the shared strings (a cell with a number or a formula has none):
+    # one <si> is one cell's text, maybe in pieces with their own formatting (<r><t>)
+    ".xlsx": (lambda n: n == "xl/sharedStrings.xml", re.compile(r"<si>.*?</si>", re.S),
+              re.compile(r"<t(?P<attrs>(?:\s[^>]*)?)>(?P<text>.*?)</t>", re.S), ("<si>",)),
 }
+FORMATS[".ods"] = FORMATS[".odp"] = FORMATS[".odt"]  # Calc and Impress keep their text like Writer does
 
 
 def distribute(segments: list[str], corrected: str) -> list[str]:
@@ -119,7 +127,7 @@ def _package(data: bytes, ext: str, correct, deadline: float, concepts=None) -> 
             block, rebuilt, pos = m.group(0), [], 0
             for piece, text in zip(pieces, new_segs):
                 rebuilt.append(block[pos:piece.start("text")])
-                if ext == ".docx" and "xml:space" not in (piece.group("attrs") or ""):
+                if ext in (".docx", ".xlsx") and "xml:space" not in (piece.group("attrs") or ""):
                     rebuilt[-1] = rebuilt[-1][:-1] + ' xml:space="preserve">'  # keep the spaces at the ends
                 rebuilt.append(html.escape(text, quote=False))
                 pos = piece.end("text")
@@ -233,15 +241,173 @@ def _text(data: bytes, correct, deadline: float, concepts=None) -> tuple[bytes, 
     return (b"\xef\xbb\xbf" + new if bom else new), changes
 
 
+# ---- PDF: the corrected text goes into a new Word file -----------------------------------------------------
+
+class NoText(ValueError):
+    """A PDF with no text to read: a scan or a photo, or protected by a password."""
+
+
+def pdf_paragraphs(path: Path, max_pages: int = 60) -> list[str]:
+    """The paragraphs of a PDF: its lines joined back together. A PDF keeps lines, not paragraphs: a line that ends a
+    sentence and is clearly shorter than the others ends a paragraph; «parola-» at the end of a line is rejoined."""
+    from pypdf import PdfReader
+
+    reader = PdfReader(str(path))
+    if reader.is_encrypted:
+        raise NoText("encrypted")
+    paragraphs: list[str] = []
+    for page in reader.pages[:max_pages]:
+        lines = [ln.rstrip() for ln in (page.extract_text() or "").replace("\r", "").split("\n")]
+        full = max((len(ln.strip()) for ln in lines), default=0)
+        current = ""
+        for line in lines:
+            stripped = line.strip()
+            if not stripped:
+                if current:
+                    paragraphs.append(current)
+                current = ""
+                continue
+            if current.endswith("-") and current[-2:-1].isalpha() and stripped[:1].islower():
+                current = current[:-1] + stripped
+            else:
+                current = f"{current} {stripped}" if current else stripped
+            if re.search(r"[.!?:»\"]$", stripped) and len(stripped) < 0.8 * full:
+                paragraphs.append(current)
+                current = ""
+        if current:
+            paragraphs.append(current)
+    if sum(len(p) for p in paragraphs) < 40:
+        raise NoText("scan")
+    return paragraphs
+
+
+def docx_paragraphs(path: Path) -> list[str]:
+    """The text of a Word file, one paragraph per item (the outline needs the lines as they were written)."""
+    import html
+    import zipfile
+
+    xml = zipfile.ZipFile(path).read("word/document.xml").decode("utf-8")
+    return ["".join(html.unescape(t) for t in re.findall(r"<w:t(?:\s[^>]*)?>(.*?)</w:t>", p, re.S))
+            for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)]
+
+
+def minimal_docx(paragraphs: list[str]) -> bytes:
+    """A plain Word file with these paragraphs, marked as Italian (Word's own spell check works on it)."""
+    def para(text: str) -> str:
+        return ('<w:p><w:r><w:rPr><w:lang w:val="it-IT"/></w:rPr><w:t xml:space="preserve">'
+                f"{html.escape(text, quote=False)}</w:t></w:r></w:p>")
+    ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
+    parts = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.'
+        'openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.'
+        'openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
+        'wordprocessingml.document.main+xml"/></Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.'
+        'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.'
+        'org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/document.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {ns}><w:body>'
+        + "".join(para(p) for p in paragraphs) + "</w:body></w:document>",
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            z.writestr(name, xml)
+    return buf.getvalue()
+
+
+_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+
+def outline_docx(lines: list[tuple[str, str, str | None]]) -> bytes:
+    """Study notes as a real Word document: titles in the «Titolo 1» style (they show in the navigation pane) and
+    points/details as real bulleted lists on two levels, so Word can restyle them in one go. lines: (kind, text,
+    note) from review.outline_lines; a corrected line gets its note as a yellow highlighted remark."""
+    def run(text: str, extra: str = "") -> str:
+        return (f'<w:r><w:rPr><w:lang w:val="it-IT"/>{extra}</w:rPr><w:t xml:space="preserve">'
+                f"{html.escape(text, quote=False)}</w:t></w:r>")
+
+    body = []
+    for kind, text, note in lines:
+        if kind == "h":
+            body.append(f'<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr>{run(text)}</w:p>')
+            continue
+        level = 0 if kind == "p" else 1
+        mark = run(f"  ({note})", '<w:highlight w:val="yellow"/>') if note else ""
+        body.append(f'<w:p><w:pPr><w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="{level}"/>'
+                    f'<w:numId w:val="1"/></w:numPr></w:pPr>{run(text)}{mark}</w:p>')
+    styles = (
+        f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="{_W}">'
+        '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/><w:sz w:val="22"/>'
+        '<w:lang w:val="it-IT"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80"/></w:pPr>'
+        '</w:pPrDefault></w:docDefaults>'
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>'
+        '<w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="280" w:after="100"/>'
+        '<w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="2F5496"/><w:sz w:val="30"/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/>'
+        '<w:basedOn w:val="Normal"/><w:qFormat/><w:pPr><w:ind w:left="720"/><w:contextualSpacing/></w:pPr></w:style>'
+        '</w:styles>')
+    numbering = (
+        f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:numbering xmlns:w="{_W}">'
+        '<w:abstractNum w:abstractNumId="0"><w:multiLevelType w:val="hybridMultilevel"/>'
+        '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/>'
+        '<w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>'
+        '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="–"/><w:lvlJc w:val="left"/>'
+        '<w:pPr><w:ind w:left="1440" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>'
+        '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>')
+    main = "application/vnd.openxmlformats-officedocument.wordprocessingml"
+    parts = {
+        "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.'
+        'openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.'
+        'openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+        f'<Override PartName="/word/document.xml" ContentType="{main}.document.main+xml"/>'
+        f'<Override PartName="/word/styles.xml" ContentType="{main}.styles+xml"/>'
+        f'<Override PartName="/word/numbering.xml" ContentType="{main}.numbering+xml"/></Types>',
+        "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.'
+        'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.'
+        'org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships '
+        'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="rId1" Type="{_REL}/styles" Target="styles.xml"/>'
+        f'<Relationship Id="rId2" Type="{_REL}/numbering" Target="numbering.xml"/></Relationships>',
+        "word/styles.xml": styles,
+        "word/numbering.xml": numbering,
+        "word/document.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{_W}">'
+        f'<w:body>{"".join(body)}</w:body></w:document>',
+    }
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, xml in parts.items():
+            z.writestr(name, xml)
+    return buf.getvalue()
+
+
+def pdf_to_docx(path: Path, correct, deadline: float, concepts=None) -> tuple[bytes, list[tuple[str, str]]]:
+    """(a Word file with the PDF's text corrected, the changes); the PDF itself is never touched."""
+    paragraphs = pdf_paragraphs(path)
+    fixed = _fix_paragraphs(paragraphs, correct, deadline, concepts)
+    if not fixed:
+        return b"", []
+    changes = [(paragraphs[i], fixed[i]) for i in sorted(fixed)]
+    return minimal_docx([fixed.get(i, p) for i, p in enumerate(paragraphs)]), changes
+
+
+def corrected_copy_name(path: Path) -> Path:
+    return path.with_name(f"{path.stem} (corretto).docx")
+
+
 def correct_file(path: Path, correct, time_budget: float = 240.0, concepts: list | None = None) -> tuple[bytes, list[tuple[str, str]]]:
     """Returns (new file bytes, [(paragraph before, after)]); wrong concepts found are added to `concepts`.
-    Nothing is written here."""
+    Nothing is written here. For a PDF the bytes are a new Word file (corrected_copy_name), not a PDF."""
     ext = path.suffix.lower()
     if ext not in SUPPORTED:
-        raise ValueError("Correggo dentro i file Word (.docx), LibreOffice (.odt), PowerPoint (.pptx), "
-                         "Markdown (.md) e di testo (.txt).")
-    data = path.read_bytes()
+        raise ValueError(f"Correggo i file {KINDS}.")
     deadline = time.time() + time_budget
+    if ext == ".pdf":
+        return pdf_to_docx(path, correct, deadline, concepts)
+    data = path.read_bytes()
     if ext in FORMATS:
         return _package(data, ext, correct, deadline, concepts)
     if ext in (".md", ".markdown"):
