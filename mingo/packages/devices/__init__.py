@@ -23,8 +23,8 @@ PROBLEMS = [
      "about": r"\b(?:bluetooth|blutooth|bluetoot|blue\s+tooth|bluethoot|bluetuth)\b",
      "broken": None,
      "examples": ["le cuffie bluetooth non si accoppiano", "il bluetooth non funziona", "il bluetotoh non trova niente"],
-     "fix": windows.fix_bluetooth,
-     "related": ["audio"]},  # headphones that «do not connect» may be paired but muted
+     "fix": windows.fix_bluetooth},  # not "related": ["audio"]: «il bluetooth non va» turned the muted speakers on
+    # (seen on the real PC). Headphones are the audio's problem, and the audio checks the Bluetooth
     {"id": "printer", "group": "Stampante",
      "about": r"\b(?:stampant\w*|stampa\w*|stampo|stamparl\w*|coda\s+di\s+stampa)\b",
      "broken": BROKEN + r"|riesco\s+a\s+stampare|bloccat|inceppat|offline|errore",
@@ -85,7 +85,7 @@ PROBLEMS = [
      "first": True},
     {"id": "mouse_scroll", "group": "Tastiera e mouse",
      # «la rotellina va troppo veloce»: a setting, not a broken mouse
-     "about": r"\brotellin\w*|\bscorr\w*",
+     "about": r"\brotell\w*|\bscorr\w*",
      "broken": r"\btroppo\s+(?:veloce|velocemente|in\s+fretta|lent\w*|piano)|\bvelocissim\w*",
      "examples": ["la rotellina del mouse, se la giro la pagina va troppo veloce", "la rotellina scorre troppo veloce",
                   "la pagina scorre velocissima con la rotellina"],
@@ -95,7 +95,11 @@ PROBLEMS = [
      "first": True},
     {"id": "usb_eject", "group": "Chiavetta USB",
      "about": r"\b(?:chiavetta|usb|pennetta|disco\s+esterno|hard\s+disk|scheda\s+sd)\b",
-     "broken": r"espell\w*|rimuov\w*\s+in\s+sicurezza|rimozione\s+sicura|dispositivo\s+in\s+uso",
+     "broken": r"espell\w*|rimuov\w*\s+in\s+sicurezza|rimozione\s+sicura|dispositivo\s+in\s+uso|"
+               # «non riesco a togliere la chiavetta», «come la stacco?»: taking it out, not a stick not seen
+               r"non\s+(?:riesco|posso)\s+(?:a\s+)?(?:la\s+|lo\s+)?(?:togliere|toglierla|staccare|staccarla|rimuovere|"
+               r"levare|tirare\s+fuori)|non\s+si\s+(?:toglie|stacca|rimuove)|come\s+(?:faccio\s+a\s+|si\s+)?"
+               r"(?:la\s+|lo\s+)?(?:tolgo|stacco|rimuovo|toglie|stacca|togliere|staccare|rimuovere)",
      "examples": ["non riesco a espellere la chiavetta", "la chiavetta non si espelle",
                 "dice dispositivo in uso quando tolgo la chiavetta"],
      "guide": "Windows non la espelle se qualcosa la sta usando: chiudi le finestre di Esplora file aperte sulla "
@@ -104,14 +108,17 @@ PROBLEMS = [
      "first": True},
     {"id": "overwrite_mode", "group": "Tastiera e mouse",
      "about": r"\b(?:scrivo|scrivendo|scrive|lettere|testo|cursore|parole)\b",
-     "broken": r"cancell\w*\s+(?:le\s+)?(?:lettere|parole)\s+(?:dopo|avanti|successiv\w*)|mangia\w*|sovrascri\w*|"
+     "broken": r"cancell\w*\s+(?:le\s+)?(?:lettere|parole)\s+(?:dopo|avanti|davanti|a\s+destra|successiv\w*|che\s+seguono)|mangia\w*|sovrascri\w*|"
                     r"si\s+mangia|sostitui\w*\s+(?:le\s+)?lettere|si\s+cancellano\s+(?:le\s+)?(?:lettere|parole)|"
-                    r"(?:lettere|parole)\s+(?:dopo\s+)?si\s+cancell\w*",
+                    r"(?:lettere|parole)\s+(?:dopo\s+)?si\s+cancell\w*|"
+                    # «le lettere a destra spariscono»: the ones after the cursor go, not wrong letters (the keyboard)
+                    r"(?:lettere|parole)\s+(?:che\s+seguono|a\s+destra|dopo|davanti|avanti)\s+(?:sparisc\w*|si\s+cancell\w*|"
+                    r"vanno\s+via|se\s+ne\s+vanno)",
      "examples": ["quando scrivo si cancellano le lettere dopo", "scrivo e mi mangia le lettere",
                 "il testo si sovrascrive"],
      "guide": "È la «sovrascrittura»: premi una volta il tasto Ins (su alcuni portatili Fn+Ins). Le lettere nuove "
               "torneranno a spingere avanti quelle dopo invece di cancellarle.",
-     "first": False},
+     "first": True},  # before the keyboard: its «lettere» + «spariscono» would take it
 ]
 
 

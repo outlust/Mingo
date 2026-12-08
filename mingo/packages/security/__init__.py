@@ -90,7 +90,10 @@ HOWTO = [
              r"\b(?:mail|messaggio|sms|pacco)\b.*\bdati\s+della\s+carta\b",
      "È una truffa. Nessuno regala telefoni o premi. Non cliccare, non mettere i dati della carta e non pagare niente, "
      "neanche 2 euro di spedizione. Cancella il messaggio.", None),
-    ("scam_link", r"\blink\b.*\b(?:pacco|giacenza|rimborso|inps|corriere)\b|\b(?:pacco|giacenza|rimborso|inps|corriere)\b.*\blink\b",
+    ("scam_link", r"\blink\b.*\b(?:pacco|giacenza|rimborso|inps|corriere)\b|\b(?:pacco|giacenza|rimborso|inps|corriere)\b.*\blink\b|"
+                  # «un sms delle poste con un link»: who it says it is, and a link
+                  r"\b(?:sms|messaggio|messaggino|mail|email|whatsapp)\b.*\b(?:poste|banca|inps|agenzia|entrate|amazon|"
+                  r"enel|tim|vodafone|bartolini|brt|gls|dhl|sda|ups|polizia|carabinieri|comune)\b.*\blink\b",
      "Non aprirlo: è una truffa molto comune. Corrieri, INPS e banche non mandano link per pacchi o rimborsi. "
      "Cancella il messaggio. Se vuoi, scrivimi l'indirizzo del link e lo controllo senza aprirlo.", None),
     ("phishing", r"\b(?:capire|riconoscere|accorgermi|sapere)\b.*\b(?:mail|email|messaggio|sms)\b.*\b(?:fals\w*|finta|vera|vero|truff\w*)\b",
@@ -124,7 +127,8 @@ HOWTO = [
      "pagina attiva la «verifica in due passaggi»: quando qualcuno prova a entrare ti arriva un codice sul telefono. "
      "Avvisa i tuoi contatti di non aprire le mail che non hai mandato tu.", None),
     # a program sent as a document (.exe, .pdf.exe), or a .zip someone fears: «come mando uno zip per mail» stays a guide
-    ("dangerous_file", r"(?=.*\b(?:exe|scr|vbs)\b)(?=.*\b(?:allegat\w*|mail|email|pericolos\w*|virus)\b)|"
+    ("dangerous_file", r"(?=.*\b(?:exe|scr|vbs)\b)(?=.*\b(?:allegat\w*|mail|email|pericolos\w*|virus|arrivat\w*|ricevut\w*|mandat\w*)\b)|"
+                       r"\b(?:pdf|doc|docx|jpg|jpeg|png|xls|xlsx|txt|zip)\s+(?:exe|scr|vbs|bat|cmd|js)\b|"  # «fattura.pdf.exe»
                        r"(?=.*\b(?:zip|rar)\b)(?=.*\b(?:pericolos\w*|virus|truff\w*)\b)",
      "Attenzione: un file che finisce con .exe (anche se prima c'è scritto .pdf) è un programma, non un documento, e "
      "uno .zip mandato per mail spesso nasconde un virus. Non aprirlo e cancellalo. Se l'hai già scaricato, con "

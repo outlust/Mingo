@@ -59,6 +59,27 @@ WHAT_I_DID = re.compile(r"(?:mingo,?\s+)?(?:cosa|che cosa|che) (?:hai fatto|hai 
                         r"(?:cosa hai fatto|le novita)\W*")
 
 
+# «ma i miei dati li mandi a qualcuno?», «mi spii?», «registri quello che dico?»: asked of Mingo (the verb is «tu»:
+# «mandi», «invii», not the order «manda»), about the person's things. Before the AI: it read it as «cosa ricordi di…»
+PRIVACY = re.compile(
+    r"\b(?:privacy|mi spii|ci spii)\b|"  # where the things go, not what: «mi mandi il pdf al telefono?» is a request
+    r"\b(?:mandi|invii|spedisci|vendi|passi|carichi|registri|salvi|conservi)\b.*"
+    r"\b(?:a qualcuno|ad altri|agli altri|in giro|su internet|in rete|a google|a microsoft|sui server|nel cloud|fuori)\b|"
+    r"\b(?:leggi|guardi) (?:le mie|i miei|tutto)\b.*\?|"
+    r"\b(?:i miei dati|le mie cose|i miei file|le mie foto)\b.*\b(?:dove (?:vanno|finiscono)|al sicuro|chi li vede|"
+    r"li vede qualcuno|vanno su internet)\b")
+
+
+def rule_privacy(raw, n, said, original):
+    if PRIVACY.search(n + ("?" if raw.rstrip().endswith("?") else "")):
+        return Intent("privacy")
+
+
+def do_privacy(core) -> dict:
+    return reply("No: tutto resta sul tuo computer, non mando niente in giro. Vado su internet solo quando me lo "
+                 "chiedi tu, per esempio per il meteo.")
+
+
 def rule_what_i_did(raw, n, said, original):
     if WHAT_I_DID.fullmatch(n):
         return Intent("what_i_did")
@@ -146,9 +167,8 @@ def do_smalltalk(core, text: str) -> dict | None:
     from mingo.understanding import classifier
 
     n = normalize(text)
-    if re.search(r"\b(leggi le mie|mandi (?:tutto|le mie|i miei)|mi spii|privacy)\b", n):
-        return reply("No: tutto resta sul tuo computer, non mando niente in giro. Vado su internet solo quando me lo "
-                     "chiedi tu, per esempio per il meteo.")
+    if PRIVACY.search(n + "?"):  # what the rule missed: asked without «?»
+        return do_privacy(core)
     if GOOD_NEWS.search(n) and not PC_WORDS.search(n):  # «mio nipote si è laureato!»: even when it is short
         return reply("Che bella notizia! Complimenti! Se ti serve qualcosa sul PC, sono qui.")
     try:

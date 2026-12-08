@@ -1,3 +1,4 @@
+import inspect
 import json
 import logging
 import os
@@ -467,7 +468,8 @@ class Assistant:
                 many = []
             # a request that leans on the conversation («correggilo», «quello di prima», «anche l'altro»): the AI
             # reads it with the conversation first; the rules alone would take the words and miss the «-lo»
-            if intent is None and not many and not self.conversation.empty() and context.refers(text) and self.llm_if_ready():
+            if intent is None and not many and not self.conversation.empty() and context.refers(text) \
+                    and not context.stands_alone(text, router.route(text)) and self.llm_if_ready():
                 intent = self._llm_route(text, with_context=True)
                 if intent and intent.name == "chat":
                     intent = None  # the AI was not sure it is an action: the rules have their say
@@ -479,7 +481,17 @@ class Assistant:
                 if many:
                     return self._run_many(many, text)
                 intent = router.route(text)
-                doubt = intent and self._doubt(text, intent)
+                # the keywords are a shortcut, not the understanding: unless what they found cannot be read another
+                # way, the AI reads the whole request and chooses (what they found is one of its choices). Only the
+                # big AI: with the small one (weak PCs) it gains little and makes wait, so the old way
+                if not self._sure(text, intent) and self.llm_if_ready() and self.llm.status().get("chooses") and not (
+                        intent is None and addons.registry().is_sure(addons.pick([text]))):
+                    chosen = self._choose(text, intent)
+                    if isinstance(chosen, dict):
+                        return chosen  # a PC action only the AI saw: Mingo asks
+                    if chosen is not None:
+                        return self._run(chosen, text)
+                doubt = intent and self._doubt(text, intent)  # no AI (or it did not answer): the old way
                 if doubt:
                     return doubt
             if intent is None and self.llm_if_ready():
@@ -563,10 +575,112 @@ class Assistant:
             intent = router.intent_from_llm(data, skills)
             if intent and intent.name in router.EVERYDAY_INTENTS:
                 intent.args = {} if intent.name == "time" else {"text": text}  # dates, places and numbers: the whole sentence
+            if intent and intent.name == "recall":  # the AI's «cosa ricordi di…»: a plain question if nothing was told
+                intent.args["asked"] = text
             return intent
         except Exception:
             log.exception("AI could not classify %r", text[:80])
             return None
+
+    def _sure(self, text: str, intent: router.Intent | None) -> bool:
+        """What the rules found runs at once, without the AI, only when it cannot be read another way: a PC order
+        said plainly («alza un po' la musica»), a request of a few words («che ore sono», «ciao mingo»), an order not
+        to do something, a text to work on («correggi: …»), a question the AI answers anyway («è vero che…»)."""
+        if intent is None:
+            return False
+        if intent.name in ("chat", "dont_act", "write"):
+            return True
+        if intent.name == "pc_do":  # as the rules read it: «metti la musica più piano» is «abbassa il volume»
+            meant = router.meant(text)
+            return any(pcdo.is_order(t) for t in (text, meant, router.asking.as_order(meant)))
+        return len(router.clean(router.asking.as_order(text)).split()) <= classifier.DOUBT_WORDS
+
+    CHOICES = 3  # the tiny model's best guesses the AI chooses among, besides what the rules found and «chat»
+
+    def _choose(self, text: str, said: router.Intent | None) -> router.Intent | dict | None:
+        """The AI reads the whole request and says what the person wants (catalog.CHOOSE), among a short list so it
+        does not get lost in 200 actions: what the rules found (`said`), the tiny model's best guesses and, last,
+        answering in words. Its answer is one token, the number, read with how sure the AI is of each.
+        A dict when Mingo asks; None when the AI could not answer, said «none of these», or picked what cannot be
+        run: the old way then (the AI with every action)."""
+        said_id = (classifier.label_of(said) or said.name) if said is not None else None
+        options = {said_id: said} if said_id else {}
+        for label in self._choices(text):
+            if len(options) >= self.CHOICES + bool(said_id):
+                break
+            options.setdefault(label, None)
+        options.pop("niente", None)
+        options.pop("chat", None)
+        keys = list(options)
+        try:  # the instructions always the same, first: the AI server keeps them read, only the list is new
+            sure = self.llm.next_token(
+                catalog.CHOOSE + " /no_think",
+                catalog.choose_prompt(router.clean(text), [catalog.describe(k) + self._what(options[k]) for k in keys]),
+                catalog.CHOOSE_START)
+        except Exception:
+            log.exception("AI could not choose for %r", text[:80])
+            return None
+        n = max(range(len(keys) + 2), key=lambda i: sure.get(str(i), 0.0))
+        if not sure.get(str(n)):
+            return None
+        if n == len(keys) + 1:  # a question to answer in words, an apparatus that is not the PC
+            return router.Intent("dont_act" if classifier.told_not_to(text) else "chat")
+        if n == 0:
+            return None
+        if keys[n - 1] == said_id:
+            return said
+        if classifier.told_not_to(text):  # «non abbassare il volume»: never an action on the AI's word
+            return router.Intent("dont_act")
+        return self._from_choice(keys[n - 1], text)
+
+    def _arg(self, label: str, text: str) -> str:
+        """The words an action picked by the AI needs («bolletta» for a search): asked apart, only then."""
+        try:
+            return self.llm.chat(catalog.ARG + " /no_think",
+                                 f"Richiesta: «{router.clean(text)}»\nAzione: {catalog.describe(label)}",
+                                 max_tokens=40, temperature=0, start=catalog.ARG_START, stop=['"']).strip(' "')
+        except Exception:
+            log.exception("AI could not take the words of %r", text[:80])
+            return ""
+
+    def _choices(self, text: str) -> list[str]:
+        """The tiny model's best labels the AI may pick: not the risky ones nor those needing a detail it cannot give
+        (the rules know those orders), not those of a package switched off."""
+        try:
+            ranked = classifier.top(text, 3 * self.CHOICES)
+        except Exception:  # a missing or broken model file: only the rules' answer and «chat»
+            log.exception("tiny model failed on %r", text[:80])
+            return []
+        return [label for label, _p in ranked if label not in classifier.RISKY and label not in classifier.NEEDS_DETAIL
+                and not self._off(router.Intent(label.split(":")[0], {"problem": label.partition(":")[2]}))
+                and (":" in label or self.handler(label))]
+
+    @staticmethod
+    def _what(intent: router.Intent | None) -> str:
+        """What the rules took from the request, for the AI to see («cercare un file sul PC: «bolletta gas»»)."""
+        what = next((v for k, v in (intent.args if intent else {}).items() if isinstance(v, str) and v.strip()
+                     and k not in ("problem", "topic", "action", "mode", "text")), "")
+        return f": «{what[:40]}»" if what else ""
+
+    def _from_choice(self, label: str, text: str) -> router.Intent | dict | None:
+        """The AI's pick among the tiny model's guesses, made into what Mingo runs."""
+        if label.startswith("pc_do:"):
+            # an order for the PC the rules did not read: verbs fool both («abbassa la serranda» → the volume)
+            return reply("Non sono sicuro di aver capito bene. Intendi questo?", {"type": "buttons", "buttons": [
+                btn(f"Intendi: {classifier.describe(label)}?", "guess", {"label": label, "text": text}),
+                btn("Nessuna: rispondimi e basta", "answer", {"text": text})]})
+        intent = classifier.to_intent(label)
+        if intent is None and label in router.EVERYDAY_INTENTS:
+            intent = router.Intent(label, {} if label == "time" else {"text": text})  # dates, numbers: the sentence
+        if intent is None:
+            arg = self._arg(label, text) if label in catalog.WITH_ARG else ""
+            intent = router.intent_from_llm({"intent": label, "arg": arg}, catalog.available(self))
+        if intent is None and self.handler(label) and not any(
+                p.default is p.empty for p in inspect.signature(self.handler(label)).parameters.values()):
+            intent = router.Intent(label)  # «annulla quello che hai fatto»: nothing to take from the request
+        if intent is not None and intent.name == "recall":  # with nothing told about it, a plain question
+            intent.args["asked"] = text
+        return intent
 
     def _check_ai(self, text: str, ai: router.Intent) -> router.Intent | dict:
         """The AI picked an action for a request the rules did not understand. Measured on 273 sentences, alone it
@@ -588,6 +702,8 @@ class Assistant:
         # plainly. When only the AI and the tiny model see one, both can be fooled by the verb: «abbassa la
         # serranda», «alza la cornetta» → the volume. So Mingo asks.
         if label in top and ai.name != "pc_do":
+            return ai
+        if ai.name == "recall":  # it only reads: with nothing told about it, do_recall answers it as a question
             return ai
         log.info("AI not confirmed: asking")
         buttons = [btn(f"Intendi: {self._meaning(ai, label)}?", "meant", {"name": ai.name, "args": ai.args, "text": text})]
@@ -668,10 +784,26 @@ class Assistant:
             return None
         if not other or self._off(intent) or self._off(classifier.to_intent(other)):
             return None  # a choice in a package switched off is no choice: the rules' answer (or its message) stands
+        if self._same_area(intent, classifier.to_intent(other)):
+            return None
         log.info("rules and tiny model disagree: asking")
         return reply("Non sono sicuro di aver capito bene. Intendi una di queste?", {"type": "buttons", "buttons": [
             btn(f"Intendi: {classifier.describe(other)}?", "guess", {"label": other, "text": text}),
             btn(f"Intendi: {classifier.describe(classifier.label_of(intent))}?", "as_said", {"text": text})]})
+
+    @staticmethod
+    def _same_area(one: router.Intent, two: router.Intent | None) -> bool:
+        """Two guides of the same package («ho vinto un iphone»: the scam warning, or the strange mail one): either
+        answers, a question between them is only in the way (seen on the real PC, 4 of the 17 «Intendi…?»)."""
+        if two is None or {one.name, two.name} - {"howto", "fix_pc"}:
+            return False
+        what = [i.args.get("problem") or i.args.get("topic") for i in (one, two)]
+        if not all(isinstance(w, str) for w in what):
+            return False
+        # only words to read: a check of the PC («internet») against a guide («solo su chrome») is still asked
+        if any(i.name == "fix_pc" and not (problems.entry(w) or {}).get("guide") for i, w in zip((one, two), what)):
+            return False
+        return packages.area(what[0]) is not None and packages.area(what[0]) == packages.area(what[1])
 
     def _off(self, intent: router.Intent) -> bool:
         """Is this request in a package switched off (its function, or its problem or guide)?"""
@@ -773,12 +905,16 @@ class Assistant:
         if not fixit.IS_WINDOWS:
             return reply("Posso controllarlo solo su Windows.", kind="warn")
         # its own check, then its related ones in cascade, in one answer: «le cuffie non si collegano» may be the
-        # Bluetooth, the sound, or both. Related guides are not run, only checks; a package off is skipped.
+        # Bluetooth, the sound, or both. Related guides are not run, only checks; a package off is skipped. A related
+        # check that found nothing and only advises («Per collegare un dispositivo Bluetooth…» under «non riesco a
+        # fare la chiocciola») is left out: it is about something the person did not ask
         related = [problems.entry(r) for r in entry.get("related", []) if r != entry["id"]]
         answers = []
         for e in [entry] + [r for r in related if r and r.get("fix") and not packages.switched_off(self, r["id"])]:
             try:
-                answers.append(e["fix"](self))
+                answer = e["fix"](self)
+                if e is entry or answer.get("kind", "info") != "info":
+                    answers.append(answer)
             except Exception:
                 log.exception("IT check %s", e["id"])
                 if e is entry:

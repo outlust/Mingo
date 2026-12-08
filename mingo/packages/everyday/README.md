@@ -24,6 +24,7 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 | «quali promemoria ho» | `reminders_list` |
 | «annulla il timer», «togli il promemoria della torta» (solo quello: se non è chiaro quale, chiede), «annulla tutti i promemoria» | `reminders_cancel` |
 | «crea un file sul desktop chiamato spesa e dentro scrivi latte e pane» | `create_file` |
+| «crea un file word chiamato appunti», «nuovo file word appunti», «creami un docx appunti» | `create_file` (un vero file Word, .docx) |
 | «cerca su internet orari farmacia» | `web_search` |
 | «cerca chi ha vinto lo scudetto», «cerca quando apre la posta» (una domanda per sapere, non sui propri file) | `web_search` |
 | «apri www.comune.bologna.it» | `open_site` |

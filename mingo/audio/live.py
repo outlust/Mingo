@@ -88,6 +88,11 @@ def pc_blocks(stop: threading.Event):
         pending = b""
         try:
             while not stop.is_set():
+                if stream.get_read_available() < frames:
+                    # when the PC plays nothing, Windows sends nothing: a read would wait for ever and «basta
+                    # ascoltare» would never stop it (seen on the real PC: still listening minutes after)
+                    stop.wait(0.02)
+                    continue
                 pending += to_16k_mono(stream.read(frames, exception_on_overflow=False), channels, rate)
                 while len(pending) >= BLOCK * 2:
                     yield pending[:BLOCK * 2]

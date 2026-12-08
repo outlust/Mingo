@@ -123,7 +123,11 @@ def do_remember_place(core, name: str, path: str) -> dict:
 
 
 def do_remember_fact(core, fact: str) -> dict:
-    if re.search(r"\b(pin|password|passw\w*|puk)\b", fact, re.I) and re.search(r"\d|non te l[oa] dico", fact, re.I):
+    # a code that opens something is a PIN too: «il codice dell'allarme è 4512» was saved (seen on the real PC)
+    if re.search(r"\b(pin|password|passw\w*|puk|cvv|cvc|otp|combinazione|codice (?:segreto|di sicurezza|di sblocco|"
+                 r"d'accesso|di accesso|del(?:l'|la |lo )?\s*(?:allarme|cancello|portone|cassaforte|bancomat|carta|"
+                 r"lucchetto|antifurto|garage|box|citofono)))\b", fact, re.I) \
+            and re.search(r"\d|non te l[oa] dico", fact, re.I):
         return reply("PIN e password non li scrivo: tienili a mente o in un posto sicuro, non sul computer. "
                      "Non ho salvato niente.", kind="warn")
     core.memory.remember_fact(fact)
@@ -154,8 +158,14 @@ def recall_by_meaning(core, query: str) -> list[tuple[str, str]]:
     return [facts[n - 1] for n in dict.fromkeys(picked)][:5]
 
 
-def do_recall(core, query: str, where: bool = False) -> dict:
+def do_recall(core, query: str, where: bool = False, asked: str = "") -> dict:
     hits = core.memory.recall(query) or core.memory.recall_loose(query) or recall_by_meaning(core, query)
+    if asked and not hits and not core.memory.find_place(query) and normalize(query) not in core.memory.links():
+        # the AI took «chi ha scritto la divina commedia?» for «cosa ricordi della divina commedia» (seen on the
+        # real PC): nothing was told about it, so it is a question, and the AI answers it
+        chat = core.handler("chat")
+        if chat:
+            return chat(asked)
     if where and not hits and not core.memory.find_place(query):
         search = core.handler("where_is")  # not told to Mingo: maybe it is a file (the files package)
         found = search(query) if search else None

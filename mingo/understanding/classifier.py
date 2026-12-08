@@ -17,7 +17,7 @@ SURE = 0.95  # below this Mingo does not act, it asks with buttons (threshold me
 RISKY = {"pc_do:shutdown", "pc_do:restart", "pc_do:sleep", "pc_do:lock", "pc_do:empty_bin", "pc_do:wifi_off",
          "pc_do:bluetooth_off"}
 # actions that need a detail the model cannot give (which level, which app, which folder)
-_NEEDS_DETAIL = {"pc_do:brightness_set", "pc_do:volume_set", "pc_do:open_app", "pc_do:open_folder"}
+NEEDS_DETAIL = {"pc_do:brightness_set", "pc_do:volume_set", "pc_do:open_app", "pc_do:open_folder"}
 # other requests safe to run on a guess, with no detail
 _SAFE = {"performance", "space", "pc_security", "check_downloads", "help", "greeting", "thanks", "how_are_you",
          "time", "reminders_list"}
@@ -174,7 +174,7 @@ def doubts(text: str, intent: Intent) -> str | None:
 
 def to_intent(label: str) -> Intent | None:
     """What Mingo runs for a label; None if a guess must never run it (risky, needs a detail, or «nothing»)."""
-    if label in RISKY or label in _NEEDS_DETAIL:
+    if label in RISKY or label in NEEDS_DETAIL:
         return None
     kind, _, what = label.partition(":")
     if kind == "fix_pc":

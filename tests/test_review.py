@@ -320,6 +320,24 @@ def test_writing_fixes_are_not_wrong_concepts(wrong, right, spelling):
     assert review.only_spelling(wrong, right) is spelling
 
 
+def test_the_points_of_a_word_list_stay_under_their_line():  # seen on the real PC: «fasi:» then Word's bullets
+    class ListDoc(FakeDoc):  # Word's bullets are not in the text: ListFormat says which lines are a list
+        ListParagraphs = type("L", (), {"Count": 2})()
+        bullets = {"fase luminosa nei tilacoidi", "fase oscura nello stroma"}
+
+        @property
+        def Paragraphs(self):
+            out = super().Paragraphs
+            for p in out:
+                p.Range.ListFormat = type("F", (), {"ListType": 2 if p.Range.Text.strip() in self.bullets else 0})()
+            return out
+    raw = ListDoc("fasi:\rfase luminosa nei tilacoidi\rfase oscura nello stroma\rclorofilla verde")
+    text = office.WordDoc(FakeApp(raw), raw).notes_text()
+    assert text == "fasi:\n- fase luminosa nei tilacoidi\n- fase oscura nello stroma\nclorofilla verde"
+    assert word("nessun elenco")[0].notes_text() == "nessun elenco"  # no list: the whole text in one read
+    assert review._units(text.split("\n"))[0] == ("fasi:", ["fase luminosa nei tilacoidi", "fase oscura nello stroma"], False)
+
+
 def test_word_document_becomes_the_study_notes():
     doc, raw = word("appunti scritti male")
     with doc.one_undo():

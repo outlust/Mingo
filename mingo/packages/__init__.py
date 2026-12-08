@@ -35,6 +35,12 @@ def switched_off(core, name: str) -> str | None:
     return None
 
 
+def area(name: str) -> str | None:
+    """The package (its NAME) with this problem or «come si fa» guide; None if none has it."""
+    return next((p.NAME for p in ALL if any(e["id"] == name for e in getattr(p, "PROBLEMS", []))
+                 or any(g[0] == name for g in getattr(p, "HOWTO", []))), None)
+
+
 def tool(core, name: str):
     """A tool offered by a package that is on (its TOOLS), or None: who uses it must go on without."""
     for p in on(core):

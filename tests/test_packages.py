@@ -57,6 +57,21 @@ def test_files_of_a_package(p):
         assert any(line.startswith(heading) for line in readme), f"README.md has no «{heading}»"
 
 
+def test_no_name_is_defined_twice_in_a_file():
+    # seen on the real PC: a second winsys._send (for Notepad) replaced the one that types, and «scrivi» crashed
+    import ast
+
+    from mingo.desktop import winsys
+
+    twice = []
+    for f in Path(packages.__file__).parents[1].rglob("*.py"):
+        names = [n.name for n in ast.parse(f.read_text(encoding="utf-8")).body
+                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))]
+        twice += [f"{f.name}: {n}" for n in set(names) if names.count(n) > 1]
+    assert twice == []
+    assert winsys._send([]) is True  # the keys' one: nothing to type, nothing sent
+
+
 @pytest.mark.parametrize("p", packages.ALL, ids=lambda p: p.__name__)
 def test_groups_of_a_package(p):
     entries = getattr(p, "PROBLEMS", [])

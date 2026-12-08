@@ -52,7 +52,7 @@ def rule_create_file(raw, n, said, original):
         or compose.parse_create(raw)
     if made and (made["content"] or made["name"] != "Nota di Mingo"
                  or re.match(r"(?:mingo,?\s+)?(?:crea|creami|fammi|fai|prepara|preparami)\s+(?:un|una)\s+(?:nuov[oa]\s+)?"
-                             r"(?:file|documento|nota)\b", n)):
+                             r"(?:file|documento|nota|word|docx)\b", n)):
         return Intent("create_file", made)
 
 
@@ -291,7 +291,12 @@ def do_create_file(core, name: str, ext: str = ".txt", folder: str = "Desktop", 
     while path.exists():  # never over a file you already have
         path, n = place / f"{safe} ({n}){ext}", n + 1
     text, filled = compose.fill(content, _fill_info(core, content)) if content else ("", [])
-    path.write_text(text + ("\n" if text else ""), encoding="utf-8")
+    if ext == ".docx":  # «crea un file word»: a real Word file, Word opens it
+        from mingo.tools import docfix
+
+        path.write_bytes(docfix.minimal_docx(text.splitlines() or [""]))
+    else:
+        path.write_text(text + ("\n" if text else ""), encoding="utf-8")
     added = f" Ho aggiunto io: {'; '.join(filled)}." if filled else ""
     preview = {"type": "list", "items": [{"title": text[:300] or "(vuoto)", "subtitle": str(path)}]}
     return reply(f"Ho creato «{path.name}» in {folder}.{added}", preview,
@@ -302,6 +307,10 @@ def do_create_file(core, name: str, ext: str = ".txt", folder: str = "Desktop", 
 # ---- the web --------------------------------------------------------------------
 
 def do_web_search(core, query: str) -> dict:
+    # «cerca su google "fotosintesi"»: quotes around all the words only say where they start (as for «scrivi»); for
+    # Google they would mean «this exact phrase». «"fotosintesi" pdf» keeps them
+    quoted = re.fullmatch(r"\s*[«\"“]([^«»\"“”]+)[»\"”]\s*", query)
+    query = quoted.group(1).strip() if quoted else query
     engine = browser.engine_for(core.settings.search_engine)
     browser.open_in_browser(browser.search_url(query, engine))
     return reply(f"Ho cercato «{query}» su {browser.ENGINES[engine][0]}, nel tuo browser.", kind="ok")

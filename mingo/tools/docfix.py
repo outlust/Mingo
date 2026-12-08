@@ -281,14 +281,30 @@ def pdf_paragraphs(path: Path, max_pages: int = 60) -> list[str]:
     return paragraphs
 
 
-def docx_paragraphs(path: Path) -> list[str]:
-    """The text of a Word file, one paragraph per item (the outline needs the lines as they were written)."""
+def docx_paragraphs(path: Path, lists: bool = False) -> list[str]:
+    """The text of a Word file, one paragraph per item (the outline needs the lines as they were written).
+    lists: a line of a Word list (bullets, numbers) starts with «- » as if typed by hand, so the outline keeps it
+    under «fasi:» (seen on the real PC: Word's bullets are not in the text)."""
     import html
     import zipfile
 
-    xml = zipfile.ZipFile(path).read("word/document.xml").decode("utf-8")
-    return ["".join(html.unescape(t) for t in re.findall(r"<w:t(?:\s[^>]*)?>(.*?)</w:t>", p, re.S))
-            for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S)]
+    z = zipfile.ZipFile(path)
+    xml = z.read("word/document.xml").decode("utf-8")
+    listed: set[str] = set()  # the styles that number their paragraphs («Punto elenco»)
+    if lists and "word/styles.xml" in z.namelist():
+        styles = z.read("word/styles.xml").decode("utf-8")
+        listed = {m.group(1) for m in re.finditer(r'<w:style\b[^>]*w:styleId="([^"]+)"[^>]*>((?:(?!</w:style>).)*)',
+                                                   styles, re.S) if "<w:numPr>" in m.group(2)}
+    out = []
+    for p in re.findall(r"<w:p[ >].*?</w:p>", xml, re.S):
+        text = "".join(html.unescape(t) for t in re.findall(r"<w:t(?:\s[^>]*)?>(.*?)</w:t>", p, re.S))
+        if lists and text.strip():
+            num = re.search(r'<w:numId w:val="(\d+)"', p)  # numId 0: numbering taken away
+            style = re.search(r'<w:pStyle w:val="([^"]+)"', p)
+            if (num.group(1) != "0") if num else bool(style and style.group(1) in listed):
+                text = "- " + text
+        out.append(text)
+    return out
 
 
 def minimal_docx(paragraphs: list[str]) -> bytes:
@@ -302,10 +318,13 @@ def minimal_docx(paragraphs: list[str]) -> bytes:
         'openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.'
         'openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
         '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.'
-        'wordprocessingml.document.main+xml"/></Types>',
+        f'wordprocessingml.document.main+xml"/>{_SETTINGS_TYPE}</Types>',
         "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.'
         'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.'
         'org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+        "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships '
+        f'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{_SETTINGS_REL}</Relationships>',
+        "word/settings.xml": _SETTINGS,
         "word/document.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document {ns}><w:body>'
         + "".join(para(p) for p in paragraphs) + "</w:body></w:document>",
     }
@@ -318,6 +337,14 @@ def minimal_docx(paragraphs: list[str]) -> bytes:
 
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+# Without it Word opens the file in «Modalità compatibilità», as if made by Word 2007 (seen on the real PC with a
+# file made by «crea un file word»): 15 is today's Word
+_SETTINGS = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:settings xmlns:w="{_W}"><w:compat>'
+             '<w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/>'
+             '</w:compat></w:settings>')
+_SETTINGS_TYPE = ('<Override PartName="/word/settings.xml" '
+                  'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/>')
+_SETTINGS_REL = f'<Relationship Id="rIdSettings" Type="{_REL}/settings" Target="settings.xml"/>'
 
 
 def outline_docx(lines: list[tuple[str, str, str | None]]) -> bytes:
@@ -364,14 +391,15 @@ def outline_docx(lines: list[tuple[str, str, str | None]]) -> bytes:
         'openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
         f'<Override PartName="/word/document.xml" ContentType="{main}.document.main+xml"/>'
         f'<Override PartName="/word/styles.xml" ContentType="{main}.styles+xml"/>'
-        f'<Override PartName="/word/numbering.xml" ContentType="{main}.numbering+xml"/></Types>',
+        f'<Override PartName="/word/numbering.xml" ContentType="{main}.numbering+xml"/>{_SETTINGS_TYPE}</Types>',
         "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.'
         'openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.'
         'org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
         "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships '
         'xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
         f'<Relationship Id="rId1" Type="{_REL}/styles" Target="styles.xml"/>'
-        f'<Relationship Id="rId2" Type="{_REL}/numbering" Target="numbering.xml"/></Relationships>',
+        f'<Relationship Id="rId2" Type="{_REL}/numbering" Target="numbering.xml"/>{_SETTINGS_REL}</Relationships>',
+        "word/settings.xml": _SETTINGS,
         "word/styles.xml": styles,
         "word/numbering.xml": numbering,
         "word/document.xml": f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{_W}">'

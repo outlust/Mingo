@@ -489,6 +489,7 @@ class ForegroundTracker:
     def __init__(self):
         self.last: int | None = None
         self.history: list[int] = []  # most recent first: to find the document you were working on
+        self.on: dict[int, float] = {}  # window -> the last moment you were on it
 
     def start(self) -> None:
         if IS_WINDOWS:
@@ -511,8 +512,10 @@ class ForegroundTracker:
             user32.GetClassNameW(hwnd, name, 256)
             if pid.value != me and name.value not in self.SHELL:
                 self.last = hwnd
+                self.on[hwnd] = time.time()
                 if not self.history or self.history[0] != hwnd:
                     self.history = [hwnd] + [h for h in self.history if h != hwnd][:11]
+                    self.on = {h: self.on[h] for h in self.history if h in self.on}
 
     def focus_last(self) -> bool:
         return focus(self.last) if IS_WINDOWS and self.last else False
@@ -618,7 +621,7 @@ EDIT_CLASSES = ("RichEditD2DPT", "Edit")  # Notepad of Windows 11 (one box per t
 WM_GETTEXT, WM_GETTEXTLENGTH, EM_GETSEL, EM_SETSEL, EM_REPLACESEL = 0x0D, 0x0E, 0xB0, 0xB1, 0xC2
 
 
-def _send():
+def _send_message():  # not _send: that name types the keys (SendInput), and the later one replaced it
     user32 = _dll("user32")
     user32.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
     user32.SendMessageW.restype = ctypes.c_ssize_t
@@ -643,7 +646,7 @@ def editor_box(hwnd: int) -> int | None:
 
 
 def box_text(box: int) -> str:
-    send = _send()
+    send = _send_message()
     n = send(box, WM_GETTEXTLENGTH, 0, 0)
     buf = ctypes.create_unicode_buffer(n + 1)
     send(box, WM_GETTEXT, n + 1, ctypes.addressof(buf))
@@ -652,7 +655,7 @@ def box_text(box: int) -> str:
 
 def box_append(box: int, text: str) -> None:
     """Adds `text` at the end of the box; your cursor and selection stay where they were."""
-    send = _send()
+    send = _send_message()
     start, end = wintypes.DWORD(), wintypes.DWORD()
     send(box, EM_GETSEL, ctypes.addressof(start), ctypes.addressof(end))
     size = send(box, WM_GETTEXTLENGTH, 0, 0)

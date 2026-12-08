@@ -49,6 +49,20 @@ from mingo.understanding import heard, router
     ("manda il file contratto sul telefono", "drive_upload", {"query": "il file contratto"}),
     ("crea un file sul desktop", "create_file", {"folder": "Desktop"}),
     ("mi hanno chiesto di installare anydesk", "howto", {"topic": "scam_remote_access"}),
+    # a Word file, its name also after «chiamato» typed in a hurry; a file named is not a new file
+    ("crea un file word chiamto appunti", "create_file", {"name": "appunti", "ext": ".docx"}),
+    ("nuovo file word appunti", "create_file", {"name": "appunti", "ext": ".docx"}),
+    ("fai un file word che chiami appunti", "create_file", {"name": "appunti", "ext": ".docx"}),
+    ("fammi lo schema di tesina.docx", "doc_work", {"mode": "outline"}),
+    # the document you work on: notes made of it, its mistakes, with or without its name
+    ("modifica il file facendo degli apputni", "doc_work", {"mode": "outline", "query": None}),
+    ("modifica il file biologia facendo degli appunti", "doc_work", {"mode": "outline", "query": "biologia"}),
+    ("ci sono errori in quello che ho scritto?", "doc_work", {"mode": "correct"}),
+    # words to write where you were writing: in quotes as they are, the apostrophe at the end kept
+    ('scrivi qui "d\'accordo"', "type_here", {"text": "d'accordo"}),
+    ('scrivi "un po\'"', "type_here", {"text": "un po'"}),
+    ('scrivi la frase "a me piace"', "type_here", {"text": "a me piace"}),
+    ("come si scrive po'?", "spell", {"text": "po'"}),
 ])
 def test_understood(said, name, args):
     intent = router.route(said)

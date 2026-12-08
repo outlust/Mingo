@@ -53,8 +53,11 @@ PROBLEMS = [
      "about": r"\b(?:chrome|edge|firefox|browser|opera)\b",
      "broken": r"\bsolo\s+(?:su|con|in)\s+(?:chrome|edge|firefox|opera|un\s+browser)|"
                r"(?:va|funziona)\s+(?:su|con|in)\s+\w+\s+(?:ma|e)\s+non\s+(?:su|con|in)|altri\s+programmi\s+(?:vanno|funzionano)|"
+               r"(?:va|funziona)\s+(?:su|con|in)\s+\w+\s+(?:ma|e)\s+(?:su|con|in)\s+\w+\s+no\b|"
                r"non\s+(?:va|funziona)\s+ma\s+(?:su|con|in)\s+\w+\s+(?:si|va|funziona)|"
-               r"tutto\s+il\s+resto\s+(?:va|funziona)",
+               r"tutto\s+il\s+resto\s+(?:va|funziona)|"
+               # two browsers named, one goes and the other «no»: «su firefox internet funziona ma su chrome no»
+               r"\b(?:chrome|edge|firefox|opera|safari|brave)\b.*\bma\b.*\b(?:chrome|edge|firefox|opera|safari|brave)\b.*\bno\b",
      "examples": ["internet va su edge ma non su chrome", "il problema è solo su firefox",
                   "chrome non va ma tutto il resto funziona"],
      "guide": "Se internet va negli altri programmi ma non in quel browser: disattiva un momento la VPN o le estensioni "
@@ -98,7 +101,7 @@ PROBLEMS = [
      "first": True},
     {"id": "browser_passwords", "group": "Browser",
      "about": r"\b(?:password|credenziali|accessi)\b",
-     "broken": r"compil\w*|autocompil\w*|non\s+(?:mi\s+|me\s+le\s+|le\s+)?(?:ricorda|salva|mette|inserisce|propone)\w*|"
+     "broken": r"compil\w*|autocompil\w*|non\s+(?:mi\s+|me\s+le\s+|le\s+|si\s+)?(?:piu\s+)?(?:ricorda|salva|mette|inserisce|propone)\w*|"
                r"non\s+ci\s+sono\s+piu|salvate\s+non",
      "examples": ["chrome non compila più le password salvate", "il browser non ricorda le password",
                   "le password salvate non ci sono più"],

@@ -27,7 +27,9 @@ WORD_CLASS = "OpusApp"
 NOT_DOCUMENTS = {"CabinetWClass", "ExploreWClass", "#32770", "TaskManagerWindow", "Windows.UI.Core.CoreWindow",
                  "CASCADIA_HOSTING_WINDOW_CLASS", "ConsoleWindowClass"}  # terminals: commands, not a text to fix
 WD_YELLOW, WD_NO_HIGHLIGHT = 7, 0
-STYLES = {"h": -2, "p": -49, "d": -50}  # Heading 1, List Bullet, List Bullet 2 (the same in every language)
+# Heading 1, List Bullet, List Bullet 2 (the same in every language; checked in Word: -50 is List Number, which made
+# the details a numbered list counting through the section)
+STYLES = {"h": -2, "p": -49, "d": -55}
 WD_NORMAL = -1
 ITALIAN = (1040, 2064)  # wdItalian, wdSwissItalian
 
@@ -145,6 +147,21 @@ class WordDoc:
 
     def full_text(self) -> str:
         return re.sub(r"[\x07\x0b]", "\n", str(self.doc.Content.Text)).replace("\r", "\n").strip()
+
+    def notes_text(self) -> str:
+        """The text for the study notes: a line of a Word list (bullets, numbers) starts with «- » as if typed by
+        hand, so «fasi:» keeps its points (seen on the real PC: Word's bullets are not in the text)."""
+        try:
+            listed = int(self.doc.ListParagraphs.Count)
+        except Exception:
+            listed = 0
+        if not listed:
+            return self.full_text()  # one read for the whole text
+        lines = []
+        for p in self.doc.Paragraphs:
+            body = re.sub(r"[\x07\x0b]", "\n", str(p.Range.Text)).rstrip("\r")
+            lines.append(("- " if body.strip() and int(p.Range.ListFormat.ListType) > 0 else "") + body)
+        return "\n".join(lines).replace("\r", "\n").strip()
 
     @contextmanager
     def one_undo(self, label: str = "Correzione di Mingo"):
@@ -283,16 +300,58 @@ def patient(call, tries: int = 30, wait: float = 0.3):
             time.sleep(wait)
 
 
+def word_app(hwnd: int = 0):
+    """The running Word. Word puts itself in the list for the other programs only once it loses focus (seen on the
+    real PC: a document just opened, still in front, and «correggimi mentre scrivo» → «Non riesco a collegarmi a
+    Word»): then it is reached from its window, as screen readers do. COM must be initialized in this thread."""
+    import win32com.client
+
+    try:
+        return win32com.client.GetActiveObject("Word.Application")
+    except Exception:
+        app = _app_from_window(hwnd) if hwnd else None
+        if app is None:
+            raise
+        return app
+
+
+def _app_from_window(hwnd: int):
+    import ctypes
+    import uuid
+
+    import pythoncom
+    import win32com.client
+    import win32gui
+
+    pages: list[int] = []
+    try:  # the page of the document is the child window «_WwG»
+        win32gui.EnumChildWindows(hwnd, lambda h, _: pages.append(h) if win32gui.GetClassName(h) == "_WwG" else None, None)
+    except Exception:
+        return None
+    iid = ctypes.create_string_buffer(uuid.UUID("00020400-0000-0000-C000-000000000046").bytes_le, 16)  # IDispatch
+    for page in pages:
+        ptr = ctypes.c_void_p()
+        if ctypes.windll.oleacc.AccessibleObjectFromWindow(page, ctypes.c_ulong(0xFFFFFFF0), iid, ctypes.byref(ptr)) or not ptr.value:
+            continue  # 0xFFFFFFF0: OBJID_NATIVEOM, Word's own Window object
+        try:
+            return win32com.client.Dispatch(pythoncom.ObjectFromAddress(ptr.value, pythoncom.IID_IDispatch)).Application
+        except Exception:
+            log.exception("reaching Word from its window failed")
+        finally:  # ObjectFromAddress holds its own reference: ours is let go, or Word could not close
+            vtable = ctypes.cast(ptr, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+            ctypes.WINFUNCTYPE(ctypes.c_ulong, ctypes.c_void_p)(vtable[2])(ptr)
+    return None
+
+
 def in_word(target: Target, job):
     """Runs job(WordDoc) on the document of the window `target`, in this thread."""
     import pythoncom
-    import win32com.client
 
     pythoncom.CoInitialize()
     app = doc = None
     try:
         try:
-            app = win32com.client.GetActiveObject("Word.Application")
+            app = word_app(target.hwnd)
         except Exception as exc:
             raise DocumentGone("no_word") from exc
         doc = _find_document(app, target)
@@ -388,6 +447,7 @@ def correct_word(doc: WordDoc, fix, progress=None) -> dict:
                     doc.apply(start, before, after, [])
                     words += writing.changed_words(before, after)
         changed = len(plan)
+    undos = 1 if plan else 0  # how many Ctrl+Z take it all back
     todo = [t for _, t in doc.paragraphs() if review.worth_checking(t)]
     for n, before in enumerate(todo, 1):
         if progress:
@@ -405,7 +465,9 @@ def correct_word(doc: WordDoc, fix, progress=None) -> dict:
         words += writing.changed_words(before, after)
         notes += concepts
         changed += 1
-    return {"name": doc.name, "paragraphs": changed, "words": words, "concepts": notes, "skipped": skipped}
+        undos += 1
+    return {"name": doc.name, "paragraphs": changed, "words": words, "concepts": notes, "skipped": skipped,
+            "undos": undos}
 
 
 def correct_text(text: str, fix, progress=None) -> tuple[str, int, list[dict]]:

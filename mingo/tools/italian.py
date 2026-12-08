@@ -443,5 +443,8 @@ def sound_alike(text: str) -> str:
 
 def tidy(text: str) -> str:
     """Rules first, then the words that sound the same, accents and typos, then the capital letter: what can be
-    fixed without the AI."""
-    return capital(typos(sound_alike(common_mistakes(accents(text)))))
+    fixed without the AI. Word writes the apostrophe curly (’): the rules read it as ' («un’altro», «qual’è»
+    stayed, seen on the real PC) and the apostrophes they add come out curly too («c’è», «un po’»)."""
+    curly = "’" in text and "'" not in text
+    out = capital(typos(sound_alike(common_mistakes(accents(text.replace("’", "'") if curly else text)))))
+    return out.replace("'", "’") if curly else out

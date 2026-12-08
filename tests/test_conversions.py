@@ -31,6 +31,15 @@ WORD = {"python", "pillow", "word"}
     ("trasformami le slide della riunione in pdf", "riunione", ".pdf", [".odp", ".ppt", ".pptx"]),
     ("converti il pdf del verbale in word", "verbale", ".docx", [".pdf"]),
     ("converti logo.png in jpg", "logo.png", ".jpg", []),
+    # the format said before the file, the name in quotes
+    ("fammi il pdf della relazione", "relazione", ".pdf", []),
+    ("converti in pdf la tesina", "tesina", ".pdf", []),
+    ("da word a pdf il file relazione", "relazione", ".pdf", [".doc", ".docx", ".odt", ".rtf"]),
+    ('converti il file "relazione" in un pdf', "relazione", ".pdf", []),
+    # «file di», «documento di» before the format (seen on the real PC: «in un file di testo» asked which format)
+    ('converti il file "tema storia" in un file di testo', "tema storia", ".txt", []),
+    ("trasforma la relazione in un documento di word", "relazione", ".docx", []),
+    ("converti in un file di testo la tesina", "tesina", ".txt", []),
 ])
 def test_conversions_said_in_many_ways(text, query, to, kinds):
     intent = route(text)
@@ -43,6 +52,8 @@ def test_conversions_said_in_many_ways(text, query, to, kinds):
     ("come faccio a convertire un word in pdf", "howto"),
     ("rendi più formale: ciao vieni domani", "write"),
     ("correggi il pdf del verbale", "correct_file"),
+    ("voglio il pdf della bolletta", None),  # a file to find, not to make
+    ("fai una foto dello schermo", "pc_do"),
 ])
 def test_other_requests_are_not_conversions(text, name):
     intent = route(text)
@@ -190,6 +201,20 @@ def test_one_file_found_is_converted_at_once(monkeypatch):
     assert out["kind"] == "ok" and "clienti.json" in out["text"] and "L'originale non l'ho toccato" in out["text"]
     assert json.loads((src.parent / "clienti.json").read_text(encoding="utf-8")) == [{"Nome": "Rossi", "Importo": 10}]
     assert src.read_bytes() == "Nome;Importo\nRossi;10\n".encode("utf-8-sig")
+
+
+def test_the_original_is_converted_not_its_pdf(monkeypatch):
+    # seen on the real PC: after «converti in pdf», «in un file di testo» took the PDF made from it (lines joined)
+    from mingo.tools import docfix
+
+    docs = user_folders()["Documenti"]
+    (docs / "tema storia.docx").write_bytes(docfix.minimal_docx(["La Rivoluzione francese", "iniziata nel 1789"]))
+    (docs / "tema storia.pdf").write_bytes(b"%PDF-1.4 the printout of the docx")
+    os.utime(docs / "tema storia.pdf", (time.time() + 60,) * 2)  # made after it
+    a = _assistant(monkeypatch)
+    out = a.handle('converti il file "tema storia" in un file di testo')
+    assert out["kind"] == "ok", out["text"]
+    assert (docs / "tema storia.txt").read_text(encoding="utf-8-sig") == "La Rivoluzione francese\niniziata nel 1789\n"
 
 
 def test_this_kind_of_file_offers_the_last_ones_changed(monkeypatch):

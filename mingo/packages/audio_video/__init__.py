@@ -45,7 +45,8 @@ PROBLEMS = [
      "about": r"\b(?:audio|suono|cuffi\w*|auricolar\w*|casse|cassa|altoparlant\w*|musica)\b|\bsento\s+solo\b|"
               r"\bsi\s+sente\s+solo\b",
      "broken": r"(?:da\s+)?un\s+(?:solo\s+)?lato|solo\s+(?:a\s+|da\s+)?(?:destra|sinistra)|una\s+(?:sola\s+)?(?:cuffia|cassa)|"
-               r"un\s+(?:solo\s+)?(?:orecchio|auricolare|altoparlante)|sbilanciat\w*|bilanciament\w*",
+               r"un\s+(?:solo\s+)?(?:orecchio|auricolare|altoparlante)|sbilanciat\w*|bilanciament\w*|"
+               r"(?:da\s+|a\s+)?una\s+(?:sola\s+)?parte|(?:da\s+|a\s+)?un\s+(?:solo\s+)?(?:lato|orecchio)",
      "examples": ["sento solo da una cuffia", "l'audio esce da un lato solo", "le casse sono sbilanciate"],
      "guide": "L'audio da un lato solo è quasi sempre il bilanciamento destra/sinistra spostato: lo rimetto al centro io. "
               "Se resta, controlla che «Audio spaziale» (Impostazioni › Audio) sia spento.",

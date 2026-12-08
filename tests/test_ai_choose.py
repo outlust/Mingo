@@ -1,0 +1,138 @@
+"""The AI reads every request the keywords are not sure of and picks what the person wants among a short list: what
+the rules found, the tiny model's best guesses, answering in words (Assistant._choose, docs/flusso-richiesta.md).
+The keywords are only a shortcut, for the requests that cannot be read another way."""
+import io
+import json
+import math
+
+import pytest
+
+from mingo.core import config
+from mingo.core.assistant import Assistant
+from mingo.engines import llm as llm_module
+from mingo.understanding import classifier, router
+
+PRINTER = "la stampante fa la preziosa e non stampa"
+ODD = "quella cosa del documento coi soldi per la Rossi srl"  # no rule takes it
+
+
+class Brain:
+    """The AI: says the number `pick`, sure of it at 90%, and copies `words` from the request when asked."""
+
+    def __init__(self, pick, words=""):
+        self.pick, self.words, self.asked = pick, words, []
+
+    def status(self):
+        return {"state": "ready", "chooses": True}
+
+    def next_token(self, system, user, start):
+        self.asked.append(user)
+        return {str(self.pick): 0.9, "1" if self.pick == 0 else "0": 0.05}
+
+    def chat(self, system, user, **kw):
+        return self.words
+
+
+def _mingo(monkeypatch, pick, top, words=""):
+    a = Assistant()
+    a.llm = Brain(pick, words)
+    monkeypatch.setattr(classifier, "top", lambda text, n=3: top[:n])
+    return a
+
+
+def _buttons(answer):
+    return [b for block in answer["blocks"] if block["type"] == "buttons" for b in block["buttons"]]
+
+
+def test_only_what_cannot_be_read_another_way_skips_the_ai():
+    a = Assistant.__new__(Assistant)
+    for said in ["alza il volume", "metti la musica un po' più piano", "che ore sono", "ciao mingo",
+                 "non abbassare il volume", "correggi questo testo: o mangiato la mela"]:
+        assert a._sure(said, router.route(said)), said
+    for said in [PRINTER, "mi trovi la bolletta della luce di settembre?", "alza la cornetta"]:
+        assert not a._sure(said, router.route(said)), said
+
+
+def test_a_sure_request_never_waits_for_the_ai(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("time", 0.9)])
+    assert a.handle("che ore sono")["text"] and a.llm.asked == []
+
+
+def test_the_ai_picks_among_the_rules_the_tiny_model_and_words(monkeypatch):
+    top = [("fix_pc:printer", 0.5), ("howto:print", 0.2), ("niente", 0.1), ("howto:add_printer", 0.1),
+           ("fix_pc:audio", 0.05)]
+    said = router.route(PRINTER)
+    a = _mingo(monkeypatch, 1, top)
+    assert a._choose(PRINTER, said) is said  # the rules' reading, first
+    lines = a.llm.asked[0].splitlines()
+    assert lines[2] == "1) la stampante non stampa" and len(lines) == 2 + 4 + 2
+    assert lines[-2].startswith("5) rispondere a parole") and lines[-1] == "0) nessuna di queste"
+
+    assert _mingo(monkeypatch, 2, top)._choose(PRINTER, said) == router.Intent("howto", {"topic": "print"})
+    assert _mingo(monkeypatch, 5, top)._choose(PRINTER, said).name == "chat"
+    assert _mingo(monkeypatch, 0, top)._choose(PRINTER, said) is None  # none: the AI with every action
+
+
+def test_a_pc_order_only_the_ai_saw_is_asked_and_never_run_when_told_not_to(monkeypatch):
+    top = [("pc_do:volume_up", 0.6), ("niente", 0.2), ("fix_pc:audio", 0.1)]
+    answer = _mingo(monkeypatch, 1, top)._choose("alza la cornetta", None)
+    assert answer["text"].startswith("Non sono sicuro")
+    assert [b["action"] for b in _buttons(answer)] == ["guess", "answer"]
+    assert _buttons(answer)[0]["args"]["label"] == "pc_do:volume_up"
+    assert _mingo(monkeypatch, 1, top)._choose("non alzare la cornetta", None).name == "dont_act"
+
+
+def test_an_action_picked_by_the_ai_takes_its_words_from_the_request(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("find_file", 0.5), ("niente", 0.3)], words="documento soldi Rossi")
+    ran = []
+    a.do_find_file = lambda query="", **kw: ran.append(query) or {"text": f"cerco {query}"}
+    assert router.route(ODD) is None
+    assert a.handle(ODD)["text"] == "cerco documento soldi Rossi" and ran == ["documento soldi Rossi"]
+
+
+def test_when_the_ai_cannot_answer_the_old_way_runs(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("fix_pc:printer", 0.5)])
+    a.llm.next_token = lambda *args: (_ for _ in ()).throw(OSError("server down"))
+    assert a._choose(PRINTER, router.route(PRINTER)) is None
+
+
+def test_the_ai_answer_is_read_as_one_token_with_how_sure(monkeypatch):
+    sent = []
+
+    def urlopen(req, timeout):
+        sent.append(json.loads(req.data))
+        top = [{"token": "2", "logprob": math.log(0.3)}, {"token": ' "2', "logprob": math.log(0.1)},
+               {"token": "B", "logprob": 0.0}, {"token": " B", "logprob": -28.0}]  # « B» must not hide «B»
+        return io.BytesIO(json.dumps({"choices": [{"logprobs": {"content": [{"top_logprobs": top}]}}]}).encode())
+
+    monkeypatch.setattr(llm_module.urllib.request, "urlopen", urlopen)
+    brain = llm_module.LocalLLM(config.Settings())
+    monkeypatch.setattr(brain, "ensure_running", lambda: None)
+    sure = brain.next_token("istruzioni", "richiesta", '{"scelta": ')
+    assert sure["2"] == pytest.approx(0.4) and sure["B"] == pytest.approx(1.0)
+    assert sent[0]["messages"][-1] == {"role": "assistant", "content": '{"scelta": '} and sent[0]["max_tokens"] == 1
+
+
+def test_only_the_big_ai_chooses(tmp_path, monkeypatch):
+    # the small AI (weak PCs) gained 8 right of 350 for 0,7 s more on a fast PC: there Mingo keeps the old way
+    for size, chooses in (("large", True), ("small", False)):
+        brain = llm_module.LocalLLM(config.Settings(model=dict(config.LLM_MODELS[size])))
+        assert tmp_path in brain.model_path.parents  # never the real model: the test writes and deletes this file
+        brain.model_path.parent.mkdir(parents=True, exist_ok=True)
+        brain.model_path.write_bytes(b"gguf")
+        monkeypatch.setattr(brain, "binary", lambda: "llama-server.exe")
+        assert brain.status()["chooses"] is chooses, size
+        brain.model_path.unlink()
+    a = _mingo(monkeypatch, 1, [("find_file", 0.5)])
+    a.llm.status = lambda: {"state": "ready", "chooses": False}
+    a.do_find_file = lambda query="", **kw: {"text": f"cerco {query}"}
+    a.handle(ODD)
+    assert a.llm.asked == []
+
+
+def test_the_ai_server_keeps_little_in_ram(tmp_path):
+    # llama-server keeps the requests it read in RAM, 8 GB by default: with an AI call for most requests it grew to 7 GB
+    brain = llm_module.LocalLLM(config.Settings())
+    brain.loaded_model = tmp_path / "model.gguf"
+    cmd = brain.command(tmp_path / "llama-server.exe")
+    assert int(cmd[cmd.index("--cache-ram") + 1]) <= 512

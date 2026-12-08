@@ -102,16 +102,16 @@ mingo/
 │   ├── actions.py · memory.py  registro azioni con Annulla (SQLite) · memoria in Markdown
 │   └── config.py               impostazioni e cartelle
 ├── understanding/
-│   ├── heard.py → router.py    capire: pulizia della voce, poi regole (istantanee, senza IA)
+│   ├── heard.py → router.py    capire: pulizia della voce, poi regole (istantanee): decidono da sole solo i comandi sicuri
 │   ├── plain.py                le parole di tutti i giorni in quelle di Mingo («la freccina», «la spazzatura», «è una lumaca»)
 │   ├── asking.py               il modo di chiedere come ordine («potresti cercarmi…?» → «cerca…») e più richieste in una frase
 │   ├── context.py · learned.py la conversazione per «correggilo», «quello di prima»; le scelte insegnate con «Intendi…?»
 │   ├── problems.py             i problemi del PC: quale è e come si risolve
-│   ├── classifier.py           modello minuscolo per le frasi che le regole non capiscono
+│   ├── classifier.py           modello minuscolo: le sue 3 ipotesi vanno all'IA, che sceglie; senza IA agisce se è sicuro
 │   ├── catalog.py              cosa sa fare Mingo, per l'IA (i pacchetti aggiungono le loro azioni con SKILLS)
 │   └── addons.py               le note per l'IA quando nessuno script fa la cosa (vedi docs/addon.md)
 ├── engines/
-│   ├── llm.py · engine.py      IA locale (llama.cpp), solo per ciò che le regole non capiscono
+│   ├── llm.py · engine.py      IA locale (llama.cpp): legge le richieste che le regole non leggono con sicurezza
 │   ├── machine.py              quali modelli e quanti core usare su questo PC
 │   └── background.py           lavori automatici (download, doppioni, salute del PC)
 ├── audio/

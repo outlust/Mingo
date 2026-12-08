@@ -150,7 +150,7 @@ SCREENSHOTS_GUID = "{B7BEDE81-DF94-4682-A7D8-57A52620B86F}"
 
 
 def screenshots_dir() -> Path:
-    """Windows' own screenshot folder (Win+Stamp saves there): «Pictures\Screenshots», which Explorer shows as
+    """Windows' own screenshot folder (Win+Stamp saves there): «Pictures\\Screenshots», which Explorer shows as
     «Screenshot» in Italian. Never a second folder next to it with the same name on screen."""
     if IS_WINDOWS and "MINGO_HOME_OVERRIDE" not in os.environ:
         try:

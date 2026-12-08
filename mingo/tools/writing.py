@@ -20,7 +20,7 @@ PROMPTS = {
     ),
     "riassumi": (
         "Riassumi il testo in italiano in massimo 5 punti brevi, iniziando ogni punto con «- ». "
-        "Usa solo le informazioni presenti nel testo."
+        "Usa solo le informazioni presenti nel testo: non aggiungere niente che non ci sia scritto, nemmeno se lo sai."
     ),
     "chiarisci": (
         "Leggi il testo come lo leggerebbe un collega. Trova le frasi che potrebbero essere fraintese "
@@ -50,6 +50,9 @@ def _chunks(text: str, size: int = 2500) -> list[str]:
 
 def rewrite(llm: LocalLLM, text: str, mode: str) -> str:
     system = PROMPTS[mode] + " /no_think"
+    if mode == "riassumi":  # 3 sentences got 5 points, one made up (seen on the real PC): fewer points than sentences
+        sentences = len(re.findall(r"[.!?](?:\s|$)", text.strip() + " "))
+        system = system.replace("massimo 5 punti", f"massimo {max(1, min(5, (sentences + 1) // 2))} punti")
     if mode in ("riassumi", "chiarisci"):
         return llm.chat(system, text[:9000], max_tokens=700)
     out = []

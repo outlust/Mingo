@@ -51,6 +51,23 @@ def fix(core, text: str):
     return review.sure_fix(text)
 
 
+AI_ON_A_FILE = 200.0  # seconds; less than docfix.correct_file's 240, where it stops reading the paragraphs
+LATE = " Il file è lungo: con l'IA ho riletto solo la prima parte, il resto l'ho corretto solo per gli errori sicuri."
+
+
+def _file_fixer(core, late: list):
+    """fix() for a whole file: the AI while there is time, then the sure corrections (instant) to the end (seen on the
+    real PC: with the AI on, after 4 minutes the second half of the notes was left as it was, not a word said)."""
+    end = time.time() + AI_ON_A_FILE
+
+    def correct(text: str):
+        if not core.settings.ai_correction or time.time() < end:
+            return fix(core, text)
+        late.append(text)
+        return review.sure_fix(text)
+    return correct
+
+
 # ---- rules (their order is in router.RULES) ----------------------------------
 
 OPEN_DOC = r"(?:il |la |questo |quel |questa |quella |sul |nel |l )?(?:file|documento|doc|testo|word|pagina|relazione|tesina)"
@@ -72,10 +89,16 @@ def rule_documents(raw, n, said, original):
             or re.search(r"\bschematizz|\b(fai|fammi|crea|prepara) (lo |uno )?schema (del|dei|degli|della|di) (?:questo |quel |mio |miei )?"
                  r"(documento|file|appunti|testo|tesina|relazione)|"
                  r"\b(sistema|sistemami|ordina|riordina|metti in ordine|trasforma|riscrivi|sistemare)\b.*\bappunti\b|"
-                 r"\bappunti (in ordine|da studiare|per studiare)\b", n):
+                 r"\bappunti (in ordine|da studiare|per studiare)\b|"
+                 # a change whose result is notes: «modifica il file facendo degli appunti», «rifai il file come
+                 # appunti ordinati», «riordina il documento in punti», «fammi gli appunti del file»
+                 r"\b(?:modific|cambi|rifa|riscriv|trasform|sistem|riorganizz|organizz|riordin|ordin)\w* (?:\w+ ){0,4}?"
+                 r"(?:facendo(?:ne)?|come|in) (?:(?:degli|gli|dei|uno|un|lo) )?(?:appunti|schema|punti)\b|"
+                 r"\b(?:fa(?:i|mmi)|prepara(?:mi)?|scrivi(?:mi)?) (?:(?:gli|degli|i) )?appunti (?:del|dal|dello|della|dalla|"
+                 r"di questo|da questo) (?:file|documento|testo|pdf|word)\b", n):
         # «trasforma il file appunti sul desktop»: that file, not the window used last
         named = re.search(r"\bfile\s+(.+)", raw, re.I)
-        query = re.sub(r"\s+(?:in|come|negli|per|da)\s+(?:(?:degli\s+|uno\s+|gli\s+)?appunti\b.*|ordine\b.*|(?:uno\s+|un\s+|lo\s+)?schema\b.*|studiare\b.*)$",
+        query = re.sub(r"(?:^|\s+)(?:in|come|negli|per|da|facendo(?:ne)?)\s+(?:(?:degli\s+|uno\s+|gli\s+)?appunti\b.*|ordine\b.*|(?:uno\s+|un\s+|lo\s+)?schema\b.*|studiare\b.*)$",
                        "", named.group(1), flags=re.I).strip(" .?!\"'«»") if named else ""
         if query:
             return Intent("doc_work", {"mode": "outline", "query": query})
@@ -121,20 +144,36 @@ def do_dictation(core, stop: bool = False) -> dict:
     return answer
 
 
+# the words to write: in quotes as they are («"un po'"», «"la vita"»), else as said; a quote closes only one that
+# was opened, so «po'» keeps its apostrophe
+WORDS = r"(?:[«\"“](?P<quoted>[^«»\"“”]{1,60})[»\"”]|(?P<said>.{1,60}?))"
+
+
 def rule_type_here(raw, n, said, original):
-    # «scrivimi Chanel», «come si scrive Chanel»: a word written where you were writing (not a mail to compose)
-    m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:la parola\s+|il nome\s+)?"
-                     r"[«\"']?(.{1,60}?)[»\"']?[.!?]*", raw, re.I)
-    if m and len(m.group(1).split()) <= 4 and not re.match(
+    # «scrivimi Chanel», «scrivi qui "d'accordo"», «scrivi la frase "a me piace"»: words written where you were
+    # writing (not a mail to compose)
+    m = re.fullmatch(r"(?:mingo,?\s+)?(?:scrivi(?:mi)?|digita(?:mi)?|metti(?:mi)?|inserisci)\s+(?:(?:qui|qua|li|lì|là)\s+)?"
+                     r"(?:(?:la|questa)\s+(?:parola|frase)\s+|le\s+parole\s+|il\s+nome\s+)?(?:(?:qui|qua|li|lì|là)\s+)?"
+                     rf"{WORDS}[.!?]*", raw, re.I)
+    if m and m.group("quoted"):
+        return Intent("type_here", {"text": m.group("quoted").strip()})
+    if m and len(m.group("said").split()) <= 4 and not re.match(
             r"(?:una?|un'|il|lo|la|le|i|gli|del|della|qualcosa|che|di|a|al|alla|in|nel|nella|su|per|questo|questa)\b",
-            m.group(1), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)", m.group(1), re.I):
-        return Intent("type_here", {"text": m.group(1).strip()})
+            m.group("said"), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)",
+                                                     m.group("said"), re.I):
+        return Intent("type_here", {"text": m.group("said").strip()})
 
 
 def rule_spell(raw, n, said, original):
-    m = re.fullmatch(r"(?:mingo,?\s+)?come si scrive\s+[«\"']?(.{1,60}?)[»\"']?[?.!]*", raw, re.I)
+    m = re.fullmatch(rf"(?:mingo,?\s+)?come si scrive\s+{WORDS}[?.!]*", raw, re.I)
     if m:
-        return Intent("spell", {"text": m.group(1).strip()})
+        return Intent("spell", {"text": (m.group("quoted") or m.group("said")).strip()})
+
+
+def _as_written(text: str) -> str:
+    """The words without the quotes and the stops around them; an apostrophe at the end is part of the word («po'»)."""
+    word = text.strip().strip(" .!?«»\"“”")
+    return word[1:-1] if len(word) > 2 and word[0] == word[-1] == "'" else word
 
 
 def rule_correct_file(raw, n, said, original):
@@ -182,8 +221,10 @@ def rule_write(raw, n, said, original):
     ]
     for pattern, mode in write_modes:
         if re.search(pattern, n):
-            if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}", n):
-                return Intent("doc_work", {"mode": "correct"})  # the document in front, not a pasted text
+            if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}|\b(?:quello|cio) che (?:ho|sto) scri", n):
+                # the document in front, not a pasted text («ci sono errori in quello che ho scritto?»: as
+                # «correggi quello che ho scritto» in rule_documents)
+                return Intent("doc_work", {"mode": "correct"})
             if not body and not re.search(r"\b(?:testo|questo|questa|frase|messaggio|mail|email|lettera|scritto)\b", n):
                 # «guarda se ci sono errori in appunti»: no text given and none pointed at, so it is about something
                 # else (a file, the document in front): the next rules or the AI say what
@@ -195,7 +236,7 @@ def rule_write(raw, n, said, original):
 
 def do_type_here(core, text: str) -> dict:
     """«Scrivimi Chanel»: the word goes where you were writing (Word, the browser, a chat), not into Mingo."""
-    word = text.strip().strip(" .!?«»\"'")
+    word = _as_written(text)
     if not word:
         return reply("Cosa scrivo?", kind="warn")
     if not IS_WINDOWS or not core.foreground.last:
@@ -213,7 +254,7 @@ def act_type_here(core, text: str) -> dict:
 
 def do_spell(core, text: str) -> dict:
     """«Come si scrive Chanel?»: the word, its letters one by one, and a button to write it where you were."""
-    word = text.strip().strip(" .!?«»\"'")
+    word = _as_written(text)
     letters = " - ".join(ch.upper() if ch.isalpha() else ("spazio" if ch == " " else ch) for ch in word)
     return reply(f"Si scrive «{word}»: {letters}.",
                  {"type": "buttons", "buttons": [btn("Scrivilo dove stavo scrivendo", "type_here", {"text": word},
@@ -341,6 +382,22 @@ DOC_MODES = {
     "live": "Mentre scrivi, ogni frase che finisci viene corretta appena ti fermi un attimo. Non tocco mai la frase "
             "che stai scrivendo; i concetti corretti li evidenzio in giallo con un commento.",
 }
+# with «Correzione anche con l'IA» off (Settings.ai_correction, off at first) only the sure corrections are made:
+# no promise of grammar or wrong concepts (seen on the real PC: «e il processo», «Darwin» stayed as written)
+AI_IN_SETTINGS = "Per la grammatica e i concetti sbagliati accendi «Correzione anche con l'IA» nelle Impostazioni."
+SURE_MODES = {
+    "correct": "Correggo gli errori sicuri: ortografia, accenti ed errori classici (a/ha, perché, qual è…), cambiando "
+               "solo le parole che servono. " + AI_IN_SETTINGS,
+    "outline": "Trasformo gli appunti in appunti ordinati da studiare: titoli, punti e dettagli, senza perdere niente "
+               "di quello che hai scritto, e correggo gli errori sicuri. Il testo di prima lo salvo a parte. "
+               + AI_IN_SETTINGS,
+    "live": "Mentre scrivi, ogni frase che finisci viene corretta appena ti fermi un attimo (gli errori sicuri). Non "
+            "tocco mai la frase che stai scrivendo. " + AI_IN_SETTINGS,
+}
+
+
+def _how(core, mode: str) -> str:
+    return (DOC_MODES if core.settings.ai_correction else SURE_MODES)[mode]
 
 
 OUTLINE_FILES = {".txt", ".md", ".markdown", ".docx"}  # changed on disk by doc_file
@@ -350,7 +407,7 @@ IT_REF = re.compile(r"\b(?:trasforma|correggi|sistema|schematizza|riordina|ordin
 
 
 def do_doc_work(core, mode: str = "correct", query: str = "", it: bool = False) -> dict:
-    if query and mode == "outline":
+    if _name_words(query) and mode == "outline":  # «lo schema del file aperto» names no file: the one in front
         return _doc_named(core, mode, query)
     last = core.conversation.latest_file() if it and hasattr(core, "conversation") and not _from_word(core) else None
     if last and Path(last).suffix.lower() in OUTLINE_FILES:  # «trasformalo»: the file of the conversation
@@ -379,9 +436,17 @@ def _doc_named(core, mode: str, query: str) -> dict:
                          "(questi appunti li sistemo dal programma aperto).",
                          {"type": "buttons", "buttons": [btn("Apri il file", "open_file", {"path": results[0]["path"]})]},
                          kind="warn")
-        return reply(f"Non trovo un file di appunti per «{query}» (Word, .txt o .md). Prova con un'altra parola del nome.",
-                     kind="warn")
+        return _or_open_document(core, mode, f"Non trovo un file di appunti per «{query}» (Word, .txt o .md).")
     return _ask_file(core, mode, found)
+
+
+def _or_open_document(core, mode: str, missing: str) -> dict:
+    """«Non trovo …», and the document you were working on offered instead: the words may not have been a name at
+    all («dai una controllata agli errori»)."""
+    offer = act_doc_pick(core, mode)
+    if any(b.get("action") == "doc_run" for block in offer.get("blocks", []) for b in block.get("buttons", [])):
+        return {**offer, "text": f"{missing} {offer['text']}"}
+    return reply(f"{missing} Prova con un'altra parola del nome.", kind="warn")
 
 
 def _ask_file(core, mode: str, found: list[dict]) -> dict:
@@ -394,7 +459,7 @@ def _ask_file(core, mode: str, found: list[dict]) -> dict:
                                       "path": r["path"], "program": ""}, style=style)
     first = found[0]
     buttons = [run(first, "Sì, vai", "primary")] + [run(r, f"No, «{r['name']}»") for r in found[1:4]]
-    return reply(f"Vuoi modificare «{first['name']}» ({first['folder']})?\n\n{DOC_MODES[mode]}",
+    return reply(f"Vuoi modificare «{first['name']}» ({first['folder']})?\n\n{_how(core, mode)}",
                  {"type": "buttons", "buttons": buttons})
 
 
@@ -441,7 +506,7 @@ def act_doc_pick(core, mode: str = "correct", from_menu: bool = False) -> dict:
     first, others = found[0], found[1:4]
     name = lambda item: item[1].name if item[3] else item[0].name  # noqa: E731
     buttons = [run(first, "Sì, vai", "primary")] + [run(item, f"No, «{name(item)}»") for item in others]
-    how = DOC_MODES[mode]
+    how = _how(core, mode)
     t, path, program, reloads = first
     if reloads:
         how += (f" Lavoro direttamente sul file ({path.parent.name}\\{path.name}): "
@@ -462,25 +527,35 @@ rileggere controlla presenti presente ci sono tutto tutti bene meglio grazie fav
 trascrivimi trascrivere trascrizione vivo live diretta ascolta ascoltare registra registrare prendi prendimi""".split())
 
 
+def _name_words(text: str) -> list[str]:
+    """The words that may be part of a file's name: «tesina storia»; none in «il file aperto», «errori»."""
+    return [w for w in re.findall(r"[a-z0-9]+", normalize(text)) if len(w) >= 3 and w not in _NOT_NAMES]
+
+
 def _request_words(core) -> list[str]:
     """The words of the last request that may be part of a file's name («appunti», «tesina storia»)."""
-    from mingo.core.memory import normalize
+    return [w for w in _name_words(core.recent[-1]) if len(w) >= 4] if getattr(core, "recent", None) else []
 
-    text = normalize(core.recent[-1]) if getattr(core, "recent", None) else ""
-    return [w for w in re.findall(r"[a-z0-9]+", text) if len(w) >= 4 and w not in _NOT_NAMES]
+
+# more what is done than a name («fammi gli appunti del file», «sistema gli appunti»): a file so called comes after
+# the documents you have open, unless said after «file» («correggi il file appunti»)
+WEAK_NAMES = {"appunti", "appunto"}
 
 
 def _likely_documents(core, mode: str, windows: list, words: list[str]) -> list[dict]:
-    """Every clue for «which document?» at once, the most likely first: the file just talked about, a window or a
-    file whose name has the words of the request, the document open in Word or in an editor, the documents changed
-    in the last two days, and only then the other windows. People say «fammi uno schema», not the file's path."""
+    """Every clue for «which document?» at once, the most likely first: a window or a file whose name has the most
+    words of the request; then the file just talked about (unless you went to a document after it), the documents
+    you were working on (Word, an editor) in the order you used them, the documents changed in the last two days,
+    and only then the other windows (a browser, a chat). People say «fammi uno schema», not the file's path."""
     usable = OUTLINE_FILES if mode in ("outline", "transcribe") else docfix.IN_PLACE
     out: list[dict] = []
     seen: set[str] = set()
+    said = normalize(core.recent[-1]) if getattr(core, "recent", None) else ""
+    names = [w for w in words if w not in WEAK_NAMES or re.search(rf"\b(?:file|documento) {w}\b", said)]
 
-    def has_words(name: str) -> bool:
-        low = name.lower()
-        return bool(words) and any(w in low for w in words)
+    def hits(name: str, among: list[str] = names) -> int:
+        low = normalize(name)  # where a word of the name starts: «punti» is not in «appunti biologia»
+        return sum(bool(re.search(rf"(?<![a-z0-9]){w}", low)) for w in among)
 
     def add_file(path: str, score: int) -> None:
         p = Path(path)
@@ -490,22 +565,26 @@ def _likely_documents(core, mode: str, windows: list, words: list[str]) -> list[
         seen.add(key)
         out.append({"score": score, "name": p.name, "where": p.parent.name, "file": str(p)})
 
-    last = core.conversation.latest_file() if hasattr(core, "conversation") else None
-    if last:
-        add_file(last, 100)  # the file of the conversation («ora fammi uno schema» right after making it)
     for t, path, program, reloads in windows:
         notepad = mode == "transcribe" and program == "notepad.exe"  # written through its box (writers.py)
         name = path.name if reloads else t.name
-        score = 90 if has_words(name) else 70 if t.word else 65 if reloads or notepad else 20  # a browser: last
-        if reloads:
-            seen.add(str(path).lower())
+        score = 70 if t.word or program in textdocs.EDITORS else 20  # a document; a browser or a chat: last
+        if path:
+            seen.add(str(path).lower())  # its file is this window
         elif t.word or notepad:
             seen.update(str(p).lower() for p in core.index.by_name(t.name)[:1])  # open in Word: through Word
         out.append({"score": score, "name": name, "window": (t, path, program, reloads)})
+    last = core.conversation.latest_file() if hasattr(core, "conversation") else None
+    if last:
+        # the file of the conversation («ora fammi uno schema» right after making it); but if you went to a document
+        # after it, «correggi gli errori del file» is that one: the last one you were on
+        on = getattr(getattr(core, "foreground", None), "on", {})
+        went = max((on.get(w[0].hwnd, 0.0) for w in windows if w[0].word or w[2] in textdocs.EDITORS), default=0.0)
+        add_file(last, 100 if getattr(core.conversation, "file_at", 0.0) >= went else 65)
     if words:
         for r in core.index.search(" ".join(words))[:6]:
-            if has_words(Path(r["path"]).stem):
-                add_file(r["path"], 80)
+            if hits(Path(r["path"]).stem, words):
+                add_file(r["path"], 80 if hits(Path(r["path"]).stem) else 60)  # by «appunti» alone: after the open ones
     from mingo.core.config import vault_dir
     own = str(vault_dir()).lower() + os.sep  # Mingo's own memory (Luoghi.md, Memoria.md…) is not your document
     for r in core.index.recent(sorted(usable), limit=8):
@@ -514,11 +593,12 @@ def _likely_documents(core, mode: str, windows: list, words: list[str]) -> list[
     asked = _from_word(core)
     if asked:
         t = office.Target(asked["hwnd"], asked["title"], True)
-        named = any(has_words(c["name"]) for c in out) and not has_words(t.name)  # «correggi la tesina»: that one
         out = [c for c in out if "window" not in c or (c["window"][0].hwnd != t.hwnd and c["name"] != t.name)]
-        out.append({"score": 60 if named else 110, "name": t.name, "window": (t, None, "winword.exe", False)})
-    out.sort(key=lambda c: c["score"], reverse=True)
-    if out and out[0]["score"] <= 20:
+        out.append({"score": 110, "name": t.name, "window": (t, None, "winword.exe", False)})
+    # the file you named first («correggi la tesina» from Word on another document: the tesina), then by score and
+    # by «appunti»; a tie keeps the order above, so the windows stay in the order you used them
+    out.sort(key=lambda c: (hits(c["name"]), c["score"], hits(c["name"], words)), reverse=True)
+    if out and out[0]["score"] <= 20 and not hits(out[0]["name"], words):
         return []  # only browsers and chats: the old answer («apri il documento») says it better
     return out[:4]
 
@@ -533,7 +613,7 @@ def _ask_candidates(core, mode: str, found: list[dict]) -> dict:
                                       "path": str(path) if reloads else "", "program": program}, style=style)
     first = found[0]
     buttons = [run(first, "Sì, vai", "primary")] + [run(c, f"No, «{c['name']}»") for c in found[1:]]
-    how = DOC_MODES[mode]
+    how = _how(core, mode)
     if "file" in first:
         where = f" ({first['where']})"
         how += " Lavoro direttamente sul file: con «Annulla» torni a com'era."
@@ -652,15 +732,17 @@ def doc_file(core, mode: str, path: Path) -> dict:
     mtime = path.stat().st_mtime
     if mode == "correct":
         concepts: list[dict] = []
-        new, changes = docfix.correct_file(path, lambda t: fix(core, t), concepts=concepts)
+        late: list[str] = []
+        new, changes = docfix.correct_file(path, _file_fixer(core, late), concepts=concepts)
         if not changes:
             return reply(f"«{path.name}» mi sembra già corretto.", kind="ok")
         words = sum(writing.changed_words(b, a) for b, a in changes)
-        result = {"name": path.name, "paragraphs": len(changes), "words": words, "concepts": concepts, "skipped": 0}
+        result = {"name": path.name, "paragraphs": len(changes), "words": words, "concepts": concepts, "skipped": 0,
+                  "late": bool(late)}
     else:
         word_file = path.suffix.lower() == ".docx"  # a Word file closed: its text, and a Word file back
         if word_file:
-            text = "\n".join(docfix.docx_paragraphs(path))
+            text = "\n".join(docfix.docx_paragraphs(path, lists=True))
         else:
             text = path.read_bytes().decode("utf-8-sig", errors="replace").replace("\r\n", "\n")
         if not review.worth_checking(text):
@@ -691,13 +773,13 @@ def doc_file(core, mode: str, path: Path) -> dict:
 
 
 def _outline_word(core, doc: office.WordDoc) -> dict:
-    text = doc.full_text()
+    text = doc.notes_text()
     if not review.worth_checking(text):
         return reply(f"In «{doc.name}» non c'è abbastanza testo da sistemare.")
     data = review.outline(core.llm, text, correct=lambda t: fix(core, t))
     if not data["sezioni"]:
         return reply("Non sono riuscito a trasformare questi appunti: riprova, o dividili in pezzi più corti.", kind="warn")
-    if doc.full_text() != text:
+    if doc.notes_text() != text:
         return reply(f"Hai modificato «{doc.name}» mentre lavoravo: non ho cambiato niente. Riprova quando hai finito.",
                      kind="warn")
     backup = _save_original(doc.name, text)
@@ -755,7 +837,11 @@ def _correct_reply(result: dict, word: bool = True) -> dict:
                  + (": li ho evidenziati in giallo con un commento." if word else ": eccoli qui sotto."))
     if result["skipped"]:
         text += f" {result['skipped']} paragrafi li hai cambiati mentre lavoravo, quindi li ho lasciati stare."
-    text += " Se qualcosa non ti piace, premi Ctrl+Z nel documento" + (" (un paragrafo alla volta)." if word else ".")
+    if result.get("late"):
+        text += LATE
+    undos = result.get("undos", 0)  # in Word: the sure corrections are one Ctrl+Z, then one per paragraph the AI fixed
+    times = " (una volta)" if undos == 1 else f" ({undos} volte, una per paragrafo)" if undos > 1 else ""
+    text += " Se qualcosa non ti piace, premi Ctrl+Z nel documento" + (f"{times}." if word else ".")
     return reply(text, *([_concept_items(concepts)] if concepts else []), kind="ok")
 
 
@@ -845,10 +931,12 @@ def act_doc_live_stop(core) -> dict:
 # ---- correcting a document file in place ---------------------------------------------------
 
 def do_correct_file(core, query: str) -> dict:
-    results = [r for r in core.index.search(query) if Path(r["path"]).suffix.lower() in docfix.SUPPORTED]
+    if not _name_words(query):  # «correggi gli errori del file»: no name, so the document you are working on
+        return do_doc_work(core, "correct")
+    results = files.without_printouts([r for r in core.index.search(query)
+                                       if Path(r["path"]).suffix.lower() in docfix.SUPPORTED], query)
     if not results:
-        return reply(f"Non trovo documenti per «{query}» ({docfix.KINDS}). "
-                     "Prova con un'altra parola del nome.", kind="warn")
+        return _or_open_document(core, "correct", f"Non trovo documenti per «{query}» ({docfix.KINDS}).")
     # «appunti sul desktop»: the file called just «appunti» is the one meant, no list to choose from
     base = re.sub(r"\s+(?:sul|sulla|nel|nella|nei|negli|in)\s+(?:desktop|scrivania|download|documenti|immagini)\b.*$",
                   "", query, flags=re.I)
@@ -869,8 +957,9 @@ def act_correct_file(core, path: str) -> dict:
         raise PermissionError("Il documento è troppo grande per correggerlo qui (più di 10 MB).")
     core.llm.ensure_running()
     concepts: list[dict] = []
+    late: list[str] = []
     try:
-        new_bytes, changes = docfix.correct_file(p, lambda t: fix(core, t), concepts=concepts)
+        new_bytes, changes = docfix.correct_file(p, _file_fixer(core, late), concepts=concepts)
     except docfix.NoText as exc:
         why = ("è protetto da una password" if str(exc) == "encrypted"
                else "è una scansione o una foto: dentro non c'è testo da leggere, solo immagini")
@@ -881,6 +970,7 @@ def act_correct_file(core, path: str) -> dict:
     block = {"type": "changes", "title": f"{len(changes)} {'paragrafo' if len(changes) == 1 else 'paragrafi'} da correggere",
              "items": [writing.diff_html(before, after) for before, after in shown]}
     more = f" (te ne mostro {len(shown)})" if len(changes) > len(shown) else ""
+    more += f".{LATE[:-1]}" if late else ""  # «… (te ne mostro 8). Il file è lungo: … sicuri.»
     if p.suffix.lower() == ".pdf":  # a PDF is never changed: the corrected text goes into a new Word file
         out = docfix.corrected_copy_name(p)
         pid = core.make_plan("docfix", path=str(p), data=new_bytes, mtime=p.stat().st_mtime, out=str(out))

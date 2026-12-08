@@ -1,4 +1,5 @@
 import json
+import math
 import re
 import time
 import urllib.request
@@ -36,6 +37,15 @@ class LocalLLM(ManagedServer):
             return small
         return chosen
 
+    def status(self) -> dict:
+        """…and whether the AI that answers is the big one: only it chooses what a request means (Assistant._choose).
+        The small one, on the weak PCs, mostly says «none of these»: 8 more right of 350 for 0,7 s more on a fast PC,
+        more on a weak one (2026-12-08)."""
+        out = super().status()
+        model = self.loaded_model if self.proc and self.proc.poll() is None else self.usable_model()
+        out["chooses"] = model is not None and model.name == LLM_MODELS["large"]["file"]
+        return out
+
     def _drop_legacy(self) -> None:
         if self.model_path.name == LLM_MODELS["large"]["file"]:
             for name in LEGACY_LLM_FILES:  # the small AI stays: it is used when memory is short
@@ -56,10 +66,15 @@ class LocalLLM(ManagedServer):
             str(binary), "-m", str(self.loaded_model), "--host", "127.0.0.1", "--port", str(self.port),
             "-c", str(self.settings.context()), "-t", str(self._threads()), "--jinja",
             "-ctk", "q8_0", "-ctv", "q8_0", "-np", "1",
+            # the requests already read are kept in RAM to answer the next ones sooner: 8 GB by default, it reached
+            # 7 GB after a few hundred requests (2026-12-08). A few are enough: the instructions are always the same
+            "--cache-ram", "256",
         ]
 
     def chat(self, system: str, user: str, max_tokens: int = 800, temperature: float = 0.2,
-             schema: dict | None = None) -> str:
+             schema: dict | None = None, start: str = "", stop: list[str] | None = None) -> str:
+        """The AI's answer. `start`: how the answer begins (the AI goes on from there, only the rest is returned);
+        `stop`: where it ends («"» after «{"arg": "»)."""
         self.ensure_running()
         if self.loaded_model and "qwen3" not in self.loaded_model.name.lower():
             system = system.replace(" /no_think", "").replace("/no_think", "")  # only Qwen3 knows this switch
@@ -72,6 +87,10 @@ class LocalLLM(ManagedServer):
         }
         if schema:
             body["response_format"] = {"type": "json_object", "schema": schema}
+        if start:
+            body["messages"].append({"role": "assistant", "content": start})
+        if stop:
+            body["stop"] = stop
         req = urllib.request.Request(
             f"http://127.0.0.1:{self.port}/v1/chat/completions",
             data=json.dumps(body).encode(), headers={"Content-Type": "application/json"},
@@ -85,7 +104,36 @@ class LocalLLM(ManagedServer):
             if self.too_slow():
                 self.on_slow()
         text = data["choices"][0]["message"]["content"] or ""
+        if start and text.startswith(start):  # the server gives the beginning back with the rest
+            text = text[len(start):]
         return re.sub(r"<think>.*?</think>", "", text, flags=re.S).strip()
+
+    def next_token(self, system: str, user: str, start: str) -> dict[str, float]:
+        """How likely each token is to come right after `start`, the beginning of the AI's answer: {token: 0..1}.
+        One token is read, not a whole answer: «{"scelta": » → «2» costs only reading the request (Assistant._choose)."""
+        self.ensure_running()
+        if self.loaded_model and "qwen3" not in self.loaded_model.name.lower():
+            system = system.replace(" /no_think", "").replace("/no_think", "")
+        self.last_used = time.time()
+        body = {
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user},
+                         {"role": "assistant", "content": start}],  # the server goes on from here
+            "max_tokens": 1, "temperature": 0, "logprobs": True, "top_logprobs": 10,
+            "chat_template_kwargs": {"enable_thinking": False},
+        }
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{self.port}/v1/chat/completions",
+            data=json.dumps(body).encode(), headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            data = json.loads(resp.read())
+        self.last_used = time.time()
+        first = ((data["choices"][0].get("logprobs") or {}).get("content") or [{}])[0]
+        out: dict[str, float] = {}
+        for t in first.get("top_logprobs", []):  # «2» and « 2» are the same answer
+            key = t["token"].strip(' "')
+            out[key] = out.get(key, 0.0) + math.exp(t["logprob"])
+        return out
 
 
 def unavailable_message(reason: str) -> str:

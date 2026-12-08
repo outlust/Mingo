@@ -61,9 +61,12 @@ NOTE_SYSTEM = ("Sei un tutor italiano. Ti do un pezzo della trascrizione automat
                "e chiari, senza inventare niente che non sia detto. /no_think")
 NOTE_SCHEMA = {"type": "object", "properties": {"punti": {"type": "array", "items": {"type": "string"}}},
                "required": ["punti"]}
-SUMMARY_SYSTEM = ("Sei un tutor italiano. Ti do gli appunti di una lezione o riunione. Scrivi: un riassunto di 4-8 "
-                  "frasi semplici, i punti chiave (al massimo 10) e le parole difficili o tecniche usate con una "
-                  "spiegazione breve (al massimo 8). Non inventare niente. /no_think")
+# «4-8 frasi» made a 5-sentence lesson longer, with things never said (seen on the real PC): shorter than the notes
+SUMMARY_SYSTEM = ("Sei un tutor italiano. Ti do gli appunti di una lezione o riunione. Scrivi: un riassunto in frasi "
+                  "semplici, più corto degli appunti (al massimo 8 frasi), i punti chiave (ognuno una frase breve, "
+                  "al massimo 10, meno se la lezione è breve) e le parole difficili o tecniche usate con una spiegazione breve (al massimo 8). "
+                  "Nel riassunto e nei punti chiave metti solo quello che è stato detto, niente di più, nemmeno se lo "
+                  "sai. /no_think")
 SUMMARY_SCHEMA = {
     "type": "object",
     "properties": {
@@ -276,7 +279,7 @@ def act_live_start(core, source: str | None = None, title: str = "Lezione", plac
     threading.Thread(target=_course_words, args=(core, session, place), name="course-words", daemon=True).start()
     core.events.push({"type": "live_state", "active": True, "title": title})
     core.on_dictation(True)
-    heard = f"{'il ' if source == 'mic' else 'l' if source == 'pc' else ''}{SOURCES[source]}{note}"
+    heard = {"mic": "il ", "pc": "l'"}.get(source, "") + SOURCES[source] + note  # «l'audio», it said «laudio»
     buttons = [btn("Ferma", "live_stop", style="primary")]
     if writer:
         text = (f"Ascolto {heard} e scrivo in «{writer.name}»: in fondo ho messo la data e l'ora, sotto arriva ogni "

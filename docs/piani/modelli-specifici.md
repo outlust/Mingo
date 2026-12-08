@@ -575,3 +575,111 @@ Quello che resta, sul gruppo 16:
 - l'IA che usa le cose ricordate per domande di cultura generale («quanti anni ha il papa», «chi ha scritto i promessi sposi»).
 
 Restano anche buchi di singole regole, lasciati apposta perché il lavoro era sul modo di chiedere. Esempi: «annulla l'ultima cosa che hai fatto», «tutto quello che dice il professore», «mandami sul cellulare…».
+
+## L'IA legge le richieste, le parole chiave sono una scorciatoia (2026-12-08)
+
+La decisione: capire deve essere compito dell'IA, non delle frasi già scritte. Se una richiesta è detta in un modo nuovo, Mingo non deve sbagliare. Le parole chiave servono solo a fare prima. Il tempo accettato è 2-3 secondi. Le risposte scritte (guide, controlli del PC) restano come sono.
+
+Come funziona: passo 6b di [flusso-richiesta.md](../flusso-richiesta.md).
+
+- Le regole decidono da sole solo quando la frase non si legge in altro modo:
+  - un ordine del PC detto chiaro;
+  - 3 parole o meno;
+  - «non fare»;
+  - un testo da correggere.
+- Per il resto l'IA (Qwen3-4B Instruct 2507) sceglie un numero da un elenco corto:
+  - la lettura delle regole;
+  - fino a 3 ipotesi del modello minuscolo;
+  - «rispondere a parole»;
+  - 0, nessuna.
+
+  Nelle frasi di prova la risposta giusta è in questo elenco 96 volte su 100 (1.072 frasi dei gruppi 5-16). Il modello minuscolo da solo ci arriva 79 volte su 100.
+- L'IA non scrive: si legge solo il primo token della sua risposta e quanto è sicura (logprobs).
+
+Le misure sono state fatte su:
+- **Sviluppo:** 74 frasi nuove, scritte per questo lavoro e usate per correggere.
+- **Gruppi 5-8:** 276 frasi, usate anche loro per correggere.
+- **Prova chiusa:** 132 frasi nuove, scritte prima e misurate una volta sola a lavoro finito.
+
+Il PC di prova: Windows, 14 thread, 8 usati dall'IA.
+
+| Versione | Sviluppo (74) | Gruppi 5-8 (276) |
+|---|---|---|
+| Prima: regole, poi l'IA solo se non capiscono | 65 giuste, 5 sbagliate, 2 non capite | 213 giuste, 16 sbagliate, 20 chiede con il pulsante giusto, 16 non capite, 7 a parole invece di un'azione |
+| IA in due domande: prima «strumento o parole?», poi il numero | 61 giuste, 10 a parole invece di un'azione | 232 giuste, 13 sbagliate, 24 a parole invece di un'azione |
+| **IA in una domanda, «rispondere a parole» come ultima scelta (tenuta)** | **67 giuste, 3 sbagliate, 3 chiede giusto, 0 non capite** | **237 giuste, 24 sbagliate, 6 chiede giusto, 1 non capita** |
+
+**Prova chiusa (132 frasi, una volta sola):**
+
+| | Giuste | Sbagliate | Chiede giusto | Non capite | A parole invece di un'azione |
+|---|---|---|---|---|---|
+| Prima | 106 | 10 | 5 | 7 | 2 |
+| Adesso | **115** | 11 | 3 | 1 | 1 |
+
+Delle 132 frasi, 14 migliorano e 5 peggiorano.
+
+- **Migliorano:**
+  - le domande di cultura generale, che prima l'IA mandava ai ricordi («chi ha inventato la radio?», «quanti anni ha il papa?»);
+  - diversi problemi del PC detti in modo nuovo («sento un ronzio strano dentro il pc», «la ventola fa un casino e il computer scotta»).
+- **Peggiorano:**
+  - tre casi in cui l'IA sceglie un'azione vicina a quella che le regole avevano già letto giusta: «passare da una finestra all'altra» → navigazione in incognito; «come si cambia la password» → problema della password; «le lettere dopo spariscono» → tastiera;
+  - «annulla quello che hai appena fatto»: Mingo chiede invece di annullare;
+  - una data storica, a cui l'IA risponde a parole.
+
+Velocità sulla prova chiusa: mediana 1,65 s, 9 su 10 sotto 2,03 s. Quando l'IA dice «nessuna» (circa 2 volte su 100), Mingo fa la domanda di prima, con tutte le azioni. Quella domanda è lunga e può costare fino a 18 s se il server l'ha tolta dalla memoria.
+
+Cosa è stato provato e scartato:
+- **«Tipo» A/B in una domanda a parte.** L'IA mandava a parole troppe cose: il meteo, le conversioni, le truffe, il «come si fa».
+- **La lista di quello che Mingo sa fare solo con le sue azioni** (ora, meteo, file, ricordi) nelle istruzioni. Sistemava il meteo ma rovinava altre frasi: 301 giuste contro 306.
+- **Un peso in più alla lettura delle regole.** Solo 4 frasi su 350. Quando l'IA va contro le regole è quasi sempre sicurissima: e^7-e^18 volte.
+- **«0» all'inizio o tolto.** Peggio.
+
+Due ritocchi tenuti:
+- **La spiegazione di «rispondere a parole» sta nelle istruzioni, non nell'elenco.** Le istruzioni il server le ha già lette, quindi l'elenco si accorcia di circa 35 token, cioè 0,6 s in meno a richiesta. Sui gruppi 5-8 e sullo sviluppo le giuste sono anche di più: 310 contro 306, e 32 sbagliate contro 36. È una simulazione sulle probabilità registrate, fatta insieme alle due descrizioni corrette qui sotto.
+- **Due descrizioni delle azioni sono state corrette:** `space` dice anche «vedere quanto spazio c'è»; `calc` dice «più, meno, per, diviso, percentuali», così le conversioni vanno a `convert`.
+
+Il modello piccolo (Qwen3-1.7B, sui PC fino a 11,5 GB di RAM) risponde spesso «0», e allora Mingo fa come prima. Misurato con il percorso intero, stesse frasi, stesso server (`-c 4096`):
+
+| Modello piccolo | Sviluppo (74) | Gruppi 5-8 (276) | Tempo (mediana) |
+|---|---|---|---|
+| Modo di prima | 62 giuste, 5 sbagliate, 3 non capite | 210 giuste, 21 sbagliate, 22 non capite | 0,01 s |
+| IA che sceglie | 63 giuste, 4 sbagliate, 3 non capite | 217 giuste, 18 sbagliate, 19 non capite | 0,7 s |
+| IA che sceglie, senza «0» | 47 giuste, 22 a parole invece di un'azione | non misurato | 0,6 s |
+
+Guadagna 8 frasi su 350 per 0,7 s in più su questo PC veloce. Sui PC deboli, dove si usa il modello piccolo, l'attesa sarebbe di qualche secondo. Lì quindi resta il modo di prima, senza aspettare l'IA: `LocalLLM.status()["chooses"]`. Per accenderla anche lì basta togliere quella condizione.
+
+Memoria: llama-server tiene in RAM le richieste già lette, fino a 8 GB se non gli si dice niente. Il server di prova è arrivato a 7,3 GB dopo poche centinaia di richieste. Ora Mingo lo avvia con `--cache-ram 256`.
+
+Cosa resta:
+- frasi su cose che non sono il PC lette come problemi del PC: «il telefono non si carica» → batteria, «la caffettiera perde acqua»;
+- azioni vicine scelte con sicurezza: microfono e audio, tastiera e lingua della tastiera;
+- spegnere e sospendere detti in modo nuovo: queste azioni non sono mai tra le scelte dell'IA, perché sono rischiose.
+
+### Riaddestramento del modello minuscolo sul surriscaldamento (2026-12-08)
+
+Il modello minuscolo leggeva il surriscaldamento come lentezza o come informazioni sul PC:
+- «il pc scotta» → informazioni sul PC;
+- «la ventola va a mille» → velocità del PC;
+- «il computer è rovente» → velocità del PC.
+
+Sono state aggiunte 13 frasi a `fix_pc:overheat` in `packaging/data/frasi_di_tutti.txt`. Nessuna è uguale a una frase delle prove. Poi il modello è stato riaddestrato con `packaging/train_classifier.py`, sui vettori di minishlab/blink-multilingual-64M (revisione be0565f, licenza MIT).
+
+| Misura | Prima | Dopo |
+|---|---|---|
+| Prova a parte, scritta prima di aggiungere le frasi (17: 8 surriscaldamento, 5 lentezza, 4 rumori) | prima scelta giusta 9 (surriscaldamento 2 su 8), tra le prime 3 14 | 13 (surriscaldamento 6 su 8), tra le prime 3 16; lentezza e rumori uguali |
+| Sviluppo e gruppi 5-16 (1.072 frasi), modello da solo | prima scelta 79,5%, prime 3 91,2%, regole o prime 3 95,8%; sicuro e sbagliato 9 | 79,9%, 91,1%, 95,8%; sicuro e sbagliato 13 |
+| Gli «Intendi…?» del dubbio (`classifier.doubts`), stesse frasi | 46 | 46 |
+| Prova chiusa (132), IA grande che sceglie | 115 giuste, 11 sbagliate | 114 giuste, 12 sbagliate |
+| Prova chiusa (132), modello piccolo, modo di prima | 105 giuste, 8 sbagliate | 106 giuste, 9 sbagliate |
+
+Alcune cose cambiano.
+
+**La temperatura** scelta dall'addestramento passa da 0,65 a 0,60, quindi il modello è più sicuro di sé:
+- le risposte «sicure» (≥ 0,95) e giuste passano da 406 a 472;
+- le sicure e sbagliate passano da 9 a 13. In tutte e 4 le nuove le regole hanno già la risposta giusta, oppure la frase contiene due richieste. Il modello da solo agisce solo quando le regole non capiscono.
+
+**I dubbi:**
+- spariscono due dubbi sbagliati sul surriscaldamento («il computer scotta e la ventola va a tutta forza»);
+- ne compaiono due nuovi, anche loro sbagliati: «iberna il computer» (le regole: sospendi) e «come sta la batteria» (le regole: livello della batteria).
+
+La prova chiusa qui non è più chiusa: era già stata usata per la decisione sopra. Serve solo a vedere che il riaddestramento non la peggiora. L'unica frase che cambia è «la mia stampante vecchia l'ho buttata», che adesso finisce nella guida della stampante.

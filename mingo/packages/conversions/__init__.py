@@ -45,12 +45,23 @@ FORMATS = [
     (r"immagine|foto(?:grafia)?|scansione", ".png", {".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tiff", ".tif", ".webp"}),
 ]
 FORMAT = "|".join(f"(?:{w})" for w, _, _ in FORMATS)
-VERB = (r"(?:converti\w*|trasforma\w*|cambia\w*|modifica\w*|fa(?:mmi|i|re)? diventare|salva\w*|esporta\w*|"
+# the words between «in» and the format: «in un file di testo», «in formato pdf», «in un documento di Word»
+BEFORE_FORMAT = r"(?:(?:un|una|file|formato|documento|versione)\s+(?:di\s+)?)*"
+VERB =(r"(?:converti\w*|trasforma\w*|cambia\w*|modifica\w*|fa(?:mmi|i|re)? diventare|salva\w*|esporta\w*|"
         r"passa\w*|riporta\w*|mi serve|mi servirebbe|vorrei|voglio|fammi|fai|crea\w*|rendi\w*)")
 # «converti il contratto in pdf», «fai diventare questo word un pdf», «salva il foglio budget come csv»
 CONVERT = re.compile(rf"\b{VERB}\b(?P<what>.*?)\s+(?:in|a|come|nel|al|ad|un|una)\s+"
-                     rf"(?:(?:un|una|file|formato|documento|versione)\s+)*(?:\.)?(?P<to>{FORMAT})\b"
+                     rf"{BEFORE_FORMAT}(?:\.)?(?P<to>{FORMAT})\b"
                      r"\s*(?:,?\s*(?:per favore|grazie|per piacere|subito|adesso|ora|perfavore|dai))?\s*[?!.]*\s*$")
+# the format said before the file
+CONVERT_TO_FIRST = [re.compile(p) for p in (
+    rf"\b{VERB}\s+(?:in|come|a)\s+{BEFORE_FORMAT}(?P<to>{FORMAT})\s+(?P<what>\S.*)$",  # «converti in pdf la tesina»
+    # «fammi il pdf della relazione»: making a pdf (not «voglio il pdf della bolletta»: a file to find; not «fammi una
+    # foto dello schermo»)
+    r"\b(?:fa(?:mmi|i|re)|crea\w*|prepara\w*|genera\w*)\s+(?:(?:il|lo|un|una)\s+)?(?P<to>pdf)\s+"
+    r"(?:di|del|dello|della|dell'?|dei|delle|da|dal|dalla)\s*(?P<what>\S.*)$",
+    rf"\bda\s+(?P<source>{FORMAT})\s+a\s+(?:(?:un|una)\s+)?(?P<to>{FORMAT})\s+(?P<what>\S.*)$",  # «da word a pdf la tesina»
+)]
 
 
 def _format(word: str) -> tuple[str, set[str]] | None:
@@ -64,7 +75,7 @@ def target_format(text: str) -> str | None:
     """The format asked for in «convertilo in pdf», «fammelo diventare un Word»: the one after «in/a/come…»."""
     n = normalize(text)
     m = None
-    for m in re.finditer(rf"\b(?:in|a|come|un|una|formato)\s+(?:(?:un|una|file|formato|documento)\s+)*({FORMAT})\b", n):
+    for m in re.finditer(rf"\b(?:in|a|come|un|una|formato)\s+{BEFORE_FORMAT}({FORMAT})\b", n):
         pass
     found = _format(m.group(1)) if m else None
     return found[0] if found else None
@@ -76,13 +87,15 @@ TOOLS["target_format"] = target_format  # the core's «convertilo in pdf» on a 
 def parse(text: str) -> dict | None:
     """{"query", "to", "kinds"} for «converti il csv clienti in xml»; None when it is not a file conversion."""
     n = normalize(text).strip(" ?!.")
-    m = CONVERT.search(n)
+    m = CONVERT.search(n) or next((m for rx in CONVERT_TO_FIRST if (m := rx.search(n))), None)
     if not m:
         return None
     to = _format(m.group("to"))
     if not to:
         return None
     what = m.group("what").strip(" ,.:;'\"«»")
+    if m.groupdict().get("source"):  # «da word a pdf la tesina»: the format it is in, said apart
+        what = f"{m.group('source')} {what}"
     kinds: set[str] = set()
     file_name = re.search(r"[\w ()'-]+\.(\w{2,5})\b", what)
     if file_name and _format(file_name.group(1)):
@@ -95,7 +108,7 @@ def parse(text: str) -> dict | None:
             what = (what[:found.start()] + " " + what[found.end():]).strip()
             break
     what = re.sub(r"^(?:(?:da|il|lo|la|l'|i|gli|le|un|una|questo|questa|quel|quello|quella|mio|mia|file|documento|"
-                  r"del|della|dei|delle|di|d')\s*)+", "", what).strip(" ,'")
+                  r"del|della|dei|delle|di|d')\s*)+", "", what).strip(" ,'\"«»")
     what = re.sub(r"\b(?:che ho aperto|che sto usando|aperto|aperta|qui)\b", "", what).strip()
     if not what and not kinds:
         return None  # «fammi un pdf»: nothing to convert was named
@@ -123,9 +136,12 @@ def _candidates(core, query: str, kinds: list[str], to: str) -> list[dict]:
     able = eng.sources_for(to)
     wanted = (set(kinds) & able) if kinds else able
     if query:
+        from mingo.tools import files
+
         results = core.index.search(query, limit=30)
-        return [r for r in results if eng.norm_ext(Path(r["path"]).suffix) in {eng.norm_ext(e) for e in wanted}
-                or Path(r["path"]).suffix.lower() in wanted][:6]
+        return files.without_printouts([r for r in results if eng.norm_ext(Path(r["path"]).suffix) in
+                                        {eng.norm_ext(e) for e in wanted} or Path(r["path"]).suffix.lower() in wanted],
+                                       query)[:6]
     # «converti questo word in pdf»: the files of that kind changed last (the one you are working on comes first)
     return core.index.recent(sorted(wanted), limit=6)
 

@@ -296,14 +296,13 @@ class WordWriter:
 
     def attach(self) -> None:
         import pythoncom
-        import win32com.client
 
         if self.doc is not None:
             return
         pythoncom.CoInitialize()
         self._com = True
         try:
-            self.app = win32com.client.GetActiveObject("Word.Application")
+            self.app = office.word_app(self.target.hwnd if self.target else 0)
         except Exception as exc:
             raise WriterGone("no_word") from exc
         self.doc = office._find_document(self.app, self.target) if self.target else self._by_path()

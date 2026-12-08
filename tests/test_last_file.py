@@ -47,9 +47,10 @@ def test_the_chat_bin_forgets_the_conversation():
 
 def test_requests_that_lean_on_the_conversation():
     for text in ("correggilo", "trasformalo in uno schema", "leggimelo", "convertilo in pdf", "aprilo",
-                 "e quello di prima?", "fai lo stesso con l'altro", "mandala anche a me"):
+                 "e quello di prima?", "fai lo stesso con l'altro", "mandala anche a me", "lo apri?", "me la mandi?"):
         assert context.refers(text), text
-    for text in ("trova la bolletta della luce", "che tempo fa a Verona", "alza il volume"):
+    for text in ("trova la bolletta della luce", "che tempo fa a Verona", "alza il volume",
+                 "chi ha scritto la divina commedia?"):  # «la» mid-sentence is «the», not «it»
         assert not context.refers(text), text
 
 
@@ -117,11 +118,14 @@ def test_the_outline_in_word_uses_real_headings_and_lists():
     xml = z.read("word/document.xml").decode("utf-8")
     assert '<w:pStyle w:val="Heading1"/>' in xml and xml.count("<w:numPr>") == 2
     assert '<w:ilvl w:val="1"/>' in xml and '<w:highlight w:val="yellow"/>' in xml
-    assert {"word/styles.xml", "word/numbering.xml", "word/_rels/document.xml.rels"} <= set(z.namelist())
+    assert {"word/styles.xml", "word/numbering.xml", "word/settings.xml", "word/_rels/document.xml.rels"} <= set(z.namelist())
     path = config.user_folders()["Desktop"] / "schema.docx"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     assert docfix.docx_paragraphs(path)[:2] == ["Fotosintesi", "Avviene nei cloroplasti"]  # still readable as text
+    # for the outline the lines of a Word list are marked, as typed by hand (seen on the real PC: «fasi:» lost them)
+    marked = docfix.docx_paragraphs(path, lists=True)
+    assert marked[:2] == ["Fotosintesi", "- Avviene nei cloroplasti"] and marked[2].startswith("- Clorofilla")
 
 
 def test_a_word_file_open_in_word_is_changed_through_word(monkeypatch):
@@ -149,3 +153,19 @@ def test_the_open_file_is_found_by_its_path_in_word():
     app = Doc(Documents=docs, Windows=[])
     assert office._find_document(app, office.Target(0, "guidof.docx", True, r"c:\desktop\guidof.docx")) is docs[1]
     assert office._find_document(app, office.Target(0, "x.docx", True, r"C:\Desktop\x.docx")) is None  # never another one
+
+
+def test_a_word_just_opened_is_reached_from_its_window(monkeypatch):
+    # Word joins the list for other programs only after losing focus: «correggimi mentre scrivo» in a document
+    # just opened said «Non riesco a collegarmi a Word» (seen on the real PC)
+    import pytest
+    win32com = pytest.importorskip("win32com.client")
+
+    def not_listed(name):
+        raise OSError("Operation unavailable")
+
+    monkeypatch.setattr(win32com, "GetActiveObject", not_listed)
+    monkeypatch.setattr(office, "_app_from_window", lambda hwnd: f"word of {hwnd}")
+    assert office.word_app(42) == "word of 42"
+    with pytest.raises(OSError):
+        office.word_app(0)  # no window to go through: as before

@@ -233,6 +233,14 @@ def route(text: str) -> Intent | None:
     return intent
 
 
+# the request as the rules read it: without what speaking added, the typed letters put back, in Mingo's words (a
+# comment, not a docstring: heard reads its words from this module's strings)
+def meant(text: str) -> str:
+    from mingo.understanding import heard, plain
+
+    return plain.translate(heard.swaps(heard.fix(text)))
+
+
 def _as_said(text: str) -> str:
     return text
 
@@ -369,6 +377,7 @@ RULES = [
     ("conversation", conversation.rule_thanks),
     ("conversation", conversation.rule_how_are_you),
     ("conversation", conversation.rule_what_i_did),
+    ("conversation", conversation.rule_privacy),
     ("security", security.rule_scam),
     ("everyday", everyday.rule_create_file),
     ("core", rule_lesson),

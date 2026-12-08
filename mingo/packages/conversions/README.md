@@ -25,6 +25,7 @@ Dati: un CSV diventa una lista di righe (JSON) o `<righe><riga>…` (XML); il se
 - «trasforma clienti.csv in xml», «converti il csv clienti in json»
 - «salva il foglio excel budget come csv», «converti questo excel in csv»
 - «trasformami le slide della riunione in pdf», «converti la foto della carta d'identità in pdf»
+- il formato prima del file: «converti in pdf la tesina», «fammi il pdf della relazione», «da word a pdf il file relazione»
 
 ## Frasi che NON deve prendere
 
@@ -33,10 +34,11 @@ Dati: un CSV diventa una lista di righe (JSON) o `<righe><riga>…` (XML); il se
 - «stampa in pdf il contratto» (la stampa), «crea un file pdf…» (un file nuovo: `create_file`)
 - «cambia la lingua in inglese», «rendi il testo più formale»
 - «fammi un pdf» (nessun file nominato)
+- «voglio il pdf della bolletta» (un file da trovare: «fammi/crea il pdf di…» solo per il pdf), «fai una foto dello schermo»
 
 ## Regole e posizione in RULES
 
-`rule_convert_file`, subito dopo `devices.rule_print` e prima delle regole di `documents`: un verbo (converti, trasforma, cambia, modifica, fai diventare, salva, esporta, mi serve…), poi cosa, poi `in|a|come|un` e **un formato alla fine della frase** (`FORMATS`). Senza formato alla fine non scatta mai: «converti 10 miglia in km» resta all'`everyday`.
+`rule_convert_file`, subito dopo `devices.rule_print` e prima delle regole di `documents`: un verbo (converti, trasforma, cambia, modifica, fai diventare, salva, esporta, mi serve…), poi cosa, poi `in|a|come|un` e **un formato alla fine della frase** (`FORMATS`); oppure il formato prima del file (`CONVERT_TO_FIRST`: «converti in pdf …», «fammi il pdf di …», «da word a pdf …»). Senza un formato non scatta mai: «converti 10 miglia in km» resta all'`everyday`.
 
 ## Intent e pulsanti
 

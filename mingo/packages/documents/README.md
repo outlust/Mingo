@@ -5,7 +5,7 @@
 Aiuta a scrivere bene, nella chat e dentro i programmi di Windows:
 
 - **un testo incollato nella chat** («correggi questo testo: …», «rendi formale: …», «semplifica…», «riassumi…»): lo riscrive con l'IA e mostra le differenze;
-- **il documento aperto** («correggi il documento che ho aperto», «sistemami gli appunti», «correzione live»): trova la finestra su cui stavi lavorando (Word, Obsidian, Blocco note…), chiede prima di toccarla, poi corregge, trasforma gli appunti in appunti ordinati da studiare, oppure corregge ogni frase mentre scrivi;
+- **il documento aperto** («correggi il documento che ho aperto», «correggi gli errori del file», «sistemami gli appunti», «correzione live»): trova la finestra su cui stavi lavorando, l'ultima usata per prima in qualunque programma (Word, Obsidian, Blocco note…; un browser o una chat in fondo), chiede prima di toccarla, poi corregge, trasforma gli appunti in appunti ordinati da studiare, oppure corregge ogni frase mentre scrivi;
 - **un file** («correggi il file relazione.docx», «correggi l'excel delle spese»): Word, Excel (il testo delle celle, non numeri e formule), PowerPoint, LibreOffice (Writer, Calc, Impress), Markdown o testo; mostra le correzioni e le applica solo col pulsante, con «Annulla». Un **PDF** non si cambia: il testo (righe riunite in paragrafi) corretto va in un file Word nuovo «nome (corretto).docx» nella stessa cartella; un PDF scansionato o con password lo dice (`docfix.NoText`);
 - **una parola** («come si scrive Chanel?», «scrivimi Chanel»): la compita lettera per lettera o la scrive dove stavi scrivendo;
 - le due **scorciatoie** di Windows: Ctrl+Alt+D (dettatura nel programma davanti) e Ctrl+Alt+C (corregge il testo selezionato in qualsiasi programma);
@@ -22,13 +22,13 @@ Guide «come si fa» (`HOWTO`, 8): `page_numbers`, `toc`, `save_pdf` (anche «co
 | «correggi questo testo: …», «rendi formale: …», «semplifica: …», «riassumi: …» | `write` | «Ecco qui:» con il testo nuovo, le differenze e «Salva come nota» |
 | «correggi un testo» (senza testo) | `write` | l'editor nella chat, dove incollarlo |
 | «correggi il documento che ho aperto», «correggi il file aperto», «rileggi il testo che sto scrivendo» | `doc_work` (`correct`) | «Vuoi modificare «…»?» con «Sì, vai» e gli altri documenti aperti |
-| «sistemami gli appunti», «schematizza questo documento» | `doc_work` (`outline`) | come sopra, per gli appunti da studiare |
+| «sistemami gli appunti», «schematizza questo documento», «modifica il file facendo degli appunti», «riordina il documento in punti» | `doc_work` (`outline`) | come sopra, per gli appunti da studiare («appunti» detto così non nomina un file: passa dopo i documenti aperti; «il file appunti» sì) |
 | «correggilo», «correggi» | `doc_work` (`correct`) | il documento davanti (o quello da cui hai premuto «Chiedi a Mingo») |
 | «correzione live», «correggimi mentre scrivo» | `doc_work` (`live`) | come sopra, solo Word e gli editor che ricaricano il file |
 | «ferma la correzione» | `doc_live_stop` | spegne la correzione mentre scrivi |
-| «correggi il file relazione», «correggi tesi.docx», «correggi il pdf del verbale», «controlla gli errori nella presentazione vendite» | `correct_file` | le correzioni da applicare, oppure «Quale documento correggo?» |
+| «correggi il file relazione», «correggi tesi.docx», «correggi il pdf del verbale», «controlla gli errori nella presentazione vendite» | `correct_file` | le correzioni da applicare, oppure «Quale documento correggo?». Senza un nome vero («correggi gli errori del file», «…del file aperto») è il documento davanti; un nome che non trova («dai una controllata agli errori» → «controllata») lo dice e propone il documento davanti |
 | «come si scrive Chanel?» | `spell` | «Si scrive «Chanel»: C - H - A - N - E - L.» con «Scrivilo dove stavo scrivendo» |
-| «scrivimi Chanel», «digita Chanel» | `type_here` | «Scritto: «Chanel».» (la parola va nella finestra di prima) |
+| «scrivimi Chanel», «digita Chanel», «scrivi qui "d'accordo"», «scrivi la frase "a me piace"» | `type_here` | «Scritto: «Chanel».» (la parola va nella finestra di prima; tra virgolette va com'è, l'apostrofo di «po'» resta) |
 
 ## Frasi che NON deve prendere
 

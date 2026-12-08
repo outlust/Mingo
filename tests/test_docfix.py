@@ -106,6 +106,43 @@ def test_correct_file_flow_preview_apply_undo(monkeypatch):
     assert doc.read_bytes() == original
 
 
+def test_a_named_file_is_corrected_not_its_pdf(monkeypatch):
+    # seen on the real PC: after «converti in pdf», «correggi il file biologia» asked which one, the PDF first
+    from mingo.tools import files
+
+    docs = user_folders()["Documenti"]
+    (docs / "appunti biologia.docx").write_bytes(_docx([[("la fotosintesi è un processo", False)]]))
+    (docs / "appunti biologia.pdf").write_bytes(b"%PDF-1.4 its printout")
+    a = Assistant()
+    monkeypatch.setattr(a.llm, "ensure_running", lambda: None)
+    monkeypatch.setattr(documents, "fix", lambda core, text: None)
+    a.index.build()
+    out = a.handle("correggi il file biologia")
+    assert out["text"].startswith("Ho riletto «appunti biologia.docx»"), out["text"]  # at once, no «Quale documento…?»
+    both = [{"path": str(docs / "appunti biologia.pdf")}, {"path": str(docs / "appunti biologia.docx")}]
+    assert files.without_printouts(both, "appunti biologia.pdf") == both  # the PDF asked for by its name
+    assert files.without_printouts(both, "biologia") == both[1:]
+
+
+def test_with_the_ai_a_long_file_is_corrected_to_the_end(monkeypatch):
+    # seen on the real PC: with the AI on, after 4 minutes the second half of the notes was left as it was
+    from mingo.packages.documents import review
+
+    doc = user_folders()["Documenti"] / "appunti lunghi.docx"
+    doc.write_bytes(_docx([[("Il sole è una stella molto grande.", False)], [("Non so perchè ha fatto così.", False)]]))
+    a = Assistant()
+    a.settings.ai_correction = True
+    monkeypatch.setattr(a.llm, "ensure_running", lambda: None)
+    asked = []
+    monkeypatch.setattr(review, "fix", lambda llm, text: asked.append(text) or time.sleep(1.0))  # slow, finds nothing
+    monkeypatch.setattr(documents, "AI_ON_A_FILE", 0.5)  # its time is over after the first paragraph
+    out = a.act("correct_file", {"path": str(doc)})
+    assert asked == ["Il sole è una stella molto grande."]
+    changes = next(b for b in out["blocks"] if b["type"] == "changes")
+    assert changes["title"] == "1 paragrafo da correggere" and "<ins>perché</ins>" in changes["items"][0]
+    assert "Il file è lungo" in out["text"]
+
+
 def test_router_correct_file():
     assert route("correggi il file relazione.docx").args == {"query": "relazione.docx"}
     assert route("correggi il documento tesi capitolo 2").name == "correct_file"

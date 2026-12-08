@@ -1383,6 +1383,19 @@ i menu sono scritti così piccoli che non leggo
 il portatile scalda tantissimo sulle gambe
 il computer è caldo come un forno
 il computer diventa bollente dopo poco
+il fondo del computer scotta
+toccando la tastiera sento che scotta
+scotta tutto, non riesco a tenerlo sulle ginocchia
+la ventola è sempre al massimo
+la ventola fa un baccano tremendo
+il computer è rovente
+il portatile va in surriscaldamento e si spegne
+la ventola soffia forte anche se non sto facendo niente
+dal lato del portatile soffia aria bollente
+il computer si scalda appena lo accendo
+sotto è caldissimo e la ventola è rumorosa
+il caricatore e il computer sono bollenti
+il pc diventa una stufa
 
 ## fix_pc:deleted_by_mistake |
 mi è partito il cancella su un documento importante

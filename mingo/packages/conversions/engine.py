@@ -63,7 +63,7 @@ OFFICE_EXE = {"Word.Application": "WINWORD.EXE", "Excel.Application": "EXCEL.EXE
 
 
 def _office(prog_id: str, job) -> None:
-    """Office reads a relative path from its own folder (C:\Windows\System32): the callers pass full paths."""
+    """Office reads a relative path from its own folder (C:\\Windows\\System32): the callers pass full paths."""
     import pythoncom
     import win32com.client
 

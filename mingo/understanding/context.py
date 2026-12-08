@@ -17,7 +17,9 @@ IDLE_MINUTES = 30
 # A request that leans on what was said: «correggilo», «mandamela», «quello di prima», «anche l'altro», «poi»…
 REFERS = re.compile(
     r"\b\w{3,}[aiei](?:me|ce|te|glie|se)?(?:lo|la|li|le)\b|"  # correggilo, leggimelo, mandala, aprili
-    r"\b(?:lo|la|li|le|gli|ne)\s+\w+(?:i|a|e|o)\b(?=.*\?)|"  # «lo apri?», «la mandi?»
+    # «lo apri?», «me la mandi?»: at the start, where «la» is «it»; mid-sentence it is «the» (seen on the real PC:
+    # «chi ha scritto la divina commedia?» went to the AI with the conversation, then to a Google search)
+    r"^\W*(?:e\s+|ma\s+|allora\s+)?(?:me\s+|te\s+|ce\s+|se\s+)?(?:lo|la|li|le|gli|ne)\s+\w+(?:i|a|e|o)\b(?=.*\?)|"
     r"\b(?:quello|quella|quelli|quelle|questo|questa|stesso|stessa|altro|altra|precedente|prima|appena|ultimo|ultima)\b|"
     r"\b(?:anche|pure|poi|ancora|invece)\b",
     re.I)
@@ -31,6 +33,7 @@ class Conversation:
         self.turns: deque[dict] = deque(maxlen=TURNS)
         self.files: list[str] = []  # paths, the most recent first
         self.updated = 0.0
+        self.file_at = 0.0  # when the latest file was talked about
 
     def _fresh(self) -> None:
         if self.updated and time.time() - self.updated > IDLE_MINUTES * 60:
@@ -66,7 +69,7 @@ class Conversation:
             self.files.insert(0, path)
         del self.files[FILES:]
         if found:
-            self.updated = time.time()
+            self.updated = self.file_at = time.time()
         if self.turns:
             self.updated = time.time()
 
@@ -99,6 +102,23 @@ class Conversation:
                 p = Path(f)
                 lines.append(f"{i}. {p.name} (cartella {p.parent.name})")
         return "\n".join(lines)
+
+
+# What the rules understand the same with or without the conversation: their reading stands even when a word
+# above matches («torna alla canzone di prima», «è sicuro questo sito www…», «il codice è 4512, ricordatelo»,
+# «il cestino lascialo stare»: seen on the real PC, the AI with the conversation read them as «cosa ricordi di…»,
+# a Google search, 6-25 s each). Not the requests about a thing of the conversation: files, texts, reminders
+STANDS_ALONE = {"pc_do", "fix_pc", "howto", "dont_act", "check_url", "open_site", "remember_fact", "remember_place",
+                "remember_link", "weather", "time", "date", "countdown", "calc", "convert", "set_city", "greeting",
+                "thanks", "how_are_you", "help", "what_i_did", "undo_last", "space", "duplicates", "performance",
+                "pc_security", "check_downloads", "live_stop", "live_summary", "doc_live_stop", "reminders_list",
+                "privacy"}
+
+
+def stands_alone(text: str, intent) -> bool:
+    """The rules' reading of a request that `refers`, good without the conversation. Two words or less
+    («spegnilo», «alzalo ancora») are all about what was said before."""
+    return intent is not None and intent.name in STANDS_ALONE and len(text.split()) > 2
 
 
 def refers(text: str) -> bool:

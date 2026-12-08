@@ -119,3 +119,60 @@ def schema(skills: list[Skill], files: int = 0) -> dict:
         out["properties"]["file"] = {"type": "integer", "minimum": 0, "maximum": files}
         out["required"].append("file")
     return out
+
+
+# ---- the AI chooses among the likely actions (Assistant._choose) ------------------------------------------------
+# The keywords are a shortcut: what they found is one of the choices, not the answer. The AI reads the whole
+# request and picks among it, the tiny model's best guesses and «chat» (docs/flusso-richiesta.md).
+CHOOSE = ("Sei la parte di Mingo che capisce le richieste. Mingo è l'assistente sul PC Windows di una persona che usa "
+          "poco il computer. Ti do una sua richiesta e alcune interpretazioni numerate: leggi tutta la richiesta e "
+          "scegli il numero dell'interpretazione giusta, cioè quello che la persona vuole davvero. Una parola in "
+          "comune non basta. L'interpretazione «rispondere a parole» va bene per una domanda di cultura generale, un "
+          "consiglio, una traduzione o un testo da scrivere, una chiacchiera, o una cosa che non è questo PC "
+          "(telefono, televisore, auto, elettrodomestici). Scegli 0 se nessuna interpretazione va bene.")
+# the words an action picked by the AI needs, asked apart and only then (Assistant._arg)
+ARG = ("Ti do una richiesta e l'azione scelta per farla. In «arg» copia dalla richiesta le parole che servono "
+       "all'azione: per cercare o aprire un file, il suo nome o cosa c'è dentro; per ricordare, tutta l'informazione, "
+       "con i nomi e i numeri; per cercare su internet, cosa cercare; per spiegare, la parola; per chiudere, il "
+       "programma.")
+ARG_START = '{"arg": "'  # the AI's answer begins so: it writes the words, up to the closing quote
+# the last interpretation is always this one: the AI answers in words, Mingo does nothing on the PC. When it fits
+# is said in CHOOSE, read once: in the list it would be read again for every request (0,6 s more)
+CHAT = "rispondere a parole"
+# what the rules can answer that the tiny model was not trained on, in plain words
+SAID = {
+    "check_url": "controllare se un sito o un link è sicuro", "remember_link": "ricordare un sito o un link",
+    "remember_place": "ricordare dove si trova una cosa", "what_i_did": "dire cosa ha fatto Mingo prima",
+    "privacy": "dire se Mingo manda i dati a qualcuno (no, restano sul PC)", "set_city": "cambiare la città del meteo",
+    "send_to_phone": "mandare un file al telefono", "drive_upload": "caricare un file su Google Drive",
+    "reminders_cancel": "cancellare un promemoria", "read_page": "leggere ad alta voce il testo sullo schermo",
+    "dictation": "scrivere a voce (dettatura)", "empty_folder": "svuotare una cartella",
+    "doc_live_stop": "smettere di correggere mentre scrivo", "open_shown": "aprire un file della lista appena mostrata",
+    "doc_work": "correggere o schematizzare il documento aperto", "write": "correggere o riscrivere il testo incollato",
+    "correct_file": "correggere gli errori dentro un file salvato", "convert_file": "convertire un file in un altro formato",
+}
+# the actions that need words of the request to run (intent_from_llm): «cerca la bolletta» → «bolletta»
+WITH_ARG = {"find_file", "read_file", "correct_file", "where_is", "recall", "remember_fact", "web_search", "explain",
+            "close_program", "create_file", "remember_place"}
+
+
+def describe(label: str) -> str:
+    """What the person may want, in plain words: the tiny model's description (written as the person would say it),
+    or the catalog's."""
+    from mingo.understanding import classifier
+
+    try:
+        said = classifier.describe(label)
+    except Exception:  # a missing model file: the words below
+        said = ""
+    name = label.split(":")[0]
+    return said or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "") or name
+
+
+def choose_prompt(text: str, options: list[str]) -> str:
+    """The request and what the person may want, numbered from 1, the answer in words last; 0 is none of them."""
+    listed = "\n".join(f"{i}) {words}" for i, words in enumerate([*options, CHAT], 1))
+    return f"Richiesta: «{text}»\nInterpretazioni:\n{listed}\n0) nessuna di queste"
+
+
+CHOOSE_START = '{"scelta": '  # the AI's answer begins so: the next token is the number

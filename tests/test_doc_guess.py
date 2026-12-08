@@ -27,6 +27,29 @@ def _assistant(*files_on_desktop: str):
 
 BROWSER = (office.Target(1, "LOKI Agent - Brave", False), None, "brave", False)
 WORD = (office.Target(2, "Tesina.docx - Word", True), None, "winword", False)
+NOTEPAD = (office.Target(3, "lista spesa.txt - Blocco note", False), None, "notepad.exe", False)
+
+
+def test_the_document_used_last_comes_first_whatever_its_program():
+    a, desktop = _assistant("appunti biologia.txt")
+    old = time.time() - 10 * 86400
+    os.utime(desktop / "appunti biologia.txt", (old, old))
+    a.index.build()
+    a.recent.append("riordina gli appunti in punti")  # what is done, not which file («punti» is not in «appunti»)
+    found = documents._likely_documents(a, "outline", [NOTEPAD, WORD, BROWSER], documents._request_words(a))
+    assert [c["name"] for c in found] == ["lista spesa.txt", "Tesina.docx", "appunti biologia.txt", "LOKI Agent"]
+
+
+def test_correct_the_file_without_a_name_is_the_document_in_front(monkeypatch):
+    a, _ = _assistant()
+    monkeypatch.setattr(documents, "IS_WINDOWS", True)
+    monkeypatch.setattr(a.llm, "status", lambda: {"state": "ready"})
+    monkeypatch.setattr(documents.office, "targets", lambda history, info=None: [NOTEPAD[0], WORD[0]])
+    monkeypatch.setattr(documents.winsys, "window_program", lambda hwnd: {3: "notepad.exe", 2: "winword.exe"}[hwnd])
+    assert documents.do_correct_file(a, "file")["text"].startswith("Vuoi modificare «lista spesa.txt»?")
+    out = documents.do_correct_file(a, "controllata")  # «dai una controllata agli errori»: no file so called
+    assert out["text"].startswith("Non trovo documenti per «controllata»") and "«lista spesa.txt»" in out["text"]
+    assert documents.do_doc_work(a, "outline", query="aperto")["text"].startswith("Vuoi modificare «lista spesa.txt»?")
 
 
 def test_the_words_of_the_request_find_the_file():
@@ -44,6 +67,16 @@ def test_the_file_of_the_conversation_comes_first():
     a.recent.append("fammi uno schema")
     found = documents._likely_documents(a, "outline", [WORD, BROWSER], documents._request_words(a))
     assert found[0]["name"] == "appunti.docx" and found[1]["name"] == "Tesina.docx"
+
+
+def test_the_document_you_went_to_after_the_chat_comes_before_the_file_of_the_chat():
+    a, desktop = _assistant("appunti.docx")
+    a.conversation.add("crea un file word chiamato appunti", {"text": "Fatto", "blocks": [{"type": "buttons", "buttons": [
+        {"label": "Apri", "action": "open_file", "args": {"path": str(desktop / "appunti.docx")}}]}]})
+    a.foreground.on = {WORD[0].hwnd: time.time() + 1}  # then you clicked in the Tesina (seen on the real PC)
+    a.recent.append("correggi gli errori del file")
+    found = documents._likely_documents(a, "correct", [WORD, BROWSER], documents._request_words(a))
+    assert [c["name"] for c in found][:2] == ["Tesina.docx", "appunti.docx"]
 
 
 def test_the_document_open_in_word_before_an_old_file():

@@ -95,6 +95,11 @@ def main() -> None:
             if hasattr(p, "stop"):
                 p.stop(assistant)
         (data_dir() / INSTANCE_FILE).unlink(missing_ok=True)
+    if not headless:
+        # all of Mingo is closed: Python's exit would unload the .NET of the windows (pythonnet), which waits 40 s for
+        # its finalizers (seen on the real PC: 44 s, the process still there). Not on an error: the crash log needs it
+        logging.shutdown()
+        os._exit(0)
 
 
 def _run_headless(server: MingoServer) -> None:

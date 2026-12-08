@@ -61,6 +61,16 @@ def human_size(n: float) -> str:
     return f"{n:.1f} TB"
 
 
+def without_printouts(results: list[dict], query: str = "") -> list[dict]:
+    """«tema.pdf» found next to «tema.docx» is its printout (often made by Mingo: «converti in pdf»): correcting or
+    converting «tema» means the original (seen on the real PC: the text came out of the PDF, its lines joined). Not
+    when the PDF is asked for («correggi tema.pdf», «converti il pdf del tema»)."""
+    if "pdf" in normalize(query).replace(".", " ").split():
+        return results
+    originals = {Path(r["path"]).stem.lower() for r in results if Path(r["path"]).suffix.lower() != ".pdf"}
+    return [r for r in results if Path(r["path"]).suffix.lower() != ".pdf" or Path(r["path"]).stem.lower() not in originals]
+
+
 def allowed_roots(extra: list[str] | None = None) -> list[Path]:
     roots = [p for p in user_folders().values() if p.exists()]
     for name in ("OneDrive", "Google Drive", "Dropbox"):
@@ -486,16 +496,37 @@ def _hash(path: Path, size: int, quick: bool) -> str:
     return h.hexdigest()
 
 
+PROGRAM_EXT = {".exe", ".dll", ".sys", ".so", ".pyd"}
+
+
+def _program_folder(folder: Path, root: Path, seen: dict[Path, bool]) -> bool:
+    """Is the folder, or one above it below the root, a program's (it has an .exe or a .dll) or a code project's
+    (.git)? Its files go with it: two copies of a program are not doubles to clear (seen on the real PC: «Togli 189
+    copie» would have taken the AI engine of Mingo itself, Mingo/bin, the same files as Mingo/build/bin). Never the
+    root itself: an installer in Download does not make Download a program."""
+    if folder == root or root not in folder.parents:
+        return False
+    if folder not in seen:
+        try:
+            own = any(e.name == ".git" or e.is_file() and os.path.splitext(e.name)[1].lower() in PROGRAM_EXT
+                      for e in os.scandir(folder))
+        except OSError:
+            own = False
+        seen[folder] = own or _program_folder(folder.parent, root, seen)
+    return seen[folder]
+
+
 def find_duplicates(roots: list[Path], min_size: int = 1024, time_budget: float = 45.0) -> list[list[dict]]:
     deadline = time.time() + time_budget
     by_size: dict[int, list[Path]] = defaultdict(list)
+    programs: dict[Path, bool] = {}
     for root in roots:
         for entry in _walk(root):
             try:
                 st = entry.stat()
             except OSError:
                 continue
-            if st.st_size >= min_size and not is_cloud_only(st):
+            if st.st_size >= min_size and not is_cloud_only(st) and not _program_folder(Path(entry.path).parent, root, programs):
                 by_size[st.st_size].append(Path(entry.path))
             if time.time() > deadline:
                 break

@@ -102,6 +102,21 @@ def test_write_me_a_word_where_you_were_writing(monkeypatch):
     spell = a.handle("come si scrive Chanel?")
     assert "C - H - A - N - E - L" in spell["text"]
     assert a.handle("scrivimi una mail per chiedere le ferie").get("text") != "Scritto: «una mail per chiedere le ferie»."
+    a.handle("scrivi 'un po''")  # the apostrophe of «po'» is the word's, not a quote
+    assert typed[-1] == "un po'"
+    assert "«po'»" in a.handle("come si scrive po'?")["text"]
+
+
+def test_a_word_file_is_a_real_word_file():
+    import zipfile
+
+    from mingo.core.config import user_folders
+    from mingo.tools import docfix
+
+    out = Assistant().handle("crea un file word chiamato appunti con scritto la fotosintesi")
+    made = user_folders()["Desktop"] / "appunti.docx"
+    assert out["text"].startswith("Ho creato «appunti.docx»") and zipfile.is_zipfile(made)
+    assert docfix.docx_paragraphs(made) == ["la fotosintesi"]
 
 
 def test_web_search_uses_your_browser_engine(monkeypatch):
@@ -120,6 +135,11 @@ def test_web_search_uses_your_browser_engine(monkeypatch):
     a = Assistant()
     assert a.handle("cerca su internet gli orari della farmacia")["text"].endswith("su Brave Search, nel tuo browser.")
     assert opened[0].startswith("https://search.brave.com/")
+    # the quotes of «cerca su google "…"» only say where the words are (seen on the real PC: an exact-phrase search)
+    assert a.handle('cerca su google "fotosintesi clorofilliana"')["text"].startswith("Ho cercato «fotosintesi clorofilliana»")
+    assert opened[1].endswith("q=fotosintesi+clorofilliana")
+    a.handle('cerca su google "fotosintesi" pdf')
+    assert opened[2].endswith("q=%22fotosintesi%22+pdf")  # quotes on a part: the exact phrase you asked for
 
 
 def test_long_answers_said_short_and_read_whole(monkeypatch):

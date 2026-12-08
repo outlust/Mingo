@@ -28,6 +28,13 @@ def test_right_sentences_stay_as_they_are(right):
     assert tidy(right) == right
 
 
+def test_curly_apostrophes_as_word_writes_them():  # seen on the real PC: «un’altro», «qual’è» stayed in Word
+    assert tidy("Un’altro esempio: qual’è la differenza? Ce n’è un pò.") == \
+        "Un altro esempio: qual è la differenza? Ce n’è un po’."
+    assert tidy("per la fase oscura ce bisogno dell’ATP") == "per la fase oscura c’è bisogno dell’ATP"
+    assert tidy("Hanno detto che arriva un po’ più tardi.") == "Hanno detto che arriva un po’ più tardi."
+
+
 def test_typos_only_when_a_letter_was_forgotten():
     # "sopratutto" is in LibreOffice's dictionary: the rules fix it, the dictionary the rest
     assert typos("Sopratutto la guera, il propio dovere.") == "Sopratutto la guerra, il proprio dovere."

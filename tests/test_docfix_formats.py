@@ -181,6 +181,10 @@ def test_the_word_file_opens_as_a_word_document():
     z = zipfile.ZipFile(io.BytesIO(data))
     assert {"[Content_Types].xml", "_rels/.rels", "word/document.xml"} <= set(z.namelist())
     assert "&lt;tag&gt; &amp; simboli." in z.read("word/document.xml").decode()
+    # today's Word, not «Modalità compatibilità» (seen in Word on the real PC)
+    assert 'w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"' in \
+        z.read("word/settings.xml").decode()
+    assert 'Target="settings.xml"' in z.read("word/_rels/document.xml.rels").decode()
 
 
 # ---- what people say ---------------------------------------------------------------------------------------------

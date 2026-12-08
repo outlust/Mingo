@@ -164,12 +164,12 @@ ORDER = [
     # the team's guides checked first: «la finestra è fuori dallo schermo» is not the resolution
     "wireless_input", "keyboard_switch", "mouse_scroll", "offscreen_window", "small_text", "taskbar", "start_menu", "desktop_icons", "browser_zoom", "browser_cache",
     "browser_only", "audio_balance", "usb_eject", "long_path", "blank_window", "cert_error", "dns_error",
-    "browser_popups", "graphics_glitch",
+    "browser_popups", "graphics_glitch", "overwrite_mode",
     # the problems Mingo checks and fixes (fixit), the most specific first
     "mic", "webcam", "second_monitor", "display_rotated", "display_resolution", "brightness", "bluetooth", "printer",
     "keyboard", "mouse", "usb", "updates", "battery", "time", "frozen_app", "audio", "internet",
     # the other guides
-    "black_screen", "uninstall_blocked", "browser_passwords", "wrong_app", "file_in_use", "overwrite_mode",
+    "black_screen", "uninstall_blocked", "browser_passwords", "wrong_app", "file_in_use",
     "boot_slow", "archive", "recycle_bin", "app_language", "login_password", "overheat", "adware",
     "attachment_open", "blue_screen", "wont_shutdown", "app_wont_open", "strange_noise", "windows_activation",
     "deleted_by_mistake", "clicked_link", "strange_mail", "stolen_password", "mail_login",
