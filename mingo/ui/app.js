@@ -666,6 +666,13 @@ $("composer").addEventListener("submit", (e) => {
   e.preventDefault();
   send(input.value);
 });
+// the person started writing: the AI gets ready meanwhile (the first request after a pause waited 7 s for it)
+let warmed = 0;
+input.addEventListener("input", () => {
+  if (!input.value.trim() || Date.now() - warmed < 60000) return;
+  warmed = Date.now();
+  api("/api/warm", {}).catch(() => {});
+});
 $("mic").addEventListener("click", () => (state.listening ? stopListening() : startListening()));
 $("stop").addEventListener("click", stopListening);
 

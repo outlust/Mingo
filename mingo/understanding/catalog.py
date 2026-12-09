@@ -124,12 +124,17 @@ def schema(skills: list[Skill], files: int = 0) -> dict:
 # ---- the AI chooses among the likely actions (Assistant._choose) ------------------------------------------------
 # The keywords are a shortcut: what they found is one of the choices, not the answer. The AI reads the whole
 # request and picks among it, the tiny model's best guesses and «chat» (docs/flusso-richiesta.md).
+# What is about this computer begins with «PC:» in the list (choice): without it the AI took «blocca la porta» for a
+# program that hangs, at 99,6% (2026-12-08, docs/piani/modelli-specifici.md)
 CHOOSE = ("Sei la parte di Mingo che capisce le richieste. Mingo è l'assistente sul PC Windows di una persona che usa "
           "poco il computer. Ti do una sua richiesta e alcune interpretazioni numerate: leggi tutta la richiesta e "
           "scegli il numero dell'interpretazione giusta, cioè quello che la persona vuole davvero. Una parola in "
-          "comune non basta. L'interpretazione «rispondere a parole» va bene per una domanda di cultura generale, un "
-          "consiglio, una traduzione o un testo da scrivere, una chiacchiera, o una cosa che non è questo PC "
-          "(telefono, televisore, auto, elettrodomestici). Scegli 0 se nessuna interpretazione va bene.")
+          "comune non basta. Le interpretazioni che iniziano con «PC:» vanno bene solo se la richiesta parla di "
+          "questo computer: se parla d'altro (la casa, la cucina, l'auto, il telefono, il televisore), anche con le "
+          "stesse parole, scegli «rispondere a parole». Le altre azioni di Mingo (meteo, ora e date, promemoria, "
+          "ricordi, lezioni, conti, file) scegli quando la persona le chiede: a parole non le sapresti fare. "
+          "«Rispondere a parole» va bene per una domanda di cultura generale, un consiglio, una traduzione o un testo "
+          "da scrivere, una chiacchiera, o una cosa che non è questo PC. Scegli 0 se nessuna interpretazione va bene.")
 # the words an action picked by the AI needs, asked apart and only then (Assistant._arg)
 ARG = ("Ti do una richiesta e l'azione scelta per farla. In «arg» copia dalla richiesta le parole che servono "
        "all'azione: per cercare o aprire un file, il suo nome o cosa c'è dentro; per ricordare, tutta l'informazione, "
@@ -167,6 +172,20 @@ def describe(label: str) -> str:
         said = ""
     name = label.split(":")[0]
     return said or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "") or name
+
+
+# the upkeep of the PC: about the computer like its problems, its orders and its guides
+UPKEEP = ("performance", "space", "duplicates", "organize", "close_program", "check_downloads", "pc_security")
+
+
+def choice(label: str) -> str:
+    """A label as the AI that chooses reads it: «PC: » first when it is about this computer. Not the security guides:
+    a scam, a call, a card are not the PC («mi ha chiamato uno della banca»)."""
+    from mingo import packages
+
+    kind, _, what = label.partition(":")
+    on_pc = kind in ("fix_pc", "pc_do") or label in UPKEEP or (kind == "howto" and packages.area(what) != "security")
+    return ("PC: " if on_pc else "") + describe(label)
 
 
 def choose_prompt(text: str, options: list[str]) -> str:

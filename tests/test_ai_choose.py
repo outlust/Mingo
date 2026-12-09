@@ -10,7 +10,7 @@ import pytest
 from mingo.core import config
 from mingo.core.assistant import Assistant
 from mingo.engines import llm as llm_module
-from mingo.understanding import classifier, router
+from mingo.understanding import catalog, classifier, router
 
 PRINTER = "la stampante fa la preziosa e non stampa"
 ODD = "quella cosa del documento coi soldi per la Rossi srl"  # no rule takes it
@@ -44,13 +44,18 @@ def _buttons(answer):
     return [b for block in answer["blocks"] if block["type"] == "buttons" for b in block["buttons"]]
 
 
-def test_only_what_cannot_be_read_another_way_skips_the_ai():
+def test_only_what_cannot_be_read_another_way_skips_the_ai(monkeypatch):
     a = Assistant.__new__(Assistant)
     for said in ["alza il volume", "metti la musica un po' più piano", "che ore sono", "ciao mingo",
                  "non abbassare il volume", "correggi questo testo: o mangiato la mela"]:
         assert a._sure(said, router.route(said)), said
+    monkeypatch.setattr(classifier, "top", lambda text, n=3: [("fix_pc:printer", 0.6)])
+    assert a._sure(PRINTER, router.route(PRINTER))  # the tiny model reads the same in the whole request
+    monkeypatch.setattr(classifier, "top", lambda text, n=3: [("howto:print", 0.6)])
     for said in [PRINTER, "mi trovi la bolletta della luce di settembre?", "alza la cornetta"]:
         assert not a._sure(said, router.route(said)), said
+    monkeypatch.setattr(classifier, "top", lambda text, n=3: [("pc_do:volume_up", 0.9)])
+    assert not a._sure("alza la cornetta", router.route("alza la cornetta"))  # verbs fool both: the AI reads it
 
 
 def test_a_sure_request_never_waits_for_the_ai(monkeypatch):
@@ -65,12 +70,28 @@ def test_the_ai_picks_among_the_rules_the_tiny_model_and_words(monkeypatch):
     a = _mingo(monkeypatch, 1, top)
     assert a._choose(PRINTER, said) is said  # the rules' reading, first
     lines = a.llm.asked[0].splitlines()
-    assert lines[2] == "1) la stampante non stampa" and len(lines) == 2 + 4 + 2
+    assert lines[2] == "1) PC: la stampante non stampa" and len(lines) == 2 + 4 + 2  # about this computer
     assert lines[-2].startswith("5) rispondere a parole") and lines[-1] == "0) nessuna di queste"
 
     assert _mingo(monkeypatch, 2, top)._choose(PRINTER, said) == router.Intent("howto", {"topic": "print"})
-    assert _mingo(monkeypatch, 5, top)._choose(PRINTER, said).name == "chat"
-    assert _mingo(monkeypatch, 0, top)._choose(PRINTER, said) is None  # none: the AI with every action
+    assert _mingo(monkeypatch, 5, top)._choose(PRINTER, said) is said  # words never replace what the rules read
+    assert _mingo(monkeypatch, 0, top)._choose(PRINTER, said) is None  # none: the old way, the rules' reading
+
+
+def test_what_no_rule_reads_and_fits_no_action_is_answered_in_words(monkeypatch):
+    top = [("fix_pc:frozen_app", 0.5), ("howto:lock", 0.3), ("performance", 0.1)]
+    for pick in (0, 4):  # «none of these», «answer in words»: never the AI with every action (up to 17 s)
+        a = _mingo(monkeypatch, pick, top)
+        a._llm_route = lambda *args, **kw: pytest.fail("the slow way")
+        assert a._choose("blocca la porta di casa", None).name == "chat"
+    assert _mingo(monkeypatch, 0, top)._choose("non bloccare la porta", None).name == "dont_act"
+
+
+def test_only_the_actions_on_the_computer_are_marked_pc():
+    assert catalog.choice("fix_pc:printer").startswith("PC: ")
+    assert catalog.choice("howto:lock").startswith("PC: ") and catalog.choice("space").startswith("PC: ")
+    assert not catalog.choice("howto:scam_call").startswith("PC: ")  # a phone call is not the computer
+    assert not catalog.choice("weather").startswith("PC: ") and not catalog.choice("find_file").startswith("PC: ")
 
 
 def test_a_pc_order_only_the_ai_saw_is_asked_and_never_run_when_told_not_to(monkeypatch):
@@ -136,3 +157,25 @@ def test_the_ai_server_keeps_little_in_ram(tmp_path):
     brain.loaded_model = tmp_path / "model.gguf"
     cmd = brain.command(tmp_path / "llama-server.exe")
     assert int(cmd[cmd.index("--cache-ram") + 1]) <= 512
+
+
+class Cold(Brain):
+    """The AI not started: state «ready» means its model is there, «running» that its server is on."""
+
+    def __init__(self, state="ready", chooses=True):
+        super().__init__(1)
+        self.state, self.chooses, self.last_used = state, chooses, 0.0
+
+    def status(self):
+        return {"state": self.state, "chooses": self.chooses}
+
+
+def test_the_ai_gets_ready_while_the_person_writes_or_speaks():
+    a = Assistant.__new__(Assistant)
+    a.llm = Cold()
+    a.warm_ai().join(5)
+    assert len(a.llm.asked) == 1  # started, its instructions read: the request will not wait for them
+    a.llm = Cold(state="running")
+    assert a.warm_ai() is None and a.llm.last_used and not a.llm.asked  # on already: only kept on
+    a.llm = Cold(chooses=False)
+    assert a.warm_ai() is None and not a.llm.asked  # the small AI is never started ahead

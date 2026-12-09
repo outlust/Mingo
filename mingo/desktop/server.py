@@ -200,6 +200,9 @@ class MingoServer:
                     if server.on_quit:
                         threading.Thread(target=server.on_quit, daemon=True).start()
                     return self._json({"ok": bool(server.on_quit)})
+                if path == "/api/warm":  # the person started writing: the AI gets ready meanwhile
+                    a.warm_ai()
+                    return self._json({"ok": True})
                 if path == "/api/voice":
                     if data.get("op") == "stop":
                         a.recorder.stop()

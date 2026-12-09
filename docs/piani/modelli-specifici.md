@@ -683,3 +683,68 @@ Alcune cose cambiano.
 - ne compaiono due nuovi, anche loro sbagliati: «iberna il computer» (le regole: sospendi) e «come sta la batteria» (le regole: livello della batteria).
 
 La prova chiusa qui non è più chiusa: era già stata usata per la decisione sopra. Serve solo a vedere che il riaddestramento non la peggiora. L'unica frase che cambia è «la mia stampante vecchia l'ho buttata», che adesso finisce nella guida della stampante.
+
+### L'IA si accende mentre scrivi (2026-12-08)
+
+L'IA si spegne dopo 10 minuti senza richieste, per lasciare la memoria al PC. La prima richiesta dopo una pausa aspettava che si accendesse e leggesse le sue istruzioni. Ora l'IA grande si accende appena si comincia a scrivere nella chat o si preme il microfono (`Assistant.warm_ai`, `/api/warm`). Se è già accesa, il conto dei 10 minuti riparte. Quella piccola, sui PC deboli, non si accende in anticipo: lì le richieste non la aspettano.
+
+Misurato con il motore vero (`LocalLLM`, gli stessi parametri di Mingo), 3 frasi:
+
+| Prima richiesta dopo una pausa | Attesa |
+|---|---|
+| IA spenta | 6,7-7,3 s |
+| IA accesa mentre scrivi, invio dopo 2 s | 4,6-5,1 s |
+| invio dopo 4 s | 3,3-3,7 s |
+| invio dopo 8 s | 1,3-1,7 s, come con l'IA già accesa |
+
+Il rovescio: chi scrive o parla per un comando sicuro («alza il volume») accende l'IA anche se non serve. Resta accesa 10 minuti, solo sui PC con più di 11,5 GB. Misurata appena accesa: 4,7 GB di memoria in uso, di cui 2,5 GB sono il file del modello letto dal disco (2,5 GB privati).
+
+### Le trappole: «spegni il gas» non è il PC (2026-12-08)
+
+Le prove di prima avevano poche frasi che non riguardano il PC. Nei gruppi 9-16 ce ne sono molte: «spegni il gas», «blocca la porta», «la batteria della macchina è scarica». Sulle 121 frasi di quei gruppi che le regole non leggono, l'IA che sceglie sempre faceva peggio del modo di prima: 46 giuste contro 61, 41 sbagliate contro 24. Era sicurissima anche quando sbagliava: «blocca la porta» → «un programma è bloccato», al 99,6%.
+
+Guardando frase per frase le 482 frasi di prima, quando le regole hanno una lettura l'IA che la cambia peggiora più di quanto migliora: 9 frasi migliorano, 18 peggiorano. Quasi tutte sono azioni vicine: microfono e audio, tastiera e lingua della tastiera, «passare da una finestra all'altra» → navigazione in incognito.
+
+Tre cambi:
+- **«PC:» davanti alle letture che riguardano il computer** (`catalog.choice`): i suoi problemi, i suoi comandi, le guide tranne quelle sulle truffe, la pulizia. Le istruzioni dicono che vanno bene solo se la richiesta parla del computer, anche quando le parole sono le stesse.
+- **Regole e modello minuscolo d'accordo: niente IA** (`Assistant._sure`). Se il modello minuscolo, leggendo tutta la frase, trova la stessa cosa delle regole, Mingo agisce subito. Non vale per i comandi del PC, dove i verbi ingannano tutti e due («abbassa la serranda»): lì decide l'IA.
+- **«A parole» e «nessuna»** (`Assistant._choose`):
+  - se le regole hanno letto un'azione, «a parole» non la scavalca: nei 4 casi misurati (meteo, truffe al telefono) avevano ragione le regole;
+  - se le regole non leggono niente, «nessuna» vuol dire rispondere a parole. Prima partiva la domanda con tutte le azioni, che costava fino a 17 s e su 34 frasi ne ha capite 19, contro 31 rispondendo a parole.
+
+Provati e scartati, sulle 121 frasi senza lettura e sulla prova di prima:
+- la regola «solo cose del PC» scritta nelle istruzioni, senza «PC:» nell'elenco: le trappole migliorano (83-85 giuste), ma il meteo, i ricordi e il riassunto della lezione finiscono a parole;
+- l'IA solo quando le regole non leggono niente: 526 giuste su 603;
+- chiedere ogni volta che l'IA e le regole non sono d'accordo: 485 giuste e 67 domande con il pulsante giusto, cioè una domanda ogni 8 richieste.
+
+**603 frasi** (sviluppo 74, prova di prima 132, gruppi 5-8 276, gruppi 9-16 senza lettura 121), codice vero:
+
+| Versione | Giuste | Chiede giusto | Sbagliate | Chiede senza | Non capite | A parole invece |
+|---|---|---|---|---|---|---|
+| Modo di prima | 450 | 29 | 56 | 13 | 43 | 12 |
+| IA che sceglie sempre (commit e6a19c0) | 464 | 14 | 81 | 31 | 8 | 5 |
+| **Adesso** | **538** | 9 | **31** | 6 | 0 | 19 |
+
+Su queste frasi sono state scelte le modifiche, quindi non bastano. La prova vera sono **80 frasi nuove** (`trappole.txt`): 40 che non riguardano il PC («chiudi il cancello del giardino», «il campanello non suona») e 40 richieste vere dette in modo nuovo. Sono state scritte prima di provare le varianti, nessuna è uguale a una frase già usata, e sono state misurate una volta sola:
+
+| | Giuste | Sbagliate | Non capite | Trappole giuste (su 40) | Richieste vere giuste (su 40) |
+|---|---|---|---|---|---|
+| Modo di prima | 45 | 20 | 12 | 10 | 36 |
+| IA che sceglie sempre | 41 | 34 | 2 | 6 | 36 |
+| **Adesso** | **63** | **16** | 0 | **25** | **38** |
+
+Tempi:
+- sulle frasi di prima: metà delle richieste in 0,02 s, 9 su 10 sotto 2,2 s, perché l'IA serve solo quando regole e modello minuscolo non sono d'accordo;
+- sulle frasi che le regole non leggono: mediana 1,65 s;
+- la domanda lenta con tutte le azioni non è partita in nessuna delle 683 frasi.
+
+La scorciatoia nuova (regole e modello minuscolo d'accordo) ha deciso 251 richieste vere e ne ha sbagliate 3.
+
+Cosa resta:
+- **15 trappole su 40 fanno ancora partire un'azione.**
+  - 6 passano dalla scorciatoia, dove regole e modello minuscolo cadono sulla stessa parola: «il cellulare non prende il wifi di casa» → il controllo di internet, «il campanello non suona» → l'audio.
+  - 1 passa dagli ordini del PC: «svuota il secchio della differenziata».
+  - Queste 7 il modo di prima le sbagliava allo stesso modo.
+  - Le altre 8 le decide l'IA. In 7 casi sceglie la lettura sbagliata delle regole, che è sempre la prima dell'elenco.
+- Queste azioni sono guide e controlli, o chiudere un programma che non c'è. «Svuota il secchio» chiede conferma prima di svuotare il cestino.
+- **A parole invece di un'azione:** 19 su 603. Per esempio «la stampante stampa tutto a righe» o «mettilo a dormire il computer»: sospendere è rischioso e non è mai tra le scelte dell'IA.

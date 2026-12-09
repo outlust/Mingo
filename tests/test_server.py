@@ -54,6 +54,10 @@ def test_chat_roundtrip(server):
     assert verdict["level"] == "pericolo"
 
 
+def test_writing_gets_the_ai_ready(server):
+    assert _call(server, "/api/warm", {}) == {"ok": True}  # no AI here: nothing starts, nothing breaks
+
+
 def test_unknown_without_model_offers_download(server):
     data = _call(server, "/api/chat", {"text": "qual è il senso della vita"})
     labels = [b["label"] for blk in data["blocks"] if blk["type"] == "buttons" for b in blk["buttons"]]

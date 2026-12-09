@@ -352,6 +352,7 @@ class Assistant:
             self.whisper.download.start()
             return {"error": voice_message("missing", self.whisper.model.get("size", "")), "downloading": True, "progress": "voice"}
         self.start_voice_upgrade()
+        self.warm_ai()  # while the person speaks
         if self._voice_upgrading and not self.whisper.upgrade_pending():
             self._voice_upgrading = False
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice
@@ -585,15 +586,23 @@ class Assistant:
     def _sure(self, text: str, intent: router.Intent | None) -> bool:
         """What the rules found runs at once, without the AI, only when it cannot be read another way: a PC order
         said plainly («alza un po' la musica»), a request of a few words («che ore sono», «ciao mingo»), an order not
-        to do something, a text to work on («correggi: …»), a question the AI answers anyway («è vero che…»)."""
+        to do something, a text to work on («correggi: …»), a question the AI answers anyway («è vero che…»); or
+        when the tiny model, reading the whole request, finds the same: where the two agree the AI changed the right
+        reading more often than a wrong one (2026-12-08, docs/piani/modelli-specifici.md)."""
         if intent is None:
             return False
         if intent.name in ("chat", "dont_act", "write"):
             return True
         if intent.name == "pc_do":  # as the rules read it: «metti la musica più piano» is «abbassa il volume»
-            meant = router.meant(text)
+            meant = router.meant(text)  # not the tiny model: the verbs fool both («abbassa la serranda»)
             return any(pcdo.is_order(t) for t in (text, meant, router.asking.as_order(meant)))
-        return len(router.clean(router.asking.as_order(text)).split()) <= classifier.DOUBT_WORDS
+        if len(router.clean(router.asking.as_order(text)).split()) <= classifier.DOUBT_WORDS:
+            return True
+        try:
+            return classifier.top(text, 1)[0][0] == (classifier.label_of(intent) or intent.name)
+        except Exception:  # a missing or broken model file: the AI reads it
+            log.exception("tiny model failed on %r", text[:80])
+            return False
 
     CHOICES = 3  # the tiny model's best guesses the AI chooses among, besides what the rules found and «chat»
 
@@ -601,8 +610,8 @@ class Assistant:
         """The AI reads the whole request and says what the person wants (catalog.CHOOSE), among a short list so it
         does not get lost in 200 actions: what the rules found (`said`), the tiny model's best guesses and, last,
         answering in words. Its answer is one token, the number, read with how sure the AI is of each.
-        A dict when Mingo asks; None when the AI could not answer, said «none of these», or picked what cannot be
-        run: the old way then (the AI with every action)."""
+        A dict when Mingo asks; None when the AI could not answer, said «none of these» to what the rules read, or
+        picked what cannot be run: the old way then."""
         said_id = (classifier.label_of(said) or said.name) if said is not None else None
         options = {said_id: said} if said_id else {}
         for label in self._choices(text):
@@ -615,7 +624,7 @@ class Assistant:
         try:  # the instructions always the same, first: the AI server keeps them read, only the list is new
             sure = self.llm.next_token(
                 catalog.CHOOSE + " /no_think",
-                catalog.choose_prompt(router.clean(text), [catalog.describe(k) + self._what(options[k]) for k in keys]),
+                catalog.choose_prompt(router.clean(text), [catalog.choice(k) + self._what(options[k]) for k in keys]),
                 catalog.CHOOSE_START)
         except Exception:
             log.exception("AI could not choose for %r", text[:80])
@@ -623,10 +632,15 @@ class Assistant:
         n = max(range(len(keys) + 2), key=lambda i: sure.get(str(i), 0.0))
         if not sure.get(str(n)):
             return None
-        if n == len(keys) + 1:  # a question to answer in words, an apparatus that is not the PC
-            return router.Intent("dont_act" if classifier.told_not_to(text) else "chat")
-        if n == 0:
-            return None
+        if n == 0 and said is not None:
+            return None  # none of these, though the rules read something: the old way (the tiny model's doubt, then it)
+        if n in (0, len(keys) + 1):
+            # words: a question, an apparatus that is not the PC. «None of these» with nothing the rules read is no
+            # action either: the AI with every action found the right one 2 times in 34, after up to 17 s. An action
+            # the rules read is not replaced by words: the AI cannot tell the weather (4 right of 4; 2026-12-08)
+            if classifier.told_not_to(text):
+                return router.Intent("dont_act")
+            return said or router.Intent("chat")
         if keys[n - 1] == said_id:
             return said
         if classifier.told_not_to(text):  # «non abbassare il volume»: never an action on the AI's word
@@ -887,6 +901,36 @@ class Assistant:
 
     def llm_if_ready(self):
         return self.llm if self.llm.status()["state"] in ("ready", "running") else None
+
+    _warming = False  # a start ahead is under way
+
+    def warm_ai(self) -> threading.Thread | None:
+        """Someone is about to ask (writing in the chat, the microphone): the AI that reads the requests starts now
+        and reads its instructions, so the request does not wait for it: 7 s cold, 1,5 s once ready, which takes
+        6-7 s (2026-12-08, docs/piani/modelli-specifici.md).
+        Running already: it must not stop for idleness right before the request. The thread, for the tests."""
+        status = self.llm.status()
+        if not status.get("chooses") or self._warming:
+            return None  # the small AI (weak PCs) is used only when the rules do not understand: never started ahead
+        if status["state"] == "running":
+            self.llm.last_used = time.time()
+            return None
+        if status["state"] != "ready":
+            return None
+        self._warming = True
+
+        def warm():
+            try:
+                self.llm.next_token(catalog.CHOOSE + " /no_think", catalog.choose_prompt("ciao", []),
+                                    catalog.CHOOSE_START)
+            except Exception:
+                log.info("the AI did not start ahead")
+            finally:
+                self._warming = False
+
+        thread = threading.Thread(target=warm, name="ai-warm", daemon=True)
+        thread.start()
+        return thread
 
     # ---- Mingo as an IT helper (mingo/tools/fixit.py) -----------------------------------------------------
 
