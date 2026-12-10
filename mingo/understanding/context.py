@@ -21,7 +21,8 @@ REFERS = re.compile(
     # «chi ha scritto la divina commedia?» went to the AI with the conversation, then to a Google search)
     r"^\W*(?:e\s+|ma\s+|allora\s+)?(?:me\s+|te\s+|ce\s+|se\s+)?(?:lo|la|li|le|gli|ne)\s+\w+(?:i|a|e|o)\b(?=.*\?)|"
     r"\b(?:quello|quella|quelli|quelle|questo|questa|stesso|stessa|altro|altra|precedente|prima|appena|ultimo|ultima)\b|"
-    r"\b(?:anche|pure|poi|ancora|invece)\b",
+    r"\b(?:anche|pure|poi|ancora|invece)\b|"
+    r"(?<!\w)(?:lì|là|li dentro|lì dentro|là dentro)(?!\w)",  # «spostali lì», «mettile là dentro»
     re.I)
 
 
@@ -42,8 +43,14 @@ class Conversation:
     def add(self, request: str, answer: dict, did: str = "") -> None:
         """One exchange: what was asked, the start of the answer, what Mingo did, and the files in the answer."""
         self._fresh()
-        text = re.sub(r"\s+", " ", answer.get("text") or "").strip()
-        self.turns.append({"you": request.strip()[:200], "mingo": text[:160], "did": did})
+        text = re.sub(r"\s+", " ", answer.get("text") or "").strip()[:160]
+        # what the answer showed in its list («scuola › 2 anno · 7 file»): where things went is often there, not in
+        # the words above it
+        shown = [str(i.get("title", ""))[:60] for b in answer.get("blocks") or [] if isinstance(b, dict)
+                 and b.get("type") == "list" for i in b.get("items") or [] if isinstance(i, dict) and i.get("title")]
+        if shown:
+            text += " [" + "; ".join(shown[:5]) + ("; …" if len(shown) > 5 else "") + "]"
+        self.turns.append({"you": request.strip()[:200], "mingo": text, "did": did})
         self.note_files(answer)
 
     def note_files(self, answer: dict) -> None:

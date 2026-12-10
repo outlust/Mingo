@@ -159,7 +159,7 @@ def test_desktop_is_grouped_in_place():
         os.utime(desk / name, (time.time() - 3600,) * 2)
     plan = organize.plan_by_topic(desk, group_in_place=True)
     dest = {i["name"]: Path(i["dest"]) for i in plan["items"]}
-    assert dest == {"bolletta_enel.pdf": desk / "Bollette", "IMG_20240101.jpg": desk / "Foto",
+    assert dest == {"bolletta_enel.pdf": desk / "Bollette", "IMG_20240101.jpg": user_folders()["Immagini"] / "Foto",
                     "Screenshot 1.png": desk / "Screenshot"}
 
 

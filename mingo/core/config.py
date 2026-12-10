@@ -188,6 +188,7 @@ class Settings:
     profile: str = "auto"  # "auto", "leggero", "medio", "forte": how much of the PC Mingo may use
     jobs: dict = field(default_factory=lambda: dict(DEFAULT_JOBS))
     tidy_after_days: int = 7
+    tidy_style: dict = field(default_factory=dict)  # how to tidy, asked the first time (files package): {} = not yet
     extra_folders: list[str] = field(default_factory=list)
     welcomed: bool = False
     tutorial_done: bool = False

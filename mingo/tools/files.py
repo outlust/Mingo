@@ -477,6 +477,22 @@ def is_cloud_only(st: os.stat_result) -> bool:
     return bool(getattr(st, "st_file_attributes", 0) & CLOUD_ATTRIBUTES)
 
 
+def in_use(path: Path) -> bool:
+    """Open in a program that keeps it (Word, Excel): Office's lock file «~$…» beside it, or Windows refuses to open
+    it for writing. Opened without writing: the file does not change."""
+    if any((path.parent / ("~$" + name)).exists() for name in (path.name, path.name[2:])):
+        return True
+    if not os.access(path, os.W_OK):
+        return False  # read-only: nobody is writing it
+    try:
+        with open(path, "r+b"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
 def _hash(path: Path, size: int, quick: bool) -> str:
     h = hashlib.blake2b(digest_size=20)
     with open(path, "rb") as f:

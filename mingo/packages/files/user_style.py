@@ -1,9 +1,12 @@
 """Impara come l'utente organizza già i propri file (cartelle esistenti e stile dei nomi).
 
-Scansiona in sola lettura le sottocartelle di Documenti, Desktop e Immagini per capire:
-- quali cartelle l'utente usa già (es. 'Fatture', 'Università', 'Progetti', 'Casa')
+Guarda in sola lettura le cartelle di Documenti, Desktop e Immagini, un piano alla volta: le cartelle principali e,
+dentro ciascuna, solo i nomi di quello che c'è (il primo strato). Le cartelle più in basso le legge solo quando un
+file deve andare lì (`children`), così non gira tutto il disco. Capisce:
+- quali cartelle l'utente usa già (es. 'Fatture', 'Università', 'Casa' con dentro 'Bollette'), anche vuote
 - che tipo di file ci mette dentro (estensioni e parole ricorrenti)
 - come nomina i file (spazi vs trattini bassi '_')
+Dove va un file lo decide organize.py.
 """
 from collections import Counter
 from dataclasses import dataclass, field
@@ -14,60 +17,102 @@ import re
 from mingo.core.config import user_folders
 from mingo.core.memory import normalize
 
-SKIP_NAMES = {"mingo", ".git", "node_modules", "__pycache__", ".venv", "venv", "appdata"}
+SKIP_NAMES = {"mingo", ".git", "node_modules", "__pycache__", ".venv", "venv", "appdata",
+              # made by Windows and Office, not by the person: screenshots and photos have their own rule (organize.py)
+              "screenshots", "screenshot", "camera roll", "rullino", "saved pictures", "immagini salvate",
+              "custom office templates", "modelli di office personalizzati",
+              # a place to throw things for a while, not to keep them («temp › Mingo-main» took a note about Mingo)
+              "temp", "tmp", "backup"}
+UNNAMED = ("nuova cartella", "new folder")  # Windows named it, the person never did
+# what a program keeps in its folder (code, settings, shortcuts): such a folder is never a place for documents
+PROGRAM_EXT = {".js", ".json", ".py", ".ps1", ".vbs", ".bat", ".cmd", ".dll", ".exe", ".ini", ".lnk", ".url", ".cfg",
+               ".log", ".dat", ".db", ".xml", ".yml", ".yaml", ".toml", ".html", ".css"}
+NOT_THEIRS = {"desktop.ini", "thumbs.db"}  # Windows puts them in any folder
 
 
 def _tokenize(text: str) -> list[str]:
     return [t for t in re.findall(r"[a-z0-9]{3,}", normalize(text)) if t not in {"pdf", "doc", "docx", "jpg", "png", "txt"}]
 
 
+def stem(token: str) -> str:
+    """«bollette» and «bolletta», «manuali» and «manuale»: in Italian the last vowel changes, the word does not."""
+    return token[:-1] if len(token) >= 5 and token[-1] in "aeio" else token
+
+
+def words(text: str) -> set[str]:
+    """The words of a name that can say what it is about: singular and plural alike, no numbers alone (years,
+    «1 anno», «esercitazione 3»)."""
+    return {stem(t) for t in _tokenize(text) if not t.isdigit()}
+
+
 @dataclass
 class FolderSignature:
     path: Path
     name: str
-    name_tokens: set[str] = field(default_factory=set)
-    file_tokens: Counter = field(default_factory=Counter)
+    name_tokens: set[str] = field(default_factory=set)  # words(name)
+    file_tokens: Counter = field(default_factory=Counter)  # each word of the files' names: in how many files
     extensions: Counter = field(default_factory=Counter)
     file_count: int = 0
+    subfolders: list[str] = field(default_factory=list)  # the folders inside, by name (only this layer)
+    examples: list[str] = field(default_factory=list)  # a few files inside, for the AI
+    spaced: int = 0  # files named «bolletta enel marzo»
+    underscored: int = 0  # files named «bolletta_enel_marzo»
+
+    @property
+    def inside(self) -> set[str]:
+        """The words of the folders inside: «Casa» holds «Bollette»."""
+        return set().union(*(words(n) for n in self.subfolders))
+
+
+def signature(path: Path) -> FolderSignature | None:
+    """What is in one folder, only its own layer: None for a program's folder."""
+    sig = FolderSignature(path=path, name=path.name, name_tokens=words(path.name))
+    program = 0
+    try:
+        for entry in os.scandir(path):
+            name = entry.name
+            if name.startswith((".", "~$")) or name.lower() in NOT_THEIRS:
+                if name in (".git",):
+                    return None
+                continue
+            if entry.is_dir(follow_symlinks=False):
+                if name == "node_modules":
+                    return None
+                if name.lower() not in SKIP_NAMES and not name.lower().startswith(UNNAMED):
+                    sig.subfolders.append(name)
+                continue
+            if not entry.is_file(follow_symlinks=False) or sig.file_count >= 50:
+                continue
+            sig.file_count += 1
+            ext = Path(name).suffix.lower()
+            sig.extensions[ext] += 1
+            program += ext in PROGRAM_EXT
+            if len(sig.examples) < 4:
+                sig.examples.append(name)
+            stem_ = Path(name).stem
+            sig.spaced += " " in stem_
+            sig.underscored += " " not in stem_ and "_" in stem_
+            for word in words(Path(name).stem):
+                sig.file_tokens[word] += 1
+    except OSError:
+        return None
+    if sig.file_count and program * 2 >= sig.file_count:
+        return None
+    sig.subfolders.sort(key=str.lower)
+    return sig
 
 
 @dataclass
 class UserOrderProfile:
-    folders: list[FolderSignature] = field(default_factory=list)
+    folders: list[FolderSignature] = field(default_factory=list)  # the first layer: the person's main folders
     prefers_spaces: bool = True
+    _below: dict = field(default_factory=dict, repr=False)
 
-    def match_folder(self, filename: str, content: str = "", ext: str = "") -> Path | None:
-        """Restituisce la cartella dell'utente più affine al file, oppure None."""
-        if not self.folders:
-            return None
-        name_toks = set(_tokenize(Path(filename).stem))
-        content_toks = set(_tokenize(content[:1000])) if content else set()
-        ext_low = ext.lower()
-
-        best_path: Path | None = None
-        best_score = 0
-
-        for sig in self.folders:
-            score = 0
-            # Match diretto sul nome della cartella (peso alto)
-            for t in sig.name_tokens:
-                if t in name_toks:
-                    score += 5
-                elif t in content_toks:
-                    score += 3
-            # Match sulle parole ricorrenti nei file già presenti nella cartella
-            for t in name_toks:
-                if sig.file_tokens.get(t, 0) >= 2:
-                    score += 2
-            # Bonus leggero se l'estensione è comune in quella cartella (solo se c'è già match semantico)
-            if score > 0 and ext_low and sig.extensions.get(ext_low, 0) >= 2:
-                score += 1
-
-            if score > best_score:
-                best_score = score
-                best_path = sig.path
-
-        return best_path if best_score >= 5 else None
+    def children(self, sig: FolderSignature) -> list[FolderSignature]:
+        """The folders inside one of the person's folders: read only when a file goes down there, then remembered."""
+        if sig.path not in self._below:
+            self._below[sig.path] = [s for name in sig.subfolders if (s := signature(sig.path / name))]
+        return self._below[sig.path]
 
     def format_name(self, proposed_name: str) -> str:
         """Adatta il nome proposto (es. 'Fattura_Enel_2024-03-15.pdf') allo stile dell'utente."""
@@ -79,7 +124,8 @@ class UserOrderProfile:
 
 
 def learn_user_order(roots: list[Path] | None = None, max_folders: int = 80) -> UserOrderProfile:
-    """Osserva le cartelle già ordinate dell'utente per ricavarne struttura e stile dei nomi."""
+    """Osserva le cartelle principali dell'utente (anche vuote: una cartella appena fatta è un posto dove vuole le
+    cose) e il primo strato dentro ciascuna, per ricavarne struttura e stile dei nomi."""
     if roots is None:
         uf = user_folders()
         roots = [uf[k] for k in ("Documenti", "Desktop", "Immagini") if k in uf and uf[k].exists()]
@@ -89,44 +135,21 @@ def learn_user_order(roots: list[Path] | None = None, max_folders: int = 80) -> 
     underscore_files = 0
 
     for root in roots:
-        if not root.exists():
-            continue
         try:
             entries = sorted(os.scandir(root), key=lambda e: e.name.lower())
         except OSError:
             continue
-
         for entry in entries:
             if len(signatures) >= max_folders:
                 break
-            if not entry.is_dir(follow_symlinks=False):
+            name = entry.name.lower()
+            if not entry.is_dir(follow_symlinks=False) or name.startswith(".") or name in SKIP_NAMES or name.startswith(UNNAMED):
                 continue
-            if entry.name.startswith(".") or entry.name.lower() in SKIP_NAMES:
+            sig = signature(Path(entry.path))
+            if sig is None or not sig.name_tokens:
                 continue
+            signatures.append(sig)
+            space_files += sig.spaced
+            underscore_files += sig.underscored
 
-            sub_path = Path(entry.path)
-            sig = FolderSignature(path=sub_path, name=entry.name, name_tokens=set(_tokenize(entry.name)))
-
-            try:
-                for f_entry in os.scandir(sub_path):
-                    if not f_entry.is_file(follow_symlinks=False) or f_entry.name.startswith((".", "~$")):
-                        continue
-                    sig.file_count += 1
-                    fp = Path(f_entry.name)
-                    sig.extensions[fp.suffix.lower()] += 1
-                    for tok in _tokenize(fp.stem):
-                        sig.file_tokens[tok] += 1
-                    if " " in fp.stem:
-                        space_files += 1
-                    elif "_" in fp.stem:
-                        underscore_files += 1
-                    if sig.file_count >= 50:
-                        break
-            except OSError:
-                continue
-
-            if sig.name_tokens and sig.file_count > 0:
-                signatures.append(sig)
-
-    prefers_spaces = space_files >= underscore_files
-    return UserOrderProfile(folders=signatures, prefers_spaces=prefers_spaces)
+    return UserOrderProfile(folders=signatures, prefers_spaces=space_files >= underscore_files)

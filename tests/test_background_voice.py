@@ -32,8 +32,7 @@ def test_tidy_downloads_moves_only_old_files_and_can_be_undone():
     bg.run("tidy_downloads")
 
     assert (user_folders()["Documenti"] / "Bollette" / "vecchia_bolletta.pdf").exists()
-    year = time.localtime(time.time() - 20 * 86400).tm_year
-    assert (user_folders()["Immagini"] / str(year) / "vecchia_foto.jpg").exists()
+    assert (user_folders()["Immagini"] / "Foto" / "vecchia_foto.jpg").exists()
     assert (downloads / "appena_scaricato.pdf").exists()
     assert notes and "2 file" in notes[0][1]
     news = assistant.news.recent()

@@ -11348,7 +11348,12 @@ null
 ],
 [
 "crea una cartella chiamata note riunione sul desktop",
-null
+[
+"make_folders",
+{
+"text": "crea una cartella chiamata note riunione sul desktop"
+}
+]
 ],
 [
 "ehm mi serve che crei un documento chiamato cose da fare sul desktop e dentro scrivi il codice del cancello è 4521",
@@ -11784,7 +11789,12 @@ null
 ],
 [
 "crea una cartella chiamata bozza lettera sul desktop",
-null
+[
+"make_folders",
+{
+"text": "crea una cartella chiamata bozza lettera sul desktop"
+}
+]
 ],
 [
 "ok vorrei che creassi un file txt di nome idee progetto in formato txt e dentro scrivi domande: quanto costa, quando arriva, chi lo installa",

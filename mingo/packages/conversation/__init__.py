@@ -200,7 +200,11 @@ def do_chat(core, text: str) -> dict:
     spoken = core.voice_mode and not picked.addons  # a mail or a formula is read on screen, not cut to two sentences
     short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "
              "dillo nella seconda frase in poche parole.") if spoken else ""
-    user = "\n\n".join(part for part in (addons.render(picked), f"[{live}{short}]", text) if part)
+    # the last exchanges, as the request that leans on them gets them (understanding/context.py): «ora dentro 2 anno
+    # crea cartelle per ogni materia» after a tidy was answered as if nothing had happened (2026-12-09)
+    before = core.conversation.describe()
+    before = f"[{before}]" if before else ""
+    user = "\n\n".join(part for part in (addons.render(picked), f"[{live}{short}]", before, text) if part)
     answer = core.llm.chat(CHAT_SYSTEM, user, max_tokens=160 if spoken else max(400, picked.answer_tokens),
                            temperature=0.2 if picked.addons else 0.4)
     return reply(answer)

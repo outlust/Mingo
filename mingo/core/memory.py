@@ -10,9 +10,13 @@ PLACES_FILE = "Luoghi.md"
 FACTS_FILE = "Memoria.md"
 LINKS_FILE = "Link.md"
 INDEX_FILE = "Mingo.md"
+ORDER_FILE = "Ordine.md"
 
 _PLACE_RE = re.compile(r"^- \*\*(?P<name>[^*]+)\*\*: `(?P<path>[^`]+)`")
 _LINK_RE = re.compile(r"^- \[(?P<name>[^\]]+)\]\((?P<url>[^)]+)\)")
+_ORDER_RE = re.compile(r"^- `(?P<path>[^`]+)`: «(?P<topic>[^»]*)»(?:, divisa per «(?P<by>[^»]*)»)?(?:, adesso «(?P<now>[^»]*)»)?"
+                       r"(?: \(dentro: (?P<inside>.*)\))?\s*$")
+ORDER_LINK = "- [[Ordine]]: come tieni in ordine le tue cartelle, capito da Mingo"
 
 
 def normalize(text: str) -> str:
@@ -34,11 +38,17 @@ class Memory:
             "- [[Luoghi]]: dove tieni le tue cose\n"
             "- [[Memoria]]: cose da ricordare\n"
             "- [[Link]]: siti utili\n"
+            f"{ORDER_LINK}\n"
             "- Cartella `Note`: appunti e testi corretti\n"
         ))
+        if "[[Ordine]]" not in (self.root / INDEX_FILE).read_text(encoding="utf-8"):  # a memory made before Ordine.md
+            self._append(INDEX_FILE, ORDER_LINK)
         self._ensure(PLACES_FILE, "# Luoghi\n\nDove tieni le tue cose. Torna a [[Mingo]].\n\n")
         self._ensure(FACTS_FILE, "# Memoria\n\nCose da ricordare. Torna a [[Mingo]].\n\n")
         self._ensure(LINKS_FILE, "# Link\n\nSiti utili. Torna a [[Mingo]].\n\n")
+        self._ensure(ORDER_FILE, "# Ordine\n\nCome tieni in ordine le tue cartelle: Mingo lo capisce la prima volta che le "
+                                 "guarda e lo usa le volte dopo. Se ha capito male, correggi la riga o cancellala. "
+                                 "Torna a [[Mingo]].\n\n")
         (self.root / "Note").mkdir(exist_ok=True)
 
     def _ensure(self, name: str, content: str) -> None:
@@ -70,6 +80,29 @@ class Memory:
             lines = [l for l in lines if not ((m := _PLACE_RE.match(l)) and normalize(m["name"]) == key)]
             lines.append(f"- **{name}**: `{path}`")
             write_safely(file, "\n".join(lines) + "\n")
+
+    def folder_orders(self) -> dict[str, tuple[str, str, str, tuple]]:
+        """How each folder is kept (files package, recon.py): path → (topic, divided by, the one of now, folders inside)."""
+        out = {}
+        try:
+            lines = (self.root / ORDER_FILE).read_text(encoding="utf-8").splitlines()
+        except OSError:
+            return out
+        for line in lines:
+            m = _ORDER_RE.match(line)
+            if m:
+                inside = tuple(sorted(n.strip() for n in (m["inside"] or "").split(" | ") if n.strip()))
+                out[m["path"]] = (m["topic"], m["by"] or "", m["now"] or "", inside)
+        return out
+
+    def remember_folder_order(self, path: Path, topic: str, by: str = "", now: str = "", inside: tuple = ()) -> None:
+        line = (f"- `{path}`: «{topic}»" + (f", divisa per «{by}»" if by else "") + (f", adesso «{now}»" if now else "")
+                + (f" (dentro: {' | '.join(inside)})" if inside else ""))
+        with self._lock:
+            file = self.root / ORDER_FILE
+            lines = [l for l in file.read_text(encoding="utf-8").splitlines()
+                     if not ((m := _ORDER_RE.match(l)) and m["path"] == str(path))]
+            write_safely(file, "\n".join(lines + [line]) + "\n")
 
     def find_place(self, query: str) -> tuple[str, Path] | None:
         q = normalize(query)

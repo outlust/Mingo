@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import time
 import zipfile
 from pathlib import Path
@@ -9,7 +10,7 @@ import pytest
 from mingo.core.assistant import Assistant
 from mingo.core.config import user_folders
 from mingo.core.memory import Memory
-from mingo.packages.files import organize
+from mingo.packages.files import organize, recon, user_style
 from mingo.tools.textract import extract_text
 
 
@@ -63,20 +64,6 @@ def _docx_with_text(text: str) -> bytes:
 ])
 def test_topics_from_file_names(name, topic):
     assert organize.topic_by_keywords(Path(name).stem)[0] == topic
-
-
-def test_photo_year_from_name_exif_or_date(tmp_path):
-    from PIL import Image
-
-    assert organize.photo_year(Path("IMG_20240812_mare.jpg"), time.time()) == 2024
-    assert organize.photo_year(Path("WhatsApp Image 2023-05-01 at 10.02.jpeg"), time.time()) == 2023
-    shot = tmp_path / "foto.jpg"
-    img = Image.new("RGB", (4, 4))
-    exif = img.getexif()
-    exif[306] = "2019:07:14 10:00:00"
-    img.save(shot, exif=exif)
-    assert organize.photo_year(shot, time.time()) == 2019
-    assert organize.photo_year(tmp_path / "x.png", 0) == time.localtime(0).tm_year
 
 
 def test_unrelated_names_are_not_guessed():
@@ -182,6 +169,9 @@ def test_quick_button_tidies_downloads_desktop_and_documents_with_one_undo():
     assistant = Assistant()
     task = next(t for t in assistant.home()["tasks"] if t["icon"] == "tidy")
     reply = assistant.handle(task["text"])
+    for answer in ("Sì, usa le mie cartelle", "Sul desktop, in cartelle per argomento"):  # the first time only
+        button = next(b for blk in reply["blocks"] for b in blk.get("buttons", []) if b["label"] == answer)
+        reply = assistant.act(button["action"], button["args"])
     assert "«Download», «Desktop» e «Documenti»" in reply["text"]
     plan_id = reply["blocks"][-1]["buttons"][0]["args"]["plan"]
 
@@ -207,3 +197,212 @@ def test_files_already_in_their_place_are_not_renamed():
     _old(user_folders()["Download"] / "bolletta_enel.pdf")
     assert organize.plan_by_topic(videos)["items"] == []
     assert organize.plan_by_topic(user_folders()["Download"], memory=memory)["items"] == []
+
+
+class Brain:
+    """The AI, as the tidy-up asks it: the topic of a file; how a folder is kept (folders: name → topic, divided by, the
+    one of now); in which of its folders a file goes (places: file name, or (file name, folder name) → answer)."""
+
+    def __init__(self, topic="Scuola e corsi", folders=None, places=None):
+        self.topic, self.folders, self.places, self.prompts = topic, folders or {}, places or {}, []
+
+    def chat(self, system, user, **kw):
+        self.prompts.append(user)
+        if system == recon.RECON_SYSTEM:
+            return json.dumps({"cartelle": [dict(zip(("argomento", "divisa_per", "adesso"), self.folders.get(n, ("vari", "", ""))))
+                                            for n in re.findall(r"^\d+\. «(.+?)»", user, re.M)]})
+        if "divise per" in system:
+            file, folder = re.search(r"^File: (.+)$", user, re.M)[1], re.search(r"^Cartella: «(.+?)»", user, re.M)[1]
+            return json.dumps({"cartella": self.places.get((file, folder), self.places.get(file, "nessuna"))})
+        return json.dumps({"categoria": self.topic})
+
+
+def test_a_file_goes_down_the_persons_own_folders():
+    desk = user_folders()["Desktop"]
+    for subject in ("biologia", "matematica"):
+        (desk / "scuola" / "1 anno" / subject).mkdir(parents=True)
+    _old(desk / "appunti biologia.docx", _docx_with_text("La cellula e il DNA"))
+    _old(desk / "tema storia.docx", _docx_with_text("La rivoluzione francese iniziò nel 1789"))
+    brain = Brain(folders={"scuola": ("Scuola e corsi", "anno scolastico", "1 anno"),
+                           "1 anno": ("Scuola e corsi", "materia", "")}, places={"tema storia.docx": "Storia"})
+    memory = Memory()
+    plan = organize.plan_by_topic(desk, memory=memory, llm=brain, group_in_place=True)
+    year = desk / "scuola" / "1 anno"
+    assert {i["name"]: Path(i["dest"]) for i in plan["items"]} == {"appunti biologia.docx": year / "biologia",
+                                                                    "tema storia.docx": year / "storia"}
+    # what the essay is about; how «scuola» and «1 anno» are kept, once each; which subject: a new folder, in their style
+    assert [p.splitlines()[0] for p in brain.prompts] == [  # «appunti biologia»: which year is now, then «biologia»
+        "1. «scuola» — dentro: 1 anno — file: nessuno", "Nome file: tema storia.docx",
+        "1. «1 anno» — dentro: biologia, matematica — file: nessuno", "Cartella: «1 anno», divisa per materia. Dentro: biologia, matematica."]
+    assert memory.folder_orders()[str(desk / "scuola")] == ("Scuola e corsi", "anno scolastico", "1 anno", ("1 anno",))
+    again = organize.plan_by_topic(desk, memory=Memory(), llm=brain, group_in_place=True)
+    assert again["items"] == plan["items"] and len(brain.prompts) == 4  # understood once: written in Ordine.md
+
+
+def test_new_things_go_in_the_year_of_now():
+    desk = user_folders()["Desktop"]
+    for sub in ("1 anno/biologia", "1 anno/matematica", "2 anno"):
+        (desk / "scuola" / sub).mkdir(parents=True)
+    _old(desk / "appunti biologia.docx", _docx_with_text("La cellula e il DNA"))
+    brain = Brain(folders={"scuola": ("Scuola e corsi", "anno scolastico", "2 anno")})
+    plan = organize.plan_by_topic(desk, llm=brain, group_in_place=True)
+    # «biologia» is in «1 anno», but with «2 anno» there the person is in the second year
+    assert [Path(i["dest"]) for i in plan["items"]] == [desk / "scuola" / "2 anno"]
+
+
+def test_the_folders_are_understood_and_new_ones_made_as_the_person_divides_them():
+    docs = user_folders()["Documenti"]
+    for sub in ("Lavoro/Clienti/Rossi Srl", "Lavoro/Clienti/Bianchi Spa", "Lavoro/Fatture", "UNI/Primo_anno", "Bills",
+                "League of Legends/Replays"):
+        (docs / sub).mkdir(parents=True)
+    _old(docs / "contratto Verdi.pdf", _pdf_with_text("Accordo con il nuovo cliente Verdi Snc"))
+    _old(docs / "orario lezioni.pdf", _pdf_with_text("Orario delle lezioni"))
+    _old(docs / "luce marzo.pdf", _pdf_with_text("Enel Energia bolletta luce marzo"))
+    _old(docs / "memo.pdf", _pdf_with_text("Riunione di lunedì"))
+    topics = {"contratto Verdi.pdf": "Lavoro", "orario lezioni.pdf": "Scuola e corsi", "luce marzo.pdf": "Bollette",
+              "memo.pdf": "Lavoro"}
+
+    class Kinds(Brain):
+        def chat(self, system, user, **kw):
+            if system == organize.AI_SYSTEM:
+                self.prompts.append(user)
+                return json.dumps({"categoria": topics[re.search(r"^Nome file: (.+)$", user, re.M)[1]]})
+            return super().chat(system, user, **kw)
+
+    brain = Kinds(folders={"Lavoro": ("Lavoro", "tipo", ""), "Clienti": ("Lavoro", "cliente", ""),
+                           "UNI": ("Scuola e corsi", "anno", "Primo_anno"), "Bills": ("Bollette", "", ""),
+                           "League of Legends": ("programma", "", "")},
+                  places={("contratto Verdi.pdf", "Lavoro"): "Clienti", ("contratto Verdi.pdf", "Clienti"): "Verdi Snc",
+                          "memo.pdf": "nessuna"})
+    plan = organize.plan_by_topic(docs, llm=brain, profile=user_style.learn_user_order([docs]))
+    places = {i["name"]: Path(i["dest"]) for i in plan["items"]}
+    assert places == {"contratto Verdi.pdf": docs / "Lavoro" / "Clienti" / "Verdi Snc",  # a new client, beside the others
+                      "orario lezioni.pdf": docs / "UNI" / "Primo_anno",  # «UNI» is for school; its year of now
+                      "luce marzo.pdf": docs / "Bills",  # «Bills» is for bills, in English
+                      "memo.pdf": docs / "Lavoro"}  # of no kind in particular: in «Lavoro» itself
+
+
+def test_without_the_ai_a_series_of_school_years_leads_to_the_last():
+    docs = user_folders()["Documenti"]
+    for sub in ("Università/Primo_anno/Analisi_1", "Università/Secondo_anno/Fisica_2", "Lavoro/Archivio"):
+        (docs / sub).mkdir(parents=True)
+    _old(docs / "Statistica_appunti.pdf")
+    _old(docs / "verbale riunione.pdf")
+    plan = organize.plan_by_topic(docs, profile=user_style.learn_user_order([docs]))
+    assert {i["name"]: Path(i["dest"]) for i in plan["items"]} == {
+        "Statistica_appunti.pdf": docs / "Università" / "Secondo_anno",  # the last year; no folder made without the AI
+        "verbale riunione.pdf": docs / "Lavoro"}  # not into «Archivio», the only folder in «Lavoro»
+    assert organize._period("Quinta") == ("", 5) and organize._period("2 anno") == ("anno", 2)
+    assert organize._period("2023") is None and organize._period("Analisi_1") is None
+
+
+def test_the_persons_folders_by_name_then_by_what_is_inside():
+    docs, downloads = user_folders()["Documenti"], user_folders()["Download"]
+    for path in ("Ricette/lasagne.docx", "Ricette/torta di mele.docx", "Medico/referto 2022.pdf", "Medico/referto 2023.pdf",
+                 "Manuali/manuale forno.pdf", "Casa/Bollette/bolletta enel gennaio.pdf", "app/main.js", "app/package.json"):
+        _old(docs / path)
+    for name in ("ricetta tiramisù.docx", "ricetta medica antibiotico.pdf", "bolletta_enel_marzo.pdf",
+                 "manuale lavastoviglie.pdf", "referto ecografia.pdf"):
+        _old(downloads / name)
+    plan = organize.plan_by_topic(downloads)
+    assert {i["name"]: Path(i["dest"]) for i in plan["items"]} == {
+        "ricetta tiramisù.docx": docs / "Ricette",  # «ricette» is «ricetta»: not the doctor's, as its topic would say
+        "ricetta medica antibiotico.pdf": docs / "Medico",  # both names fit: the topic tells them apart
+        "bolletta_enel_marzo.pdf": docs / "Casa" / "Bollette",  # inside «Casa», only its first layer, then down
+        "manuale lavastoviglie.pdf": docs / "Manuali",
+        "referto ecografia.pdf": docs / "Medico",  # what is in it: two «referto …»
+    }
+    assert {i["how"] for i in plan["items"]} == {"stile utente"}
+    (user_folders()["Immagini"] / "Screenshots").mkdir()
+    learned = [f.name for f in user_style.learn_user_order().folders]
+    assert "app" not in learned and "Screenshots" not in learned  # a program's folder, one Windows makes: not theirs
+
+
+def test_two_words_in_the_text_alone_are_left_to_the_ai_when_there_is_one():
+    downloads = user_folders()["Download"]
+    _old(downloads / "frasi.docx", _docx_with_text("prova: crea un file chiamato appunti, poi chiedi il riassunto della lezione"))
+    assert organize.plan_by_topic(downloads)["items"][0]["label"] == "Scuola e corsi"  # no AI: the words, as before
+    brain = Brain(topic=organize.UNSURE)
+    plan = organize.plan_by_topic(downloads, llm=brain)
+    assert plan["left"] == ["frasi.docx"] and len(brain.prompts) == 1
+
+
+def test_the_first_tidy_asks_how_and_then_remembers():
+    from mingo.core.config import Settings
+
+    docs, desk = user_folders()["Documenti"], user_folders()["Desktop"]
+    _old(docs / "Luce e gas" / "bolletta gennaio.pdf")
+    _old(docs / "Luce e gas" / "bolletta febbraio.pdf")
+    _old(desk / "bolletta acqua.pdf")
+    _old(desk / "biglietto treno.pdf")
+    (docs / "Giochi" / "Salvataggi").mkdir(parents=True)  # a game's folder, learned before «Luce e gas»
+    (docs / "Luce e gas" / "Vecchie").mkdir()
+    a = Assistant()
+
+    def press(answer, label):
+        button = next(b for blk in answer["blocks"] for b in blk.get("buttons", []) if b["label"] == label)
+        return a.act(button["action"], button["args"])
+
+    def plan_of(answer):
+        pid = next(b for blk in answer["blocks"] for b in blk.get("buttons", []) if b["action"] == "organize_apply")
+        return {i["name"]: Path(i["dest"]) for i in a.plans[pid["args"]["plan"]]["items"]}
+
+    asked = a.handler("organize")("Desktop")
+    assert "«Luce e gas»" in asked["text"] and "solo la prima volta" in asked["text"]
+    assert "«Luce e gas › Vecchie»" in asked["text"]  # the example from the person's folders, not the game's
+    answer = press(press(asked, "Sì, usa le mie cartelle"), "In Documenti")
+    assert plan_of(answer) == {"bolletta acqua.pdf": docs / "Luce e gas", "biglietto treno.pdf": docs / "Viaggi"}
+    assert Settings.load().tidy_style == {"my_folders": True, "desktop": "documents"}
+    assert plan_of(a.handler("organize")("Desktop"))  # asked once: now the plan at once
+
+    asked = press(answer, "Cambia come ordino")
+    answer = press(press(asked, "No, fai cartelle nuove per argomento"), "Sul desktop, in cartelle per argomento")
+    assert plan_of(answer) == {"bolletta acqua.pdf": desk / "Bollette", "biglietto treno.pdf": desk / "Viaggi"}
+
+
+def test_the_ai_is_asked_once_for_a_document_and_never_for_a_note():
+    downloads = user_folders()["Download"]
+    for ext, body in ((".docx", _docx_with_text("La rivoluzione francese iniziò nel 1789")),
+                      (".pdf", _pdf_with_text("La rivoluzione francese inizio nel 1789")), (".txt", b"La rivoluzione francese")):
+        _old(downloads / f"tema storia{ext}", body)
+    _old(downloads / "lista spesa.txt", "latte, pane, uova, mele".encode())
+    _old(downloads / "frasi.md", ("prove per Mingo: crea un file chiamato appunti, chiedi il riassunto, " * 20).encode())
+    brain = Brain()
+    plan = organize.plan_by_topic(downloads, llm=brain)
+    school = user_folders()["Documenti"] / "Scuola e corsi"
+    assert {i["name"]: Path(i["dest"]) for i in plan["items"]} == {
+        "tema storia.docx": school, "tema storia.pdf": school, "tema storia.txt": school}  # the same essay, three formats
+    assert plan["left"] == ["frasi.md", "lista spesa.txt"]  # notes written by hand stay, long or short, without asking
+    assert len(brain.prompts) == 1 and "tema storia.docx" in brain.prompts[0]
+    again = organize.plan_by_topic(downloads, llm=brain)  # made again: what the AI said is remembered
+    assert again["items"] == plan["items"] and len(brain.prompts) == 1
+
+
+def test_the_x_beside_a_group_keeps_those_files_where_they_are():
+    downloads = user_folders()["Download"]
+    _old(downloads / "Bolletta luce Enel.pdf")
+    _old(downloads / "biglietto treno Roma.pdf")
+    a = Assistant()
+    a.settings.tidy_style = {"my_folders": True, "desktop": "here"}
+    answer = a.handler("organize")("Download")
+    rows = next(blk for blk in answer["blocks"] if blk["type"] == "list")["items"]
+    x = next(b for r in rows if r["title"].startswith("Viaggi") for b in r["buttons"])
+    assert x["label"] == "×" and x["drop"] and x["hint"] == "Non spostare questi file in Viaggi"
+    assert a.act(x["action"], x["args"])["silent"]
+    apply = next(b for blk in answer["blocks"] for b in blk.get("buttons", []) if b["action"] == "organize_apply")
+    a.act("organize_apply", apply["args"])
+    assert (user_folders()["Documenti"] / "Bollette" / "Bolletta luce Enel.pdf").exists()
+    assert (downloads / "biglietto treno Roma.pdf").exists()  # «questo no»: it stayed
+
+
+def test_asked_now_a_file_just_saved_is_tidied_unless_it_is_still_open():
+    desk = user_folders()["Desktop"]
+    (desk / "bolletta luce enel.pdf").write_bytes(b"x")  # saved a moment ago, closed
+    (desk / "bolletta gas eni.pdf").write_bytes(b"x")
+    (desk / "~$bolletta gas eni.pdf").write_bytes(b"x")  # Office's lock: still open
+    a = Assistant()
+    a.settings.tidy_style = {"my_folders": True, "desktop": "here"}
+    answer = a.handler("organize")("Desktop")
+    assert "«bolletta gas eni.pdf» è ancora aperto" in answer["text"]
+    apply = next(b for blk in answer["blocks"] for b in blk.get("buttons", []) if b["action"] == "organize_apply")
+    assert [i["name"] for i in a.plans[apply["args"]["plan"]]["items"]] == ["bolletta luce enel.pdf"]

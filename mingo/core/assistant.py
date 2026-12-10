@@ -474,7 +474,8 @@ class Assistant:
                 intent = self._llm_route(text, with_context=True)
                 if intent and intent.name == "chat":
                     intent = None  # the AI was not sure it is an action: the rules have their say
-            learnt = intent is None and self._learnt(text)  # what the person taught with a button, the same words
+            # what the person taught with a button, or what the AI understood the last time: the same words
+            learnt = intent is None and self._learnt(text)
             if learnt:
                 return self._run(learnt, text, {"type": "buttons", "buttons": [
                     btn("Non intendevo questo", "unlearn", {"text": text})]})
@@ -487,11 +488,12 @@ class Assistant:
                 # big AI: with the small one (weak PCs) it gains little and makes wait, so the old way
                 if not self._sure(text, intent) and self.llm_if_ready() and self.llm.status().get("chooses") and not (
                         intent is None and addons.registry().is_sure(addons.pick([text]))):
+                    self._ai_picked = False
                     chosen = self._choose(text, intent)
                     if isinstance(chosen, dict):
                         return chosen  # a PC action only the AI saw: Mingo asks
                     if chosen is not None:
-                        return self._run(chosen, text)
+                        return self._learn(text, chosen, self._run(chosen, text), self._ai_picked)
                 doubt = intent and self._doubt(text, intent)  # no AI (or it did not answer): the old way
                 if doubt:
                     return doubt
@@ -508,7 +510,7 @@ class Assistant:
                         checked = self._check_ai(text, ai)
                         if isinstance(checked, dict):
                             return checked  # the AI and the tiny model disagree: Mingo asks
-                        intent = checked
+                        return self._learn(text, checked, self._run(checked, text), checked is ai)
                     else:
                         intent = self._guess(text) or ai
             if intent is None:
@@ -527,6 +529,23 @@ class Assistant:
                 return reply(network_problem(exc), kind="warn")
             log.exception("handling %r failed", text[:80])
             return reply(f"Qualcosa è andato storto: {exc}", kind="error")
+
+    # Not learnt from the AI: words written for this moment, an order for the PC (it never runs on the AI's word
+    # alone), a file of the conversation
+    NOT_LEARNT = {"chat", "pc_do", "dont_act", "file_task"}
+
+    def _learn(self, text: str, intent: router.Intent, answer: dict, by_ai: bool) -> dict:
+        """The AI understood the request and it went well: the same words next time run at once, without it.
+        Not when it leant on the conversation («spostalo lì»: «-lo» is another file next time) nor when Mingo
+        answered with a problem or a question back."""
+        if by_ai and intent.name not in self.NOT_LEARNT and isinstance(answer, dict) \
+                and answer.get("kind") not in ("error", "warn") and not context.refers(text) \
+                and not any(isinstance(v, str) and Path(v).is_absolute() for v in intent.args.values()):
+            try:
+                learned.remember_intent(text, intent.name, intent.args)
+            except Exception:  # a broken file: Mingo did what was asked, it only does not learn
+                log.exception("could not learn what the AI understood")
+        return answer
 
     def _run(self, intent: router.Intent, text: str, *more: dict) -> dict:
         """Run what Mingo understood; `more` are blocks added under its answer."""
@@ -634,6 +653,7 @@ class Assistant:
             return None
         if n == 0 and said is not None:
             return None  # none of these, though the rules read something: the old way (the tiny model's doubt, then it)
+        self._ai_picked = 0 < n <= len(keys)  # an action the AI picked (learnt), not «words» nor the rules kept
         if n in (0, len(keys) + 1):
             # words: a question, an apparatus that is not the PC. «None of these» with nothing the rules read is no
             # action either: the AI with every action found the right one 2 times in 34, after up to 17 s. An action
@@ -777,9 +797,12 @@ class Assistant:
         learned.py); None for a choice that only says «the rules were right»."""
         try:
             label = learned.recall(text)
+            known = learned.recall_intent(text)
         except Exception:  # a broken file must not stop the chat
             log.exception("could not read what Mingo learnt")
             return None
+        if known and self.handler(known[0]):
+            return router.Intent(known[0], known[1], confidence=0.6)
         return classifier.to_intent(label) if label and label != learned.RULES else None
 
     def _doubt(self, text: str, intent: router.Intent) -> dict | None:

@@ -12,7 +12,7 @@ from mingo.core.intent import Intent
 from mingo.core.memory import normalize
 from mingo.tools import docfix, files, security, system
 
-from . import organize, winsearch
+from . import folders as folder_names, organize, winsearch
 
 NAME = "files"
 TITLE = "File e cartelle"
@@ -24,6 +24,9 @@ JOBS = {"index_refresh": {"every": 6 * 3600, "heavy": True, "setting": None},
         "tidy_downloads": {"every": 24 * 3600, "heavy": True, "setting": "tidy_downloads"},
         "duplicate_scan": {"every": 7 * 24 * 3600, "heavy": True, "setting": "duplicate_scan"}}
 TOOLS = {}
+# What the AI fallback can pick when the rules did not understand (mingo/understanding/catalog.py)
+SKILLS = [{"id": "make_folders", "does": "creare una o più cartelle nuove, anche dentro una cartella tua o una per ogni "
+                                         "materia, cliente o mese; in arg tutta la richiesta", "arg": "text"}]
 USES = []
 
 # The known problems about files, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The
@@ -107,6 +110,12 @@ FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin
                         r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
                         r"modulo|foglio|fogli|tasse|dichiarazion|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
                         r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
+
+
+def rule_make_folders(raw, n, said, original):
+    # «ora dentro 2 anno crea cartelle per ogni materia», «creami le cartelle storia e inglese in Documenti»
+    if folder_names.asked(n):
+        return Intent("make_folders", {"text": original or said or raw})
 
 
 def rule_where_is(raw, n, said, original):
@@ -417,22 +426,82 @@ def act_quarantine_apply(core, plan: str) -> dict:
     return core.quarantine([Path(p) for p in data["paths"]], data["reason"])
 
 
+# The first time, how the person wants things tidied: one question at a time, each only when it matters
+STYLE = {"my_folders": (True, False), "desktop": ("here", "documents")}
+
+
+def _style_question(core, paths: list[Path], asked: list[str], profile) -> dict | None:
+    style, desktop = core.settings.tidy_style, user_folders()["Desktop"]
+    pending = [k for k, needed in (("my_folders", bool(profile.folders)), ("desktop", desktop in paths))
+               if needed and k not in style]
+    if not pending:
+        return None
+    intro = "" if style else ("Prima di mettere in ordine, " + ("due domande veloci" if len(pending) == 2 else
+                                                                "una domanda veloce") + ": te lo chiedo solo la prima volta.\n")
+    more = {"folders": asked}
+    if pending[0] == "my_folders":
+        # first the ones that look like the person's: a topic in the name, documents inside (not «League of Legends»)
+        mine = sorted(profile.folders, key=lambda f: not (organize.folder_topic(f.name, loose=True) or any(
+            ext in organize.TEXT_LIKE for ext in f.extensions)))
+        names = [f.name for f in mine]
+        shown = ", ".join(f"«{n}»" for n in names[:6]) + (f" e altre {len(names) - 6}" if len(names) > 6 else "")
+        deep = next((f for f in mine if f.subfolders), None)  # the example too: «scuola › 1 anno», not a game's «Replays»
+        example = f" (per esempio «{deep.name} › {deep.subfolders[0]}»)" if deep else ""
+        return reply(
+            f"{intro}Hai già delle cartelle tue: {shown}. Quando un file è proprio di una di queste, lo metto lì dentro, "
+            f"anche in una sottocartella{example}?",
+            {"type": "buttons", "buttons": [
+                btn("Sì, usa le mie cartelle", "organize_style", {"key": "my_folders", "value": True, **more}, style="primary"),
+                btn("No, fai cartelle nuove per argomento", "organize_style", {"key": "my_folders", "value": False, **more})]})
+    theirs = " che non vanno in una tua cartella" if profile.folders and style.get("my_folders", True) else ""
+    return reply(
+        f"{intro}I file sparsi sul desktop{theirs}, dove li metto?",
+        {"type": "buttons", "buttons": [
+            btn("Sul desktop, in cartelle per argomento", "organize_style", {"key": "desktop", "value": "here", **more},
+                style="primary"),
+            btn("In Documenti", "organize_style", {"key": "desktop", "value": "documents", **more})]})
+
+
+def act_organize_style(core, key: str, value, folders: list[str] | None = None) -> dict:
+    if key not in STYLE or value not in STYLE[key]:
+        raise ValueError("Risposta sconosciuta.")
+    core.settings.tidy_style = {**core.settings.tidy_style, key: value}
+    core.settings.save()
+    return do_organize(core, folders=folders or ["Download"])
+
+
+def act_organize_style_again(core, folders: list[str] | None = None) -> dict:
+    core.settings.tidy_style = {}
+    core.settings.save()
+    return do_organize(core, folders=folders or ["Download"])
+
+
 def do_organize(core, folder: str = "Download", folders: list[str] | None = None) -> dict:
-    paths = [core.resolve_folder(f) for f in (folders or [folder])]
+    asked = [str(f) for f in (folders or [folder])]
+    paths = [core.resolve_folder(f) for f in asked]
     paths = list(dict.fromkeys(paths))
     roots = core.roots()
     if not all(files.is_allowed(p, roots) for p in paths):
         return reply("Questa cartella non la tocco: posso ordinare solo le tue cartelle personali.", kind="warn")
     desktop = user_folders()["Desktop"]
+    profile = organize.user_style.learn_user_order()  # once for all the folders: only their first layer
+    question = _style_question(core, paths, asked, profile)
+    if question:
+        return question
+    style = core.settings.tidy_style
     llm = core.llm_if_ready()
     deadline, ai_left = time.time() + 90, 25  # shared by all the folders
-    plan = {"items": [], "left": [], "installers": 0}
+    plan = {"items": [], "left": [], "busy": [], "installers": 0}
     per_folder = []
     for path in paths:
-        part = organize.plan_by_topic(path, memory=core.memory, llm=llm, ai_budget=ai_left,
-                                      time_budget=max(5.0, deadline - time.time()), group_in_place=path == desktop)
+        # asked now: a file saved a moment ago is tidied too, unless it is still open (the 2 minutes of the planner
+        # are for the tidy that runs by itself). «appunti (2)» saved 36 s before was left out without a word
+        part = organize.plan_by_topic(path, memory=core.memory, llm=llm, ai_budget=ai_left, min_age_seconds=0,
+                                      time_budget=max(5.0, deadline - time.time()), profile=profile,
+                                      group_in_place=path == desktop and style.get("desktop", "here") == "here",
+                                      my_folders=style.get("my_folders", True))
         ai_left = max(0, ai_left - part["ai_calls"])
-        for key in ("items", "left"):
+        for key in ("items", "left", "busy"):
             plan[key] += part[key]
         plan["installers"] += part["installers"]
         per_folder.append((path, len(part["items"])))
@@ -442,6 +511,11 @@ def do_organize(core, folder: str = "Download", folders: list[str] | None = None
     if left:
         notes.append("1 file lo lascio dov'è perché non sono sicuro di cosa sia." if left == 1 else
                      f"{left} file li lascio dove sono perché non sono sicuro di cosa siano.")
+    if plan["busy"]:
+        busy = plan["busy"]
+        notes.append(f"«{busy[0]}» è ancora aperto: lo lascio dov'è, chiudilo e richiedimelo." if len(busy) == 1 else
+                     f"{len(busy)} file sono ancora aperti ({', '.join(busy[:3])}): li lascio dove sono, chiudili e "
+                     "richiedimelo.")
     if inst:
         notes.append(("C'è 1 programma di installazione" if inst == 1 else f"Ci sono {inst} programmi di installazione")
                      + ": se vuoi li metto da parte con «Libera spazio».")
@@ -449,15 +523,16 @@ def do_organize(core, folder: str = "Download", folders: list[str] | None = None
         return reply(f"In {where} non c'è niente che saprei sistemare meglio. " + " ".join(notes), kind="ok")
     pid = core.make_plan("organize", folders=[str(p) for p in paths], items=plan["items"])
     rows = organize.summarize(plan)
+    by = "nelle tue cartelle e per argomento" if any(i.get("mine") for i in plan["items"]) else "divisi per argomento"
     if len(paths) > 1:
         counts = ", ".join(f"{organize.friendly_path(p)} {n}" for p, n in per_folder if n)
-        how = f"divisi per argomento ({counts})"
-        if desktop in paths:
-            how += ". Quelli del desktop li raggruppo in cartelle sul desktop stesso"
-    elif paths[0] == desktop:
-        how = "li raggruppo in cartelle sul desktop stesso, divisi per argomento"
+        how = f"{by} ({counts})"
+        if desktop in paths and style.get("desktop", "here") == "here":
+            how += ". Gli altri del desktop li raggruppo in cartelle sul desktop stesso"
+    elif paths[0] == desktop and style.get("desktop", "here") == "here":
+        how = f"{by}; gli altri li raggruppo in cartelle sul desktop stesso"
     else:
-        how = "divisi per argomento"
+        how = by
     return reply(
         f"Ecco come metterei in ordine {where}: {len(plan['items'])} file, {how}. "
         "Collegamenti e programmi restano dove sono. Non cancello niente e puoi annullare. " + " ".join(notes),
@@ -466,13 +541,100 @@ def do_organize(core, folder: str = "Download", folders: list[str] | None = None
             "title": f"{r['label']} · {r['count']} file",
             "subtitle": f"→ {r['dest']}\n" + ", ".join(r["examples"]) + (" …" if r["count"] > 3 else "")
                         + (f"\n(riconosciuti con l'IA: {r['ai']})" if r["ai"] else ""),
+            # «questo no»: the × on the right takes this group out of the plan (the person's idea, 2026-12-09)
+            "buttons": [{**btn("×", "organize_drop", {"plan": pid, "dest": r["path"]}), "drop": True,
+                         "hint": f"Non spostare questi file in {r['label']}"}],
         } for r in rows]},
-        {"type": "buttons", "buttons": [btn("Metti in ordine", "organize_apply", {"plan": pid}, style="primary")]},
+        {"type": "buttons", "buttons": [btn("Metti in ordine", "organize_apply", {"plan": pid}, style="primary"),
+                                        btn("Cambia come ordino", "organize_style_again", {"folders": asked})]},
     )
+
+
+def do_make_folders(core, text: str) -> dict:
+    """New folders in a folder of the person: proposed first, each with its × («questa no»), made on «Crea»."""
+    found, words = folder_names.place(text)
+    names, kind = folder_names.wanted(text, words)
+    roots = core.roots()
+    found = [f for f in found if files.is_allowed(f, roots)]
+    if not found:
+        return reply("In quale cartella le creo? Dimmi per esempio «dentro scuola», «nei Documenti» o «sul desktop».",
+                     kind="warn")
+    if len(found) > 1:
+        return reply(f"Hai più cartelle «{found[0].name}»: in quale le creo?",
+                     {"type": "buttons", "buttons": [btn(organize.friendly_path(f), "make_folders_in",
+                                                         {"path": str(f), "text": text}) for f in found[:6]]})
+    return _propose_folders(core, found[0], names, kind)
+
+
+def act_make_folders_in(core, path: str, text: str) -> dict:
+    folder = Path(path)
+    if not files.is_allowed(folder, core.roots()):
+        raise PermissionError("Questa cartella non la tocco.")
+    names, kind = folder_names.wanted(text, normalize(folder.name))
+    return _propose_folders(core, folder, names, kind)
+
+
+def _propose_folders(core, folder: Path, names: list[str], kind: str) -> dict:
+    where = organize.friendly_path(folder)
+    if kind and not names:
+        names = folder_names.names_for(folder, kind, core.llm_if_ready())
+    names = [n for n in dict.fromkeys(folder_names.safe(n) for n in names) if n and not (folder / n).exists()]
+    if not names:
+        what = f"una per ogni {kind}" if kind else "le cartelle"
+        return reply(f"Non so ancora quali fare in «{where}» ({what}): dimmi i nomi, per esempio «crea le cartelle storia "
+                     f"e inglese dentro {folder.name}».", kind="warn")
+    pid = core.make_plan("make_folders", folder=str(folder), names=names, per=kind)
+    return reply(
+        f"Creo in «{where}» " + (f"una cartella per ogni {kind}" if kind else "queste cartelle") + ". Togli con la × quelle "
+        "che non vuoi.",
+        {"type": "list", "items": [{"icon": "folder", "title": n, "buttons": [
+            {**btn("×", "make_folders_drop", {"plan": pid, "name": n}), "drop": True, "hint": f"Non creare «{n}»"}]}
+            for n in names]},
+        {"type": "buttons", "buttons": [btn("Crea le cartelle", "make_folders", {"plan": pid}, style="primary")]})
+
+
+def act_make_folders_drop(core, plan: str, name: str) -> dict:
+    data = core.plans.get(plan)
+    if not data or data["kind"] != "make_folders":
+        raise ValueError("Questa proposta è scaduta. Chiedimelo di nuovo e la rifaccio.")
+    data["names"] = [n for n in data["names"] if n != name]
+    return {"text": "", "blocks": [], "silent": True}
+
+
+def act_make_folders(core, plan: str) -> dict:
+    data = core.take_plan(plan, "make_folders")
+    folder = Path(data["folder"])
+    if not files.is_allowed(folder, core.roots()):
+        raise PermissionError("Questa cartella non la tocco.")
+    names = [n for n in (folder_names.safe(n) for n in data["names"]) if n]
+    if not names:
+        return reply("Non creo niente: hai tolto tutte le cartelle.", kind="ok")
+    where = organize.friendly_path(folder)
+    batch = core.log.begin("make_folders", f"Ho creato {len(names)} cartelle in «{where}»")
+    for n in names:
+        batch.mkdir(folder / n)
+    action_id = batch.commit()
+    if data.get("per"):  # what the person said goes in Mingo's memory: «2 anno» is kept by subject
+        known = core.memory.folder_orders()
+        topic = next((known[str(p)][0] for p in (folder, folder.parent) if str(p) in known), "vari")
+        inside = tuple(sorted(p.name for p in folder.iterdir() if p.is_dir()))
+        core.memory.remember_folder_order(folder, topic, data["per"], "", inside)
+    return reply(f"Fatto: ho creato {len(names)} cartelle in «{where}»: {', '.join(names)}.", undo_block(action_id), kind="ok")
+
+
+def act_organize_drop(core, plan: str, dest: str) -> dict:
+    """The × beside a group of the preview: those files stay where they are, the rest is still to be tidied."""
+    data = core.plans.get(plan)
+    if not data or data["kind"] != "organize":
+        raise ValueError("Questa proposta è scaduta. Chiedimelo di nuovo e la rifaccio.")
+    data["items"] = [i for i in data["items"] if i["dest"] != dest]
+    return {"text": "", "blocks": [], "silent": True}
 
 
 def act_organize_apply(core, plan: str) -> dict:
     data = core.take_plan(plan, "organize")
+    if not data["items"]:
+        return reply("Non c'è più niente da spostare: hai tolto tutte le proposte.", kind="ok")
     folders = [Path(f) for f in data["folders"]]
     roots = core.roots()
     if not all(files.is_allowed(f, roots) for f in folders):
@@ -530,8 +692,8 @@ def job_tidy_downloads(core) -> None:
         return
     days = core.settings.tidy_after_days
     llm = core.llm if core.llm.status()["state"] == "running" else None  # never starts the AI nobody asked for
-    plan = organize.plan_by_topic(folder, memory=core.memory, llm=llm,
-                                  min_age_seconds=days * 24 * 3600, ai_budget=10, time_budget=60)
+    plan = organize.plan_by_topic(folder, memory=core.memory, llm=llm, min_age_seconds=days * 24 * 3600, ai_budget=10,
+                                  time_budget=60, my_folders=core.settings.tidy_style.get("my_folders", True))
     roots = core.roots()
     items = [i for i in plan["items"] if files.is_allowed(Path(i["dest"]), roots)]
     if not items:

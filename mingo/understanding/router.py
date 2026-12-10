@@ -379,6 +379,7 @@ RULES = [
     ("conversation", conversation.rule_what_i_did),
     ("conversation", conversation.rule_privacy),
     ("security", security.rule_scam),
+    ("files", files.rule_make_folders),  # «crea cartelle per ogni materia»: before «crea un file»
     ("everyday", everyday.rule_create_file),
     ("core", rule_lesson),
     ("documents", documents.rule_spell),  # «come si scrive qual è?»: a word, not the keyboard (rule_fix_pc)

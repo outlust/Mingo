@@ -96,11 +96,18 @@ function button(b) {
     class: "btn " + (b.style || "ghost"),
     type: "button",
     text: b.label,
+    title: b.hint,
+    "aria-label": b.hint,
     onclick: async (ev) => {
       const node = ev.currentTarget;
       if (b.confirm && !(await confirmBox(b.confirm))) return;
       node.disabled = true;
-      runAction(b.action, b.args || {});
+      if (b.drop) {  // «questo no»: the row goes away, Mingo forgets it without answering
+        const row = node.closest("li");
+        if (row) row.remove();
+        fitWindow();
+      }
+      runAction(b.action, b.args || {}, !!b.drop);
     },
   });
 }

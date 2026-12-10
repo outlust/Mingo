@@ -179,3 +179,52 @@ def test_the_ai_gets_ready_while_the_person_writes_or_speaks():
     assert a.warm_ai() is None and a.llm.last_used and not a.llm.asked  # on already: only kept on
     a.llm = Cold(chooses=False)
     assert a.warm_ai() is None and not a.llm.asked  # the small AI is never started ahead
+
+
+MONEY = "documento coi soldi della Rossi srl"  # no rule takes it, no word leans on the conversation
+
+
+def test_what_the_ai_understood_runs_the_second_time_without_it(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("find_file", 0.5), ("niente", 0.3)], words="documento soldi Rossi")
+    ran = []
+    a.do_find_file = lambda query="", **kw: ran.append(query) or {"text": f"cerco {query}", "blocks": [], "kind": "info"}
+    assert router.route(MONEY) is None
+    a.handle(MONEY)
+    a.llm.next_token = a.llm.chat = lambda *args, **kw: pytest.fail("asked the AI again")
+    again = a.handle("Mingo, della Rossi srl il documento coi soldi")  # the same words, said another way
+    assert ran == ["documento soldi Rossi"] * 2
+    unlearn = next(b for b in _buttons(again) if b["action"] == "unlearn")  # «Non intendevo questo» forgets it
+    a.act("unlearn", unlearn["args"])
+    assert a._learnt(MONEY) is None
+
+
+def test_what_leans_on_the_conversation_or_went_wrong_is_not_learnt(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("find_file", 0.5), ("niente", 0.3)], words="documento soldi Rossi")
+    a.do_find_file = lambda query="", **kw: {"text": "Non l'ho trovato.", "blocks": [], "kind": "warn"}
+    a.handle(MONEY)
+    assert a._learnt(MONEY) is None  # it did not go well: the AI reads it again next time
+    a.do_find_file = lambda query="", **kw: {"text": "cerco", "blocks": [], "kind": "info"}
+    a.handle(ODD)  # «quella cosa…»: next time «quella» may be another one
+    assert a._learnt(ODD) is None
+
+
+def test_a_learnt_action_takes_the_new_request_where_it_took_the_whole_sentence():
+    from mingo.understanding import learned
+
+    learned.remember_intent("ricordami di chiamare Luca alle 5", "reminder", {"text": "ricordami di chiamare Luca alle 5"})
+    assert learned.recall_intent("alle 5 ricordami di chiamare Luca") == (
+        "reminder", {"text": "alle 5 ricordami di chiamare Luca"})
+    assert "Luca" not in (config.data_dir() / learned.FILE).read_text(encoding="utf-8")  # the sentence is not kept
+
+
+def test_the_answer_in_words_knows_the_conversation(monkeypatch):
+    from mingo.packages import conversation
+
+    a = Assistant()
+    asked = []
+    a.llm = type("Words", (), {"chat": lambda self, system, user, **kw: asked.append(user) or "Ecco.",
+                               "status": lambda self: {"state": "ready"}})()
+    a.conversation.add("metti in ordine il desktop", {"text": "Ecco come metterei in ordine il desktop: 8 file.",
+                                                      "blocks": [{"type": "list", "items": [{"title": "2 anno · 7 file"}]}]})
+    conversation.do_chat(a, "e adesso cosa faccio?")
+    assert "metti in ordine il desktop" in asked[0] and "2 anno · 7 file" in asked[0]
