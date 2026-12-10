@@ -69,7 +69,8 @@ def _sprite():
     global _SPRITE
     if _SPRITE is None:
         try:
-            _SPRITE = Image.open(UI / "mingo-gaze.png").convert("RGBA")
+            path = UI / "costumes" / "gaze.png"
+            _SPRITE = Image.open(path if path.exists() else UI / "mingo-gaze.png").convert("RGBA")
         except OSError:
             _SPRITE = Image.new("RGBA", (GAZE_STEPS * 64, GAZE_STEPS * 64), (0, 0, 0, 0))
     return _SPRITE
@@ -80,7 +81,8 @@ def _face(skin, col, row, color):
     """Cached artwork for the native renderer; palette changes never touch source assets."""
     if skin in SKINS:
         try:
-            face = Image.open(UI / "skins" / (SKINS[skin] + "_mingo.webp")).convert("RGBA")
+            path = UI / "costumes" / (skin + ".webp")
+            face = Image.open(path if path.exists() else UI / "skins" / (SKINS[skin] + "_mingo.webp")).convert("RGBA")
         except OSError:
             face = None
     else:
@@ -90,6 +92,10 @@ def _face(skin, col, row, color):
         cell = sprite.width // GAZE_STEPS
         face = sprite.crop((col * cell, row * cell, (col + 1) * cell, (row + 1) * cell))
     face.thumbnail((192, 192), Image.Resampling.LANCZOS)
+    return _tint(face, color)
+
+
+def _tint(face, color):
     angle = math.radians(PALETTES.get(color, PALETTES["rose"])[2])
     if angle:
         c, t = math.cos(angle), math.sin(angle)
@@ -103,6 +109,15 @@ def _face(skin, col, row, color):
     return face
 
 
+@lru_cache(maxsize=96)
+def _costume_frame(role, index, color):
+    from mingo.desktop import costume_frames
+    face = costume_frames.frame(role, index)
+    if face is not None:
+        face.thumbnail((192, 192), Image.Resampling.LANCZOS)
+        return _tint(face, color)
+
+
 def mascot_frame(state: dict) -> Image.Image:
     """A gentle costume change, independent of the window's opening animation."""
     prefs = normalize(state.get("appearance"))
@@ -112,6 +127,19 @@ def mascot_frame(state: dict) -> Image.Image:
     previous = state.get("skin_from")
     if not prefs["animations"] or previous is None or progress >= 1:
         return face
+    change = state.get("costume_change")
+    if change:
+        from mingo.desktop import costume_frames
+        role, index = costume_frames.pose(change, progress)
+        tracked = _costume_frame(role, round(index), prefs["color"])
+        if tracked is not None:
+            # Preserve the exact visible frame across an interruption, including gaze.
+            blend = min(1., progress * change["duration"] / .12)
+            if blend == 0:
+                return previous
+            if blend < 1:
+                return Image.blend(previous.resize(tracked.size, Image.Resampling.LANCZOS), tracked, blend)
+            return tracked
     if progress < 0.25:
         face, opacity = previous, 1 - progress / 0.25
     else:
@@ -599,24 +627,32 @@ class NativeIsland:
         skin = skin if skin in SKINS else "idle"
         if skin == self.state.get("skin", "idle"):
             return
+        from mingo.desktop import costume_frames
         previous = mascot_frame(self.state)
+        active = self.state.get("costume_change")
+        source, source_frame = costume_frames.pose(active, self.state.get("skin_progress", 1)) if active else (
+            self.state.get("skin", "idle"), costume_frames.manifest()["frames"] - 1)
         self.state["skin"] = skin
         if normalize(self.state.get("appearance"))["animations"] and self.allowed:
             self.state.update(skin_from=previous, skin_progress=0.0)
+            self.state["costume_change"] = costume_frames.plan(source, source_frame, skin)
             self._skin_at = time.monotonic()
             user32.SetTimer(self.hwnd, 3, 33, None)
         else:
             self.state.pop("skin_from", None)
             self.state.pop("skin_progress", None)
+            self.state.pop("costume_change", None)
             user32.KillTimer(self.hwnd, 3)
 
     def _animate_skin(self) -> None:
         motion = normalize(self.state.get("appearance"))["animations"]
-        progress = min(1.0, (time.monotonic() - self._skin_at) / SKIN_CHANGE_SECONDS) if motion else 1.0
+        duration = self.state.get("costume_change", {}).get("duration", SKIN_CHANGE_SECONDS)
+        progress = min(1.0, (time.monotonic() - self._skin_at) / max(.001, duration)) if motion else 1.0
         self.state["skin_progress"] = progress
         if progress >= 1:
             self.state.pop("skin_from", None)
             self.state.pop("skin_progress", None)
+            self.state.pop("costume_change", None)
             user32.KillTimer(self.hwnd, 3)
         if self.visible and not self._animating:
             self._draw()

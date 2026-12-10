@@ -31,4 +31,43 @@ jobs:
           $v = "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/it_IT-paola-medium.onnx"
           Invoke-WebRequest $v -OutFile (Join-Path $voices "it_IT-paola-medium.onnx")
           Invoke-WebRequest "$v.json" -OutFile (Join-Path $voices "it_IT-paola-medium.onnx.json")
-      - run: python packaging/windows_check.py
+      - run: python -u packaging/windows_check.py
+      - name: Diagnose Piper when Windows checks fail
+        if: failure()
+        shell: python
+        run: |
+          import os
+          import subprocess
+          import sys
+          import tempfile
+          import wave
+          from pathlib import Path
+
+          sys.path.insert(0, os.getcwd())
+          from mingo.audio.speech import NaturalVoice
+          from mingo.engines.engine import LOW_PRIORITY, NO_WINDOW
+
+          voice = NaturalVoice()
+          binary = voice.binary()
+          print("Piper binary:", binary, flush=True)
+          for path in (voice.model, voice.config):
+              print("Voice file:", path, "bytes:", path.stat().st_size if path.exists() else "missing", flush=True)
+          if binary is None:
+              raise SystemExit("Piper executable not found")
+          print("Piper directory:", sorted(p.name for p in binary.parent.iterdir()), flush=True)
+          # Repeat the app's exact invocation with fixed test text, retaining the error it normally suppresses.
+          with tempfile.TemporaryDirectory(prefix="mingo-piper-check-") as temp:
+              wav = Path(temp) / "voice.wav"
+              result = subprocess.run(
+                  [str(binary), "-m", str(voice.model), "-f", str(wav)],
+                  input="Ciao, sono Mingo. Ho corretto il tuo documento: tre parole cambiate.".encode("utf-8"),
+                  capture_output=True, cwd=str(binary.parent),
+                  creationflags=NO_WINDOW | LOW_PRIORITY, timeout=60)
+              print("Piper exit:", result.returncode, f"(0x{result.returncode & 0xffffffff:08X})", flush=True)
+              print("Piper stdout:", result.stdout.decode("utf-8", errors="replace"), flush=True)
+              print("Piper stderr:", result.stderr.decode("utf-8", errors="replace"), flush=True)
+              print("WAV bytes:", wav.stat().st_size if wav.exists() else "missing", flush=True)
+              if wav.exists():
+                  with wave.open(str(wav)) as audio:
+                      print("WAV seconds:", audio.getnframes() / audio.getframerate(), flush=True)
+              sys.exit(result.returncode != 0)

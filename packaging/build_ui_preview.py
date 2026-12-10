@@ -37,7 +37,8 @@ window.fetch = async (path, options = {}) => {
   else if (path.startsWith('/api/events')) result = [];
   else if (path === '/api/bar') {
     if (data.op === 'resize') parent.document.getElementById('chat-frame').style.height = Math.min(620, Math.max(180, data.height)) + 'px';
-    if (data.op === 'hide') parent.document.getElementById('chat-frame').hidden = true;
+    if (data.op === 'hide') preview.closeChat();
+    if (data.op === 'blur') { /* The offline preview remains open while using its toolbar. */ }
     if (data.op === 'show') preview.openChat(data);
     result = { ok: true, shell: true };
   } else if (path === '/api/menu') {
@@ -82,7 +83,7 @@ def build():
 <style>
 *{box-sizing:border-box}body{margin:0;background:#30333c;color:#eeeef4;font:14px/1.5 system-ui,sans-serif;min-height:100vh}header{padding:18px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid #ffffff15}header strong{font-size:16px}header p{margin:2px 0 0;color:#b9bdca;font-size:12px}.toolbar{display:flex;gap:8px;flex-wrap:wrap}button,select{font:inherit;color:inherit;background:#20232c;border:1px solid #ffffff26;border-radius:8px;padding:7px 10px;cursor:pointer}main{position:relative;padding:24px;display:flex;align-items:flex-start;justify-content:center;gap:28px;min-height:700px}.workspace{width:640px;max-width:100%;display:flex;align-items:center;flex-direction:column;gap:12px}iframe{display:block;border:0;color-scheme:dark}#island-frame{width:140px;height:30px;border-radius:99px;box-shadow:0 6px 18px #0004}#chat-frame{width:100%;height:230px;border-radius:20px;box-shadow:0 20px 70px #0005}#menu-frame{width:300px;height:590px;border-radius:16px;box-shadow:0 20px 70px #0004;flex:none;margin-top:42px}[hidden]{display:none!important}button:focus-visible,select:focus-visible{outline:2px solid #f38bb5;outline-offset:2px}@media(max-width:900px){main{flex-wrap:wrap}#menu-frame{margin-top:0}header{align-items:flex-start;flex-direction:column}}footer{padding:20px 28px;color:#c0c3cd;font-size:12px}
 </style>
-<header><div><strong>Mingo · anteprima grafica</strong><p>Interfaccia reale, risposte dimostrative. Nessuna azione sul PC.</p></div><div class="toolbar"><button id="open-chat">Chat</button><button id="open-menu">Personalizza</button><select id="skin" aria-label="Anteprima delle skin"></select></div></header>
+<header><div><strong>Mingo · anteprima grafica</strong><p>Interfaccia reale, risposte dimostrative. Nessuna azione sul PC.</p></div><div class="toolbar"><button id="open-chat">Apri chat</button><button id="close-chat">Chiudi chat</button><button id="open-menu">Personalizza</button><select id="skin" aria-label="Anteprima delle skin"></select><select id="chat-width" aria-label="Larghezza chat"><option value="640">Chat normale</option><option value="390">Chat compatta</option></select></div></header>
 <main><div class="workspace"><iframe id="island-frame" title="Barra compatta"></iframe><iframe id="chat-frame" title="Chat di Mingo"></iframe></div><iframe id="menu-frame" title="Impostazioni di Mingo"></iframe></main>
 <footer>Usa i controlli della chat e le preferenze per provare colori, nomi, dimensioni e animazioni. I dati di questa anteprima sono separati dall’app.</footer>
 <script>const assets = __ASSETS__; const documents = __DOCUMENTS__;
@@ -90,7 +91,8 @@ const defaults = { user_name: 'Pietro', assistant_name: 'Mingo', color: 'rose', 
 let saved; try { saved = JSON.parse(localStorage.getItem('mingo-ui-preview')); } catch {}
 const engine = { state:'ready', download:{active:false}, size:'1 GB' };
 window.MingoPreview = { assets, prefs:{...defaults,...saved}, gaze:{x:0,y:0}, kind:'idle', text:'', skin:'idle', status:{llm:engine,voice:engine,version:'anteprima'}, tasks:[{icon:'search',label:'Trova un file',text:'trova '},{icon:'gauge',label:'Il PC è lento?',text:'il pc è lento'},{icon:'disk',label:'Libera spazio',text:'libera spazio'}],
-openChat(opts={}) {const f=document.getElementById('chat-frame'); f.hidden=false; f.contentWindow.mingo?.onShow(opts);},
+openChat(opts={}) {clearTimeout(this.closeTimer);this.closeRevision=(this.closeRevision||0)+1;const f=document.getElementById('chat-frame');f.hidden=false;f.contentWindow.MingoUI?.update({skin:this.skin,appearance:this.prefs});f.contentWindow.mingo?.onShow(opts);},
+closeChat(){clearTimeout(this.closeTimer);const revision=this.closeRevision=(this.closeRevision||0)+1;const f=document.getElementById('chat-frame');const delay=f.contentWindow.mingo?.onHide?.()||0;this.closeTimer=setTimeout(()=>{if(this.closeRevision===revision)f.hidden=true},delay);},
 openMenu(){const f=document.getElementById('menu-frame');f.hidden=false;f.contentWindow.renderAppearance?.();},
 setSkin(skin,linger=false){clearTimeout(this.skinTimer);this.skin=skin;document.getElementById('skin').value=skin;for(const key of ['chat','menu','island'])document.getElementById(key+'-frame').contentWindow.MingoUI?.update({skin,appearance:this.prefs});if(linger&&skin!=='idle')this.skinTimer=setTimeout(()=>this.setSkin('idle'),20000);}};
 function followPointer(event, frame) {
@@ -107,6 +109,8 @@ for(const key of ['chat','menu','island']) {
 }
 document.getElementById('menu-frame').addEventListener('load',()=>MingoPreview.openMenu());
 document.getElementById('open-chat').onclick=()=>MingoPreview.openChat();document.getElementById('open-menu').onclick=()=>MingoPreview.openMenu();
+document.getElementById('close-chat').onclick=()=>MingoPreview.closeChat();
+document.getElementById('chat-width').onchange=e=>document.querySelector('.workspace').style.width=e.target.value+'px';
 const skins={idle:'A riposo',search:'Ricerca file',security:'Sicurezza',organize:'Organizzazione',diagnostic:'Diagnostica',performance:'Prestazioni',modify:'Modifiche',backup:'Memoria e recupero',clean:'Pulizia',screenshot:'Screenshot',transfer:'Trasferimento'};
 for(const [key,label] of Object.entries(skins)){const o=document.createElement('option');o.value=key;o.textContent=label;document.getElementById('skin').append(o);}document.getElementById('skin').onchange=e=>MingoPreview.setSkin(e.target.value);
 </script></html>'''

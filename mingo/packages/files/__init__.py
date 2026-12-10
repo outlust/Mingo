@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 from mingo.core.answer import btn, reply, undo_block
-from mingo.core.config import IS_WINDOWS, screenshots_dir, user_folders
+from mingo.core.config import IS_WINDOWS, IS_MACOS, screenshots_dir, user_folders
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
 from mingo.tools import docfix, files, security, system
@@ -297,6 +297,9 @@ def act_open_location(core, path: str, **_) -> dict:
             subprocess.Popen(["explorer.exe", str(p)])
         else:
             subprocess.Popen(["explorer.exe", "/select,", str(p)])
+    elif IS_MACOS:
+        from mingo.desktop.macos_system import open_path
+        open_path(p, reveal=True)
     return reply(f"Ho aperto la cartella di «{p.name}».", kind="ok") | {"silent": True}
 
 
@@ -308,6 +311,9 @@ def act_open_file(core, path: str) -> dict:
         return reply("Questo file non esiste più.", kind="warn")
     if IS_WINDOWS:
         os.startfile(str(p))
+    elif IS_MACOS:
+        from mingo.desktop.macos_system import open_path
+        open_path(p)
     return reply(f"Ho aperto «{p.name}».", kind="ok") | {"silent": True}
 
 
@@ -771,6 +777,10 @@ def act_open_folder(core, folder: str) -> dict:
     # «apri i download»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>)
     path = user_folders().get(folder)
     if path and path.exists():
-        os.startfile(str(path))
+        if IS_MACOS:
+            from mingo.desktop.macos_system import open_path
+            open_path(path)
+        else:
+            os.startfile(str(path))
         return reply(f"Apro {folder}.", kind="ok") | {"silent": True}
     return reply(f"Non trovo la cartella {folder}.", kind="warn")

@@ -32,9 +32,11 @@ Rigenerare anche `packaging/mingo.ico` dal nuovo PNG (taglie 16, 24, 32, 48, 64,
 128 e 256). `make_mascot.py` e `mascot-source.jpg` conservano la vecchia pipeline:
 non usarli per rigenerare lo standard attuale.
 
-`appearance.js` gestisce i gesti di apertura/ascolto/lavoro, dà sempre precedenza
-alle skin operative e interrompe i gesti con pagina nascosta o movimento
-disattivato. Le durate dei travestimenti rimangono quelle del motore.
+`appearance.js` mantiene il personaggio fermo a riposo e gestisce l’ingresso e
+l’uscita brevi della chat. Le vestizioni dei dieci ruoli sono in
+`build_costumes.py`: vedere [transizioni-costumi.md](../../docs/transizioni-costumi.md).
+I gesti del video rimangono disponibili come sorgenti, ma non vengono riprodotti
+durante ascolto/lavoro. Le durate dei ruoli rimangono quelle del motore.
 
 Per l'anteprima interattiva offline: `python packaging/build_ui_preview.py`,
 quindi aprire `ui-preview/index.html` in un browser. Chat, personalizzazione e

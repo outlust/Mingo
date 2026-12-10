@@ -9,6 +9,16 @@ from mingo.tools import files
 pytest.importorskip("watchdog")
 
 
+@pytest.fixture(autouse=True)
+def polling_notifications(monkeypatch):
+    # These contracts exercise the allowed polling fallback, independently of
+    # native FSEvents/inotify availability and the Windows DLL test doubles.
+    import watchdog.observers
+    from watchdog.observers.polling import PollingObserver
+
+    monkeypatch.setattr(watchdog.observers, "Observer", lambda: PollingObserver(timeout=0.1))
+
+
 def _wait(check, seconds: float = 5.0) -> bool:
     end = time.time() + seconds
     while time.time() < end:
@@ -30,7 +40,7 @@ def watched(tmp_path):
     (root / "vecchia" / "relazione.docx").write_text("x")
     index = files.FileIndex(lambda: [root], tmp_path / "index.db")
     index.build()
-    assert index.watch(allow_polling=True)  # the tests fake Windows' functions: watchdog polls here
+    assert index.watch(allow_polling=True)
     yield root, index
     index.stop_watching()
 

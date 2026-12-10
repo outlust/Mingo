@@ -141,7 +141,7 @@ def test_native_costume_change_finishes_and_can_be_interrupted_without_a_flash(m
     midway = island.render(widget.state).tobytes()
     widget._show_skin("security")
     assert island.render(widget.state).tobytes() == midway
-    now[0] += 0.81
+    now[0] += widget.state["costume_change"]["duration"] + 0.01
     widget._animate_skin()
     assert "skin_from" not in widget.state
     assert island.render(widget.state).tobytes() == island.render({"skin": "security"}).tobytes()
