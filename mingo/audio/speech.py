@@ -10,10 +10,15 @@ from pathlib import Path
 from mingo.core.config import IS_WINDOWS, IS_MACOS, data_dir
 from mingo.engines.engine import LOW_PRIORITY, NO_WINDOW, Download, find_binary
 
+# The bundled Piper 2023 engine only accepts one codepoint per phoneme. Newer
+# Paola releases use Piper 1.5 vowel clusters; pin the model AND its configuration.
+PIPER_VOICE_REVISION = "6099e03d8b3e57a6ab0ba10c7e38c4d79c6e3549"
 PIPER_VOICE = {
     "name": "Paola (voce italiana naturale)", "size": "60 MB",
-    "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/it_IT-paola-medium.onnx",
+    "url": f"https://huggingface.co/rhasspy/piper-voices/resolve/{PIPER_VOICE_REVISION}/it/it_IT/paola/medium/it_IT-paola-medium.onnx",
     "file": "it_IT-paola-medium.onnx",
+    "sha256": "6fc918b5a0ea6137382833dddfa567bffbe6a5060c02043c87192ee59c04210c",
+    "config_sha256": "aea19c0a7fce29fbc359b93f10e7902854401e4c95ae2ea328ae516b15d296cf",
 }
 
 log = logging.getLogger(__name__)
@@ -34,11 +39,13 @@ class NaturalVoice:
     """Piper (bin/piper/piper.exe) with an Italian voice: text in, WAV out, played by Windows."""
 
     def __init__(self):
-        folder = data_dir() / "models" / "piper"
+        # A separate directory also prevents resuming old .part downloads or
+        # mixing an already cached 1.5 model with the pinned configuration.
+        folder = data_dir() / "models" / "piper" / PIPER_VOICE_REVISION
         self.model = folder / PIPER_VOICE["file"]
         self.config = folder / (PIPER_VOICE["file"] + ".json")
-        self.download = Download(PIPER_VOICE["url"], self.model)
-        self.config_download = Download(PIPER_VOICE["url"] + ".json", self.config)
+        self.download = Download(PIPER_VOICE["url"], self.model, PIPER_VOICE["sha256"])
+        self.config_download = Download(PIPER_VOICE["url"] + ".json", self.config, PIPER_VOICE["config_sha256"])
         self._proc: subprocess.Popen | None = None
         self._lock = threading.Lock()
 
@@ -77,9 +84,12 @@ class NaturalVoice:
         try:
             self._proc = subprocess.Popen(
                 [str(binary), "-m", str(self.model), "-f", str(wav)], stdin=subprocess.PIPE,
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, cwd=str(binary.parent),
+                stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, cwd=str(binary.parent),
                 creationflags=NO_WINDOW | LOW_PRIORITY)
-            self._proc.communicate(text.encode("utf-8"), timeout=60)
+            _, stderr = self._proc.communicate(text.encode("utf-8"), timeout=60)
+            if self._proc.returncode:
+                log.error("Piper failed (0x%08X): %s", self._proc.returncode & 0xffffffff,
+                          stderr.decode("utf-8", errors="replace")[-4000:])
             return self._proc.returncode == 0 and wav.exists() and wav.stat().st_size > 1000
         except Exception:
             log.exception("natural voice failed")

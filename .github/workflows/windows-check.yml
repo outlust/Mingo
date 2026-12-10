@@ -18,7 +18,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install psutil sounddevice PyAudioWPatch pywin32==311 silero-vad-lite==0.4.0 spylls==0.1.7 pyspellchecker==0.9.1 pillow -r requirements.txt
-      - name: Piper and the Italian voice
+      - name: Piper engine
         shell: pwsh
         run: |
           Invoke-WebRequest "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip" -OutFile piper.zip
@@ -26,11 +26,22 @@ jobs:
           $exe = Get-ChildItem piper-x -Recurse -Filter "piper.exe" | Select-Object -First 1
           New-Item -ItemType Directory -Force bin\piper | Out-Null
           Copy-Item (Join-Path $exe.DirectoryName "*") bin\piper -Recurse -Force
-          $voices = Join-Path $env:LOCALAPPDATA "Mingo\models\piper"
-          New-Item -ItemType Directory -Force $voices | Out-Null
-          $v = "https://huggingface.co/rhasspy/piper-voices/resolve/main/it/it_IT/paola/medium/it_IT-paola-medium.onnx"
-          Invoke-WebRequest $v -OutFile (Join-Path $voices "it_IT-paola-medium.onnx")
-          Invoke-WebRequest "$v.json" -OutFile (Join-Path $voices "it_IT-paola-medium.onnx.json")
+      - name: Download the app's pinned Italian voice
+        shell: python
+        run: |
+          import os
+          import sys
+
+          sys.path.insert(0, os.getcwd())
+          from mingo.audio.speech import NaturalVoice
+
+          voice = NaturalVoice()
+          for download in (voice.config_download, voice.download):
+              download._run()  # synchronous; verifies the application's SHA-256
+              if download.state["error"]:
+                  raise RuntimeError(download.state["error"])
+          if not voice.ready():
+              raise RuntimeError("The pinned Italian voice is not ready")
       - run: python -u packaging/windows_check.py
       - name: Diagnose Piper when Windows checks fail
         if: failure()
@@ -43,6 +54,8 @@ jobs:
           import wave
           from pathlib import Path
 
+          sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
+          sys.stderr.reconfigure(encoding="utf-8", errors="backslashreplace")
           sys.path.insert(0, os.getcwd())
           from mingo.audio.speech import NaturalVoice
           from mingo.engines.engine import LOW_PRIORITY, NO_WINDOW
