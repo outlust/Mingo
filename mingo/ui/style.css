@@ -266,7 +266,7 @@ html:has(.island-body), .island-body { background: transparent; color-scheme: no
 .island:not(.wide) .island-text { display: none; }
 .island:not(.wide) { justify-content: space-between; }
 .island-logo { width: 24px; height: 24px; flex: none; margin-right: 4px; cursor: grab;
-  background: url("/ui/mingo-gaze.png") 50% 50% / 500% 500% no-repeat; }
+  background: url("/ui/costumes/gaze.png") 50% 50% / 500% 500% no-repeat; }
 .island-logo:active { cursor: grabbing; }
 .island-more { all: unset; flex: none; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
   color: var(--ink); background: #22232A; cursor: pointer; white-space: nowrap; }

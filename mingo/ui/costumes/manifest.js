@@ -1,0 +1,1 @@
+window.MINGO_COSTUMES={"version": 1, "size": 256, "columns": 6, "frames": 36, "enterMs": 1440, "exitMs": 960, "roles": ["search", "clean", "modify", "organize", "diagnostic", "security", "transfer", "backup", "performance", "screenshot"]};

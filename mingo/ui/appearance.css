@@ -29,10 +29,16 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .avatar-col { align-items: center; justify-content: flex-end; flex-direction: column; gap: 4px; padding-bottom: 2px; }
 .avatar, .avatar img { width: var(--avatar-size); height: var(--avatar-size); }
 .avatar img { object-fit: contain; filter: hue-rotate(var(--mascot-hue)) drop-shadow(0 3px 4px #00000025); }
+.mingo-stage { position: relative; display: inline-grid; flex: none; line-height: 0; }
+.mingo-stage > img { display: block; grid-area: 1 / 1; animation: none !important; }
+.mingo-costume-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; object-fit: contain; }
+.mingo-costume-canvas[hidden] { display: none !important; }
+.avatar .mingo-costume-canvas { filter: hue-rotate(var(--mascot-hue)) drop-shadow(0 3px 4px #00000025); }
+.mingo-stage:has(.menu-mascot) .mingo-costume-canvas { filter: hue-rotate(var(--mascot-hue)); }
 .skin-label { color: var(--ink-2); font-size: 10px; text-align: center; line-height: 1.2; max-width: 96px; }
 .skin-label:empty { display: none; }
-.avatar.busy img { animation: mingo-breathe 2.4s ease-in-out infinite; }
-:root[data-skin]:not([data-skin="idle"]) .avatar img { animation: mingo-breathe 4.8s ease-in-out infinite; }
+.avatar.busy :is(img, .mingo-stage) { animation: mingo-breathe 2.4s ease-in-out infinite; }
+:root[data-skin]:not([data-skin="idle"]) .avatar :is(img, .mingo-stage) { animation: mingo-breathe 4.8s ease-in-out infinite; }
 @keyframes mingo-breathe { 50% { transform: translateY(-2px); } }
 .welcome { padding: 3px 0 4px; }
 .welcome h1 { margin: 0; font-size: 21px; line-height: 1.2; font-weight: 600; letter-spacing: -.025em; overflow-wrap: anywhere; }
@@ -89,6 +95,7 @@ button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px
 .island-logo.has-skin { background-image: none; }
 .island-logo img { display: none; width: 100%; height: 100%; object-fit: contain; }
 .island-logo.has-skin img { display: block; }
+.island-logo .mingo-stage { width: 100%; height: 100%; }
 .island-btn:hover, .island-more { background: var(--pill); }
 .island-more:hover { background: var(--pill-hover); }
 .island-btn { height: 24px; }

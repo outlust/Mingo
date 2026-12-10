@@ -145,8 +145,40 @@ class Bar(Panel):
             log.info("bar placed at %s", placed)
 
     def _show(self, command: str | None, listen: bool, run: dict | None, tutorial: bool = False) -> None:
+        self._hide_revision = getattr(self, "_hide_revision", 0) + 1
+        self._closing = False
+        timer = getattr(self, "_close_timer", None)
+        if timer:
+            timer.cancel()
         self._open()
         self._js({"command": command, "listen": listen, "run": run, "tutorial": tutorial})
+
+    def _hide(self) -> None:
+        """Let the visible avatar leave before hiding the native window.
+
+        The timer only enqueues work; reopening invalidates an old completion.
+        Chat operations and native UI threads never wait for the animation.
+        """
+        if not self.visible or getattr(self, "_closing", False):
+            return
+        self._hide_revision = getattr(self, "_hide_revision", 0) + 1
+        revision = self._hide_revision
+        try:
+            delay = self.window.evaluate_js("window.mingo && window.mingo.onHide ? window.mingo.onHide() : 0")
+            delay = min(.5, max(0., float(delay or 0) / 1000))
+        except Exception:
+            delay = 0
+        if not delay:
+            super()._hide()
+            return
+        self._closing = True
+        def finish():
+            if revision == self._hide_revision:
+                self._closing = False
+                super(Bar, self)._hide()
+        self._close_timer = threading.Timer(delay, lambda: self._do("finish hide", finish))
+        self._close_timer.daemon = True
+        self._close_timer.start()
 
     def show(self, command: str | None = None, listen: bool = False, run: dict | None = None,
              tutorial: bool = False) -> None:
@@ -155,7 +187,7 @@ class Bar(Panel):
         self._do("show", lambda: self._show(command, listen, run, tutorial))
 
     def toggle(self) -> None:
-        self._do("toggle", lambda: self._hide() if self.visible else self._show(None, False, None))
+        self._do("toggle", lambda: self._hide() if self.visible and not getattr(self, "_closing", False) else self._show(None, False, None))
 
 
 class Menu(Panel):

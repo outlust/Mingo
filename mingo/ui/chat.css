@@ -30,9 +30,10 @@
   object-fit: contain; transform-origin: 50% 80%;
   filter: hue-rotate(var(--mascot-hue)) drop-shadow(0 5px 7px #00000020);
 }
-:root[data-skin="idle"] .avatar img { animation: companion-rest 7.6s ease-in-out infinite; }
-:root:not([data-mascot-activity="idle"])[data-skin="idle"] .avatar img { animation: none; }
-:root[data-skin]:not([data-skin="idle"]) .avatar img { animation: companion-rest 6.4s ease-in-out infinite; }
+.avatar .mingo-stage { transform-origin: 50% 80%; }
+:root[data-skin="idle"] .avatar :is(img, .mingo-stage) { animation: companion-rest 7.6s ease-in-out infinite; }
+:root:not([data-mascot-activity="idle"])[data-skin="idle"] .avatar :is(img, .mingo-stage) { animation: none; }
+:root[data-skin]:not([data-skin="idle"]) .avatar :is(img, .mingo-stage) { animation: companion-rest 6.4s ease-in-out infinite; }
 @keyframes companion-rest {
   0%, 100% { transform: translateY(0) rotate(-.45deg); }
   50% { transform: translateY(-2px) rotate(.45deg); }

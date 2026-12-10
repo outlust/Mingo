@@ -560,7 +560,12 @@ async function runFromMenu(run) {
 }
 
 window.mingo = {
+  onHide() {
+    MingoUI.chatPresence(false).then(finished => { if (finished) MingoUI.setVisible(false); });
+    return MingoUI.motionEnabled() ? 360 : 0;
+  },
   onShow(opts = {}) {
+    MingoUI.setVisible(true);
     document.body.classList.remove("grow");
     void document.body.offsetWidth;
     document.body.classList.add("grow");  // the bar grows out of the island
@@ -568,7 +573,7 @@ window.mingo = {
     refreshStatus();
     refreshSpeak();
     MingoUI.refresh();
-    MingoUI.greet();
+    MingoUI.chatPresence(true);
     if (!chat.children.length) showEmptyChat();
     if (opts.command) {
       if (opts.command.endsWith(" ")) prefill(opts.command);
@@ -660,6 +665,7 @@ window.addEventListener("blur", () => {
   }, 150);
 });
 window.addEventListener("resize", fitWindow);
+window.addEventListener("mingo:costume", fitWindow);
 window.addEventListener("mingo:appearance", () => {
   if (chat.querySelector("[data-empty]")) showEmptyChat();
   fitWindow();
@@ -673,5 +679,5 @@ window.addEventListener("mingo:appearance", () => {
   pollEvents();
   fitWindow();
   input.focus();
-  MingoUI.greet();
+  MingoUI.chatPresence(true);
 })();
