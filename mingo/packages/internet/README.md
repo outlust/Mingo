@@ -16,6 +16,8 @@ Guide «come si fa» (`HOWTO`, 13): `whatsapp_photo` («come si manda una foto p
 
 Azioni sul PC (`ACTIONS`, 3): `wifi_off`, `wifi_on`, `ip_address`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
+**Rimettere a nuovo la rete** (2026-12-10, voci 300 e 317 della lista dei problemi di Windows, segnate rischiose): «resetta la rete», «ripristina le impostazioni di rete» → `pc_do:network_reset`. `act_network_reset` spiega cosa cambia (Winsock, TCP/IP e DNS; un IP fisso, un proxy o una VPN vanno rifatti) e chiede con un pulsante; `act_network_reset_now` lo fa come amministratore (Windows chiede il permesso) e offre «Riavvia adesso».
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |

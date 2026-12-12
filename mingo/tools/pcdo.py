@@ -57,7 +57,11 @@ ORDER = [
     "brightness_set", "brightness_up", "brightness_down", "volume_set", "volume_up", "volume_down", "unmute", "mute",
     "media_pause", "media_play", "media_next", "media_prev", "screenshot", "light_mode", "dark_mode", "wifi_off",
     "wifi_on", "bluetooth_off", "bluetooth_on", "lock", "shutdown_cancel", "shutdown", "restart", "sleep",
-    "empty_bin", "show_desktop", "open_folder", "open_app", "battery_level", "ip_address", "pc_info",
+    "empty_bin",
+    # the system administrator's upkeep (the list of 1002 problems, 2026-12-10): Windows Update before Windows
+    "update_reset", "repair_system", "restore_point", "memory_test", "disk_health", "crash_report", "hibernation_off",
+    "hibernation_on", "update_apps", "store_reset", "network_reset", "battery_health",
+    "show_desktop", "open_folder", "open_app", "battery_level", "ip_address", "pc_info",
 ]
 
 

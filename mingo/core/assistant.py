@@ -99,6 +99,7 @@ class Assistant:
         self.foreground = winsys.ForegroundTracker()  # started by the desktop app
         self.voice_mode = False  # a request said aloud from the island: the answer is spoken and short
         self.voice_state = ""  # "listening", "thinking" while a voice turn runs
+        self.voice_words = ""  # while listening: the words understood until now, shown in the island
         self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
         self.last_answer: dict | None = None  # the whole answer to the last request said aloud: «Leggi tutto»
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
@@ -357,8 +358,13 @@ class Assistant:
             self._voice_upgrading = False
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
+        self.voice_words, heard = "", threading.Event()
+        threading.Thread(target=self._live_words, args=(heard,), name="live-words", daemon=True).start()
         try:
-            wav = self.recorder.record(**ISLAND_LISTEN) if quick else self.recorder.record()
+            try:
+                wav = self.recorder.record(**ISLAND_LISTEN) if quick else self.recorder.record()
+            finally:
+                heard.set()
             if quick and self.recorder.cancelled:  # ■ pressed: nothing to understand, nothing to do
                 return {"cancelled": True}
             if self.voice_state == "listening":
@@ -374,6 +380,30 @@ class Assistant:
         if not text:
             return {"error": "Non ho capito bene. Puoi ripetere?"}
         return {"text": text}
+
+    LIVE_WORDS_MAX_SECONDS = 1.5  # a guess slower than this: no more for this phrase (it would delay the answer)
+
+    def _live_words(self, heard: threading.Event) -> None:
+        """While you speak, the words understood until now, written in the island as they come (the user asked,
+        2026-12-03). One guess at a time on the last seconds: when you press send, the recogniser is busy at most
+        with one short guess; on a PC where a guess is slow, no more guesses for that phrase. heard: set when the
+        recording ends."""
+        def listening() -> bool:
+            return not heard.is_set() and not self.recorder.cancelled
+
+        while not heard.wait(0.8) and listening():
+            wav = self.recorder.so_far()
+            if not wav:
+                continue
+            started = time.time()
+            try:
+                words = self.whisper.transcribe(wav, fast=True, live=True)
+            except (EngineUnavailable, OSError):
+                return
+            if listening() and words:
+                self.voice_words = words
+            if time.time() - started > self.LIVE_WORDS_MAX_SECONDS:
+                return
 
     def make_plan(self, kind: str, **data) -> str:
         now = time.time()
@@ -493,7 +523,8 @@ class Assistant:
                     if isinstance(chosen, dict):
                         return chosen  # a PC action only the AI saw: Mingo asks
                     if chosen is not None:
-                        return self._learn(text, chosen, self._run(chosen, text), self._ai_picked)
+                        return self._other_thing(text, chosen) or self._learn(
+                            text, chosen, self._run(chosen, text), self._ai_picked)
                 doubt = intent and self._doubt(text, intent)  # no AI (or it did not answer): the old way
                 if doubt:
                     return doubt
@@ -510,7 +541,8 @@ class Assistant:
                         checked = self._check_ai(text, ai)
                         if isinstance(checked, dict):
                             return checked  # the AI and the tiny model disagree: Mingo asks
-                        return self._learn(text, checked, self._run(checked, text), checked is ai)
+                        return self._other_thing(text, checked) or self._learn(
+                            text, checked, self._run(checked, text), checked is ai)
                     else:
                         intent = self._guess(text) or ai
             if intent is None:
@@ -518,7 +550,7 @@ class Assistant:
             if intent is None:
                 log.info("request not understood")
                 return self._not_understood(text)
-            return self._run(intent, text)
+            return self._other_thing(text, intent) or self._run(intent, text)
         except EngineUnavailable as exc:
             return self.llm_missing(str(exc))
         except PermissionError as exc:
@@ -622,6 +654,35 @@ class Assistant:
         except Exception:  # a missing or broken model file: the AI reads it
             log.exception("tiny model failed on %r", text[:80])
             return False
+
+    OTHER_THING = 0.8  # how sure the AI must be that the request is for another thing, to ask before a PC action
+    # the request names this computer: no question to the AI, it is about it (a shortcut for speed, not understanding)
+    NAMES_THE_PC = re.compile(r"\b(computer|pc|portatile|notebook|windows)\b")
+
+    def _other_thing(self, text: str, intent: router.Intent | None) -> dict | None:
+        """Before an action on this computer, when the request may be for something else: «il campanello non suona» is
+        not the PC's audio, «chiudi il cancello» is no program to close. Rules, the tiny model and the AI that chooses
+        fell on the same words (15 of 40 new traps, 2026-12-08). One question to the AI, «is it this computer?», one
+        token (~0,5 s); if it is sure it is not, Mingo asks instead of doing it: a real request taken for another
+        thing (6 of 327 measured) costs one click, not a wrong answer. Only with the big AI, only for the PC's actions,
+        not when the request names the computer."""
+        if intent is None or self.NAMES_THE_PC.search(router.clean(text)):
+            return None
+        label = classifier.label_of(intent) or intent.name
+        if not catalog.choice(label).startswith("PC: ") or not (self.llm_if_ready() and self.llm.status().get("chooses")):
+            return None
+        try:
+            said = self.llm.next_token(catalog.THIS_PC + " /no_think", f"Richiesta: «{router.clean(text)}»",
+                                       catalog.THIS_PC_START)
+        except Exception:
+            log.exception("AI could not tell whether %r is for the PC", text[:80])
+            return None
+        if said.get("2", 0.0) < self.OTHER_THING * (said.get("1", 0.0) + said.get("2", 0.0)) or not said.get("2"):
+            return None
+        log.info("request maybe not for the PC: asked")
+        return reply("Parli di questo computer?", {"type": "buttons", "buttons": [
+            btn(f"Sì: {catalog.describe(label)}", "meant", {"name": intent.name, "args": intent.args, "text": text}),
+            btn("No: rispondimi e basta", "answer", {"text": text})]})
 
     CHOICES = 3  # the tiny model's best guesses the AI chooses among, besides what the rules found and «chat»
 
@@ -806,8 +867,9 @@ class Assistant:
         return classifier.to_intent(label) if label and label != learned.RULES else None
 
     def _doubt(self, text: str, intent: router.Intent) -> dict | None:
-        """The rules understood one thing and the tiny model is sure of another («è comparsa una schermata blu»:
-        a screenshot for the rules, the blue screen for the model): Mingo asks, with both, instead of guessing."""
+        """The rules understood one thing and the tiny model is sure of another («non riesco a leggere, è tutto
+        minuscolo»: the resolution for the rules, the small text for the model): Mingo asks, with both, instead of
+        guessing."""
         if intent.name == "chat":  # «è vero che si rovina la batteria?», «traduci: …»: a question, the AI answers it
             return None
         if intent.name == "pc_do" and (pcdo.is_order(text) or pcdo.is_order(router.asking.as_order(text))):
@@ -1128,10 +1190,13 @@ class Assistant:
             return {"text": "Ci penso…", "kind": "think", "busy": True}
         if self.voice_state == "listening" and self.recorder.state != "hearing":  # the microphone is opening
             return {"text": VOICE_WAIT, "kind": "mic", "busy": True, "voice": True}
+        words = self.voice_words
+        if len(words) > 42:  # the newest words: the island cuts the end of what does not fit
+            words = "…" + words[-42:].split(" ", 1)[-1]
         if self.voice_state == "listening":  # the island's microphone: send (paper plane) sends what you said, ■ throws it away
-            return {"text": VOICE_LISTENING, "kind": "mic", "busy": True, "voice": True}
+            return {"text": f"«{words}»" if words else VOICE_LISTENING, "kind": "mic", "busy": True, "voice": True}
         if self.recorder.active and not self.dictation.active:
-            return {"text": "Ti ascolto… premi ■ quando hai finito", "kind": "mic", "busy": True}
+            return {"text": f"«{words}»" if words else "Ti ascolto… premi ■ quando hai finito", "kind": "mic", "busy": True}
         if self.voice_state == "thinking":
             return {"text": "Ci penso…", "kind": "think", "busy": True}
         msg = self.island_message
@@ -1153,10 +1218,12 @@ class Assistant:
             d = engine.download.state
             if d["active"]:
                 pct = f" {d['done'] * 100 // d['total']}%" if d["total"] else ""
+                # quiet: work in the background, said only to who looks (the mouse at the top). On the first run it
+                # kept the island open for minutes over the person's windows (the user, 2026-12-03)
                 return {"text": f"Scarico {name}{pct}" + (f" di {mb(d['total'])}" if d["total"] else ""),
-                        "kind": "download", "busy": True}
+                        "kind": "download", "busy": True, "quiet": True}
         if self.index.building:
-            return {"text": "Imparo dove sono i tuoi file…", "kind": "index", "busy": True}
+            return {"text": "Imparo dove sono i tuoi file…", "kind": "index", "busy": True, "quiet": True}
         return {"text": "", "kind": "idle", "busy": False}
 
     def live_fix_status(self) -> dict | None:

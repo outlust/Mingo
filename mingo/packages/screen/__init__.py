@@ -12,7 +12,7 @@ EXAMPLES = ["lo schermo è girato", "lo schermo è sgranato", "il secondo monito
 SETTINGS = {}
 JOBS = {}
 TOOLS = {}
-USES = []
+USES = ["crash_report"]  # the pc package's: what Windows wrote about its blue screens
 
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
 # as they were from the old fixit and pcguide.
@@ -94,9 +94,7 @@ PROBLEMS = [
      # the blue screen of an error, not «lo schermo meno blu la sera» (the night light)
      "broken": r"\bschermat\w*\s+blu\b|\b(?:e|diventat\w*)\s+(?:tutto\s+|tutta\s+)?blu\b|faccina\s+triste",
      "examples": ["lo schermo è tutto blu", "è uscita la schermata blu", "il computer si è fermato con la schermata blu"],
-     "guide": "La schermata blu vuol dire che Windows si è fermato per un errore e poi riparte da solo. Se è successo una "
-              "volta, non preoccuparti. Se capita spesso: stacca le chiavette e gli apparecchi attaccati da poco, fai gli "
-              "aggiornamenti di Windows e, se continua, portalo da un tecnico con una foto della schermata.",
+     "fix": windows.fix_blue_screen,
      "first": False},
 ]
 

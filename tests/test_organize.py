@@ -318,6 +318,25 @@ def test_the_persons_folders_by_name_then_by_what_is_inside():
     assert "app" not in learned and "Screenshots" not in learned  # a program's folder, one Windows makes: not theirs
 
 
+def test_a_folder_further_down_named_for_the_file():
+    docs, downloads = user_folders()["Documenti"], user_folders()["Download"]
+    for sub in ("Lavoro/Clienti/Bianchi Spa", "Progetti/2025/Villa Bianchi", "Progetti/2026/Casa Neri", "Casa/Bollette",
+                "UNI/Primo_anno/Fisica_1", "Scuola Rodari/Classe 3B", "Scuola Rodari/Classe 4B", "scuola/1 anno/biologia",
+                "scuola/2 anno", "Bollette/Luce"):
+        (docs / sub).mkdir(parents=True)
+    for name in ("certificato medico Luca.pdf", "planimetria Casa Neri rev3.pdf", "Fisica1_cinematica.pdf", "verifica frazioni 4B.docx",
+                 "rilievo Villa Rossi.pdf", "offerta Bianchi.docx", "appunti biologia.docx", "orario_secondo_anno.pdf"):
+        _old(downloads / name)
+    profile = user_style.learn_user_order([docs])
+    found = {n: organize._below_by_name(profile, downloads / n, user_style.words(Path(n).stem), None)
+             for n in os.listdir(downloads)}
+    assert {n: s.path for n, s in found.items() if s} == {
+        "planimetria Casa Neri rev3.pdf": docs / "Progetti" / "2026" / "Casa Neri",  # two words, not «Casa»: one
+        "Fisica1_cinematica.pdf": docs / "UNI" / "Primo_anno" / "Fisica_1",
+        "verifica frazioni 4B.docx": docs / "Scuola Rodari" / "Classe 4B"}
+    # not «Luce» for «Luca»; not «Villa Bianchi»: another name; «Bianchi» twice; not the past year; «anno» alone says nothing
+
+
 def test_two_words_in_the_text_alone_are_left_to_the_ai_when_there_is_one():
     downloads = user_folders()["Download"]
     _old(downloads / "frasi.docx", _docx_with_text("prova: crea un file chiamato appunti, poi chiedi il riassunto della lezione"))

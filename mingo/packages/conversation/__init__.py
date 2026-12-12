@@ -189,22 +189,28 @@ def do_chat(core, text: str) -> dict:
 
     The system prompt never changes, so llama-server keeps it computed between requests; what changes (the
     add-ons, today's date, the city) goes into the user turn, before the request."""
-    from mingo.understanding import addons
+    from mingo.understanding import addons, catalog, windows_kb
 
     picked = addons.pick(list(core.recent) or [text])
     addons.note_unscripted(text, picked)
+    windows = windows_kb.note(text)  # the procedure from the list of 1002 Windows problems, when one is close
+    does = windows_kb.action(text)  # and what Mingo does for it itself, as a button under the answer
     now = datetime.now()
     live = CHAT_LIVE.format(today=say_date(now.date(), now.date()) + f" {now.year}",
                             now=f"{now.hour}:{now.minute:02d}",
                             city=f" L'utente abita a {core.settings.city}." if core.settings.city else "")
-    spoken = core.voice_mode and not picked.addons  # a mail or a formula is read on screen, not cut to two sentences
+    spoken = core.voice_mode and not picked.addons and not windows  # a mail, a formula, a procedure: read on screen
     short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "
              "dillo nella seconda frase in poche parole.") if spoken else ""
     # the last exchanges, as the request that leans on them gets them (understanding/context.py): «ora dentro 2 anno
     # crea cartelle per ogni materia» after a tidy was answered as if nothing had happened (2026-12-09)
     before = core.conversation.describe()
     before = f"[{before}]" if before else ""
-    user = "\n\n".join(part for part in (addons.render(picked), f"[{live}{short}]", before, text) if part)
-    answer = core.llm.chat(CHAT_SYSTEM, user, max_tokens=160 if spoken else max(400, picked.answer_tokens),
-                           temperature=0.2 if picked.addons else 0.4)
+    user = "\n\n".join(part for part in (addons.render(picked), windows, f"[{live}{short}]", before, text) if part)
+    answer = core.llm.chat(CHAT_SYSTEM, user, max_tokens=160 if spoken else max(450 if windows else 400, picked.answer_tokens),
+                           temperature=0.2 if picked.addons or windows else 0.4)
+    if does:
+        verb = "Controlla tu" if does.startswith("fix_pc:") else "Fallo tu"
+        return reply(answer, {"type": "buttons", "buttons": [
+            btn(f"{verb}: {catalog.describe(does)}", "guess", {"label": does, "text": text}, style="primary")]})
     return reply(answer)

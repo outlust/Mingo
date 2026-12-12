@@ -38,9 +38,19 @@ HOWTO = [
 # The PC actions of this area (they were mingo/tools/pcdo.py's RULES): the core's engine pcdo.match tries them in
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
+    ("battery_health", r"\b(?:salute|stato|usura|condizion\w*|capacita|vita)\s+(?:e\s+)?(?:della\s+|la\s+)?(?:mia\s+)?batteria\b|\bbattery\s*report\b|"
+                       r"\bbatteria\s+(?:e\s+)?(?:usurat\w*|consumat\w*|rovinat\w*|da\s+cambiare)\b"),
     ("battery_level", r"^(?:la\s+)?batteria$|\b(?:quanta|che|quanto)\b.*\bbatteria\b|\bbatteria\b.*\b(?:quanto|percentuale|livello|carica\s+e)\b|"
                       r"\b(?:percentuale|livello)\s+(?:della\s+)?batteria\b"),
 ]
+
+
+def act_battery_health(core) -> dict:
+    # «com'è la salute della batteria?» (item 784 of the list): Windows' battery report, read for the person
+    h = windows.health()
+    if not h:
+        return reply("Questo PC non ha una batteria, o Windows non mi dice com'è messa.")
+    return reply(windows.said(h), kind="warn" if windows.percent(h) < 60 else "ok")
 
 
 def act_battery_level(core) -> dict:

@@ -86,8 +86,8 @@ def test_a_plain_order_is_not_doubted(monkeypatch):
     monkeypatch.setattr(classifier, "doubts", lambda text, intent: "fix_pc:audio")
     intent = router.route("diminuisci l'audio")
     assert intent.args["action"] == "volume_down" and a._doubt("diminuisci l'audio", intent) is None
-    blue = router.route("è comparsa una schermata blu")  # not an order: the doubt still asks
-    assert blue.name == "pc_do" and a._doubt("è comparsa una schermata blu", blue) is not None
+    asked = router.route("che percentuale ha la batteria")  # a question, not an order: the doubt still asks
+    assert asked.name == "pc_do" and a._doubt("che percentuale ha la batteria", asked) is not None
 
 
 @pytest.mark.parametrize("said, action", [

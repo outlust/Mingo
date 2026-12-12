@@ -183,7 +183,7 @@ def test_the_island_says_what_mingo_is_doing():
     assert a.island_view() == {"text": "", "kind": "idle", "busy": False}
     a.llm.download.state = {"active": True, "done": 512 * 1024**2, "total": 2048 * 1024**2, "error": None}
     view = a.island_view()
-    assert view["busy"] and view["kind"] == "download" and "25%" in view["text"]
+    assert view["busy"] and view["kind"] == "download" and "25%" in view["text"] and view["quiet"]
     a.state["documents"] = {"busy": True}  # the documents package at work
     a.events.push({"type": "doc_info", "text": "Correggo «Tesi.docx»: paragrafo 3 di 12"})
     assert a.island_view()["text"] == "Correggo «Tesi.docx»: paragrafo 3 di 12"

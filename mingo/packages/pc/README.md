@@ -13,7 +13,9 @@ Fa anche le azioni sul PC che non si annullano, sempre con un pulsante di confer
 
 Guide «come si fa» (`HOWTO`, 13): `install`, `uninstall`, `task_manager`, `close_frozen`, `lock`, `change_password`, `new_user`, `startup_apps`, `safe_mode`, `reset_pc`, `windows_version`, `schedule_shutdown`, `shutdown` («come si spegne il computer?»: solo i passi, non spegne). «voglio togliere quel programma», «la voglio cambiare» sono domande per la guida (Mingo non disinstalla e non cambia password da solo). Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
-Azioni sul PC (`ACTIONS`, 7): `lock`, `shutdown_cancel`, `shutdown`, `restart`, `sleep`, `empty_bin`, `pc_info`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri; se la frase comincia col comando vince il comando: «riavvia il computer che me l'ha detto il tecnico», «alza il volume che non sento»). Anche «spegni pure», «riavvia» da soli e «metti in pausa il computer» (sospensione), sempre col pulsante; le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
+**La manutenzione da sistemista** (`maintenance.py`, dalla lista dei 1002 problemi di Windows dell'utente, `mingo/data/problemi_windows.md`, 2026-12-10): ripara i file di Windows (DISM e poi SFC, voci 73 e 855), crea un punto di ripristino (1002), apre il test della memoria (71), dice se i dischi sono SSD o meccanici e se stanno bene (59, 70), legge perché Windows si è fermato da solo negli ultimi 30 giorni: schermate blu con il codice spiegato, spegnimenti di colpo, riavvii di Windows Update (13, 25, 26, 78), spegne o riaccende l'ibernazione (38, 100), aggiorna tutti i programmi con winget (481), fa ripartire pulito il Microsoft Store (504). Quello che chiede l'amministratore lo fa **senza una domanda di Mingo** (decisione dell'utente, 2026-12-10): la domanda è quella di Windows. I lavori lunghi (riparazione, punto di ripristino, programmi) girano a parte e rispondono quando finiscono, in chat e con una notifica (`fixit.later`).
+
+Azioni sul PC (`ACTIONS`, 16): `lock`, `shutdown_cancel`, `shutdown`, `restart`, `sleep`, `empty_bin`, `repair_system`, `restore_point`, `memory_test`, `disk_health`, `crash_report`, `hibernation_off`, `hibernation_on`, `update_apps`, `store_reset`, `pc_info`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri; se la frase comincia col comando vince il comando: «riavvia il computer che me l'ha detto il tecnico», «alza il volume che non sento»). Anche «spegni pure», «riavvia» da soli e «metti in pausa il computer» (sospensione), sempre col pulsante; le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
 ## Frasi che capisce
 
@@ -27,6 +29,9 @@ Azioni sul PC (`ACTIONS`, 7): `lock`, `shutdown_cancel`, `shutdown`, `restart`, 
 | «windows non accetta la password», «il pin del pc è sbagliato», «non mi ricordo la password del computer» | `login_password` | `guide` |
 | «il computer fa un rumore di ventola fortissimo e scotta» | `overheat` | `guide` con il pulsante «Vedi cosa pesa» |
 | «c'è un programma che si apre da solo e mi fa vedere pubblicità dappertutto» | `adware` | `guide` con la pagina App |
+| «il pc si spegne da solo», «il computer si è riavviato da solo stanotte», «il portatile si spegne all'improvviso» | `sudden_restart` | `fix`: le fermate di Windows degli ultimi 30 giorni, cosa fare, «Ripara i file di Windows» e, secondo il codice della schermata blu, «Controlla la memoria» o «Controlla la salute del disco» |
+
+Ordini della manutenzione (`pc_do`): «ripara i file di sistema», «puoi riparare windows», «fai sfc» → `repair_system`; «crea un punto di ripristino» → `restore_point`; «fai il test della memoria», «controlla la ram» → `memory_test`; «in che stato è il disco», «ho un ssd o un hdd?» → `disk_health`; «ho avuto delle schermate blu», «mostrami gli spegnimenti» → `crash_report`; «disattiva l'ibernazione» / «riattiva l'ibernazione»; «aggiorna tutti i programmi» → `update_apps`; «resetta lo store» → `store_reset`.
 
 Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
 
@@ -54,6 +59,7 @@ Dentro il motore l'ordine è quello di `problems.ORDER`: tra i controlli `time`,
 - Pulsanti: `power` (spegne, riavvia o sospende davvero), `empty_bin_now` (svuota davvero il Cestino; prima si chiamava `empty_bin`, che ora è l'azione che chiede), `close_program` (chiude un programma, anche quelli bloccati).
 - In `windows.py`: `fix_time`, `fix_frozen_app` (erano i metodi `_fix_<id>` di `assistant.py`, stesso codice con `core` al posto di `self`), e l'attrezzo di Windows che era in `fixit.py`: `frozen_programs`.
 - Pulsanti del nucleo che il pacchetto mostra: `fix_settings` (Data e ora, App, App di avvio, Lingua), `open_tool` (App di avvio, Gestione attività).
+- La manutenzione (`maintenance.py`, riesportata in `__init__.py`): `act_repair_system`, `act_restore_point`, `act_memory_test`, `act_disk_health`, `act_crash_report`, `act_hibernation_off`, `act_hibernation_on`, `act_update_apps`, `act_store_reset`, e `fix_sudden_restart`. Sono anche pulsanti: il resoconto delle fermate mostra `repair_system`, `memory_test`, `disk_health`; la chat li offre come «Fallo tu: …» quando la domanda è uno dei problemi della lista che Mingo fa da sé (`windows_kb.DOES`, pulsante `guess`).
 
 ## Uso dell'IA
 
@@ -61,7 +67,7 @@ Niente IA. Oggi il ripiego IA può scegliere `fix_pc` dal prompt fisso di `route
 
 ## Strumenti offerti
 
-Nessuno (`TOOLS = {}`).
+`crash_report()`: le fermate di Windows degli ultimi giorni in parole semplici, come risposta pronta. Lo usa il pacchetto `screen` per «è uscita la schermata blu».
 
 ## Strumenti usati
 
@@ -79,6 +85,8 @@ Nessuno di altri pacchetti (`USES = []`). Dal nucleo usa `mingo.core.answer` (`b
 
 Non tocca file. Quello che non si annulla lo chiede sempre prima, con un pulsante: spegnere e riavviare (`power`, rosso), sospendere, svuotare il Cestino (`empty_bin_now`, rosso), chiudere un programma bloccato o di forza (`close_program`, rosso, perché quello che non era salvato può andare perso). Lo spegnimento programmato si annulla con «annulla lo spegnimento».
 
+La manutenzione: l'ibernazione spenta si riaccende con «riattiva l'ibernazione»; il punto di ripristino è lui il modo di tornare indietro; la riparazione dei file di Windows e l'aggiornamento dei programmi non si annullano (rimettono a posto, non tolgono niente di tuo); il Microsoft Store ripulito perde solo la sua cache.
+
 ## Telefono
 
 `performance` è in `REMOTE_INTENTS` (`mingo/cloud/bridge.py`): dal telefono si può chiedere «il PC è lento?». Nient'altro: spegnere o chiudere programmi dal telefono no.
@@ -92,7 +100,7 @@ python packaging/intent_corpus.py
 python packaging/fixit_check.py      # solo Windows: cerca davvero i programmi bloccati
 ```
 
-`tests/test_fixit.py` finge i programmi bloccati sostituendo `windows.frozen_programs`; `tests/test_problems.py` prova il pacchetto spento; `tests/test_skills.py` prova che le azioni rischiose chiedono conferma, che a pacchetto spento azioni, «il PC è lento», «chiudi…» e i pulsanti dicono che è spento, e `health_watch` (finto: non guarda il PC vero).
+`tests/test_system_admin.py` prova gli ordini della manutenzione e le frasi che non lo sono, la frase finale di SFC, le fermate di Windows da eventi finti (schermata blu contata una volta, tasto, sospensione, corrente, Windows Update, un programma), la tabella di winget e lo script per l'amministratore che va e torna (senza PowerShell: i test non lo lanciano). `tests/test_fixit.py` finge i programmi bloccati sostituendo `windows.frozen_programs`; `tests/test_problems.py` prova il pacchetto spento; `tests/test_skills.py` prova che le azioni rischiose chiedono conferma, che a pacchetto spento azioni, «il PC è lento», «chiudi…» e i pulsanti dicono che è spento, e `health_watch` (finto: non guarda il PC vero).
 
 Ultima misura (2026-11-18, divisione in `updates`, `battery`, `desktop`): `fixit_corpus` e `intent_corpus` danno un'uscita identica a prima, riga per riga.
 
@@ -103,6 +111,7 @@ Se la console di Windows non è UTF-8 i corpora si fermano su «→»: prima `se
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - Spegnere `pc` non spegne più aggiornamenti, batteria, barra, Start e icone: sono pacchetti a parte (chi aveva spento `pc` li ritrova accesi).
 - Il motore delle azioni (`pcdo.match`: pulizia della frase, «non spegnere…», domande) e gli attrezzi di Windows (`pcdo.power`, `lock`, `empty_bin`…) restano nel nucleo, in `mingo/tools/pcdo.py`: li usano più pacchetti.
+- La manutenzione come amministratore (`fixit.elevated`) non è ancora stata provata sul PC vero con la domanda di Windows (2026-12-10): solo il suo script, senza permessi. SFC si legge nella lingua di Windows: Mingo riporta la sua frase finale così com'è. La tabella di winget si legge dalle colonne dei titoli: se winget la cambia, «aggiorna tutti i programmi» aggiorna lo stesso ma non sa dire quali.
 - Spento il pacchetto, «spegni il PC» dice che è spento: si spegne dal menu Start.
 - I modi semplici di dirlo in `problems._SIMPLE_THINGS` sono ancora nel nucleo: si spostano quando il motore viene diviso per area.
 - Le pagine di Windows (`time`, `apps`, `startup`, `language`) restano in `fixit.SETTINGS`, che è di tutti.

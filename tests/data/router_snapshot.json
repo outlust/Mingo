@@ -15204,11 +15204,21 @@ null
 ],
 [
 "il computer si spegne da solo",
-null
+[
+"fix_pc",
+{
+"problem": "sudden_restart"
+}
+]
 ],
 [
 "il pc si riavvia da solo",
-null
+[
+"fix_pc",
+{
+"problem": "sudden_restart"
+}
+]
 ],
 [
 "il computer si blocca",
@@ -15702,7 +15712,12 @@ null
 ],
 [
 "Il computer si spegne spegne da solo.",
-null
+[
+"fix_pc",
+{
+"problem": "sudden_restart"
+}
+]
 ],
 [
 "Ho ecco, il uai fai ma non navigo.",

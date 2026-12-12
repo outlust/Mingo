@@ -46,7 +46,16 @@ def _write_instance(server: MingoServer) -> None:
         os.chmod(path, 0o600)
 
 
+def _check_models(assistant: Assistant) -> None:
+    """The models on disk, checked once each: a damaged one is downloaded again. A minute after the start, one at a
+    time, not to slow Mingo down while it opens."""
+    time.sleep(60)
+    for download in (assistant.llm.download, assistant.whisper.download, assistant.speaker.natural.download):
+        download.check()
+
+
 def _maybe_download_models(assistant: Assistant) -> None:
+    threading.Thread(target=_check_models, args=(assistant,), daemon=True).start()
     assistant.start_voice_upgrade()  # who used the old voice model gets the better one, in the background
     assistant.start_brain_upgrade()  # the same for the AI, on PCs strong enough for the big one
     assistant.start_natural_voice()  # replies read aloud with a natural Italian voice

@@ -144,3 +144,30 @@ def test_engines_left_by_a_crash_are_stopped_but_not_the_users(monkeypatch):
     monkeypatch.setattr(engine_module.psutil, "process_iter", lambda attrs: procs)
     engine_module.stop_leftovers()
     assert stopped == [ours, whisper]
+
+
+def test_a_model_already_on_the_pc_is_reused_and_a_damaged_one_downloaded_again(tmp_path):
+    import hashlib
+    import os
+    from mingo.core.config import home_dir
+
+    body = b"model bytes" * 1000
+    sha = hashlib.sha256(body).hexdigest()
+    elsewhere = home_dir() / ".lmstudio" / "models" / "someone" / "some-model" / "m.gguf"
+    elsewhere.parent.mkdir(parents=True)
+    elsewhere.write_bytes(body)
+    (home_dir() / "Downloads" / "m.gguf").write_bytes(b"not the same file")  # by name, but not it: skipped
+    dest = data_dir() / "models" / "m.gguf"
+    d = Download("http://invalid/m.gguf", dest, sha)
+    d._run()  # the URL cannot be reached: only the copy on the PC can make it
+    assert d.state["error"] is None and dest.read_bytes() == body and elsewhere.exists()
+    assert engine_module._is_verified(dest)
+
+    started = []
+    d.start = lambda: started.append(True)
+    d.check()
+    assert not started  # checked once: not read again
+    dest.write_bytes(b"damaged" + body[7:])
+    os.utime(dest, (1, 1))
+    d.check()
+    assert started and not dest.exists()  # damaged: removed, downloaded again

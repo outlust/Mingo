@@ -17,6 +17,8 @@ Guide «come si fa» (`HOWTO`, 3): `record_screen`, `split_screen`, `second_scre
 
 Azioni sul PC (`ACTIONS`, 3): `brightness_set`, `brightness_up`, `brightness_down`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
+**La schermata blu** (2026-12-10): `blue_screen` non è più solo una guida. `fix_blue_screen` chiede al pacchetto `pc` lo strumento `crash_report` (le schermate blu e gli spegnimenti degli ultimi 30 giorni, con il codice spiegato e cosa fare); a pacchetto `pc` spento dà il consiglio di prima. «è uscita la schermata blu» non fa più uno screenshot: la parola «schermata» seguita da blu, nera, bianca, di errore o di blocco non è una foto dello schermo (regola e guida `screenshot` del pacchetto `desktop`).
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |

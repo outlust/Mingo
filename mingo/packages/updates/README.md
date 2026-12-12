@@ -9,6 +9,8 @@ Non guarda il PC e non installa niente da solo.
 
 Guide «come si fa» (`HOWTO`, 1): `update`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
+**Rimettere a nuovo Windows Update** (2026-12-10, voce 482 della lista dei problemi di Windows, segnata rischiosa): «ripara windows update», «sblocca gli aggiornamenti» → `pc_do:update_reset`, e il pulsante sotto `fix_updates`. `act_update_reset` spiega e chiede; `act_update_reset_now`, come amministratore, ferma i servizi, rinomina `SoftwareDistribution` e `catroot2` (restano in `C:\Windows` con «.mingo-» e la data nel nome) e li fa ripartire.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |

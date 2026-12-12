@@ -171,7 +171,7 @@ ORDER = [
     # the other guides
     "black_screen", "uninstall_blocked", "browser_passwords", "wrong_app", "file_in_use",
     "boot_slow", "archive", "recycle_bin", "app_language", "login_password", "overheat", "adware",
-    "attachment_open", "blue_screen", "wont_shutdown", "app_wont_open", "strange_noise", "windows_activation",
+    "attachment_open", "blue_screen", "sudden_restart", "wont_shutdown", "app_wont_open", "strange_noise", "windows_activation",
     "deleted_by_mistake", "clicked_link", "strange_mail", "stolen_password", "mail_login",
 ]
 

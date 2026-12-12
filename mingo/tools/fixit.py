@@ -94,6 +94,66 @@ def set_radio(kind: str, on: bool) -> bool | None:
 
 # ---- what Mingo can fix by itself, from the team's list ----------------------------------------------------
 
+# ---- as administrator, and the jobs that take long (the user's decision of 2026-12-10: Mingo runs the
+# administrator's commands without asking first; Windows itself asks, and the risky ones [!] still have a button) ---
+
+def _run_as_admin(code: str, timeout: float) -> None:
+    ps("Start-Process powershell -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList "
+       f"'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{code}'", timeout)
+
+
+def elevated(script: str, timeout: float = 600) -> dict | None:
+    """Runs a PowerShell script as administrator (Windows asks the person) and gives back what it put in $r, an
+    ordered dictionary. None when the person said no, or not on Windows. The script travels encoded on the command
+    line: never in a file another program could change before it runs as administrator."""
+    if not IS_WINDOWS:
+        return None
+    import base64
+    import json
+    import tempfile
+    import uuid
+    from pathlib import Path
+
+    out = Path(tempfile.gettempdir()) / f"mingo-admin-{uuid.uuid4().hex}.json"
+    body = (f"$ErrorActionPreference = 'Continue'; $r = [ordered]@{{}}; try {{ {script} }} catch {{ $r.error = $_.Exception.Message }}; "
+            f"$r | ConvertTo-Json -Compress -Depth 4 | Set-Content -Encoding UTF8 -LiteralPath '{str(out).replace(chr(39), chr(39) * 2)}'")
+    _run_as_admin(base64.b64encode(body.encode("utf-16-le")).decode(), timeout)
+    try:
+        return json.loads(out.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return None
+    finally:
+        out.unlink(missing_ok=True)
+
+
+NO_PERMISSION = "Non l'ho fatto: serviva il permesso di amministratore e Windows non l'ha dato (alla sua domanda va risposto «Sì»)."
+
+
+def later(core, title: str, work) -> bool:
+    """A long job (repairing Windows takes half an hour) runs apart: its answer comes in the chat and as a notification
+    when it ends. False when the same job is already running."""
+    import threading
+
+    running = core.state.setdefault("fixit", {}).setdefault("running", set())
+    if title in running:
+        return False
+    running.add(title)
+
+    def run():
+        try:
+            answer = work()
+        except Exception as exc:
+            log.exception("%s failed", title)
+            answer = {"text": f"{title}: qualcosa è andato storto ({exc}).", "blocks": [], "kind": "error"}
+        finally:
+            running.discard(title)
+        core.events.push({"type": "job_done", "reply": answer})
+        core.notify(title, answer["text"].split("\n")[0][:200])
+
+    threading.Thread(target=run, name=f"job {title}", daemon=True).start()
+    return True
+
+
 def restart_explorer() -> bool:
     """Restarts Esplora risorse (the taskbar, the Start menu, the desktop): open folders close, programs do not."""
     if not IS_WINDOWS:

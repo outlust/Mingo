@@ -18,6 +18,8 @@ Guide «come si fa» (`HOWTO`, 8): `phone_photos` («come metto le foto dal tele
 
 Azioni sul PC (`ACTIONS`, 2): `bluetooth_off`, `bluetooth_on`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
+**Il servizio di stampa** (2026-12-10, voci 358 e 359 della lista dei problemi di Windows): se è fermo, `fix_printer` lo fa ripartire come amministratore (Windows chiede il permesso) e lo dice; se «Svuota la coda» non toglie le stampe bloccate, `act_fix_print_queue` riavvia il servizio e cancella le stampe in sospeso di tutte le stampanti. Prima diceva solo di riavviare il PC.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |

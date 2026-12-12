@@ -191,6 +191,49 @@ def _now(current, options: list, recon) -> object | None:
     return _latest(options) if not current.file_count else None
 
 
+def _names(text: str) -> set[str]:
+    """The words written with a capital, but the first: in «rilievo Villa Rossi» the names are «villa», «rossi»."""
+    return user_style.words(" ".join(w for w in re.findall(r"[^\W\d_]+", text)[1:] if w[:1].isupper()))
+
+
+def _below_by_name(profile: "user_style.UserOrderProfile", file: Path, words: set[str], recon):
+    """A folder further down named for this file, where a person who knows their folders would go straight away:
+    «offerta Bianchi» in «Lavoro › Clienti › Bianchi Spa», «planimetria Casa Neri» in «Progetti › 2026 › Casa Neri» and
+    not in «Casa», «Fisica1_cinematica» in «UNI › Primo_anno › Fisica_1». Only when it shares more words with the file
+    than any main folder, and only one place does (or one inside the other). Not:
+    - by the words of a period («orario secondo anno» is not for «Primo_anno»), nor into a past one: with «2 anno»
+      there, «appunti biologia» goes in the second year, not in «1 anno › biologia» (_now);
+    - when the file and the folder each have a name the other lacks: «rilievo Villa Rossi» is not for «Villa Bianchi»."""
+    words = words - {user_style.stem(w) for w in PERIODS | set(ORDINALS)}
+    top = max((len(o.name_tokens & words) for o in profile.folders), default=0)
+    said = set(user_style._tokenize(file.stem))
+
+    def score(sig) -> int:
+        # a short word only as written: «gita» is «gite», but «Luca» is not the folder «Luce»
+        same = said & set(user_style._tokenize(sig.name))
+        return sum(len(w) > 3 or any(user_style.stem(t) == w for t in same) for w in sig.name_tokens & words)
+
+    best, found = top, []
+    for chain in profile.below():
+        points = score(chain[-1])
+        if points > best:
+            best, found = points, [chain]
+        elif points == best and found:
+            found.append(chain)
+    if not found:
+        return None
+    deepest = max(found, key=len)
+    if any(c != deepest[:len(c)] for c in found):
+        return None  # two places named for it: the normal way down decides
+    if _names(file.stem) - {w for s in deepest for w in s.name_tokens} and _names(deepest[-1].name) - words:
+        return None
+    for parent, child in zip(deepest, deepest[1:]):
+        now = _now(parent, profile.children(parent), recon)
+        if now is not None and now.path != child.path:
+            return None
+    return deepest[-1]
+
+
 def user_place(profile: "user_style.UserOrderProfile", file: Path, topic: str | None, read, guess: bool,
                recon: "recon_mod.Recon | None" = None) -> Path | None:
     """Where the person would put this file among their own folders, looking as a person looks: the names of the main
@@ -208,7 +251,8 @@ def user_place(profile: "user_style.UserOrderProfile", file: Path, topic: str | 
         if not options:
             break
         if current is None:
-            pick = _pick(options, words, topic, by_topic=guess, recon=recon, text=lambda: user_style.words(read()))
+            pick = _below_by_name(profile, file, words, recon) or _pick(
+                options, words, topic, by_topic=guess, recon=recon, text=lambda: user_style.words(read()))
         else:
             pick = _now(current, options, recon) or _pick(options, words) or _pick(options, words | user_style.words(read()))
             if pick is None and topic:  # «Personale › Banca» for a bank statement

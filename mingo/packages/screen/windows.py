@@ -10,6 +10,17 @@ import time
 from mingo.core.answer import btn, checks, reply, settings_btn
 from mingo.tools import fixit
 
+BLUE_SCREEN = ("La schermata blu vuol dire che Windows si è fermato per un errore e poi riparte da solo. Se è successo "
+               "una volta, non preoccuparti. Se capita spesso: stacca le chiavette e gli apparecchi attaccati da poco, fai "
+               "gli aggiornamenti di Windows e, se continua, portalo da un tecnico con una foto della schermata.")
+
+
+def fix_blue_screen(core) -> dict:
+    """What Windows wrote about its last stops, with their codes (the pc package's crash_report); the advice alone
+    when that package is switched off."""
+    report = core.tool("crash_report")
+    return report() if report else reply(BLUE_SCREEN)
+
 
 # ---- looking and fixing, one problem each (they were the Assistant's _fix_<id>) ---------------------------
 

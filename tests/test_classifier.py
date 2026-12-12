@@ -54,12 +54,16 @@ def test_the_model_knows_every_problem_and_guide_it_was_given_phrases_for():
     assert given <= set(classifier._model()["labels"])
 
 
+SMALL = "non riesco a leggere, è tutto minuscolo"
+
+
 def test_rules_and_model_disagreeing_ask_with_both():
-    # «schermata» made the rules take a screenshot; the model is sure it is the blue screen
-    said = "è comparsa una schermata blu e il computer si è riavviato"
+    # «minuscolo» made the rules take the resolution; the model is sure it is the small text (until 2026-12-10 the
+    # example was «è comparsa una schermata blu», a screenshot for the rules: they read the blue screen now)
+    said = SMALL
     answer = Assistant()._doubt(said, router.route(said))
     labels = [b["args"].get("label") for b in answer["blocks"][0]["buttons"]]
-    assert labels == ["fix_pc:blue_screen", None] and answer["blocks"][0]["buttons"][1]["action"] == "as_said"
+    assert labels == ["fix_pc:small_text", None] and answer["blocks"][0]["buttons"][1]["action"] == "as_said"
 
 
 @pytest.mark.parametrize("said", ["alza il volume", "la stampante non stampa", "non mi va internet",
@@ -87,14 +91,14 @@ def test_a_learnt_choice_is_never_a_risky_action():
 
 
 def test_saying_the_rules_were_right_stops_the_doubt():
-    said = "è comparsa una schermata blu e il computer si è riavviato"
+    said = SMALL
     learned.remember(said, learned.RULES)
     assert Assistant()._doubt(said, router.route(said)) is None
 
 
 def test_the_whole_way_ask_then_learn_then_answer(monkeypatch):
     a = Assistant()
-    said = "è comparsa una schermata blu e il computer si è riavviato"
+    said = SMALL
     ran = []
     monkeypatch.setattr(a, "do_fix_pc", lambda problem: ran.append(problem) or {"text": "ok", "blocks": []},
                         raising=False)
@@ -102,7 +106,7 @@ def test_the_whole_way_ask_then_learn_then_answer(monkeypatch):
     assert first["text"].startswith("Non sono sicuro") and not ran  # asked, nothing run
     a.act("guess", first["blocks"][0]["buttons"][0]["args"])
     again = a.handle(said)  # the second time: straight to it, with the way out
-    assert ran == ["blue_screen", "blue_screen"] and again["blocks"][-1]["buttons"][0]["action"] == "unlearn"
+    assert ran == ["small_text", "small_text"] and again["blocks"][-1]["buttons"][0]["action"] == "unlearn"
 
 
 def test_no_doubt_offers_a_package_switched_off():

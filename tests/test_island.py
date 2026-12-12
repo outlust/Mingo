@@ -67,6 +67,33 @@ def test_the_island_says_wait_until_the_microphone_really_listens():
         assert view["text"] == text and view["voice"] is True, state
 
 
+def test_the_words_understood_appear_while_you_speak(monkeypatch):
+    """While you speak, the island writes what Mingo understood until now; the newest words when they are many."""
+    import threading
+    from mingo.audio import voice
+    from mingo.core.assistant import Assistant
+
+    a = Assistant()
+    a.voice_state, a.recorder.state = "listening", "hearing"
+    heard, guesses = threading.Event(), []
+    detector = a.recorder.detector = voice.PhraseDetector(1.0, 30.0)
+    detector.frames, detector.first = [b"\0\0" * voice.BLOCK] * 20, 5
+
+    def transcribe(wav, **kw):
+        assert kw["live"] and voice.wav_seconds(wav) > 1
+        guesses.append(wav)
+        if len(guesses) == 2:
+            heard.set()  # send pressed: no more guesses
+        return "metti in ordine il desktop" if len(guesses) == 1 else "metti in ordine il desktop e poi apri la cartella dei compiti"
+    monkeypatch.setattr(a.whisper, "transcribe", transcribe)
+    monkeypatch.setattr(Assistant, "LIVE_WORDS_MAX_SECONDS", 99)
+    a._live_words(heard)
+    assert len(guesses) == 2 and a.voice_words == "metti in ordine il desktop"  # the late guess is not shown
+    assert a.island_view()["text"] == "«metti in ordine il desktop»"
+    a.voice_words = "metti in ordine il desktop e poi apri la cartella dei compiti"
+    assert a.island_view()["text"] == "«…e poi apri la cartella dei compiti»"
+
+
 def test_the_island_opens_like_a_zip():
     """Closed: nothing. Opening: a dot in the middle that widens to both sides. Open: the whole island."""
     img = n.render({"text": ""}, 1.5)

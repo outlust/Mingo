@@ -1,6 +1,6 @@
 """Internet: il Wi-Fi, la rete, il router e i problemi del browser. Leggi README.md."""
 from mingo.core.answer import btn, reply
-from mingo.tools import pcdo
+from mingo.tools import fixit, pcdo
 from mingo.understanding.problems import BROKEN
 
 from . import windows
@@ -179,7 +179,34 @@ ACTIONS = [
                 r"\b(?:collegati|connettiti|ricollegati|riconnettiti|collegami|connettimi|ricollegami)\s+(?:a\s+|al\s+|alla\s+)?"
                 r"(?:wifi|wi\s+fi|rete|internet)\b"),
     ("ip_address", r"^(?:il\s+)?(?:mio\s+)?ip$|\b(?:indirizzo\s+ip|il\s+mio\s+ip|qual\s+e\s+(?:il\s+)?(?:mio\s+)?ip)\b"),
+    ("network_reset", r"\b(?:resett\w*|reimpost\w*|azzer\w*|ripristin\w*)\s+(?:la\s+|le\s+|tutta\s+la\s+)?(?:rete|impostazioni\s+(?:di|della)\s+rete)\b|"
+                      r"\breset\s+(?:della\s+|di\s+)?(?:rete|winsock|tcp\s*ip)\b|\bnetsh\s+winsock\b"),
 ]
+
+
+# Rimettere a nuovo la rete di Windows (items 300, 317 of the list: risky, so it is only proposed, with a button)
+NETWORK_RESET = "netsh winsock reset | Out-Null; $r.winsock = $LASTEXITCODE; netsh int ip reset | Out-Null; ipconfig /flushdns | Out-Null"
+
+
+def act_network_reset(core) -> dict:
+    return reply("Rimetto a nuovo la rete di Windows (Winsock e TCP/IP) e svuoto la memoria dei siti (DNS): serve quando "
+                 "internet non va in nessun modo. Le reti Wi-Fi salvate restano; un indirizzo IP fisso, un proxy o una VPN "
+                 "impostati a mano vanno rifatti, e alla fine bisogna riavviare il PC. Procedo?",
+                 {"type": "buttons", "buttons": [btn("Sì, rimetti a nuovo la rete", "network_reset_now", style="danger")]},
+                 kind="warn")
+
+
+def act_network_reset_now(core) -> dict:
+    got = fixit.elevated(NETWORK_RESET, timeout=180)
+    if got is None:
+        return reply(fixit.NO_PERMISSION, kind="warn")
+    if got.get("winsock") != 0:
+        return reply("Windows non ha rimesso a nuovo la rete" + (f": {got['error']}" if got.get("error") else ".")
+                     + " Prova da Impostazioni › Rete e Internet › Impostazioni di rete avanzate › Reimpostazione rete.", kind="warn")
+    return reply("Fatto: la rete di Windows è come nuova. Riavvia il PC per finire, poi ricollegati al Wi-Fi se serve.",
+                 {"type": "buttons", "buttons": [btn("Riavvia adesso", "power", {"what": "restart"}, style="primary",
+                                                     confirm="Riavvio il PC adesso? Salva prima quello che stai facendo.")]},
+                 kind="ok")
 
 
 def act_ip_address(core) -> dict:

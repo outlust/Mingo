@@ -68,7 +68,7 @@ PROBLEMS = [
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
-    ("screenshot", r"screenshot|screen\s*shot|screen\b|cattur\w*\s+(?:lo\s+|lo\s+|dello\s+|una\s+parte\s+dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|schermata|foto\s+(?:di\s+)?(?:quello|cio)\s+che\s+vedo",
+    ("screenshot", r"screenshot|screen\s*shot|screen\b|cattur\w*\s+(?:lo\s+|lo\s+|dello\s+|una\s+parte\s+dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|schermata(?!\s+(?:blu|nera|bianca|di\s+errore|di\s+blocco))|foto\s+(?:di\s+)?(?:quello|cio)\s+che\s+vedo",
      "Win+Maiusc+S: scegli la parte di schermo, poi incollala dove vuoi (Ctrl+V). Win+Stamp salva tutto lo schermo "
      "in Immagini › Screenshot. Oppure dimmi «fammi uno screenshot».", {"do": "fammi uno screenshot"}),
     ("copy_paste", r"copia\w*\s+e\s+incoll\w*|copiare|incollare|tagliare|copio|incollo",
@@ -116,7 +116,7 @@ HOWTO = [
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
     ("screenshot", r"^foto\s+(?:allo\s+|dello\s+)?schermo$|\b(?:screenshot|screen\s+shot|screen|cattura\s+(?:lo\s+|dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|"
-                   r"istantanea\s+dello\s+schermo|schermata|salva\s+(?:quello|cio)\s+che\s+(?:vedo|c\s+e)\s+(?:sullo|nello)\s+schermo)\b"),
+                   r"istantanea\s+dello\s+schermo|schermata(?!\s+(?:blu|nera|bianca|di\s+errore|di\s+blocco))|salva\s+(?:quello|cio)\s+che\s+(?:vedo|c\s+e)\s+(?:sullo|nello)\s+schermo)\b"),
     ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\b(?:togli|disattiva|leva)\s+(?:la\s+|il\s+)?(?:modalita\s+scura|tema\s+scuro)\b"),
     ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
     ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|"

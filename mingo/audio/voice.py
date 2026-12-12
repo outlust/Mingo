@@ -54,9 +54,11 @@ class Whisper(ManagedServer):
             "-l", "it", "-t", str(threads), "-nt",
         ]
 
-    def transcribe(self, wav: bytes, prompt: str = PROMPT, raw: bool = False, fast: bool = False) -> str:
+    def transcribe(self, wav: bytes, prompt: str = PROMPT, raw: bool = False, fast: bool = False,
+                   live: bool = False) -> str:
         """raw: keep punctuation as heard (dictation); otherwise a cleaned command. fast: a short command from the
-        island, two guesses at a time instead of five (quicker answer, the prompt keeps Mingo's words right)."""
+        island, two guesses at a time instead of five (quicker answer, the prompt keeps Mingo's words right).
+        live: the words shown while the person still speaks: not counted in the speed of the phrases."""
         self.ensure_running()
         self.last_used = started = time.time()
         boundary = uuid.uuid4().hex
@@ -82,7 +84,7 @@ class Whisper(ManagedServer):
         with urllib.request.urlopen(req, timeout=120) as resp:
             data = json.loads(resp.read())
         self.last_used = time.time()
-        if wav_seconds(wav) <= 10:
+        if wav_seconds(wav) <= 10 and not live:
             self.recent.append(self.last_used - started)
         text = data.get("text", "")
         return " ".join(NOISE.sub(" ", text).split()) if raw else clean_transcript(text)
@@ -269,6 +271,15 @@ class Recorder:
         # "" not yet, "opening" the microphone is being opened, "hearing" it listens now, "done" finished:
         # the island says «Un attimo…» until it really listens (words said before are lost)
         self.state = ""
+        self.detector: PhraseDetector | None = None  # the phrase being recorded now
+
+    def so_far(self, seconds: float = 10.0) -> bytes:
+        """The last `seconds` of what is being said, while record() still listens: the words shown live."""
+        d = self.detector
+        if d is None or not d.spoke:
+            return b""
+        frames = d.frames[max(0, d.first - d.PRE_ROLL):]
+        return to_wav(normalize(b"".join(frames[-round(seconds * RATE / BLOCK):])))
 
     @staticmethod
     def warm() -> None:
@@ -296,7 +307,7 @@ class Recorder:
                adaptive: bool = False) -> bytes:
         """One phrase: returns when the user stops talking (or presses stop); empty if nobody spoke.
         adaptive: a short command ends at a short pause, a long request waits while you think."""
-        detector = PhraseDetector(silence_after_speech, max_seconds, adaptive=adaptive)
+        detector = self.detector = PhraseDetector(silence_after_speech, max_seconds, adaptive=adaptive)
         wait_blocks = round(wait_for_speech * RATE / BLOCK)
         self.stop_event.clear()
         self.active, self.state = True, "opening"

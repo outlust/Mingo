@@ -1,5 +1,6 @@
 """PC e Windows: ora sbagliata, programmi bloccati, accensione lenta, password di Windows, programmi che non si
-disinstallano o in un'altra lingua. Leggi README.md."""
+disinstallano o in un'altra lingua; e la manutenzione da sistemista: riparare Windows, punto di ripristino, salute
+dei dischi, spegnimenti improvvisi, aggiornare tutti i programmi. Leggi README.md."""
 import re
 import threading
 
@@ -7,15 +8,17 @@ from mingo.core.answer import btn, reply
 from mingo.core.intent import Intent
 from mingo.tools import pcdo, system
 
-from . import windows
+from . import maintenance, windows
+from .maintenance import (act_crash_report, act_disk_health, act_hibernation_off, act_hibernation_on,  # noqa: F401
+                          act_memory_test, act_repair_system, act_restore_point, act_store_reset, act_update_apps)
 
 NAME = "pc"
 TITLE = "PC e Windows"
 EXAMPLES = ["l'ora del pc è sbagliata", "word si è bloccato", "il pc ci mette tanto ad accendersi",
-            "windows non accetta la password", "word è in inglese"]
+            "windows non accetta la password", "ripara i file di sistema"]
 SETTINGS = {"health_watch": "Avvisami se il PC è in difficoltà"}
 JOBS = {"health_watch": {"every": 5 * 60, "heavy": False, "setting": "health_watch"}}
-TOOLS = {}
+TOOLS = {"crash_report": maintenance.crash_report}  # the screen package's blue screen answers with it
 USES = []
 
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
@@ -126,6 +129,14 @@ PROBLEMS += [
               "rigido e libero). Se senti un ticchettio o dei clic ripetuti, può essere il disco che si sta rovinando: "
               "fai subito una copia dei file importanti su una chiavetta o un disco esterno e fallo vedere a un tecnico.",
      "first": False},
+    {"id": "sudden_restart",
+     "about": r"\b(?:pc|computer|portatile|notebook|windows)\b|^(?:mi\s+)?si\s+(?:e\s+)?(?:spent|spegne|riavvi)",
+     "broken": r"\b(?:spent[oa]|spegne|riavviat[oa]|riavvia|riaccess[oa]|riacceso|ripartit[oa])\s+(?:da\s+sol[oa]|all\s+improvviso|"
+               r"di\s+colpo|improvvisamente|senza\s+motivo)\b|\b(?:spegniment\w*|riavvi\w*)\s+improvvis\w*",
+     "examples": ["il pc si spegne da solo", "il computer si è riavviato da solo stanotte",
+                  "il portatile si spegne all'improvviso"],
+     "fix": maintenance.fix_sudden_restart,
+     "first": False},
     {"id": "windows_activation",
      "about": r"\b(?:windows|attivazion\w*)\b",
      "broken": r"\battiva(?:re|rlo)?\s+(?:di\s+)?windows\b|\bwindows\s+(?:non\s+)?(?:e\s+)?(?:attivat\w*|da\s+attivare)|"
@@ -198,6 +209,22 @@ ACTIONS = [
               r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
               r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b|\b(?:metti|manda)\s+in\s+pausa\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
     ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+|la\s+cartella\s+(?:del\s+)?)?cestino\b"),
+    # the system administrator's upkeep (maintenance.py): orders only, the problems behind them are PROBLEMS
+    ("repair_system", r"\b(?:ripar\w*|controll\w*|verific\w*|sistem\w*|aggiust\w*)\s+(?:i\s+)?file\s+(?:di\s+)?(?:sistema|windows)\b|"
+                      r"\bripar\w*\s+(?:il\s+)?(?:sistema(?:\s+operativo)?|windows)$|\b(?:sfc|scannow|dism)\b"),
+    ("restore_point", r"\b(?:crea\w*|fa\w*|fammi|metti)\s+(?:un\s+|il\s+)?(?:nuovo\s+)?punto\s+di\s+ripristino\b"),
+    ("memory_test", r"\btest\w*\s+(?:della\s+|la\s+)?(?:memoria|ram)\b|\b(?:controll\w*|verific\w*|prova)\s+(?:la\s+)?ram\b|"
+                    r"\bdiagnostica\s+(?:della\s+)?memoria\b|\bmdsched\b"),
+    ("disk_health", r"\b(?:salute|stato|smart)\s+(?:e\s+|sono\s+)?(?:del\s+|dei\s+|dell\s+|il\s+|i\s+|l\s+)?(?:disco|dischi|ssd|hard\s+disk)\b|"
+                    r"\b(?:controll\w*|verific\w*)\s+(?:se\s+)?(?:il\s+|i\s+|l\s+)?(?:disco|dischi|ssd|hard\s+disk)\s+(?:sta|e|si\s+sta)\b|"
+                    r"\bho\s+(?:un\s+)?(?:ssd|hdd|disco\s+ssd)\b"),
+    ("crash_report", r"\b(?:schermate|errori)\s+blu\b|\b(?:mostr\w*|fammi\s+vedere|controll\w*|guard\w*)\s+(?:gli\s+|le\s+)?"
+                     r"(?:spegnimenti|riavvi|crash|blocchi)\b"),
+    ("hibernation_off", r"\b(?:disattiv\w*|togli\w*|spegni\w*|disabilit\w*|elimin\w*)\s+(?:l\s+)?ibernazione\b"),
+    ("hibernation_on", r"\b(?:attiv\w*|riattiv\w*|accendi\w*|abilit\w*|rimetti)\s+(?:l\s+)?ibernazione\b"),
+    ("update_apps", r"\baggiorn\w*\s+(?:tutti\s+|tutte\s+)?(?:i\s+|le\s+)?(?:miei\s+|mie\s+)?(?:programmi|app|applicazioni|software)\b|"
+                    r"\bwinget\s+upgrade\b"),
+    ("store_reset", r"\b(?:resett\w*|ripar\w*|reimpost\w*|sblocc\w*)\s+(?:il\s+|lo\s+)?(?:microsoft\s+)?store\b|\bwsreset\b"),
     ("pc_info", r"\b(?:che|quale|quanta|quanto|quali)\b.*\b(?:ram|memoria|processore|cpu|scheda\s+video|windows|sistema\s+operativo|"
                 r"versione\s+di\s+windows|modello\s+del\s+pc)\b.*\b(?:ho|ha|c\s+e|monta|il\s+(?:mio\s+)?pc)\b|"
                 r"\b(?:che|quale)\s+(?:pc|computer|portatile)\s+ho\b|\bcaratteristiche\s+del\s+(?:mio\s+)?(?:pc|computer)\b"),

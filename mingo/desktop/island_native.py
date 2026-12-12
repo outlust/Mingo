@@ -604,7 +604,7 @@ class NativeIsland:
             if not (v.get("kind") == "mic" and time.time() < self._hold):
                 self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
                                   busy=bool(v.get("busy")), more=bool(v.get("more")), voice=bool(v.get("voice")),
-                                  appearance=v.get("appearance", {}))
+                                  quiet=bool(v.get("quiet")), appearance=v.get("appearance", {}))
                 self._show_skin(v.get("skin", "idle"))
         if self._ticks % 17 == 0:  # a game or a video in full screen, the chat open: step aside
             self._follow()
@@ -762,11 +762,12 @@ class NativeIsland:
 
     def _decide(self) -> None:
         """Open or closed: open while the mouse is at the top or on it, while Mingo listens, thinks or says
-        something, or while a costume is on display."""
+        something, or while a costume is on display. Not for quiet work in the background (a download, learning
+        where the files are): that is there for who looks."""
         if self._anchor is None:
             self._anchor = self._top_centre()
         now = time.time()
-        busy = self.state.get("kind") in ("mic", "think") or bool(self.state.get("text"))
+        busy = self.state.get("kind") in ("mic", "think") or bool(self.state.get("text") and not self.state.get("quiet"))
         busy = busy or self.state.get("skin") in SKINS or "skin_from" in self.state
         wants = self.allowed and (not self._autohide() or busy or self._press is not None or self._mouse_wants_it())
         if wants:

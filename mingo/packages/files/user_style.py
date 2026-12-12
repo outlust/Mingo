@@ -31,12 +31,14 @@ NOT_THEIRS = {"desktop.ini", "thumbs.db"}  # Windows puts them in any folder
 
 
 def _tokenize(text: str) -> list[str]:
-    return [t for t in re.findall(r"[a-z0-9]{3,}", normalize(text)) if t not in {"pdf", "doc", "docx", "jpg", "png", "txt"}]
+    """«Fisica1_cinematica» is «fisica», «1», «cinematica»; a class like «4B» stays one word."""
+    return [t for t in re.findall(r"(?<![a-z])\d+[a-z](?![a-z])|[a-z]+|\d+", normalize(text))
+            if (len(t) >= 3 or t[0].isdigit() and t[-1].isalpha()) and t not in {"pdf", "doc", "docx", "jpg", "png", "txt"}]
 
 
 def stem(token: str) -> str:
-    """«bollette» and «bolletta», «manuali» and «manuale»: in Italian the last vowel changes, the word does not."""
-    return token[:-1] if len(token) >= 5 and token[-1] in "aeio" else token
+    """«bollette» and «bolletta», «gite» and «gita»: in Italian the last vowel changes, the word does not."""
+    return token[:-1] if len(token) >= 4 and token[-1] in "aeio" else token
 
 
 def words(text: str) -> set[str]:
@@ -113,6 +115,16 @@ class UserOrderProfile:
         if sig.path not in self._below:
             self._below[sig.path] = [s for name in sig.subfolders if (s := signature(sig.path / name))]
         return self._below[sig.path]
+
+    def below(self, depth: int = 3, limit: int = 400) -> list[tuple[FolderSignature, ...]]:
+        """Every folder under the main ones, down to `depth` layers, as the path from its main folder: by name only,
+        to find «Lavoro › Clienti › Bianchi Spa» for «offerta Bianchi». At most `limit` folders: names cost little to
+        read (one look per folder), but not the whole disk."""
+        chains, layer = [], [(s,) for s in self.folders]
+        for _ in range(depth):
+            layer = [c + (s,) for c in layer for s in self.children(c[-1])][:limit - len(chains)]
+            chains += layer
+        return chains
 
     def format_name(self, proposed_name: str) -> str:
         """Adatta il nome proposto (es. 'Fattura_Enel_2024-03-15.pdf') allo stile dell'utente."""

@@ -22,8 +22,13 @@ def fix_bluetooth(core) -> dict:
 
 
 def fix_printer(core) -> dict:
-    if service_running("spooler") is False:
-        return reply("Il servizio di stampa di Windows è fermo: riavvia il PC e riprova.", kind="warn")
+    restarted = ""
+    if service_running("spooler") is False:  # started as administrator, without asking (the user's decision, 2026-12-10)
+        got = fixit.elevated("Start-Service Spooler -ErrorAction SilentlyContinue; "
+                             "$r.running = (Get-Service Spooler).Status -eq 'Running'", timeout=90)
+        if not (got and got.get("running")):
+            return reply("Il servizio di stampa di Windows è fermo e non riparte: riavvia il PC e riprova.", kind="warn")
+        restarted = "Il servizio di stampa di Windows era fermo: l'ho fatto ripartire. "
     found = printers()
     if not found:
         return reply("Il PC non ha nessuna stampante installata. Accendila, collegala (cavo o stessa rete Wi-Fi) "
@@ -43,7 +48,8 @@ def fix_printer(core) -> dict:
         text = "Ci sono stampe bloccate in coda: svuotala e riprova a stampare."
     else:
         text = "La stampante risulta pronta. Controlla carta e inchiostro, e che nel programma sia scelta lei."
-    return reply(text, checks(rows), {"type": "buttons", "buttons": buttons}, kind="warn" if rows and not all(r[0] for r in rows) else "info")
+    return reply(restarted + text, checks(rows), {"type": "buttons", "buttons": buttons},
+                 kind="warn" if rows and not all(r[0] for r in rows) else "info")
 
 
 def fix_keyboard(core) -> dict:
@@ -73,10 +79,25 @@ def fix_usb(core) -> dict:
 
 # ---- the buttons and the direct actions («accendi il Bluetooth») -------------------------------------------
 
+# the stuck print jobs Windows cannot cancel go with the print service (items 358, 359 of the list)
+SPOOLER_RESET = r"""
+Stop-Service Spooler -Force -ErrorAction SilentlyContinue
+Remove-Item "$env:windir\System32\spool\PRINTERS\*" -Force -ErrorAction SilentlyContinue
+Start-Service Spooler -ErrorAction SilentlyContinue
+$r.running = (Get-Service Spooler).Status -eq 'Running'
+"""
+
+
 def act_fix_print_queue(core, name: str) -> dict:
     if clear_print_queue(name):
         return reply(f"Coda di {name} svuotata: riprova a stampare.", kind="ok")
-    return reply("Non sono riuscito a svuotarla: riavvia il PC e la stampante.", kind="warn")
+    got = fixit.elevated(SPOOLER_RESET, timeout=120)
+    if got is None:
+        return reply(fixit.NO_PERMISSION, kind="warn")
+    if got.get("running"):
+        return reply("Le stampe erano bloccate: ho riavviato il servizio di stampa e le ho cancellate tutte. Riprova a "
+                     "stampare.", kind="ok")
+    return reply("Non sono riuscito a sbloccarla: riavvia il PC e la stampante.", kind="warn")
 
 
 def bluetooth(core, on: bool) -> dict:
@@ -113,7 +134,10 @@ def clear_print_queue(name: str) -> bool:
     if not fixit.IS_WINDOWS:
         return False
     safe = name.replace("'", "''")
-    return "ok" in fixit.ps(f"Get-PrintJob -PrinterName '{safe}' | Remove-PrintJob; 'ok'")
+    # True only when no job is left: Remove-PrintJob says nothing when the service holds them
+    return fixit.ps(f"try {{ Get-PrintJob -PrinterName '{safe}' -ErrorAction Stop | Remove-PrintJob -ErrorAction Stop; "
+                    f"Start-Sleep -Milliseconds 800; @(Get-PrintJob -PrinterName '{safe}' -ErrorAction Stop).Count }} "
+                    "catch { 'error' }").strip() == "0"
 
 
 def service_running(name: str) -> bool | None:

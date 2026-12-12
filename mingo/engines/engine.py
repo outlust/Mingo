@@ -1,6 +1,8 @@
 import hashlib
 import http.client
+import json
 import logging
+import os
 import shutil
 import socket
 import subprocess
@@ -12,7 +14,7 @@ from pathlib import Path
 
 import psutil
 
-from mingo.core.config import IS_WINDOWS, bundled_dir, data_dir
+from mingo.core.config import IS_WINDOWS, bundled_dir, data_dir, home_dir
 
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # The engines work at low priority: when you use the PC your programs come first, so it never feels stuck.
@@ -69,6 +71,9 @@ class Download:
         self.dest.parent.mkdir(parents=True, exist_ok=True)
         part = self.dest.with_suffix(self.dest.suffix + ".part")
         try:
+            if self._reuse(part):
+                part.replace(self.dest)
+                return
             for attempt in range(5):
                 have = part.stat().st_size if part.exists() else 0
                 req = urllib.request.Request(self.url, headers={"User-Agent": "Mingo/0.2"})
@@ -91,19 +96,117 @@ class Download:
                     if attempt == 4:
                         raise
                     time.sleep(2 ** (attempt + 1))
-            if self.sha256:
-                h = hashlib.sha256()
-                with open(part, "rb") as f:
-                    for block in iter(lambda: f.read(1 << 20), b""):
-                        h.update(block)
-                if h.hexdigest().lower() != self.sha256.lower():
-                    part.unlink(missing_ok=True)
-                    raise ValueError("Il file scaricato è danneggiato, riprova.")
+            if not self._intact(part):
+                part.unlink(missing_ok=True)
+                raise ValueError("Il file scaricato è danneggiato, riprova.")
             part.replace(self.dest)
+            if self.sha256:
+                _mark_verified(self.dest)
         except Exception as exc:
             self.state["error"] = str(exc)
         finally:
             self.state["active"] = False
+
+    def _intact(self, path: Path) -> bool:
+        if not self.sha256:
+            return True
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for block in iter(lambda: f.read(1 << 20), b""):
+                h.update(block)
+        return h.hexdigest().lower() == self.sha256.lower()
+
+    def _reuse(self, part: Path) -> bool:
+        """The same model already on the PC (another Mingo, LM Studio, Ollama, Hugging Face, Download): linked, or
+        copied if on another disk, instead of downloaded again: a fresh first run downloaded 3 GB that were already
+        there (2026-12-03). Only with the model's SHA-256, checked on the copy: a file elsewhere may be anything."""
+        if not self.sha256:
+            return False
+        for src in _same_model_elsewhere(self.dest, self.sha256):
+            try:
+                part.unlink(missing_ok=True)
+                try:
+                    os.link(src, part)  # no space taken, no time
+                except OSError:
+                    self.state.update(total=src.stat().st_size, done=0)
+                    with open(src, "rb") as fi, open(part, "wb") as fo:
+                        while chunk := fi.read(1 << 20):
+                            fo.write(chunk)
+                            self.state["done"] += len(chunk)
+                if self._intact(part):
+                    logger.info("model %s reused from %s", self.dest.name, src)
+                    _mark_verified(part, as_path=self.dest)
+                    return True
+                logger.warning("model %s at %s is not the same file: not reused", self.dest.name, src)
+            except OSError:
+                logger.warning("could not reuse %s", src, exc_info=True)
+            part.unlink(missing_ok=True)
+        return False
+
+    def check(self) -> None:
+        """A model already present is checked once (again only if it changes): a damaged one is downloaded again.
+        Before, only a fresh download was checked (2026-12-03). Slow (2-3 GB are read): call it in the background."""
+        try:
+            if not self.sha256 or not self.dest.exists() or _is_verified(self.dest) or self.state["active"]:
+                return
+            if self._intact(self.dest):
+                _mark_verified(self.dest)
+                return
+            logger.warning("model %s is damaged: downloading it again", self.dest.name)
+            self.dest.unlink()  # refused while an engine has it open: then at the next start
+        except OSError:
+            logger.warning("could not check %s", self.dest.name, exc_info=True)
+            return
+        self.start()
+
+
+VERIFIED = "verified.json"  # model file → [size, mtime] when its SHA-256 was checked
+
+
+def _verified() -> dict:
+    try:
+        return json.loads((data_dir() / "models" / VERIFIED).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _is_verified(path: Path) -> bool:
+    st = path.stat()
+    return _verified().get(path.name) == [st.st_size, int(st.st_mtime)]
+
+
+_verified_lock = threading.Lock()
+
+
+def _mark_verified(path: Path, as_path: Path | None = None) -> None:
+    st = path.stat()
+    with _verified_lock:
+        done = _verified()
+        done[(as_path or path).name] = [st.st_size, int(st.st_mtime)]
+        try:
+            (data_dir() / "models" / VERIFIED).write_text(json.dumps(done), encoding="utf-8")
+        except OSError:
+            logger.warning("could not write %s", VERIFIED, exc_info=True)
+
+
+def _same_model_elsewhere(dest: Path, sha256: str):
+    """Where the same model file may already be: by name, or by its SHA-256 where programs name files so."""
+    home, name = home_dir(), dest.name
+    places = [home / "AppData" / "Local" / "Mingo" / "models" / name,  # Mingo's own, when this one uses another folder
+              home / "Downloads" / name,
+              home / ".ollama" / "models" / "blobs" / f"sha256-{sha256.lower()}"]
+    globs = [(home / ".lmstudio" / "models", f"*/*/{name}"), (home / ".cache" / "lm-studio" / "models", f"*/*/{name}"),
+             (home / ".cache" / "huggingface" / "hub", f"models--*/snapshots/*/{name}"),
+             (home / ".cache" / "huggingface" / "hub", f"models--*/blobs/{sha256.lower()}")]
+    seen = set()
+    for p in places + [p for root, pattern in globs if root.is_dir() for p in root.glob(pattern)]:
+        try:
+            if not p.is_file() or p.resolve() == dest.resolve() or p.resolve() in seen:
+                continue
+            seen.add(p.resolve())
+        except OSError:
+            continue
+        yield p.resolve()  # a Hugging Face snapshot is a link to its blob: the real file
 
 
 class ManagedServer:

@@ -94,6 +94,30 @@ def test_only_the_actions_on_the_computer_are_marked_pc():
     assert not catalog.choice("weather").startswith("PC: ") and not catalog.choice("find_file").startswith("PC: ")
 
 
+def test_before_a_pc_action_for_another_thing_mingo_asks(monkeypatch):
+    """«il campanello non suona»: rules and tiny model read the PC's audio; the AI says it is another thing: Mingo
+    asks instead of checking the speakers. Not when the request names the computer, nor for actions not on it."""
+    class Gate(Brain):
+        def next_token(self, system, user, start):
+            if system.startswith(catalog.THIS_PC):
+                self.asked.append(user)
+                return {"2": 0.95, "1": 0.04} if "campanello" in user else {"1": 0.97, "2": 0.02}
+            return super().next_token(system, user, start)
+
+    a = _mingo(monkeypatch, 1, [("fix_pc:audio", 0.9)])
+    a.llm = Gate(1)
+    monkeypatch.setattr(a, "do_fix_pc", lambda **kw: pytest.fail("checked the PC's audio for a doorbell"))
+    answer = a.handle("il campanello non suona")
+    assert answer["text"] == "Parli di questo computer?"
+    assert [(b["action"], b["args"].get("name")) for b in _buttons(answer)] == [("meant", "fix_pc"), ("answer", None)]
+    ran = []
+    monkeypatch.setattr(a, "do_fix_pc", lambda **kw: ran.append(kw) or {"text": "controllo"})
+    assert a.handle("le casse non suonano più")["text"] == "controllo"  # 1: this computer, done at once
+    a.llm.asked.clear()
+    assert a.handle("il campanello del computer non suona")["text"] == "controllo" and a.llm.asked == []
+    assert a._other_thing("il campanello non suona", router.Intent("weather", {"text": "x"})) is None
+
+
 def test_a_pc_order_only_the_ai_saw_is_asked_and_never_run_when_told_not_to(monkeypatch):
     top = [("pc_do:volume_up", 0.6), ("niente", 0.2), ("fix_pc:audio", 0.1)]
     answer = _mingo(monkeypatch, 1, top)._choose("alza la cornetta", None)

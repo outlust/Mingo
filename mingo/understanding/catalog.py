@@ -135,6 +135,19 @@ CHOOSE = ("Sei la parte di Mingo che capisce le richieste. Mingo è l'assistente
           "ricordi, lezioni, conti, file) scegli quando la persona le chiede: a parole non le sapresti fare. "
           "«Rispondere a parole» va bene per una domanda di cultura generale, un consiglio, una traduzione o un testo "
           "da scrivere, una chiacchiera, o una cosa che non è questo PC. Scegli 0 se nessuna interpretazione va bene.")
+# Is it this computer? Asked before a PC action, the answer one token (Assistant._other_thing). Persons and the phone
+# named in passing do not count: a first version stopped 30 of 327 real requests («in videochiamata non mi sentono»),
+# this one 6, and 93 of 130 traps («il campanello non suona») (2026-12-10, docs/piani/modelli-specifici.md)
+THIS_PC = ("Mingo è l'assistente sul computer Windows di una persona. Ti do una sua richiesta: dimmi se è per questo "
+           "computer. 1 = sì: un problema o un ordine per il computer, i suoi programmi, file, finestre, schermo, audio, "
+           "microfono, webcam, internet e wifi, stampante, tastiera, mouse, chiavette e cuffie collegate; anche le "
+           "videochiamate, le email, i messaggi e le truffe viste sul computer, e ogni richiesta che non dice di quale "
+           "apparecchio parla («non sento niente», «la batteria si scarica subito»). Le persone nominate (mio figlio, "
+           "mia nipote, uno al telefono) non contano. 2 = no: il problema o l'ordine è proprio per un'altra cosa, che la "
+           "richiesta nomina: una parte della casa (porta, finestra, cancello, luce, acqua), un elettrodomestico, la "
+           "caldaia, la macchina, il televisore o il decoder, il campanello, un orologio da polso o da muro, il telefono "
+           "quando è lui che non va. Rispondi solo con il numero.")
+THIS_PC_START = '{"parla_di": '
 # the words an action picked by the AI needs, asked apart and only then (Assistant._arg)
 ARG = ("Ti do una richiesta e l'azione scelta per farla. In «arg» copia dalla richiesta le parole che servono "
        "all'azione: per cercare o aprire un file, il suo nome o cosa c'è dentro; per ricordare, tutta l'informazione, "
@@ -155,6 +168,15 @@ SAID = {
     "doc_live_stop": "smettere di correggere mentre scrivo", "open_shown": "aprire un file della lista appena mostrata",
     "doc_work": "correggere o schematizzare il documento aperto", "write": "correggere o riscrivere il testo incollato",
     "correct_file": "correggere gli errori dentro un file salvato", "convert_file": "convertire un file in un altro formato",
+    # the system administrator's upkeep (2026-12-10): the tiny model was never trained on them
+    "pc_do:repair_system": "riparare i file di Windows (SFC e DISM)", "pc_do:restore_point": "creare un punto di ripristino",
+    "pc_do:memory_test": "controllare se la memoria RAM è difettosa", "pc_do:disk_health": "controllare la salute del disco",
+    "pc_do:crash_report": "vedere le schermate blu e gli spegnimenti improvvisi",
+    "pc_do:hibernation_off": "disattivare l'ibernazione per liberare spazio", "pc_do:hibernation_on": "riattivare l'ibernazione",
+    "pc_do:update_apps": "aggiornare tutti i programmi", "pc_do:store_reset": "riparare il Microsoft Store che non scarica",
+    "pc_do:network_reset": "rimettere a nuovo la rete di Windows", "pc_do:update_reset": "rimettere a nuovo Windows Update",
+    "pc_do:battery_health": "controllare la salute della batteria",
+    "fix_pc:sudden_restart": "il PC si spegne o si riavvia da solo",
 }
 # the actions that need words of the request to run (intent_from_llm): «cerca la bolletta» → «bolletta»
 WITH_ARG = {"find_file", "read_file", "correct_file", "where_is", "recall", "remember_fact", "web_search", "explain",
@@ -171,7 +193,7 @@ def describe(label: str) -> str:
     except Exception:  # a missing model file: the words below
         said = ""
     name = label.split(":")[0]
-    return said or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "") or name
+    return said or SAID.get(label) or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "") or name
 
 
 # the upkeep of the PC: about the computer like its problems, its orders and its guides

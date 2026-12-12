@@ -89,9 +89,42 @@ Le tre sbagliate sono tutte note: due in .txt («password wifi» → Casa, «num
 
 Sul desktop vero, solo il piano: guardare le cartelle principali con il loro primo strato richiede 7 ms, tutto il piano senza l'IA 0,22 s. Con il codice di prima il piano aveva richiesto 37 s, quasi tutti per 4 domande all'IA. Adesso le domande all'IA sono una: «tema storia.docx».
 
+## I nomi più in basso (2026-12-10)
+
+Metà degli errori sulle persone mai viste veniva da cartelle giuste due o tre piani sotto una cartella principale dal nome generico. Ora Mingo legge anche **i nomi delle cartelle più in basso**, fino a tre piani sotto le principali e al massimo 400 cartelle, solo i nomi: è quello che fa una persona che conosce le sue cartelle (`organize._below_by_name`, `UserOrderProfile.below`). Ci va dritto se una cartella là sotto ha in comune con il nome del file più parole di ogni cartella principale, e se è una sola (o una dentro l'altra):
+- «offerta Bianchi» → «Lavoro › Clienti › Bianchi Spa»;
+- «planimetria Casa Neri» → «Progetti › 2026 › Casa Neri», non «Casa»;
+- «Fisica1_cinematica» → «UNI › Primo_anno › Fisica_1».
+
+Ci sono quattro eccezioni:
+- le parole dei periodi non contano: «orario secondo anno» non è per «Primo_anno»;
+- non entra in un periodo passato: con «2 anno», «appunti biologia» va nel secondo anno, non in «1 anno › biologia»;
+- se il file e la cartella hanno ciascuno un nome che l'altro non ha, non ci va: «rilievo Villa Rossi» non va in «Villa Bianchi»;
+- una parola corta conta solo scritta uguale: «Luca» non è la cartella «Luce».
+
+Le parole si leggono meglio:
+- «Fisica1» è «fisica»;
+- «4B» resta una parola sola (la classe);
+- singolare e plurale valgono anche per le parole di 4 lettere: «gita» e «Gite».
+
+Misure, con l'IA vera:
+
+| Gruppo | Prima | Adesso |
+|---|---|---|
+| Persone del 9 dicembre (già viste) | 23 su 41 | 26 su 41 |
+| Gruppo 4 (già visto) | 22 su 37 | 26 su 37 |
+| **Gruppo 5, scritto prima del codice e misurato una volta** (`scratchpad/ordine/gruppo5.py`: infermiera, fotografo, liceale, pensionato con cartelle «Cose mie», «Varie») | **24 su 35** | **26 su 35** |
+
+Nel gruppo 5 nessun file che prima andava bene ora sbaglia, e «Annulla» ha rimesso tutto com'era. Sui gruppi già visti c'è stato un errore nuovo, «certificato medico Luca» in «Bollette › Luce», corretto con la regola delle parole corte. Con le stesse frasi di prova, le foto vanno in «Immagini › Foto» (scelta del 9 dicembre): i due gruppi vecchi le aspettavano in «Immagini › 2026» e le contano sbagliate, sia prima sia adesso.
+
+Gli errori che restano nel gruppo 5:
+- 4 sono documenti di un argomento: quando la cartella della persona non ha nel nome né la parola del file né quella dell'argomento, vanno nella cartella dell'argomento in Documenti. Esempi: «Kant», «essay Shakespeare» e «appunti chimica» vanno in «Documenti › Scuola e corsi» invece che in «Liceo › 4 anno»; «polizza auto» va in «Auto e trasporti» invece che in «Famiglia › Assicurazioni»;
+- 2 sono parole di altri: «IKEA» è il nome di una cartella in «Lavoro»; «Gallo» porta il preventivo tra le foto del battesimo invece che in «Amministrazione › Preventivi».
+
 ## Cosa resta
 
 - Un documento in .txt o .md senza parole chiare resta dov'è: niente IA per quei file.
+- Il nome di una cartella più in basso vince anche quando il tipo di file dice altro: il PDF del preventivo «Gallo» va tra le foto «Battesimo Gallo». Un nome scritto tutto in minuscolo non fa vedere i nomi propri: «rilievo villa rossi.pdf» andrebbe in «Villa Bianchi».
 - Una cartella principale con il nome di una parola dell'argomento può prendere un argomento più largo: una «Condominio» in Documenti riceverebbe anche la TARI.
 - Le cartelle dei programmi senza file al primo strato («League of Legends», «PowerShell») sembrano della persona: non ricevono niente se il nome non c'entra, ma compaiono nella domanda della prima volta, dopo le altre.
 

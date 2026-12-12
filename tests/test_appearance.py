@@ -174,6 +174,12 @@ def test_costume_keeps_the_island_visible_but_respects_chat_and_fullscreen(monke
     widget.state["skin"] = "idle"
     widget._decide()
     assert widget._target == 0
+    widget.state.update(text="Scarico l'IA 12% di 2.400 MB", kind="download", quiet=True)
+    widget._decide()
+    assert widget._target == 0  # a download in the background does not keep it open (first run, 2026-12-03)
+    widget.state["quiet"] = False
+    widget._decide()
+    assert widget._target == 1
 
 
 def test_http_preferences_without_a_listening_socket():

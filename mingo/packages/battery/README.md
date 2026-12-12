@@ -11,6 +11,8 @@ Guide «come si fa» (`HOWTO`, 1): `sleep_settings`. Sono i dati: le trova e le 
 
 Azioni sul PC (`ACTIONS`, 1): `battery_level`. Le trova il motore del nucleo `pcdo.match` (regola `rule_pc_do`, nell'ordine unico `pcdo.ORDER`, con i suoi filtri: «non spegnere…», le domande, le parole di altri); le fa `act_<azione>` di questo pacchetto, chiamato da `Assistant.do_pc_do`. A pacchetto spento Mingo dice che è spento.
 
+**La salute della batteria** (2026-12-10, voce 784 della lista dei problemi di Windows): «com'è la salute della batteria», «in che stato è la batteria» → `pc_do:battery_health` (`act_battery_health`). Legge il rapporto di Windows (`powercfg /batteryreport /xml`, senza amministratore) e dice quanta carica tiene rispetto a nuova e quanti cicli ha fatto. Anche `fix_battery` comincia da lì quando la batteria dura poco. Provato in `tests/test_system_admin.py` con un rapporto finto.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) | Risposta |
