@@ -39,7 +39,7 @@ jobs:
           if ! git cat-file -e "$BASE^{commit}" 2>/dev/null || ! git merge-base --is-ancestor "$BASE" "$HEAD"; then
             range="-1 $HEAD"
           fi
-          others=$(git log --format=%an $range | grep -vx -e Marchy02 -e Pietro | sort -u || true)
+          others=$(git log --format=%an $range | grep -vx -e Marchy02 -e matteovao -e Pietro | sort -u || true)
           if [ -n "$others" ]; then echo "Commits by other authors: $others"; exit 1; fi
       - uses: actions/setup-python@v5
         with:
