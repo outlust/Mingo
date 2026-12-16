@@ -5,6 +5,7 @@ the PC stopped by itself, hibernation, every program updated, the Microsoft Stor
 What needs the administrator runs without a question from Mingo (the user's decision, 2026-12-10): Windows asks
 its own. The long jobs answer later, in the chat and as a notification (fixit.later)."""
 import json
+import ntpath
 import os
 import re
 import shutil
@@ -183,7 +184,8 @@ def stops(events: list[dict]) -> list[dict]:
                 asleep = str(data.get("SleepInProgress") or "0") not in ("0", "false")
                 out.append({"when": when, "what": "sleep" if asleep else "power", "code": 0, "by": ""})
         elif e.get("id") == 1074:
-            exe = os.path.basename(re.sub(r"\s*\(.*$", "", str(data.get("param1") or ""))).lower()
+            # the event log always has Windows paths, also when the tests run on Linux
+            exe = ntpath.basename(re.sub(r"\s*\(.*$", "", str(data.get("param1") or ""))).lower()
             if exe and exe not in PERSON:
                 out.append({"when": when, "what": "update" if exe in UPDATE else "program", "code": 0, "by": exe})
     return out
