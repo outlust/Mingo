@@ -49,9 +49,11 @@ class MingoServer:
     def island_op(self, op: str, data: dict | None = None) -> None:
         """A button of the island: from its page, or from the native island (mingo/desktop/island_native.py)."""
         a, island, data = self.assistant, self.island, data or {}
-        if op == "talk":  # the microphone: Mingo listens, does it and answers aloud
-            if a.voice_state == "listening" and a.recorder.active:
+        if op == "talk":  # the microphone: the chat opens and listens; what you say goes there, as if written
+            if a.recorder.active and not a.dictation.active:
                 a.recorder.stop()  # pressed again: I finished talking, go on now
+            elif self.shell:
+                self.shell.show(listen=True)
             elif not (a.voice_state or a.recorder.active):
                 threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
         elif op == "cancel":  # ■ while talking to the island: throw it away, nothing is sent
@@ -139,6 +141,7 @@ class MingoServer:
                 a = server.assistant
                 if parts.path == "/api/status":
                     return self._json({"version": __version__, "llm": a.llm.status(), "voice": a.whisper.status(),
+                                       "ears": a.ears.status(),
                                        "indexing": a.index.building, "listening": a.recorder.active,
                                        "dictation": a.dictation.active, "live": a.live_status(),
                                        "live_fix": a.live_fix_status()})
@@ -207,6 +210,8 @@ class MingoServer:
                     if data.get("op") == "stop":
                         a.recorder.stop()
                         return self._json({"ok": True})
+                    if data.get("op") == "state":  # the words understood so far: the chat writes them in its box
+                        return self._json({"state": a.recorder.state, "words": a.voice_words})
                     return self._json(a.listen())
                 if path == "/api/bar":
                     shell, op = server.shell, data.get("op")

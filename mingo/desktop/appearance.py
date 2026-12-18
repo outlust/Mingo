@@ -63,7 +63,7 @@ def skin_for(action, args=None):
         "performance": {"performance", "close_program"},
         "diagnostic": {"fix_pc", "howto"},
         "backup": {"undo", "undo_last", "save_note", "remember_fact", "remember_place", "remember_link"},
-        "transfer": {"drive_upload", "send_to_phone", "download_model", "download_voice"},
+        "transfer": {"drive_upload", "send_to_phone", "download_model", "download_voice", "download_ears"},
     }
     for skin, names in groups.items():
         if action in names:

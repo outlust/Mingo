@@ -76,19 +76,23 @@ def test_home_lists_tasks_news_and_actions():
 
 
 def test_listen_without_voice_model_starts_download(monkeypatch):
+    """Nothing on the PC understands the voice yet: the microphone's recogniser downloads (not Whisper too)."""
     assistant = Assistant()
     started = []
-    monkeypatch.setattr(assistant.whisper.download, "start", lambda: started.append(True))
+    monkeypatch.setattr(assistant.ears, "start_download", lambda: started.append("ears"))
+    monkeypatch.setattr(assistant.whisper.download, "start", lambda: started.append("whisper"))
     result = assistant.listen()
-    assert started and result["downloading"] and assistant.whisper.model["size"] in result["error"]
-    assert result["progress"] == "voice"  # the chat shows a live progress bar
+    assert started == ["ears"] and result["downloading"] and assistant.ears.model["size"] in result["error"]
+    assert result["progress"] == "ears"  # the chat shows a live progress bar
 
 
 def test_download_actions_show_live_progress(monkeypatch):
     assistant = Assistant()
     monkeypatch.setattr(assistant.whisper.download, "start", lambda: None)
     monkeypatch.setattr(assistant.llm.download, "start", lambda: None)
+    monkeypatch.setattr(assistant.ears, "start_download", lambda: None)
     assert assistant.act("download_voice", {})["blocks"] == [{"type": "progress", "engine": "voice"}]
+    assert assistant.act("download_ears", {})["blocks"] == [{"type": "progress", "engine": "ears"}]
     assert assistant.act("download_model", {})["blocks"] == [{"type": "progress", "engine": "llm"}]
     assistant.llm.download.state["active"] = True
     assert assistant.llm_missing("missing")["blocks"] == [{"type": "progress", "engine": "llm"}]

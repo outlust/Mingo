@@ -200,6 +200,7 @@ class Settings:
     island_autohide: bool = True  # the island shows when the mouse goes to the top of the screen  # the mini tutorial opens by itself until it is seen once
     city: str = ""  # for the weather: "abito a Bologna"
     speak_replies: bool = False
+    voice_stop_at_pause: bool = True  # the microphone: the request goes when you stop talking (off: press again)
     search_engine: str = "auto"  # "auto": Google, or Brave/DuckDuckGo/Ecosia if that is your browser; or a name of ENGINES
     ai_correction: bool = False  # off: only the sure corrections (rules, dictionary, learnt table), instant
     voice_choice: str = ""  # "" = chosen for this PC; "medium"/"small" = the more precise one turned out too slow here

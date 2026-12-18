@@ -20,6 +20,12 @@ from PyInstaller.utils.hooks import collect_data_files  # noqa: E402
 
 silero = collect_data_files("silero_vad_lite", includes=["data/*"])
 
+# The microphone's recogniser (mingo/audio/voice.py Parakeet): onnx-asr reads its sound filters from its data folder
+# and, when imported, its own version from the package's metadata (without it: PackageNotFoundError).
+from PyInstaller.utils.hooks import copy_metadata  # noqa: E402
+
+onnx_asr = collect_data_files("onnx_asr", includes=["preprocessors/data/*"]) + copy_metadata("onnx-asr")
+
 a = Analysis(
     [str(ROOT / "mingo" / "__main__.py")],
     pathex=[str(ROOT)],
@@ -28,12 +34,12 @@ a = Analysis(
            (str(ROOT / "mingo" / "tools" / "hunspell"), "mingo/tools/hunspell"),
            (str(ROOT / "mingo" / "data" / "classifier"), "mingo/data/classifier"),
            (str(ROOT / "mingo" / "addons"), "mingo/addons"),
-           (str(ROOT / "mingo" / "packages" / "documents" / "word"), "mingo/packages/documents/word")] + silero
+           (str(ROOT / "mingo" / "packages" / "documents" / "word"), "mingo/packages/documents/word")] + silero + onnx_asr
     + ([(str(ROOT / "mingo" / "tools" / "omofoni.json.gz"), "mingo/tools")]
        if (ROOT / "mingo" / "tools" / "omofoni.json.gz").exists() else [])
     + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32",
-                   "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite",
+                   "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite", "onnx_asr",
                    "spylls.hunspell", "winrt.windows.media.ocr", "winrt.windows.globalization",
                    "winrt.windows.graphics.imaging", "winrt.windows.storage", "winrt.windows.storage.streams",
                    "winrt.windows.foundation", "winrt.windows.foundation.collections"],

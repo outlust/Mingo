@@ -50,13 +50,15 @@ def _check_models(assistant: Assistant) -> None:
     """The models on disk, checked once each: a damaged one is downloaded again. A minute after the start, one at a
     time, not to slow Mingo down while it opens."""
     time.sleep(60)
-    for download in (assistant.llm.download, assistant.whisper.download, assistant.speaker.natural.download):
+    for download in (assistant.llm.download, assistant.whisper.download, assistant.speaker.natural.download,
+                     *assistant.ears.downloads):
         download.check()
 
 
 def _maybe_download_models(assistant: Assistant) -> None:
     threading.Thread(target=_check_models, args=(assistant,), daemon=True).start()
     assistant.start_voice_upgrade()  # who used the old voice model gets the better one, in the background
+    assistant.start_ears()  # and the microphone's new recogniser
     assistant.start_brain_upgrade()  # the same for the AI, on PCs strong enough for the big one
     assistant.start_natural_voice()  # replies read aloud with a natural Italian voice
     if (data_dir() / "models").exists() or assistant.settings.plan().tier == "leggero":

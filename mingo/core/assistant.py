@@ -29,7 +29,7 @@ from mingo.core.memory import Memory
 from mingo.tools import browser, files, fixit, howto, italian, pcdo, system
 from mingo.audio import speech
 from mingo.audio.speech import Speaker
-from mingo.audio.voice import Recorder, Whisper, voice_message
+from mingo.audio.voice import Parakeet, Recorder, Whisper, clean_transcript, voice_message
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +91,8 @@ class Assistant:
         self.memory = memory or Memory()
         self.log = log or ActionLog()
         self.llm = self._new_llm()
-        self.whisper = self._new_whisper()
+        self.whisper = self._new_whisper()  # the dictation into other programs and the lessons
+        self.ears = Parakeet()  # what you say to Mingo (its microphone)
         self._voice_upgrading = False
         self.recorder = Recorder()
         self.dictation = Dictation(self.recorder, lambda: self.whisper, winsys.type_text, winsys.backspace,
@@ -151,6 +152,8 @@ class Assistant:
             items.append({"key": "autostart", "label": "Avvia Mingo quando accendi il PC", "value": winsys.autostart_enabled()})
         items.append({"key": "speak_replies", "label": "Leggi le risposte ad alta voce", "value": s.speak_replies,
                       "disabled": not self.speaker.available})
+        items.append({"key": "voice_stop_at_pause", "value": s.voice_stop_at_pause,
+                      "label": "Quando smetto di parlare, manda quello che ho detto (spento: premo io di nuovo il microfono)"})
         items.append({"key": "ai_correction", "label": "Correzione anche con l'IA (trova più errori, ma può sbagliare)",
                       "value": s.ai_correction})
         items.append({"key": "island_autohide", "label": "Nascondi l'isola: compare portando il mouse in alto",
@@ -222,6 +225,21 @@ class Assistant:
         self.start_brain_upgrade()
         self.start_voice_upgrade()
 
+    def start_ears(self) -> None:
+        """At the start: the recogniser on the PC is loaded now, ready for the first word; who already talks to Mingo
+        without it gets it in the background (Whisper understands meanwhile)."""
+        if self.ears.ready():
+            def warm():
+                try:
+                    self.ears.warm()
+                except EngineUnavailable:
+                    pass  # the microphone says what is wrong when pressed
+            threading.Thread(target=warm, name="parakeet-warm", daemon=True).start()
+            return
+        if self.whisper.usable_model() is None or shutil.disk_usage(data_dir()).free < 2 * 1024**3:
+            return
+        self.ears.start_download()
+
     def start_natural_voice(self) -> None:
         """Who has «leggi le risposte» on gets the natural voice, downloaded once in the background."""
         if self.settings.speak_replies and not self.speaker.natural.ready():
@@ -281,6 +299,8 @@ class Assistant:
             s.ai_correction = bool(value)
         elif key == "island_autohide":
             s.island_autohide = bool(value)
+        elif key == "voice_stop_at_pause":
+            s.voice_stop_at_pause = bool(value)
         elif key == "speak_replies":
             s.speak_replies = bool(value)
             if not value:
@@ -343,26 +363,38 @@ class Assistant:
 
     def listen(self, quick: bool = False) -> dict:
         """One phrase from the microphone, as text. quick: from the island: it listens until you press the
-        microphone again (pauses to think never cut you), and the recogniser answers faster."""
+        microphone again (pauses to think never cut you), and the recogniser answers faster. From the chat it ends
+        when you stop talking («Quando smetto di parlare…» in the settings; off: when you press it again)."""
         if self.live_status():
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
             return {"error": "Sto scrivendo sotto dettatura: premi Ctrl+Alt+D (o di' «fine dettatura») per fermarla."}
-        status = self.whisper.status()
-        if status["state"] in ("missing", "download"):
-            self.whisper.download.start()
-            return {"error": voice_message("missing", self.whisper.model.get("size", "")), "downloading": True, "progress": "voice"}
-        self.start_voice_upgrade()
+        ears = self.ears.ready()
+        if not ears:  # the new recogniser comes once; Whisper understands meanwhile, if it is on the PC
+            self.ears.start_download()
+            if self.whisper.status()["state"] in ("missing", "download"):
+                return {"error": voice_message("missing", self.ears.model["size"]), "downloading": True, "progress": "ears"}
+            self.start_voice_upgrade()
         self.warm_ai()  # while the person speaks
         if self._voice_upgrading and not self.whisper.upgrade_pending():
             self._voice_upgrading = False
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
+
+        def understand(wav: bytes, live: bool = False) -> str:
+            if ears:
+                return clean_transcript(self.ears.transcribe(wav))
+            return self.whisper.transcribe(wav, fast=quick or live, live=live)
+
         self.voice_words, heard = "", threading.Event()
-        threading.Thread(target=self._live_words, args=(heard,), name="live-words", daemon=True).start()
+        threading.Thread(target=self._live_words, args=(heard, understand, self.ears.warm if ears else None),
+                         name="live-words", daemon=True).start()
         try:
             try:
-                wav = self.recorder.record(**ISLAND_LISTEN) if quick else self.recorder.record()
+                if quick or not self.settings.voice_stop_at_pause:
+                    wav = self.recorder.record(**ISLAND_LISTEN)  # until the microphone is pressed again
+                else:
+                    wav = self.recorder.record(max_seconds=120)
             finally:
                 heard.set()
             if quick and self.recorder.cancelled:  # ■ pressed: nothing to understand, nothing to do
@@ -371,33 +403,40 @@ class Assistant:
                 self.voice_state = "thinking"  # the island says «Ci penso…» while the words are understood
             if not wav:
                 return {"error": "Non ho sentito niente. Riprova parlando vicino al microfono."}
-            text = self.whisper.transcribe(wav, fast=quick)
+            text = understand(wav)
         except EngineUnavailable as exc:
             return {"error": voice_message(str(exc))}
         except OSError as exc:
             return {"error": f"Non sono riuscito a capire l'audio: {exc}"}
-        self._check_voice_speed()
+        if not ears:
+            self._check_voice_speed()
         if not text:
             return {"error": "Non ho capito bene. Puoi ripetere?"}
         return {"text": text}
 
     LIVE_WORDS_MAX_SECONDS = 1.5  # a guess slower than this: no more for this phrase (it would delay the answer)
 
-    def _live_words(self, heard: threading.Event) -> None:
-        """While you speak, the words understood until now, written in the island as they come (the user asked,
-        2026-12-03). One guess at a time on the last seconds: when you press send, the recogniser is busy at most
-        with one short guess; on a PC where a guess is slow, no more guesses for that phrase. heard: set when the
-        recording ends."""
+    def _live_words(self, heard: threading.Event, understand, warm=None) -> None:
+        """While you speak, the words understood until now, written in the island and in the chat's box as they come
+        (the user asked, 2026-12-03 and 2026-12-16). One guess at a time: when you stop, the recogniser is busy at
+        most with one short guess; on a PC where a guess is slow, no more guesses for that phrase. heard: set when the
+        recording ends. warm: loads Parakeet first, while you start talking (not counted as a slow guess); it is
+        quick enough to read the whole phrase each time, Whisper only its last 10 seconds."""
         def listening() -> bool:
             return not heard.is_set() and not self.recorder.cancelled
 
-        while not heard.wait(0.8) and listening():
-            wav = self.recorder.so_far()
+        if warm:
+            try:
+                warm()
+            except EngineUnavailable:
+                return  # the final understanding says what is wrong
+        while not heard.wait(0.5 if warm else 0.8) and listening():
+            wav = self.recorder.so_far(30 if warm else 10)
             if not wav:
                 continue
             started = time.time()
             try:
-                words = self.whisper.transcribe(wav, fast=True, live=True)
+                words = understand(wav, live=True)
             except (EngineUnavailable, OSError):
                 return
             if listening() and words:
@@ -1316,3 +1355,7 @@ class Assistant:
     def act_download_voice(self) -> dict:
         self.whisper.download.start()
         return reply("Riprovo a scaricare la voce.", {"type": "progress", "engine": "voice"})
+
+    def act_download_ears(self) -> dict:
+        self.ears.start_download()
+        return reply("Riprovo a scaricare la voce.", {"type": "progress", "engine": "ears"})

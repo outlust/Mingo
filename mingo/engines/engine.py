@@ -44,7 +44,8 @@ def find_binary(name: str, subdir: str = "") -> Path | None:
 
 def stop_leftovers() -> None:
     """Engines left running by a Mingo that crashed or was closed from Task Manager hold 1-2 GB until reboot."""
-    folders = [bundled_dir() / "bin", data_dir() / "bin"]
+    # resolved: bin may be a link (a junction to build\bin here) and the processes give the real path
+    folders = [(bundled_dir() / "bin").resolve(), (data_dir() / "bin").resolve()]
     for p in psutil.process_iter(["name", "exe"]):
         name, exe = (p.info["name"] or "").lower(), p.info["exe"]
         if name.removesuffix(".exe") in ("llama-server", "whisper-server") and exe                 and any(Path(exe).is_relative_to(f) for f in folders):  # only Mingo's own, never the user's

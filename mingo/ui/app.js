@@ -222,6 +222,7 @@ function compareBlock(b) {
 
 const ENGINES = {
   voice: { ready: "Fatto! La voce è pronta: premi il microfono e parla.", retry: "download_voice" },
+  ears: { ready: "Fatto! La voce è pronta: premi il microfono e parla.", retry: "download_ears" },
   llm: { ready: "Fatto! Il cervello IA è pronto: ora capisco anche frasi più libere.", retry: "download_model" },
 };
 const progressBars = new Set();
@@ -483,6 +484,8 @@ async function send(text) {
   }
 }
 
+// The microphone (the user, 2026-12-16): Mingo listens on the PC, nothing of Windows on the screen. The words
+// appear in the box while you speak and, when you stop, go as if you had typed them.
 async function startListening() {
   if (state.listening) return;
   state.listening = true;
@@ -491,14 +494,29 @@ async function startListening() {
   $("mic").classList.add("on");
   setBusy(0);
   fitWindow();
+  const typed = input.value.trim();  // already written: what you say comes after it
+  const join = (words) => [typed, words].filter(Boolean).join(" ");
+  const live = setInterval(async () => {
+    try {
+      const s = await api("/api/voice", { op: "state" });
+      if (state.listening && s.words) {
+        input.value = join(s.words);
+        input.scrollLeft = input.scrollWidth;  // one line: the newest words in sight
+      }
+    } catch { /* the next look */ }
+  }, 300);
   try {
     const res = await api("/api/voice", { op: "listen" });
-    if (res.text) send(res.text);
+    clearInterval(live);
+    input.value = typed;
+    if (res.text) send(join(res.text));
     else if (res.error) renderReply({ text: res.error, kind: res.downloading ? "info" : "warn",
-      blocks: res.progress ? [{ type: "progress", engine: res.progress }] : [] });
+      blocks: res.blocks || (res.progress ? [{ type: "progress", engine: res.progress }] : []) });
   } catch (e) {
+    input.value = typed;
     renderReply({ text: "La voce non funziona in questo momento.", kind: "error" }, undefined, false);
   } finally {
+    clearInterval(live);
     state.listening = false;
     $("listening").hidden = true;
     $("mic").classList.remove("on");
@@ -620,7 +638,7 @@ window.mingo = {
 
 const TUTORIAL = [
   { focus: "logo", title: "Mingo si nasconde in alto", text: "Porta il mouse al bordo alto dello schermo, al centro: Mingo si apre. Quando ti allontani si richiude." },
-  { focus: "talk", title: "Premi il microfono e parla", text: "Con calma, anche a pause. Quando hai finito premi ■.",
+  { focus: "talk", title: "Premi il microfono e parla", text: "Quando smetti di parlare, quello che hai detto arriva nella chat come se l'avessi scritto.",
     example: "«Crea un file sul desktop chiamato spesa e scrivi latte e uova»" },
   { focus: "chat", title: "Preferisci scrivere?", text: "Apri la chat dall'isola, oppure premi Ctrl+Alt+M ovunque." },
   { focus: "menu", title: "Tutto il resto è nel menu", text: "Impostazioni, azioni rapide e questo tutorial, quando vuoi." },

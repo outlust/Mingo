@@ -79,15 +79,14 @@ def test_the_words_understood_appear_while_you_speak(monkeypatch):
     detector = a.recorder.detector = voice.PhraseDetector(1.0, 30.0)
     detector.frames, detector.first = [b"\0\0" * voice.BLOCK] * 20, 5
 
-    def transcribe(wav, **kw):
-        assert kw["live"] and voice.wav_seconds(wav) > 1
+    def understand(wav, live=False):
+        assert live and voice.wav_seconds(wav) > 1
         guesses.append(wav)
         if len(guesses) == 2:
             heard.set()  # send pressed: no more guesses
         return "metti in ordine il desktop" if len(guesses) == 1 else "metti in ordine il desktop e poi apri la cartella dei compiti"
-    monkeypatch.setattr(a.whisper, "transcribe", transcribe)
     monkeypatch.setattr(Assistant, "LIVE_WORDS_MAX_SECONDS", 99)
-    a._live_words(heard)
+    a._live_words(heard, understand)
     assert len(guesses) == 2 and a.voice_words == "metti in ordine il desktop"  # the late guess is not shown
     assert a.island_view()["text"] == "«metti in ordine il desktop»"
     a.voice_words = "metti in ordine il desktop e poi apri la cartella dei compiti"

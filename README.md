@@ -17,7 +17,7 @@ Requisiti: Windows 10/11 64 bit, 8 GB di RAM consigliati. Nessuna scheda video r
 Mingo **non ha una finestra fissa**: è una piccola **isola** nascosta in alto al centro dello schermo.
 
 - **Porta il mouse sul bordo in alto**: l'isola si apre (microfono, chat, menu). Si richiude da sola quando ti allontani. Resta nascosta solo durante video, giochi e presentazioni a schermo intero.
-- **Ctrl+Alt+M** da qualsiasi programma: si apre la chat, una barra in alto. Scrivi, oppure premi il microfono e parla (lo premi di nuovo quando hai finito).
+- **Ctrl+Alt+M** da qualsiasi programma: si apre la chat, una barra in alto. Scrivi, oppure premi il microfono e parla: smette di ascoltare quando smetti di parlare (o quando lo premi di nuovo).
 - **Ctrl+Alt+D**: detti nel programma aperto. **Ctrl+Alt+C**: corregge il testo selezionato.
 - **Icona vicino all'orologio**: il menu con Novità (cosa ha fatto da solo, con *Annulla*), Impostazioni ed Esci.
 - **Esc** o un clic fuori: chat e menu spariscono.
@@ -37,7 +37,9 @@ I lavori pesanti partono solo quando il PC è poco usato e non con la batteria s
 
 ### Voce
 
-Il riconoscimento vocale usa **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello: *medium* (circa 540 MB, più preciso) sui PC con almeno 4 core, *small* (circa 190 MB) sui PC più deboli, così la risposta resta veloce. Mingo misura comunque quanto ci mette: se sul tuo PC la voce precisa impiega più di 8 secondi a frase per tre volte di fila, passa da sola a quella veloce (e te lo dice nelle Novità).
+Quando premi il microfono (nell'isola o nella chat) si apre la chat e Mingo ti ascolta: le parole compaiono nella casella mentre parli, con punteggiatura e maiuscole, e quando smetti di parlare partono come se le avessi scritte. Con «Quando smetto di parlare, manda quello che ho detto» spento, le mandi tu premendo di nuovo il microfono. Tutto avviene sul PC, senza internet e senza finestre di Windows: la voce la capisce **Parakeet** di NVIDIA (circa 670 MB, scaricato una volta), dentro Mingo. Finché non è scaricato, capisce whisper.cpp.
+
+La dettatura nei programmi (Ctrl+Alt+D) e le lezioni usano ancora **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello: *medium* (circa 540 MB, più preciso) sui PC con almeno 4 core, *small* (circa 190 MB) sui PC più deboli, così la risposta resta veloce. Mingo misura comunque quanto ci mette: se sul tuo PC la voce precisa impiega più di 8 secondi a frase per tre volte di fila, passa da sola a quella veloce (e te lo dice nelle Novità).
 
 ### Google Drive e ponte tra due IA
 

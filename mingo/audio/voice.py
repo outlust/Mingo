@@ -11,8 +11,8 @@ import uuid
 import wave
 from pathlib import Path
 
-from mingo.core.config import VOICE_MODELS
-from mingo.engines.engine import EngineUnavailable, ManagedServer
+from mingo.core.config import VOICE_MODELS, data_dir
+from mingo.engines.engine import Download, EngineUnavailable, ManagedServer
 from mingo.engines.machine import engine_threads
 
 RATE = 16000
@@ -88,6 +88,111 @@ class Whisper(ManagedServer):
             self.recent.append(self.last_used - started)
         text = data.get("text", "")
         return " ".join(NOISE.sub(" ", text).split()) if raw else clean_transcript(text)
+
+
+# What you say to Mingo, understood on the PC almost like the online dictation (the user, 2026-12-16: «una cosa
+# moooolto simile ma in locale»): NVIDIA Parakeet TDT 0.6B v3 (25 European languages, it writes punctuation and
+# capitals) run by onnx-asr inside Mingo, no server. Measured on 40 Italian FLEURS phrases (14 s each, never seen):
+# 2.3% words wrong in 1.0 s a phrase; Canary 1B v2 2.2% in 1.7 s (and 1 GB); Whisper turbo 2.2% in 15.5 s with its
+# whole window, 14.9% in 9.7 s as Mingo used it (sized on the clip it wrote whole sentences 3-4 times). Its mistakes
+# are foreign names (Larson, Asunción) and spellings (pre-cristiano), not everyday Italian.
+PARAKEET_REVISION = "743e48668fed59e6a048e6dfb00776385f4b9ee9"
+PARAKEET = {
+    "name": "Parakeet (NVIDIA)", "size": "670 MB", "type": "nemo-parakeet-tdt-0.6b-v3",
+    "url": f"https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/{PARAKEET_REVISION}/",
+    "files": {  # SHA-256; the two models' are the ones Hugging Face publishes
+        "config.json": "7bca5613d27a6afbd685bc7fed04a216e75370c5e62db1d14dbd97bbdc8b29cd",
+        "vocab.txt": "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
+        "encoder-model.int8.onnx": "e8d4ad9e39f32d3fa75d7b688bd125fb9e4e471f84ef633254d8407982c80642",
+        "decoder_joint-model.int8.onnx": "f47653b884df8e3ff8fb8153140398c2e3cbc76ef90d1265e2051041e6822c2c",
+    },
+}
+
+
+class Parakeet:
+    """The microphone's recogniser: loaded when Mingo starts and kept (770 MB), so the words show up live from the
+    first second you speak: loaded at the press, it took 5 s and the phrase was over before any word showed (measured
+    2026-12-18). One phrase at a time: the words shown live and the final ones never run together."""
+
+    def __init__(self):
+        self.model = PARAKEET
+        self.folder = data_dir() / "models" / "parakeet" / PARAKEET_REVISION
+        self.downloads = [Download(PARAKEET["url"] + name, self.folder / name, sha)
+                          for name, sha in PARAKEET["files"].items()]
+        self._asr = None
+        self._lock = threading.Lock()
+        self.last_used = 0.0
+
+    def ready(self) -> bool:
+        return all(d.dest.exists() for d in self.downloads)
+
+    def start_download(self) -> None:
+        for d in self.downloads:
+            d.start()
+
+    def status(self) -> dict:
+        """The same as the other engines': the chat's download bar reads it."""
+        states = [d.state for d in self.downloads]
+        download = {"active": any(s["active"] for s in states), "done": sum(s["done"] for s in states),
+                    "total": sum(s["total"] for s in states), "error": next((s["error"] for s in states if s["error"]), None)}
+        if self.ready():
+            state = "running" if self._asr is not None else "ready"
+        else:
+            state = "download" if download["active"] else "missing"
+        return {"state": state, "model": self.model["name"], "size": self.model["size"], "download": download,
+                "upgrading": False}
+
+    def warm(self) -> None:
+        """Loads the model and runs it once on a second of silence, while you start talking: its first run is slower
+        (measured: the first phrase in 1.6 s without this, 0.5-0.65 s with it; the run takes 1.2-1.4 s)."""
+        with self._lock:
+            if self._asr is None:
+                self._load()
+                import numpy as np  # onnx-asr's own dependency
+
+                self._recognize(np.zeros(RATE, dtype=np.float32))
+
+    def _load(self):
+        if self._asr is None:
+            started = time.time()
+            try:
+                import onnx_asr
+                import onnxruntime
+            except ImportError as exc:
+                raise EngineUnavailable("no_engine") from exc
+            options = onnxruntime.SessionOptions()
+            # measured on a Core Ultra 7 (12 cores of three kinds): 6 threads read a 5 s phrase in 0.20 s, all of
+            # them in 0.70 s (the slowest cores hold the others back)
+            options.intra_op_num_threads = engine_threads(cap=6)
+            try:
+                self._asr = onnx_asr.load_model(self.model["type"], path=self.folder, quantization="int8",
+                                                sess_options=options)
+            except Exception as exc:  # a damaged file: the voice says so, Mingo goes on
+                log.warning("parakeet: cannot load the model", exc_info=True)
+                raise EngineUnavailable("crashed") from exc
+            log.info("parakeet: loaded in %.1f s", time.time() - started)
+        self.last_used = time.time()
+        return self._asr
+
+    def transcribe(self, wav: bytes) -> str:
+        """The words of a WAV as the Recorder makes it (16 kHz, mono, 16 bit), with punctuation and capitals."""
+        import numpy as np
+
+        with wave.open(io.BytesIO(wav)) as w:
+            pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+        with self._lock:
+            text = self._recognize(pcm.astype(np.float32) / 32768)
+        return " ".join(text.split())
+
+    def _recognize(self, samples) -> str:
+        asr = self._load()
+        try:
+            text = asr.recognize(samples, sample_rate=RATE)
+        except Exception as exc:
+            log.warning("parakeet: recognition failed", exc_info=True)
+            raise EngineUnavailable("crashed") from exc
+        self.last_used = time.time()
+        return text
 
 
 def wav_seconds(wav: bytes) -> float:
