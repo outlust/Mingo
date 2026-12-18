@@ -105,7 +105,7 @@ Dal telefono si chiedono `check_url` e `check_downloads` (sono in `REMOTE_INTENT
 ## Test, corpus e check su Windows
 
 ```
-python -m pytest -q tests/test_problems.py tests/test_clickfix.py tests/test_security.py tests/test_assistant.py tests/test_performance_guards.py tests/test_packages.py
+python -m pytest -q tests/test_problems.py tests/test_security.py tests/test_assistant.py tests/test_performance_guards.py tests/test_packages.py
 python packaging/intent_corpus.py
 python packaging/fixit_corpus.py
 ```
