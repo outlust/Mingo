@@ -29,6 +29,7 @@ Azioni sul PC (`ACTIONS`, 1): `open_folder`. Le trova il motore del nucleo `pcdo
 | Frase | Intent / problema | Risposta |
 |---|---|---|
 | «trovami il pdf del contratto», «dov'è la bolletta della luce» | `find_file` | l'elenco dei file con «Apri», «Mostra», «Correggi», «Drive»; a voce apre subito la cartella del primo |
+| «trova la cartella della scuola», «apri la cartella fatture», «dov'è la cartella delle foto del mare» | `find_file` | le cartelle con quelle parole nel nome (quelle sopra contano: «compiti di scuola» trova Scuola\Compiti), con «Apri» e «Mostra»; a voce apre la prima. Senza la parola «cartella» («trova scuola») le cartelle vengono prima dei file. Prese dai percorsi dei file già nell'indice (`FileIndex.folders`): una cartella vuota non si trova |
 | «dove ho messo le bollette» | `where_is` | il posto ricordato con «Apri la cartella», altrimenti come `find_file` |
 | «aprilo», «apri il secondo», «fammi vedere dov'è» (dopo un elenco) | `open_shown` | apre il file o la sua cartella |
 | «metti in ordine la cartella Download», «metti in ordine download, desktop e documenti» | `organize` | il piano per argomento con il pulsante «Metti in ordine» |

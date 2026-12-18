@@ -217,6 +217,9 @@ WRITTEN_INSIDE = re.compile(r"\b(?:con (?:sopra |dentro )?scritt[oa]|che contien
                             r"scritto|in cui c['’ ]?(?:è|e)(?: scritto)?|che parla(?:no)? di|che dice)\s+(.+)", re.I)
 
 
+FOLDER_ASKED = re.compile(r"\bcartell[ae]\b")
+
+
 def do_find_file(core, query: str) -> dict:
     m = WRITTEN_INSIDE.search(query)
     if m:
@@ -225,10 +228,24 @@ def do_find_file(core, query: str) -> dict:
         if inside:
             return reply(f"{len(inside)} file {'contiene' if len(inside) == 1 else 'contengono'} «{words}»:", file_list(core, [file_row(p) for p in inside]))
         query = words  # nothing inside (or Windows does not index there): maybe it is in the name
+    folders = core.index.folders(query)
+    if folders and FOLDER_ASKED.search(normalize(query)):  # «trova la cartella delle fatture»: the folder itself
+        if core.voice_mode:  # said aloud: open the best one
+            listing = file_list(core, folders)
+            act_open_file(core, folders[0]["path"])
+            return reply(f"Ho aperto la cartella «{folders[0]['name']}».", listing, kind="ok")
+        n = len(folders)
+        return reply(f"Ho trovato {n} {'cartella' if n == 1 else 'cartelle'}:", file_list(core, folders))
     place = core.memory.find_place(query)
     priority = [place[1]] if place else []
     priority += [p for p in core.memory.places().values() if p not in priority]
     results = core.index.search(query, priority=priority)
+    if folders and not core.voice_mode:  # «trova scuola»: the folder «Scuola» too, before its files
+        shown = {r["path"] for r in folders}
+        results = [r for r in results if r["path"] not in shown]
+        n, m = len(folders), len(results)
+        found = f"{n} {'cartella' if n == 1 else 'cartelle'}" + (f" e {m} file" if m else "")
+        return reply(f"Ho trovato {found}:", file_list(core, folders + results))
     if not results:  # no name matches: what is written inside, from the index Windows already keeps
         inside = winsearch.search(query, core.roots())
         if inside:
@@ -261,6 +278,10 @@ def file_list(core, results: list[dict]) -> dict:
     items = []
     for r in results:
         buttons = [btn("Mostra", "open_location", {"path": r["path"]})]
+        if r.get("is_folder"):
+            items.append({"title": "📁 " + r["name"], "subtitle": f"{r['folder']} · {r['modified']}",
+                          "buttons": [btn("Apri", "open_file", {"path": r["path"]}, style="primary"), *buttons]})
+            continue
         if Path(r["path"]).suffix.lower() not in security.RISKY_EXT:
             buttons.insert(0, btn("Apri", "open_file", {"path": r["path"]}, style="primary"))
         if Path(r["path"]).suffix.lower() in docfix.SUPPORTED:

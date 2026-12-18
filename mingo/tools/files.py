@@ -392,6 +392,46 @@ class FileIndex:
             for r in ranked[:limit]
         ]
 
+    def folders(self, query: str, limit: int = 5) -> list[dict]:
+        """Folders whose name, with the folders above it, has every word of the request («la cartella delle fatture
+        2024»). Taken from the paths of the indexed files: no scan of its own.
+        shortcut: a folder with no indexed file in it (empty) is not found; index the folders too if it is missed."""
+        q = finder.parse(query, {})  # no file kinds: «foto», «musica» are folder names here
+        if not q.words:
+            return []
+        finder.add_typos(q, self.vocabulary())
+        # the word said (or a synonym, or a typo of it): a folder of the same topic («Lezione 5» for «scuola») is not it
+        terms = sorted({t for c in q.words for t in {c.word, c.stem} | c.synonyms | c.fuzzy if len(t) >= 3})
+        roots = sorted((str(r) for r in self.roots_provider()), key=len, reverse=True)
+        with self._lock:
+            rows = self.db.execute("SELECT path, mtime FROM files WHERE " + " OR ".join(["path LIKE ?"] * len(terms)) +
+                                   " LIMIT 20000", [f"%{t}%" for t in terms]).fetchall()
+        newest: dict[str, float] = {}
+        for path, mtime in rows:
+            root = next((r for r in roots if path.startswith(r + os.sep)), None)
+            if root is None:
+                continue
+            parts = path[len(root) + 1:].split(os.sep)[:-1]
+            for i, part in enumerate(parts):  # only the folders whose own name has one of the words
+                if any(t in normalize(part) for t in terms):
+                    folder = os.path.join(root, *parts[:i + 1])
+                    newest[folder] = max(newest.get(folder, 0.0), mtime)
+
+        def above(path: str) -> list[str]:
+            root = next((r for r in roots if path.startswith(r + os.sep)), path)
+            return [t for part in path[len(root) + 1:].split(os.sep)[:-1] for t in finder.tokens(part)]
+
+        found = []
+        for folder, mtime in newest.items():
+            name = finder.tokens(os.path.basename(folder))
+            quality = [c.match(name, above(folder), mtime) for c in q.words]
+            if all(quality):
+                found.append((sum(quality), -folder.count(os.sep), mtime, folder))
+        found.sort(reverse=True)  # then the shallower one: «Scuola» before «Scuola\Vecchi\scuola»
+        return [{"path": f, "name": os.path.basename(f), "folder": os.path.dirname(f), "size": "cartella",
+                 "modified": time.strftime("%d/%m/%Y", time.localtime(m)), "is_folder": True}
+                for _, _, m, f in found[:limit] if os.path.isdir(f)]
+
     def recent(self, exts: list[str], limit: int = 6) -> list[dict]:
         """The files with these extensions changed last, the newest first (the one you are working on)."""
         if not exts:

@@ -117,3 +117,34 @@ def test_a_file_made_after_the_index_is_found_and_the_exact_name_on_the_desktop_
     fresh = _file(desktop / "appunti.txt", days=0)  # ...and the file made now
     for q in ("appunti sul desktop", "appunti", "il file appunti.txt"):
         assert _names(index.search(q))[0] == fresh.name, q
+
+
+def test_a_folder_is_found_by_its_name():
+    docs = user_folders()["Documenti"]
+    _file(docs / "Scuola" / "Compiti" / "tema.docx")
+    _file(docs / "Scuola" / "Vecchi" / "scuola" / "pagella.pdf")
+    _file(docs / "Fatture" / "2024" / "enel.pdf")
+    _file(docs / "Foto del mare" / "spiaggia.jpg")
+    index = _index()
+    assert [r["path"] for r in index.folders("la cartella scuola")][:2] == [
+        str(docs / "Scuola"), str(docs / "Scuola" / "Vecchi" / "scuola")]  # the shallower first
+    assert _names(index.folders("cartella delle foto del mare")) == ["Foto del mare"]  # «foto» is a name here
+    assert _names(index.folders("compiti di scuola"))[0] == "Compiti"  # «scuola» from the folder above
+    assert index.folders("cartella delle ricette") == [] and index.folders("cartella") == []
+    assert index.folders("la cartella fatture")[0]["is_folder"]
+
+
+def test_asking_for_a_folder_shows_the_folders_then_the_files():
+    from mingo.core.assistant import Assistant
+
+    docs = user_folders()["Documenti"]
+    _file(docs / "Scuola" / "tema.docx")
+    _file(docs / "scuola_iscrizione.pdf")
+    a = Assistant()
+    a.index = _index()
+    asked = a.handle("trova la cartella scuola")
+    assert asked["text"] == "Ho trovato 1 cartella:" and asked["blocks"][0]["items"][0]["title"] == "📁 Scuola"
+    loose = a.handle("trova scuola")
+    assert loose["text"].startswith("Ho trovato 1 cartella e ")
+    titles = [i["title"] for i in loose["blocks"][0]["items"]]
+    assert titles[0] == "📁 Scuola" and "scuola_iscrizione.pdf" in titles
