@@ -468,7 +468,7 @@ async function runAction(action, args, quiet = false) {
   }
 }
 
-async function send(text) {
+async function send(text, voice = false) {
   text = (text || "").trim();
   if (!text) return;
   input.value = "";
@@ -476,7 +476,7 @@ async function send(text) {
   const holder = addTyping();
   setBusy(+1);
   try {
-    renderReply(await api("/api/chat", { text }), holder);
+    renderReply(await api("/api/chat", { text, voice }), holder);
   } catch (e) {
     renderReply({ text: "Non riesco a parlare con Mingo. Prova a chiuderlo e riaprirlo.", kind: "error" }, holder, false);
   } finally {
@@ -509,7 +509,7 @@ async function startListening() {
     const res = await api("/api/voice", { op: "listen" });
     clearInterval(live);
     input.value = typed;
-    if (res.text) send(join(res.text));
+    if (res.text) send(join(res.text), true);  // the AI knows a word may be misheard
     else if (res.error) renderReply({ text: res.error, kind: res.downloading ? "info" : "warn",
       blocks: res.blocks || (res.progress ? [{ type: "progress", engine: res.progress }] : []) });
   } catch (e) {

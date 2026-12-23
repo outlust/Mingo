@@ -177,7 +177,7 @@ class MingoServer:
                 a = server.assistant
                 path = urlsplit(self.path).path
                 if path == "/api/chat":
-                    return self._json(a.handle(str(data.get("text", ""))[:20000]))
+                    return self._json(a.handle(str(data.get("text", ""))[:20000], voice=data.get("voice") is True))
                 if path == "/api/action":
                     args = data.get("args") or {}
                     if not isinstance(args, dict):

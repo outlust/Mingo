@@ -22,7 +22,8 @@ CHAT_SYSTEM = (
     "Sei Mingo, un amico esperto di computer che aiuta persone non tecniche su Windows. "
     "Rispondi in un italiano corretto, semplice e naturale, con frasi complete, in massimo 5 frasi, senza termini "
     "tecnici. "
-    "Non inventare informazioni: se non sai una cosa dillo. Non dire mai di aver fatto azioni sul PC. /no_think"
+    "Non inventare informazioni: se non sai una cosa dillo. Non dire mai di aver fatto azioni sul PC, e nemmeno "
+    "che non puoi farne. /no_think"
 )
 
 
@@ -202,6 +203,9 @@ def do_chat(core, text: str) -> dict:
     spoken = core.voice_mode and not picked.addons and not windows  # a mail, a formula, a procedure: read on screen
     short = (" Ti ha chiesto a voce: rispondi in una o due frasi brevi, senza elenchi; se serve dire di più, "
              "dillo nella seconda frase in poche parole.") if spoken else ""
+    if core.from_voice:  # the recogniser may have written a word wrong (the user, 2026-12-18)
+        short += (" La domanda è scritta da un riconoscimento vocale: se una parola sembra sbagliata, capisci cosa "
+                  "voleva dire dal resto e rispondi a quello, senza parlare dell'errore.")
     # the last exchanges, as the request that leans on them gets them (understanding/context.py): «ora dentro 2 anno
     # crea cartelle per ogni materia» after a tidy was answered as if nothing had happened (2026-12-09)
     before = core.conversation.describe()

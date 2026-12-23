@@ -396,6 +396,11 @@ class Weather:
         if places:
             exact = [p for p in places if normalize(p.get("name", "")) == normalize(city)]
             return next((p for p in exact or places if p.get("country_code") == "IT"), (exact or places)[0])
+        glued = re.fullmatch(r"(?:ad|a|in)\s*([^\W\d_]{3,})", city.strip(), re.I)  # «a Padova» heard «Apadova»
+        if glued:
+            places = self._search(glued.group(1))
+            if places:
+                return next((p for p in places if p.get("country_code") == "IT"), places[0])
         words = normalize(city).split()
         if len(words) > 1:
             rest = words[1:]

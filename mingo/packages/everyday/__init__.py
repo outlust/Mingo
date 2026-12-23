@@ -173,13 +173,31 @@ def do_set_city(core, city: str) -> dict:
 def do_weather(core, text: str) -> dict:
     city = everyday.find_city(text) or core.settings.city
     if not city:
-        return reply("Per il meteo mi serve la città. Dimmi dove abiti, per esempio «abito a Bologna», e me lo ricordo. "
-                     "Oppure chiedi «che tempo fa a Milano».")
+        return {**reply("Per il meteo mi serve la città. Dimmi dove abiti, per esempio «abito a Bologna», e me lo "
+                        "ricordo. Oppure chiedi «che tempo fa a Milano»."),
+                "ask": {"action": "weather_in", "intent": "weather", "args": {"text": text}}}
     try:
         data = state(core)["weather"].forecast(city)
     except everyday.WeatherError as exc:
         return reply(str(exc), kind="warn")
     return reply(everyday.describe_weather(data, text, datetime.now().date()))
+
+
+def act_weather_in(core, text: str, said: str) -> dict | None:
+    """«Per il meteo mi serve la città» › «Padova», «abito a Padova», «Abito Apadova» (the voice): the weather asked,
+    and the city remembered. None when the answer is no place: it is then a new request."""
+    city = re.sub(r"^\W*(?:(?:io|abito|vivo|risiedo|sto|sono|la mia citt[aà] (?:e|è))\s+)*(?:(?:a|ad|in|di|da)\s+)?", "",
+                  said.strip(" .!?"), flags=re.I).strip(" .!?")
+    if not city or len(city.split()) > 3:
+        return None
+    try:
+        data = state(core)["weather"].forecast(city)
+    except everyday.WeatherError as exc:
+        # a place not found: asked again, the next answer may be it
+        return {**reply(str(exc), kind="warn"), "ask": {"action": "weather_in", "intent": "weather", "args": {"text": text}}}
+    core.settings.city = data["place"][:60]
+    core.settings.save()
+    return reply(everyday.describe_weather(data, text, datetime.now().date()) + f"\n\nMi ricordo che abiti a {data['place']}.")
 
 
 def do_reminder(core, text: str) -> dict:

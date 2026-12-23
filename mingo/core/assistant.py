@@ -49,6 +49,11 @@ QUICK_TASKS = [
 RETRY = re.compile(r"(?:(?:ok|okay|dai|ecco|ora|adesso|fatto|si|sì|mingo|(?:l'?\s?|lo |la )?ho chiuso(?: \w+){0,2})[ ,.!]+)*"
                    r"(?:ri ?prova(?:ci|re)?|prova (?:di nuovo|ancora)|ritenta|rifallo|rifai|fallo (?:di nuovo|ancora)|"
                    r"ancora una volta|di nuovo)(?:[ ,]+(?:ora|adesso|pure|dai|per favore|grazie|mingo))*")
+# «no, fallo tu», «puoi farlo tu?», «fammelo da solo»: after an answer in words, the request before is to be done
+# (the user, 2026-12-20: Mingo explained how to group the .md files by hand, then «non posso fare azioni sul PC»)
+DO_IT = re.compile(r"\b(?:fallo|falla|falli|fammelo|fammela|fammeli|pensaci|farlo|farla|lo fai|la fai)\b.*"
+                   r"\b(?:tu|da solo|da sola|al posto mio|per me)\b")
+ASKED_MINUTES = 10  # what Mingo asked («in quale cartella?»): the answer is expected soon after, not an hour later
 
 
 # The island's microphone listens until you press it again: a pause to think never cuts what you say (measured in
@@ -99,12 +104,17 @@ class Assistant:
                                    self._on_dictation_change)
         self.foreground = winsys.ForegroundTracker()  # started by the desktop app
         self.voice_mode = False  # a request said aloud from the island: the answer is spoken and short
+        self.from_voice = False  # a request said into the microphone (island or chat): written by the recogniser
         self.voice_state = ""  # "listening", "thinking" while a voice turn runs
         self.voice_words = ""  # while listening: the words understood until now, shown in the island
         self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
         self.last_answer: dict | None = None  # the whole answer to the last request said aloud: «Leggi tutto»
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
         self.waiting: dict | None = None  # the one button the last answer asks to press: «sì vai», «no aspetta»
+        # the detail the last answer asked for («in quale cartella sono?», «la città?»): the next message may be it
+        self.asked: dict | None = None
+        self._learnt_now = ""  # the words of a request whose reading was just learnt from the AI: a «no» forgets it
+        self._read_for = None  # the AI server that has read the list of actions ahead (_read_ahead)
         # the conversation so far (last exchanges, files that came up): «correggilo», «quello di prima». Only in
         # memory; the chat's bin forgets it (act_clear_context)
         self.conversation = context.Conversation()
@@ -469,7 +479,7 @@ class Assistant:
 
     # ---- chat entry point -------------------------------------------------
 
-    def handle(self, text: str) -> dict:
+    def handle(self, text: str, voice: bool = False) -> dict:
         # «Spengo il PC?» › «sì vai» presses its button, «no aspetta» does not; only right after that answer
         waiting, self.waiting = self.waiting, None
         said = router.normalize(text).strip(" !.,")
@@ -479,12 +489,77 @@ class Assistant:
         if waiting and re.fullmatch(r"(?:no,? )*(?:aspetta|fermo|fermati|no)(?:,? (?:aspetta|fermo|no))*"
                                     r"(?:,? non (?:farlo|lo fare|spegnere|riavviare|svuotare|spegnerlo|riavviarlo))?", said):
             return reply("Va bene, non lo faccio.", kind="ok")
-        answer = self._answer(text)
+        asked, self.asked = self.asked, None
+        if asked and time.time() - asked.get("at", 0) > ASKED_MINUTES * 60:
+            asked = None
+        just_learnt, self._learnt_now = self._learnt_now, ""
+        if just_learnt and re.match(r"no\b", said):  # «no, ti ho chiesto…» right after what the AI understood
+            learned.unremember(just_learnt)
+        self.from_voice = voice  # said into the microphone: the AI is told a word may be misheard
+        try:
+            answer = (asked and self._answer_to(asked, text)) or self._answer(text)
+        finally:
+            self.from_voice = False
+        ask = answer.pop("ask", None) if isinstance(answer, dict) else None
+        self.asked = {**ask, "at": time.time()} if ask else None
+        if self._did == "chat":
+            self._read_ahead()
         buttons = [b for block in answer.get("blocks", []) for b in block.get("buttons", [])
                    if b.get("style") in ("primary", "danger") and not b.get("confirm")]  # a «confirm» needs its own yes
         self.waiting = buttons[0] if len(buttons) == 1 else None
         self.conversation.add(text, answer, self._did)
         return answer
+
+    def _answer_to(self, asked: dict, text: str) -> dict | None:
+        """The answer to what Mingo just asked («in quale cartella?» › «sul desktop», «la città?» › «Padova»): the
+        action asked about goes on with it (its act_<action>, given `said`). None when the message is not that
+        answer: it names nothing the action needs, or the rules read another request in it («riordina il desktop»).
+        It is then understood as a new request."""
+        said = router.route(text)
+        if said is not None and said.name != asked.get("intent"):
+            return None
+        handler = getattr(self, f"act_{asked['action']}", None) or packages.find(self, f"act_{asked['action']}")
+        if not handler:
+            return None
+        try:
+            with self.visual_activity.show(asked["action"], asked.get("args", {})):
+                answer = handler(**asked.get("args", {}), said=text)
+        except (ValueError, PermissionError, FileNotFoundError) as exc:
+            return reply(str(exc), kind="warn")
+        except Exception:  # a broken answer must not stop the chat: the message is understood as usual
+            log.exception("answer to %s failed", asked["action"])
+            return None
+        if answer is not None:
+            log.info("the message answers what Mingo asked: %s", asked["action"])
+            self._did = asked.get("intent") or asked["action"]
+        return answer
+
+    def _read_ahead(self) -> None:
+        """After an answer in words the next message may be «fallo tu»: the AI reads the list of actions now, while
+        the answer is read (24 s the first time, 2 s once read: 2026-12-20). Once for each start of the AI server."""
+        proc = getattr(self.llm, "proc", None)
+        if proc is None or self._read_for is proc or self.llm.status()["state"] != "running":
+            return
+        self._read_for = proc
+        system = catalog.system(catalog.available(self))  # the very beginning _llm_route sends
+
+        def read():
+            try:
+                self.llm.chat(system, "ciao", max_tokens=1, temperature=0)
+            except Exception:
+                log.info("the AI did not read the actions ahead")
+        threading.Thread(target=read, name="ai-read-ahead", daemon=True).start()
+
+    def _do_it(self, request: str) -> dict:
+        """«Fallo tu» after an answer in words: the request before is read again as something to do on the PC, this
+        time never words; Mingo says it plainly when none of its actions does it."""
+        intent = self._llm_route(request, act=True)
+        if intent is None or intent.name == "chat":
+            return reply("Questo non lo so ancora fare da solo: posso solo spiegarti come si fa.", kind="warn")
+        checked = self._check_ai(request, intent)
+        if isinstance(checked, dict):
+            return checked  # the AI and the tiny model disagree: Mingo asks
+        return self._run(checked, request)
 
     def do_file_task(self, task: str, path: str, text: str = "") -> dict:
         """A request about a file of the conversation («correggilo», «convertilo in pdf», «leggimelo»): the AI said
@@ -530,6 +605,10 @@ class Assistant:
             self.last_request = text
             self.recent.append(text)
             self._did = ""
+            last = self.conversation.turns[-1] if not self.conversation.empty() and self.conversation.turns else None
+            if last and last.get("did") == "chat" and len(text.split()) <= 10 and DO_IT.search(router.normalize(text)) \
+                    and self.llm_if_ready():
+                return self._do_it(last["you"])
             intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
             # «spegni il bluetooth e poi accendi il wifi»: several requests, each understood on its own. Their «poi»,
             # «anche» join them and do not lean on the conversation; what is left may («apri word e anche l'altro»)
@@ -546,6 +625,7 @@ class Assistant:
             # what the person taught with a button, or what the AI understood the last time: the same words
             learnt = intent is None and self._learnt(text)
             if learnt:
+                self._learnt_now = text
                 return self._run(learnt, text, {"type": "buttons", "buttons": [
                     btn("Non intendevo questo", "unlearn", {"text": text})]})
             if intent is None:
@@ -614,6 +694,7 @@ class Assistant:
                 and not any(isinstance(v, str) and Path(v).is_absolute() for v in intent.args.values()):
             try:
                 learned.remember_intent(text, intent.name, intent.args)
+                self._learnt_now = text
             except Exception:  # a broken file: Mingo did what was asked, it only does not learn
                 log.exception("could not learn what the AI understood")
         return answer
@@ -649,21 +730,32 @@ class Assistant:
     FILE_TASKS = {"read_file": "read", "correct_file": "correct", "doc_correct": "correct", "doc_outline": "outline",
                   "convert_file": "convert", "open_file": "open", "find_file": "open", "where_is": "show"}
 
-    def _llm_route(self, text: str, with_context: bool = False) -> router.Intent | None:
+    def _llm_route(self, text: str, with_context: bool = False, act: bool = False) -> router.Intent | None:
+        """What the AI reads in the request, among all the actions. `act`: the person asked Mingo to do it
+        («fallo tu»): an action or «nessuna», never words."""
         if self.llm.status()["state"] not in ("ready", "running"):
             return None
         try:
             skills = catalog.available(self)  # only what can run now: a package switched off takes its actions away
             files = self.conversation.file_list() if with_context else []
-            raw = self.llm.chat(catalog.system(skills, self.conversation.describe() if with_context else ""),
+            system = catalog.system(skills + [catalog.NONE] if act else skills,
+                                    self.conversation.describe() if with_context else "")
+            # «fallo tu»: the instructions as always (the AI server has them read already, 22 s → a few without),
+            # «nessuna» last, and words are no answer
+            schema = catalog.schema([s for s in skills if s.id != "chat"] + [catalog.NONE] if act else skills, len(files))
+            raw = self.llm.chat((system + catalog.ACT if act else system) + (catalog.VOICE if self.from_voice else ""),
                                 router.clean(text), max_tokens=120, temperature=0,
-                                schema=catalog.schema(skills, len(files)))  # typos in the command words put right first
+                                schema=schema)  # typos in the command words put right first
             data = json.loads(raw)
+            if data.get("intent") == catalog.NONE.id:
+                return None
             n = data.get("file") or 0
             task = self.FILE_TASKS.get(data.get("intent"))
             if task and isinstance(n, int) and 1 <= n <= len(files):  # «correggilo»: that file, no search by name
                 return router.Intent("file_task", {"task": task, "path": files[n - 1], "text": text}, confidence=0.6)
             intent = router.intent_from_llm(data, skills)
+            if intent and intent.name == "organize":  # the folder from what was said: the AI's arg lost «sul desktop»
+                intent.args = router.organize_args(router.clean(text) + " " + str(data.get("arg") or ""))
             if intent and intent.name in router.EVERYDAY_INTENTS:
                 intent.args = {} if intent.name == "time" else {"text": text}  # dates, places and numbers: the whole sentence
             if intent and intent.name == "recall":  # the AI's «cosa ricordi di…»: a plain question if nothing was told
@@ -687,6 +779,10 @@ class Assistant:
             meant = router.meant(text)  # not the tiny model: the verbs fool both («abbassa la serranda»)
             return any(pcdo.is_order(t) for t in (text, meant, router.asking.as_order(meant)))
         if len(router.clean(router.asking.as_order(text)).split()) <= classifier.DOUBT_WORDS:
+            return True
+        if not classifier.knows_kind(classifier.label_of(intent) or intent.name):
+            # the tiny model never learnt this action («metti i .md in una cartella»): it cannot agree, and the AI
+            # then chose among its guesses, all wrong (riordina Download, 2026-12-20). «Is it this PC?» still asks
             return True
         try:
             return classifier.top(text, 1)[0][0] == (classifier.label_of(intent) or intent.name)
@@ -807,8 +903,12 @@ class Assistant:
         if intent is None and label in router.EVERYDAY_INTENTS:
             intent = router.Intent(label, {} if label == "time" else {"text": text})  # dates, numbers: the sentence
         if intent is None:
-            arg = self._arg(label, text) if label in catalog.WITH_ARG else ""
-            intent = router.intent_from_llm({"intent": label, "arg": arg}, catalog.available(self))
+            skills = catalog.available(self)
+            # the folder («sul desktop») or the whole request (a package's «in arg tutta la richiesta») is in what was
+            # said: without it «riordina il desktop» picked by the AI tidied Download (2026-12-20)
+            whole = label in ("organize", "duplicates") or any(s.id == label and s.arg == "text" for s in skills)
+            arg = self._arg(label, text) if label in catalog.WITH_ARG else router.clean(text) if whole else ""
+            intent = router.intent_from_llm({"intent": label, "arg": arg}, skills)
         if intent is None and self.handler(label) and not any(
                 p.default is p.empty for p in inspect.signature(self.handler(label)).parameters.values()):
             intent = router.Intent(label)  # «annulla quello che hai fatto»: nothing to take from the request
@@ -901,7 +1001,9 @@ class Assistant:
         except Exception:  # a broken file must not stop the chat
             log.exception("could not read what Mingo learnt")
             return None
-        if known and self.handler(known[0]):
+        # what the AI understood is a shortcut for what the rules do not read, never above them: a wrong reading
+        # learnt once («i .md sul desktop» → riordina Download) came back every time (2026-12-20)
+        if known and self.handler(known[0]) and router.route(text) is None:
             return router.Intent(known[0], known[1], confidence=0.6)
         return classifier.to_intent(label) if label and label != learned.RULES else None
 
@@ -1195,7 +1297,7 @@ class Assistant:
             self.voice_state = "thinking"
             self.voice_mode = True
             try:
-                answer = self.handle(heard["text"])
+                answer = self.handle(heard["text"], voice=True)
             finally:
                 self.voice_mode = False
             said = spoken(answer.get("text", ""))
@@ -1272,6 +1374,7 @@ class Assistant:
     # ---- button actions -----------------------------------------------------
 
     def act(self, name: str, args: dict) -> dict:
+        self.asked = None  # a button pressed: what the answer asked is settled
         handler = getattr(self, f"act_{name}", None) or packages.find(self, f"act_{name}")
         log.info("action %s", name)  # which button ran (only its name): «who pressed Annulla?» is in the log
         if not handler:

@@ -61,8 +61,11 @@ def place(text: str) -> tuple[list[Path], str]:
                 elif name == words:
                     best.append(folder)
     if not best:
+        from mingo.tools.finder import close
+
+        said = re.findall(rf"\b{PLACE}(\w+)", n)
         for word, root in roots.items():
-            if re.search(rf"\b{PLACE}{re.escape(word)}\b", n):
+            if word in said or any(len(s) >= 5 and close(s, word) for s in said):  # «sul dekstop», typed or heard
                 return [root], word
     return best, words
 

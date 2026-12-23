@@ -10,7 +10,7 @@ from mingo.core.answer import btn, reply, undo_block
 from mingo.core.config import IS_WINDOWS, IS_MACOS, screenshots_dir, user_folders
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
-from mingo.tools import docfix, files, security, system
+from mingo.tools import docfix, files, finder, security, system
 
 from . import folders as folder_names, organize, winsearch
 
@@ -26,7 +26,11 @@ JOBS = {"index_refresh": {"every": 6 * 3600, "heavy": True, "setting": None},
 TOOLS = {}
 # What the AI fallback can pick when the rules did not understand (mingo/understanding/catalog.py)
 SKILLS = [{"id": "make_folders", "does": "creare una o più cartelle nuove, anche dentro una cartella tua o una per ogni "
-                                         "materia, cliente o mese; in arg tutta la richiesta", "arg": "text"}]
+                                         "materia, cliente o mese; in arg tutta la richiesta", "arg": "text"},
+          {"id": "group_files", "does": "mettere o sistemare in una cartella sola i file di un tipo (tutti i .md, i pdf, "
+                                        "le foto) che stanno in una cartella, senza riordinare il resto; in arg tutta "
+                                        "la richiesta",
+           "arg": "text"}]
 USES = []
 
 # The known problems about files, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The
@@ -577,6 +581,132 @@ def do_organize(core, folder: str = "Download", folders: list[str] | None = None
     )
 
 
+# ---- grouping some files in a folder («i 3 .md sul desktop raggruppali in una cartella», the user 2026-12-19) ----
+
+FILE_TYPES = {"pdf": {"pdf"}, "foto": {"jpg", "jpeg", "png", "heic", "webp", "gif"},
+              "immagini": {"jpg", "jpeg", "png", "heic", "webp", "gif", "bmp"}, "word": {"doc", "docx"},
+              "excel": {"xls", "xlsx", "csv"}, "powerpoint": {"ppt", "pptx"}, "video": {"mp4", "mov", "avi", "mkv"},
+              "markdown": {"md"}, "musica": {"mp3", "wav", "m4a", "flac"}, "zip": {"zip", "rar", "7z"}}
+EXT_SAID = re.compile(r"(?:\.|\bpunto\s+)([a-z0-9]{1,5})\b")  # «i .md», «i punto md» (said)
+# «le file md», «i md del desktop»: the extension said bare, after «file» or an article (the voice drops the dot)
+KNOWN_EXT = set().union(*FILE_TYPES.values()) | {"md", "txt", "rtf", "odt", "ods", "odp", "epub"}
+BARE_EXT = re.compile(rf"\b(?:file|i|gli|le|tutti i|tutte le)\s+({'|'.join(sorted(KNOWN_EXT))})\b")
+ANY_EXT = re.compile(rf"\b({'|'.join(sorted(KNOWN_EXT))})\b")  # none of them is an Italian word
+# with a type of file and «in una cartella»: «sistemare tutti i file.md del desktop in una cartella» (2026-12-19)
+GROUP_VERB = re.compile(r"\b(?:raggrupp\w*|riunisc\w*|raccogli\w*|metti\w*\s+insieme|mett\w*|spost\w*|"
+                        r"butta\w*|infila\w*|sistem\w*|ordin\w*|organizz\w*)\b")
+
+
+def _said_types(n: str, present: set[str]) -> set[str]:
+    """The extensions asked, among those in the folder; one letter off is the voice («punto med» for «punto md»)."""
+    want = set()
+    for ext in EXT_SAID.findall(n) + ANY_EXT.findall(n):  # here the request is about files: «le cose md» too
+        close = [e for e in present if e == ext] or [e for e in present if finder.distance(ext, e) == 1]
+        if len(close) == 1:
+            want.add(close[0])
+    for word, exts in FILE_TYPES.items():
+        if re.search(rf"\b{word}\b", n):
+            want |= exts & present
+    return want
+
+
+def rule_group_files(raw, n, said, original):
+    low = original.lower()
+    if GROUP_VERB.search(n) and re.search(r"\bcartell[ae]\b", n) and (
+            EXT_SAID.search(low) or BARE_EXT.search(n) or re.search(rf"\b(?:i|le|tutti i|tutte le|\d+|tre|due|quattro|cinque)\s+"
+                                              rf"(?:file\s+)?(?:{'|'.join(FILE_TYPES)})\b", n)):
+        return Intent("group_files", {"text": original})
+
+
+def do_group_files(core, text: str) -> dict:
+    from mingo.understanding import router
+
+    text = router.clean(text)  # «sul dekstop» → «sul desktop»
+    found = _folders_said(core, text)
+    if len(found) > 1:
+        return _which_folder(text, f"Hai più cartelle «{found[0].name}»: in quale sono i file?", found)
+    if found:
+        return _group_in(core, found[0], text)
+    # no folder said («mettimi i file md in una cartella»): where such files are, among the person's own folders
+    roots = core.roots()
+    have = [f for f in (user_folders().get(label) for label in folder_names.ROOTS)
+            if f and f.is_dir() and files.is_allowed(f, roots) and _of_type(f, text)]
+    if len(have) == 1:
+        return _group_in(core, have[0], text)
+    if have:
+        return _which_folder(text, "Ne trovo in più cartelle: quali metto insieme?", have)
+    return {**reply("Non trovo file di quel tipo sul desktop, nei Documenti, nelle Immagini o nei Download. In quale "
+                    "cartella sono? Dimmi per esempio «sul desktop» o «dentro scuola».", kind="warn"),
+            "ask": {"action": "group_files_in", "intent": "group_files", "args": {"text": text}}}
+
+
+def act_group_files_in(core, text: str, path: str = "", said: str = "") -> dict | None:
+    """The folder for «metti i .md in una cartella»: pressed among those proposed (`path`) or said answering Mingo's
+    question (`said`, «sul desktop»). None when the answer names no folder: it is then a new request."""
+    if path:
+        folder = Path(path)
+        if not files.is_allowed(folder, core.roots()):
+            raise PermissionError("Questa cartella non la tocco.")
+        return _group_in(core, folder, text)
+    found = _folders_said(core, said) or _folders_said(core, "in " + said)  # «scuola», «desktop» alone
+    if len(found) != 1:
+        return None
+    return _group_in(core, found[0], text + " " + said)
+
+
+def _folders_said(core, text: str) -> list[Path]:
+    from mingo.understanding import router
+
+    found, _words = folder_names.place(text)
+    # «le foto del desktop»: not after «sul», «nella»; «foto» is the type asked here, not the Immagini folder
+    labels = [router.FOLDER_WORDS.get(w) for w in re.findall(r"\w+", normalize(text)) if w not in FILE_TYPES]
+    labels = [label for label in labels if label]
+    if not found and labels:
+        found = [core.resolve_folder(labels[0])]
+    roots = core.roots()
+    return [f for f in found if files.is_allowed(f, roots)]
+
+
+def _of_type(folder: Path, text: str) -> list[Path]:
+    """The files right in `folder` of the types the request asks («i .md», «le foto»)."""
+    try:
+        entries = [p for p in folder.iterdir() if p.is_file() and not p.name.startswith(".")]
+    except OSError:
+        return []
+    want = _said_types(text.lower(), {p.suffix[1:].lower() for p in entries if p.suffix})
+    return sorted((p for p in entries if p.suffix[1:].lower() in want), key=lambda p: p.name.lower())
+
+
+def _which_folder(text: str, question: str, folders: list[Path]) -> dict:
+    """A button per folder; the folder can also be said («sul desktop»), Mingo remembers it asked."""
+    return {**reply(question, {"type": "buttons", "buttons": [
+                btn(organize.friendly_path(f), "group_files_in", {"text": text, "path": str(f)}) for f in folders[:6]]}),
+            "ask": {"action": "group_files_in", "intent": "group_files", "args": {"text": text}}}
+
+
+def _group_in(core, folder: Path, text: str) -> dict:
+    where = organize.friendly_path(folder)
+    chosen = _of_type(folder, text)
+    if not chosen:
+        return reply(f"Non trovo file di quel tipo in «{where}»: dimmi il tipo, per esempio «i .md» o «i pdf».", kind="warn")
+    named = re.search(r"\b(?:chiamat[ao]|di nome|che si chiam[ai]|con (?:il )?nome)\s+[«\"']?([^»\"',.?!]+)", text, re.I)
+    exts = sorted({p.suffix[1:].lower() for p in chosen})
+    name = folder_names.safe(named.group(1)) if named else "File " + " e ".join(e.upper() for e in exts)
+    batch = core.log.begin("group_files", f"Ho messo {len(chosen)} file di «{where}» nella cartella «{name}»")
+    moved = []
+    for p in chosen:
+        try:
+            moved.append(batch.move(p, folder / name).name)
+        except OSError:
+            continue
+    action_id = batch.commit()
+    core.reindex_moves(action_id)
+    if not moved:
+        return reply("Non sono riuscito a spostarli: forse sono aperti. Chiudili e richiedimelo.", kind="warn")
+    return reply(f"Fatto: ho messo {len(moved)} file di «{where}» nella cartella «{name}»: {', '.join(moved)}.",
+                 undo_block(action_id), kind="ok")
+
+
 def do_make_folders(core, text: str) -> dict:
     """New folders in a folder of the person: proposed first, each with its × («questa no»), made on «Crea»."""
     found, words = folder_names.place(text)
@@ -584,13 +714,22 @@ def do_make_folders(core, text: str) -> dict:
     roots = core.roots()
     found = [f for f in found if files.is_allowed(f, roots)]
     if not found:
-        return reply("In quale cartella le creo? Dimmi per esempio «dentro scuola», «nei Documenti» o «sul desktop».",
-                     kind="warn")
+        return {**reply("In quale cartella le creo? Dimmi per esempio «dentro scuola», «nei Documenti» o «sul desktop».",
+                        kind="warn"),
+                "ask": {"action": "make_folders_answer", "intent": "make_folders", "args": {"text": text}}}
     if len(found) > 1:
         return reply(f"Hai più cartelle «{found[0].name}»: in quale le creo?",
                      {"type": "buttons", "buttons": [btn(organize.friendly_path(f), "make_folders_in",
                                                          {"path": str(f), "text": text}) for f in found[:6]]})
     return _propose_folders(core, found[0], names, kind)
+
+
+def act_make_folders_answer(core, text: str, said: str) -> dict | None:
+    """«In quale cartella le creo?» › «dentro scuola», «sul desktop», «scuola»; None when no folder is named."""
+    where = said if re.search(rf"\b{folder_names.PLACE}\w", normalize(said)) else "in " + said
+    if not folder_names.place(where)[0]:
+        return None
+    return do_make_folders(core, f"{text} {where}")
 
 
 def act_make_folders_in(core, path: str, text: str) -> dict:

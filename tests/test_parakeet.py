@@ -159,3 +159,21 @@ def test_parakeet_loads_while_you_start_talking_and_reads_the_whole_phrase(monke
         return "ciao"
     a._live_words(heard, understand, warm=lambda: order.append("warm"))
     assert order == ["warm", "guess"] and windows == [30]
+
+
+def test_the_ai_is_told_a_spoken_request_may_have_misheard_words(monkeypatch):
+    from mingo.understanding import catalog
+
+    a = Assistant()
+    seen, systems = [], []
+    monkeypatch.setattr(a, "_answer", lambda text: seen.append(a.from_voice) or {"text": "ok"})
+    a.handle("apri i download", voice=True)
+    a.handle("apri i download")
+    assert seen == [True, False] and a.from_voice is False
+    monkeypatch.setattr(a.llm, "status", lambda: {"state": "running"})
+    monkeypatch.setattr(a.llm, "chat", lambda system, *x, **k: systems.append(system) or '{"intent": "chat", "arg": ""}')
+    a.from_voice = True
+    a._llm_route("apri la cartella cuola")
+    a.from_voice = False
+    a._llm_route("apri la cartella cuola")
+    assert systems[0].endswith(catalog.VOICE) and not systems[1].endswith(catalog.VOICE)

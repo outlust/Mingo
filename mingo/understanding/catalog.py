@@ -103,6 +103,16 @@ CONTEXT = (" Se la richiesta parla di un file della conversazione («correggilo�
            "è 0. Usa la conversazione solo per capire a cosa si riferisce la richiesta: l'azione è quella dell'ultima "
            "richiesta.")
 
+# «Fallo tu» after an answer in words (Assistant._do_it): an action, or «nessuna» when none does it
+NONE = Skill("nessuna", "nessuna azione di Mingo fa questa richiesta")
+ACT = ("\n\nLa persona ha chiesto a Mingo di farlo lui, non di spiegarle come si fa: scegli l'azione di Mingo che "
+       "fa questa richiesta; «nessuna» solo se nessuna azione della lista la fa.")
+
+# Said into the microphone: the recogniser may have written a word wrong (the user, 2026-12-18)
+VOICE = ("\n\nLa richiesta è stata detta a voce e scritta da un riconoscimento vocale: qualche parola può essere "
+         "capita male (una parola simile nel suono, un nome storpiato, una parola in più). Scegli l'azione che la "
+         "persona voleva dire; in «arg» scrivi le parole come lei le intendeva.")
+
 
 def system(skills: list[Skill], context: str = "") -> str:
     listed = ", ".join(f"{s.id} ({s.does})" for s in skills if s.does)
@@ -192,8 +202,14 @@ def describe(label: str) -> str:
         said = classifier.describe(label)
     except Exception:  # a missing model file: the words below
         said = ""
+    from mingo import packages
+
     name = label.split(":")[0]
-    return said or SAID.get(label) or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "") or name
+    return (said or SAID.get(label) or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "")
+            # a package's action: its words, without the note for the AI («; in arg …»). With the bare id the AI
+            # that chooses dropped «group_files» for «riordinare una cartella» (2026-12-20)
+            or next((s.does.split("; in arg")[0] for s in package_skills(packages.ALL) if s.id == name and s.does), "")
+            or name)
 
 
 # the upkeep of the PC: about the computer like its problems, its orders and its guides
