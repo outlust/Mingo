@@ -98,8 +98,12 @@ jobs:
           $h = @{ "X-Mingo-Token" = $info.token }
           $r = Invoke-RestMethod "http://127.0.0.1:$($info.port)/api/bar" -Method Post -Headers $h -ContentType "application/json" -Body '{"op":"show"}'
           Write-Host "bar show -> shell attached: $($r.shell)"
-          Start-Sleep -Seconds 3
-          $text = Get-Content $log -Raw
+          # the bar's window (WebView2) took more than 3 s on a busy runner (2026-12-23): wait for it, up to 30 s
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep -Seconds 1
+            $text = Get-Content $log -Raw
+            if ($text -match "bar placed at") { break }
+          }
           Write-Host "---- mingo.log ----"; Write-Host $text
           if ($text -match "Traceback|ERROR") { throw "errors in mingo.log" }
           if (-not $r.shell) { throw "quick bar not attached" }
