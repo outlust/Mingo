@@ -108,6 +108,26 @@ NONE = Skill("nessuna", "nessuna azione di Mingo fa questa richiesta")
 ACT = ("\n\nLa persona ha chiesto a Mingo di farlo lui, non di spiegarle come si fa: scegli l'azione di Mingo che "
        "fa questa richiesta; «nessuna» solo se nessuna azione della lista la fa.")
 
+# A request that leans on the conversation («e domani?», «ancora», «anche excel», «no, intendevo il desktop»): the AI
+# writes it whole, as if said first, and Mingo understands that (Assistant._complete). The examples are not the
+# phrases of the tests
+COMPLETE = ("Sei la parte di Mingo che tiene il filo della conversazione. Ti do gli ultimi scambi tra la persona e "
+            "Mingo e la nuova richiesta della persona, che può essere incompleta perché si appoggia su quello che è "
+            "stato detto prima. Riscrivi la nuova richiesta come la direbbe la persona se fosse la prima frase della "
+            "conversazione: completa, con quello che serve preso dagli scambi precedenti, senza aggiungere altro. Se "
+            "la nuova richiesta è già completa o parla d'altro, riscrivila uguale.\n"
+            "Esempi:\n"
+            "- «quanti giorni mancano a ferragosto?», poi «e a capodanno?» → «quanti giorni mancano a capodanno?»\n"
+            "- «che tempo fa a Firenze?», poi «e sabato?» → «che tempo fa a Firenze sabato?»\n"
+            "- «apri la calcolatrice», poi «anche il blocco note» → «apri il blocco note»\n"
+            "- «alza la luminosità», poi «ancora» → «alza la luminosità»\n"
+            "- «quanto fa 20 più 4?» (Mingo: «Fa 24.»), poi «e diviso 3?» → «quanto fa 24 diviso 3?»\n"
+            "- «riordina la cartella download», poi «no, intendevo i documenti» → «riordina la cartella documenti»\n"
+            "- «chi ha scritto i promessi sposi?» (Mingo: «Alessandro Manzoni…»), poi «e dove è nato?» → «dove è nato "
+            "Alessandro Manzoni?»\n"
+            "- «trova il file contratto», poi «che ore sono?» → «che ore sono?» /no_think")
+COMPLETE_START = '{"richiesta": "'  # the AI's answer begins so: it writes the request, up to the closing quote
+
 # Said into the microphone: the recogniser may have written a word wrong (the user, 2026-12-18)
 VOICE = ("\n\nLa richiesta è stata detta a voce e scritta da un riconoscimento vocale: qualche parola può essere "
          "capita male (una parola simile nel suono, un nome storpiato, una parola in più). Scegli l'azione che la "
@@ -170,10 +190,11 @@ CHAT = "rispondere a parole"
 # what the rules can answer that the tiny model was not trained on, in plain words
 SAID = {
     "check_url": "controllare se un sito o un link è sicuro", "remember_link": "ricordare un sito o un link",
-    "remember_place": "ricordare dove si trova una cosa", "what_i_did": "dire cosa ha fatto Mingo prima",
+    "remember_place": "ricordare in quale cartella del PC sta una cosa", "what_i_did": "dire cosa ha fatto Mingo prima",
     "privacy": "dire se Mingo manda i dati a qualcuno (no, restano sul PC)", "set_city": "cambiare la città del meteo",
-    "send_to_phone": "mandare un file al telefono", "drive_upload": "caricare un file su Google Drive",
-    "reminders_cancel": "cancellare un promemoria", "read_page": "leggere ad alta voce il testo sullo schermo",
+    "send_to_phone": "mandare un messaggio scritto al telefono",
+    "drive_upload": "caricare un file su Google Drive o mandarlo al telefono",
+    "reminders_cancel": "cancellare un promemoria", "read_page": "riassumere una pagina internet (un link)",
     "dictation": "scrivere a voce (dettatura)", "empty_folder": "svuotare una cartella",
     "doc_live_stop": "smettere di correggere mentre scrivo", "open_shown": "aprire un file della lista appena mostrata",
     "doc_work": "correggere o schematizzare il documento aperto", "write": "correggere o riscrivere il testo incollato",

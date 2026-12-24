@@ -131,3 +131,30 @@ def stands_alone(text: str, intent) -> bool:
 def refers(text: str) -> bool:
     """Does the request lean on the conversation («correggilo», «quello di prima», «anche»)?"""
     return bool(REFERS.search(text))
+
+
+# A request that goes on from the one before without saying it again: «e domani?», «e a Milano?», «ed in francese?»,
+# «ancora», «di più», «più forte», «un altro po'»
+FOLLOWS = re.compile(r"^\W*(?:e|ed|ma|invece|allora|anche|pure)\s+\w|"
+                     r"^\W*(?:di più|di meno|ancora|un altro|un'altra|un altro po'|un po' di più|un po' di meno)(?!\w)|"
+                     r"^\W*(?:più|meno)\s+\w+\W*$", re.I)
+# What was understood is put right: «no, intendevo il desktop», «volevo dire la cartella download», «no, la musica»
+CORRECTS = re.compile(r"^\W*(?:no\b[\s,!.]*)?(?:intendevo|volevo dire|dicevo)\b|"
+                      r"^\W*no[\s,!.]+(?:il|lo|la|i|gli|le|l'|un|una|in|nella|nel|sul|sulla|a|non quell\w*)\b", re.I)
+
+
+def follows_on(text: str) -> bool:
+    """Does the request go on from the one before, so that alone it says too little?"""
+    return bool(FOLLOWS.search(text) or REFERS.search(text))
+
+
+def corrects(text: str) -> bool:
+    """Does the request put right what Mingo understood just before («no, intendevo il desktop»)?"""
+    return bool(CORRECTS.search(text))
+
+
+if __name__ == "__main__":
+    assert follows_on("e domani?") and follows_on("ancora un po'") and follows_on("più forte") and follows_on("anche excel")
+    assert not follows_on("che ore sono") and not follows_on("alza il volume") and not follows_on("elenca i file")
+    assert corrects("no, intendevo il desktop") and corrects("volevo dire la cartella download")
+    assert not corrects("no grazie") and not corrects("notizie di oggi")

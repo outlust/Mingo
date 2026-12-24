@@ -748,3 +748,40 @@ Cosa resta:
   - Le altre 8 le decide l'IA. In 7 casi sceglie la lettura sbagliata delle regole, che è sempre la prima dell'elenco.
 - Queste azioni sono guide e controlli, o chiudere un programma che non c'è. «Svuota il secchio» chiede conferma prima di svuotare il cestino.
 - **A parole invece di un'azione:** 19 su 603. Per esempio «la stampante stampa tutto a righe» o «mettilo a dormire il computer»: sospendere è rischioso e non è mai tra le scelte dell'IA.
+
+## Il contesto, tutte le azioni per l'IA, e una domanda quando non è sicura (2026-12-24)
+
+Cosa non andava, visto nel codice e su frasi nuove scritte prima di cambiare qualcosa:
+- l'IA che sceglie vedeva 38 delle 63 azioni: mancavano per esempio la città del meteo, il controllo dei link, la privacy, «cosa hai fatto», svuotare una cartella. Il modello minuscolo conosceva 40 tipi di azione: quando le regole leggevano male, l'azione giusta non era tra le scelte dell'IA;
+- 4 descrizioni dicevano un'altra cosa: «riassumere una pagina» sembrava leggere lo schermo, «mandare al telefono» un file (è un messaggio scritto: i file passano da Drive);
+- una richiesta che continua quella di prima («e domani?», «ancora», «anche excel», «no, intendevo il desktop») veniva letta da sola;
+- sotto 0,9 di sicurezza l'IA indovinava, e sbagliava.
+
+Cambi:
+- **11 azioni in più per l'IA** (SKILLS dei pacchetti) e 4 descrizioni corrette (`catalog.SAID`);
+- **modello minuscolo riaddestrato** con 20 azioni nuove: 234 etichette invece di 214, circa 250 frasi nuove in `frasi_di_tutti.txt` (nessuna uguale o quasi uguale a una frase di prova);
+- **le regole** che leggevano male: un link dopo i due punti, «tieni questo indirizzo», «le foto ripetute», la città del meteo, il documento aperto «che ho aperto in word», «più gentile», «cerca di…», «scrivere parlando», «posso aprire questo link?», «ti ricordi quando…», «rimetti i file come prima», «c'è un file che si chiama lettera…», il modo di riscrivere letto nel testo incollato invece che nella richiesta; dopo la prova finale, «fammi un riassunto di questa pagina» e «voglio dettare un testo»;
+- **il contesto** ([flusso-richiesta.md](../flusso-richiesta.md), passo 4d): l'IA riscrive la richiesta intera con gli ultimi scambi, poi Mingo la capisce come sempre;
+- **una domanda invece di un'azione sbagliata** (passo 6b): quando l'IA è sicura meno di 0,9, e quando il modello minuscolo è sicuro (≥ 0,9) di un'altra azione rispetto a quella dell'IA (non per i comandi del PC, non quando l'IA risponde a parole o tiene la lettura delle regole);
+- senza IA il modello minuscolo non mette in dubbio quello che le regole leggono da un indirizzo web (`classifier.ON_A_LINK`);
+- «fallo tu» dopo una guida fa la cosa; dopo un'azione già fatta lo dice, invece di rispondere «non posso toccare il PC».
+
+Misure con l'IA vera (Qwen3-4B), codice vero, in una cartella di prova. Le frasi di sviluppo sono servite a scegliere i cambi; quelle di prova sono state misurate una volta sola, alla fine:
+
+| | Sviluppo (161) | 424 frasi di dicembre | Dialoghi di sviluppo (32 turni) | **Prova (155)** | **Dialoghi di prova (24 turni)** |
+|---|---|---|---|---|---|
+| Prima | 137 giuste, 22 sbagliate, 2 domande | 407 / 9 / 8 | 23 | 134 giuste, 21 sbagliate | 17 |
+| **Adesso** | **152 / 6 / 3** | **407 / 8 / 9** | **31** | **142 giuste, 9 sbagliate, 4 domande** | **21** |
+
+Nessuna frase è peggiorata, su nessun insieme. Delle domande, quelle con l'azione giusta tra i pulsanti: 3 su 3, 8 su 9, 2 su 4. Nei dialoghi un turno di meteo conta solo se arriva il meteo (non «mi serve la città»), un conto se il numero è giusto.
+
+Provati e scartati:
+- chiedere ogni volta che il modello minuscolo è sicuro di altro: sulle 424 frasi l'IA aveva ragione 5 volte su 5, quasi sempre trappole sui comandi del PC («il computer si riavvia continuamente» → riavvia);
+- chiedere anche quando l'IA risponde a parole: «dove era nato?» dopo Garibaldi diventava «Intendi: dove ho messo un file?»;
+- chiedere quando l'IA scavalca le regole con un'ipotesi debole del modello minuscolo: 3 errori in meno, ma 4-5 risposte buone diventavano domande («il computer si blocca», «dove trovo il tasto per spegnere»);
+- una regola per «cartella clinica»: il modello minuscolo e l'IA sceglievano comunque di creare la cartella.
+
+Cosa resta:
+- l'IA da 4B a volte sceglie male anche con la lettura giusta per prima nell'elenco: «ti ricordi quando è il compleanno di Luca?» → ricordare un fatto; «rimetti i file come erano prima» → la guida su come annullare; «cosa ti ricordi del veterinario?», «chi può vedere quello che ti scrivo?» → a parole;
+- nella prova: «cambia la città del meteo con Napoli», «voglio il meteo di Palermo d'ora in poi» → il meteo invece della città; «guarda su google quando apre l'ufficio postale», «scrivi quello che dice il professore» → a parole; «fai ripartire» dopo la musica in pausa non si appoggia alla conversazione; «e per 2?» dopo «100 meno 35» faceva 30 (dopo la prova le istruzioni hanno un esempio con il risultato di prima: «e diviso 2?» → «quanto fa 84 diviso 2?»);
+- le correzioni fatte dopo la prova finale non sono misurate su frasi nuove.

@@ -17,6 +17,11 @@ EXAMPLES = ["che ore sono", "che tempo fa domani a Milano", "ricordami tra 10 mi
 SETTINGS = {}  # the city is a text, not a yes/no: it stays in Settings.city
 JOBS = {}
 USES = []
+# what the AI reads of these actions (mingo/understanding/catalog.py): without them it could not pick them
+SKILLS = [{"id": "set_city", "does": "cambiare la città del meteo, quando la persona dice dove abita o quale città usare per le previsioni d'ora in poi; in arg la città", "arg": "city"},
+          {"id": "reminders_cancel", "does": "cancellare o togliere un promemoria, una sveglia o un timer già messo; in arg tutta la richiesta", "arg": "text"},
+          {"id": "read_page", "does": "riassumere una pagina internet di cui la richiesta dà il link; in arg il link",
+           "arg": "url"}]
 
 
 def temperature(core, city: str) -> int | None:
@@ -67,9 +72,17 @@ def rule_everyday(raw, n, said, original):
     if (re.search(r"\b(ricorda|ricordami|ricordamelo|avvisami|svegliami|dimmi di|chiamami|fammi ricordare)\b|\b(?:mi|me lo|me la) ricordi\b", n) or re.search(r"\b(timer|sveglia|promemoria)\b", n)) \
             and everyday.parse_reminder(raw):
         return Intent("reminder", {"text": raw})
-    m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia citta (?:e|è)\s+(.+)$", raw, re.I)
+    m = re.search(r"\b(?:abito|vivo|risiedo|sto)\s+(?:a|ad|in)\s+(.+)$|\bla mia (?:citta|città) (?:e|è)\s+(.+)$", raw, re.I)
     if m:
         return Intent("set_city", {"city": (m.group(1) or m.group(2)).strip(" .!?")})
+    # the city to use from now on: «mi sono trasferito a Genova», «per il meteo usa la città di Bari», «imposta
+    # Firenze come mia città». Not «la città del meteo» with no city: the AI asks or reads it
+    m = re.search(r"\bmi sono (?:trasferit|spostat)[oaie]\s+(?:a|ad|in)\s+([^,.!?;]+)|"
+                  r"\b(?:usa|imposta|metti|cambia|scegli|seleziona)\w*\s+(?:come\s+)?(?:la\s+)?(?:citta|città)\s+(?:di\s+|a\s+|in\s+)?([^,.!?;]+)|"
+                  r"\b(?:usa|imposta|metti|scegli|seleziona)\w*\s+([^,.!?;]+?)\s+come\s+(?:la\s+)?(?:mia\s+)?(?:citta|città)\b", raw, re.I)
+    city = next((g for g in m.groups() if g), "").strip() if m else ""
+    if city and not re.match(r"(?:del|della|delle|dei|per|nel|nella|che|da)\b", city, re.I):
+        return Intent("set_city", {"city": city})
     if re.search(r"\b(meteo|che tempo|tempo fara|tempo fa oggi|previsioni|piove|piovera|pioggia|nevica|nevichera|ombrello|"
                  r"fa (?:freddo|caldo) (?:fuori|oggi|domani|stasera|a)|temperatura (?:fuori|oggi|domani|a|di|c\W*e)|che temperatura|"
                  r"quanti gradi (?:ci sono|fa|fara|faranno))\b", n):
@@ -118,7 +131,7 @@ def rule_url_open(raw, n, said, original):
         return Intent("open_site", {"url": KNOWN_SITES[m.group(1).strip()]})
     url = browser.find_url(raw)
     if url:
-        if re.search(r"\b(leggi|riassum|cosa dice|di cosa parla|spiegami)", n):
+        if re.search(r"\b(leggi|riassu[mn]|cosa dice|di cosa parla|spiegami)", n):
             return Intent("read_page", {"url": url})
         if re.search(r"\b(apri|vai|portami|visita)", n):
             return Intent("open_site", {"url": url})
@@ -186,7 +199,7 @@ def do_weather(core, text: str) -> dict:
 def act_weather_in(core, text: str, said: str) -> dict | None:
     """«Per il meteo mi serve la città» › «Padova», «abito a Padova», «Abito Apadova» (the voice): the weather asked,
     and the city remembered. None when the answer is no place: it is then a new request."""
-    city = re.sub(r"^\W*(?:(?:io|abito|vivo|risiedo|sto|sono|la mia citt[aà] (?:e|è))\s+)*(?:(?:a|ad|in|di|da)\s+)?", "",
+    city = re.sub(r"^\W*(?:(?:io|abito|vivo|risiedo|sto|sono|la mia (?:citta|città) (?:e|è))\s+)*(?:(?:a|ad|in|di|da)\s+)?", "",
                   said.strip(" .!?"), flags=re.I).strip(" .!?")
     if not city or len(city.split()) > 3:
         return None

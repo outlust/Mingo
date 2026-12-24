@@ -115,6 +115,7 @@ class Assistant:
         self.asked: dict | None = None
         self._learnt_now = ""  # the words of a request whose reading was just learnt from the AI: a «no» forgets it
         self._read_for = None  # the AI server that has read the list of actions ahead (_read_ahead)
+        self.understood_as = ""  # a request written whole with the conversation («e domani?» → the weather tomorrow)
         # the conversation so far (last exchanges, files that came up): «correggilo», «quello di prima». Only in
         # memory; the chat's bin forgets it (act_clear_context)
         self.conversation = context.Conversation()
@@ -496,6 +497,7 @@ class Assistant:
         if just_learnt and re.match(r"no\b", said):  # «no, ti ho chiesto…» right after what the AI understood
             learned.unremember(just_learnt)
         self.from_voice = voice  # said into the microphone: the AI is told a word may be misheard
+        self.understood_as = ""
         try:
             answer = (asked and self._answer_to(asked, text)) or self._answer(text)
         finally:
@@ -507,7 +509,7 @@ class Assistant:
         buttons = [b for block in answer.get("blocks", []) for b in block.get("buttons", [])
                    if b.get("style") in ("primary", "danger") and not b.get("confirm")]  # a «confirm» needs its own yes
         self.waiting = buttons[0] if len(buttons) == 1 else None
-        self.conversation.add(text, answer, self._did)
+        self.conversation.add(self.understood_as or text, answer, self._did)  # whole: what the next one leans on
         return answer
 
     def _answer_to(self, asked: dict, text: str) -> dict | None:
@@ -561,6 +563,33 @@ class Assistant:
             return checked  # the AI and the tiny model disagree: Mingo asks
         return self._run(checked, request)
 
+    def _goes_on(self, text: str) -> bool:
+        """A request that goes on from the conversation and alone says too little («e domani?», «ancora», «anche
+        excel»), or puts right what was understood («no, intendevo il desktop»). Not one about a file of the
+        conversation («correggilo»): the AI then says which file (_llm_route with the conversation). Only the big
+        AI, as for choosing: the small one was never measured writing a request whole."""
+        if self.conversation.empty() or not self.llm_if_ready() or not self.llm.status().get("chooses"):
+            return False
+        if context.corrects(text):
+            return True
+        if self.conversation.file_list() and context.refers(text):
+            return False
+        if context.FOLLOWS.search(text):  # «e anche il bluetooth»: alone too little, whatever the rules read in it
+            return True
+        return context.refers(text) and not context.stands_alone(text, router.route(text))
+
+    def _complete(self, text: str) -> str:
+        """The request written whole with the last exchanges (catalog.COMPLETE): «e domani?» after the weather in
+        Rome → «che tempo fa a Roma domani?». "" when the AI did not answer or wrote it the same."""
+        try:
+            whole = self.llm.chat(catalog.COMPLETE, f"{self.conversation.describe()}\n\nNuova richiesta: «{text.strip()}»",
+                                  max_tokens=60, temperature=0, start=catalog.COMPLETE_START, stop=['"'])
+        except Exception:
+            log.exception("AI could not complete %r", text[:80])
+            return ""
+        whole = whole.strip(" «»\n")
+        return whole if whole and router.normalize(whole) != router.normalize(text) else ""
+
     def do_file_task(self, task: str, path: str, text: str = "") -> dict:
         """A request about a file of the conversation («correggilo», «convertilo in pdf», «leggimelo»): the AI said
         which file and what to do; here the package that does it is called with that exact file."""
@@ -606,10 +635,20 @@ class Assistant:
             self.recent.append(text)
             self._did = ""
             last = self.conversation.turns[-1] if not self.conversation.empty() and self.conversation.turns else None
-            if last and last.get("did") == "chat" and len(text.split()) <= 10 and DO_IT.search(router.normalize(text)) \
-                    and self.llm_if_ready():
-                return self._do_it(last["you"])
+            if last and len(text.split()) <= 10 and DO_IT.search(router.normalize(text)):
+                if last.get("did") in ("chat", "howto") and self.llm_if_ready():  # Mingo explained: now it does it
+                    return self._do_it(last["you"])
+                if last.get("did") and last.get("did") != "dont_act":  # not «I cannot touch the PC» after doing it
+                    return reply(f"L'ho già fatto qui sopra: {last['mingo'][:120]}\n\nSe intendevi un'altra cosa, "
+                                 "dimmela con altre parole.")
             intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
+            # «e domani?», «ancora», «no, intendevo il desktop»: written whole with the conversation, then understood
+            # as if said so, by the rules first (the volume again is an order they know; the AI's list has no orders)
+            if intent is None and self._goes_on(text):
+                whole = self._complete(text)
+                if whole:
+                    log.info("request completed with the conversation")
+                    text = self.last_request = self.understood_as = whole
             # «spegni il bluetooth e poi accendi il wifi»: several requests, each understood on its own. Their «poi»,
             # «anche» join them and do not lean on the conversation; what is left may («apri word e anche l'altro»)
             many = router.route_many(text) if intent is None else []
@@ -780,6 +819,11 @@ class Assistant:
             return any(pcdo.is_order(t) for t in (text, meant, router.asking.as_order(meant)))
         if len(router.clean(router.asking.as_order(text)).split()) <= classifier.DOUBT_WORDS:
             return True
+        try:
+            if learned.recall(text) == learned.RULES:  # the person picked what the rules read for these words
+                return True
+        except Exception:  # a broken file: the AI reads it, as if nothing was learnt
+            log.exception("could not read what Mingo learnt")
         if not classifier.knows_kind(classifier.label_of(intent) or intent.name):
             # the tiny model never learnt this action («metti i .md in una cartella»): it cannot agree, and the AI
             # then chose among its guesses, all wrong (riordina Download, 2026-12-20). «Is it this PC?» still asks
@@ -844,9 +888,19 @@ class Assistant:
         except Exception:
             log.exception("AI could not choose for %r", text[:80])
             return None
-        n = max(range(len(keys) + 2), key=lambda i: sure.get(str(i), 0.0))
-        if not sure.get(str(n)):
+        order = sorted((i for i in range(len(keys) + 2) if sure.get(str(i))), key=lambda i: -sure[str(i)])
+        if not order:
             return None
+        n = order[0]
+        if sure[str(n)] < self.UNSURE * sum(sure[str(i)] for i in order):
+            asked = self._ask_between(text, said, said_id, keys, order)
+            if asked:
+                return asked
+        other = self._tiny_disagrees(text, keys, n, said_id)
+        if other:
+            asked = self._ask_between(text, said, said_id, keys, [n, other])
+            if asked:
+                return asked
         if n == 0 and said is not None:
             return None  # none of these, though the rules read something: the old way (the tiny model's doubt, then it)
         self._ai_picked = 0 < n <= len(keys)  # an action the AI picked (learnt), not «words» nor the rules kept
@@ -862,6 +916,55 @@ class Assistant:
         if classifier.told_not_to(text):  # «non abbassare il volume»: never an action on the AI's word
             return router.Intent("dont_act")
         return self._from_choice(keys[n - 1], text)
+
+    # Below this the AI is not sure between two readings: Mingo asks, with both and «rispondimi e basta». Measured
+    # 2026-12-24: under 0.9 the new requests were all wrong (4 of 4) and of the 424 sentences only traps were right
+    # («chiudi la finestra» is no shutdown), where a question does no harm: one click instead of a wrong action
+    UNSURE = 0.9
+
+    def _ask_between(self, text: str, said: router.Intent | None, said_id: str | None, keys: list[str],
+                     order: list[int]) -> dict | None:
+        """The AI's two best readings as buttons (the rules' one runs as they read it), then «rispondimi e basta».
+        None when neither is an action: words, then, as the AI said."""
+        buttons = []
+        for i in order[:2]:
+            if not 0 < i <= len(keys):  # «none of these», words: the last button says it
+                continue
+            key = keys[i - 1]
+            if key == said_id:
+                buttons.append(btn(f"Intendi: {self._meaning(said, key)}?", "as_said", {"text": text}))
+                continue
+            if classifier.to_intent(key):  # a guide, a problem of the PC, an order: the tiny model's own button
+                buttons.append(btn(f"Intendi: {classifier.describe(key)}?", "guess", {"label": key, "text": text}))
+                continue
+            intent = self._from_choice(key, text)
+            if isinstance(intent, router.Intent):
+                buttons.append(btn(f"Intendi: {self._meaning(intent, key)}?", "meant",
+                                   {"name": intent.name, "args": intent.args, "text": text}))
+        if not buttons or classifier.told_not_to(text):
+            return None
+        log.info("the AI is not sure: asking")
+        buttons.append(btn("Nessuna: rispondimi e basta", "answer", {"text": text}))
+        return reply("Non sono sicuro di aver capito bene. Intendi una di queste?", {"type": "buttons", "buttons": buttons})
+
+    TINY_SURE = 0.9  # the tiny model this sure of another action than the AI's: Mingo asks between the two
+
+    def _tiny_disagrees(self, text: str, keys: list[str], n: int, said_id: str | None) -> int:
+        """The number of the tiny model's first choice when it is sure of it and the AI picked another action, else
+        0. Two readers against each other: a question, not a wrong action. Not when the AI answers in words (at worst
+        an answer to ask again: «dove era nato?» after Garibaldi is no file, though «dove» fools the tiny model), nor
+        when it kept what the rules read (two against one), nor for an order of the PC (verbs fool the tiny model:
+        «il computer si riavvia» → restart). Measured 2026-12-24: on the 424 sentences no question more."""
+        if not 0 < n <= len(keys) or keys[n - 1] == said_id:
+            return 0
+        try:
+            best, p = classifier.top(text, 1)[0]
+        except Exception:  # a missing or broken model file: the AI's pick stands
+            log.exception("tiny model failed on %r", text[:80])
+            return 0
+        if p < self.TINY_SURE or best not in keys or best.startswith("pc_do:") or keys.index(best) + 1 == n:
+            return 0
+        return keys.index(best) + 1
 
     def _arg(self, label: str, text: str) -> str:
         """The words an action picked by the AI needs («bolletta» for a search): asked apart, only then."""

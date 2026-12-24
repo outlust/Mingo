@@ -252,3 +252,47 @@ def test_the_answer_in_words_knows_the_conversation(monkeypatch):
                                                       "blocks": [{"type": "list", "items": [{"title": "2 anno · 7 file"}]}]})
     conversation.do_chat(a, "e adesso cosa faccio?")
     assert "metti in ordine il desktop" in asked[0] and "2 anno · 7 file" in asked[0]
+
+
+def test_not_sure_between_two_readings_mingo_asks(monkeypatch):
+    # every pick of the AI under 0.9 was wrong on new requests (2026-12-23): a click instead of a wrong action
+    a = _mingo(monkeypatch, 1, [("howto:print", 0.5), ("fix_pc:printer", 0.3)])
+    a.llm.next_token = lambda system, user, start: {"1": 0.5, "2": 0.45}
+    answer = a.handle(PRINTER)
+    buttons = _buttons(answer)
+    assert [b["action"] for b in buttons] == ["as_said", "guess", "answer"]
+    assert buttons[1]["args"]["label"] == "howto:print"
+
+
+def test_sure_of_one_reading_mingo_does_not_ask(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("howto:print", 0.5), ("fix_pc:printer", 0.3)])
+    a.llm.next_token = lambda system, user, start: {"1": 0.97, "2": 0.02}
+    ran = []
+    monkeypatch.setattr(a, "_run", lambda intent, text, *more: ran.append(intent) or {"text": "ok"})
+    a.handle(PRINTER)
+    assert ran and ran[0].name == "fix_pc"
+
+
+def test_what_the_person_said_was_right_is_not_asked_again(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("howto:print", 0.5)])
+    monkeypatch.setattr("mingo.understanding.learned.recall", lambda text: "rules")
+    assert a._sure(PRINTER, router.route(PRINTER))
+
+
+def test_the_tiny_model_sure_of_another_action_makes_mingo_ask(monkeypatch):
+    # «c'è un file che si chiama…, me lo correggi?»: the tiny model sure of correcting it, the AI took «find» (2026-12-24)
+    a = _mingo(monkeypatch, 2, [("correct_file", 0.95), ("find_file", 0.03)], words="contratto")
+    answer = a.handle(ODD)
+    assert [b["action"] for b in _buttons(answer)] == ["meant", "meant", "answer"]
+
+
+def test_the_tiny_model_is_not_heard_against_the_ai_on_orders_of_the_pc(monkeypatch):
+    a = _mingo(monkeypatch, 0, [("pc_do:restart", 0.97), ("fix_pc:frozen_app", 0.02)])
+    assert a._tiny_disagrees("il computer si riavvia continuamente", ["pc_do:restart", "fix_pc:frozen_app"], 2, None) == 0
+    assert a._tiny_disagrees("qualcosa", ["fix_pc:frozen_app", "pc_do:restart"], 2, "pc_do:restart") == 0
+
+
+def test_the_tiny_model_does_not_turn_words_into_a_question(monkeypatch):
+    # «dove era nato?» after Garibaldi: the AI answers in words, though «dove» makes the tiny model sure of a file
+    a = _mingo(monkeypatch, 0, [("where_is", 0.95)])
+    assert a._tiny_disagrees("dove era nato?", ["where_is"], 2, None) == 0

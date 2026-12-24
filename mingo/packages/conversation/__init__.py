@@ -13,6 +13,8 @@ SETTINGS = {}
 JOBS = {}
 TOOLS = {}
 USES = []
+SKILLS = [{"id": "privacy", "does": "dire se Mingo manda a qualcuno i dati o quello che la persona scrive (no, restano sul PC)"},
+          {"id": "what_i_did", "does": "dire le ultime cose che Mingo ha fatto sul PC (file spostati, cartelle riordinate)"}]
 
 CHAT_LIVE = (
     "Oggi è {today}, sono le {now}.{city} Se ti chiedono notizie recenti, prezzi, risultati sportivi o altre cose "

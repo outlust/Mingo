@@ -1520,3 +1520,245 @@ la televisione si sente male, chi chiamo
 ## howto:excel_percent |
 come calcolo la percentuale in una tabella excel
 come si fa il per cento in excel
+
+# Le azioni che il modellino non conosceva (2026-12-23): senza, le regole che leggevano male («crea una cartella» →
+# riordina) non avevano chi le contraddiceva, e l'IA non trovava l'azione giusta tra quelle da scegliere.
+
+## group_files | Mettere in una cartella sola i file di un tipo (tutti i pdf, le foto…)
+metti tutti i pdf in una cartella
+raccogli le immagini che ho sul desktop dentro un'unica cartella
+i file word sparsi sul desktop mettili insieme in una cartella
+prendi le immagini dei download e infilale in una cartella
+sposta i video del desktop in una cartella apposta
+voglio tutti i file excel dei documenti nella stessa cartella
+voglio una cartella apposta per i pdf che stanno sul desktop
+raggruppa le foto in una cartella sola
+metti insieme gli mp3 in una cartella
+i file zip dei download mettili in una cartella
+fai una cartella e mettici dentro tutte le foto del desktop
+le immagini png mettile tutte insieme in una cartella
+puoi mettere tutte le presentazioni in una cartella?
+i file .md del desktop sistemali in una cartella
+
+## make_folders | Creare cartelle nuove
+crea una cartella
+fammi una cartella nuova
+crea una cartella chiamata lavoro
+mi serve una cartella per le foto delle vacanze
+fai le cartelle per ogni mese
+crea tre cartelle: italiano, matematica e storia
+nella cartella documenti fai una cartella che si chiama banca
+aggiungi una cartella nuova sul desktop
+voglio una cartella per i documenti della casa
+prepara le cartelle per i clienti rossi e verdi
+crea una sottocartella dentro documenti
+fammi una cartella per ogni materia
+nuova cartella sul desktop di nome progetti
+
+## empty_folder | Svuotare una cartella
+svuota la cartella
+svuota i download
+togli tutti i file dalla cartella download
+cancella tutto dentro la cartella degli screenshot
+i download sono pieni zeppi, svuotali tutti
+svuotami la cartella degli screenshot
+butta via tutto quello che c'è nei download
+pulisci la cartella download togliendo tutti i file
+vuota la cartella scaricati
+elimina i file che ci sono nella cartella download
+
+## convert_file | Convertire un file in un altro formato (Word in PDF, foto in PDF…)
+fammi il pdf del file fattura
+trasforma il documento in pdf
+fai diventare pdf la lettera
+salva il file relazione come pdf
+converti il word in pdf
+trasformami il pdf in un documento word
+il file excel lo voglio in pdf
+converti la foto in pdf
+da pdf a word il file contratto
+rendi pdf la presentazione
+esporta il documento in formato pdf
+converti il file csv in excel
+
+## correct_file | Correggere gli errori dentro un file salvato
+correggi il file
+correggimi il documento lettera
+controlla gli errori nel file tema
+ci sono errori nel documento relazione? correggili
+sistemami gli errori di ortografia del file curriculum
+rivedi il file domanda e correggi gli sbagli
+correggi la grammatica del documento verbale
+correggi il word che si chiama ricerca
+fai la correzione del file appunti
+trova e correggi gli errori nel file compito
+
+## remember_place | Ricordare in quale cartella del PC sta una cosa
+ricordati che le foto sono in immagini/vacanze
+ricorda che il lavoro sta nella cartella documenti/lavoro
+ricordati che i referti medici sono in documenti/salute
+ricorda che i miei progetti stanno in documenti/progetti
+ricordati che le foto dei nipoti sono nella cartella immagini/nipoti
+ricordati che le dichiarazioni sono in documenti/tasse
+ricorda che i contratti si trovano nella cartella documenti/contratti
+ricordati che le ricevute stanno in download/ricevute
+
+## remember_link | Ricordare un sito o un link
+ricordati questo link: www.esempio.it
+salva questo sito: https://www.comune.it
+tieni a mente il sito www.inps.it
+memorizza il link della banca: www.banca.it
+segnati questo indirizzo internet: www.giornale.it
+ricorda il sito delle ricette: www.cucina.it
+salvami il link https://www.youtube.com/watch?v=abc
+mettiti da parte questo link: www.treni.it
+
+## check_url | Controllare se un sito o un link è sicuro
+è sicuro questo sito: www.offerte-pazze.com?
+controlla questo link: bit.ly/xyz
+questo indirizzo è una truffa? www.paypa1-login.com
+posso aprire questo link? www.vincita.biz
+il sito www.negozio-scontato.shop è affidabile?
+verifica se il link che mi hanno mandato è pericoloso: tinyurl.com/zz
+è una truffa questo sito? poste-it.info
+controllami se questo indirizzo è sicuro: www.banca-verifica.net
+mi fido di questo link? amazon-premi.top
+è sicuro www.regali-gratis.net?
+è affidabile offerte-lampo.club?
+
+## read_page | Riassumere una pagina internet (un link)
+riassumi questa pagina: www.sito.it/articolo
+mi dici l'argomento di questo articolo? https://www.giornale.it/pezzo
+leggimi in breve questa pagina web: www.blog.it/post
+fammi il riassunto di questo link: https://www.news.it/x
+cosa dice questa pagina? www.salute.it/consigli
+riassumimi l'articolo a questo indirizzo: www.repubblica.it/a
+leggi e riassumi: https://it.wikipedia.org/wiki/Roma
+in breve cosa c'è scritto qui: www.viaggi.it/guida
+
+## send_to_phone | Mandare un messaggio scritto al telefono
+manda sul telefono: comprare le uova
+scrivi sul cellulare: appuntamento alle 3
+invia al telefono: ricordati le chiavi
+mandami sul telefono questo: pagare la bolletta
+passa al telefonino: telefonare a zia
+manda al cellulare il messaggio: torno tardi
+scrivimi sul telefono: prendere il pane
+invia sul telefono: via roma 12
+
+## drive_upload | Caricare un file su Google Drive o mandarlo al telefono
+fai l'upload del file su drive
+metti il documento su google drive
+le foto mettile sul mio drive
+manda il file sul telefono
+passami il pdf sul cellulare
+mettimi sul telefono la foto del passaporto
+carica le foto del compleanno su google drive
+fai il backup del file tesi su drive
+invia il documento al mio telefono
+voglio il file della ricetta sul telefonino
+
+## set_city | Cambiare la città del meteo
+voglio cambiare la città delle previsioni
+la mia città è Padova
+imposta la città per il meteo su Roma
+abito a Milano, usa questa città
+per le previsioni usa Torino
+metti Napoli come città del meteo
+ora vivo a Bologna, aggiorna la città
+il meteo fammelo sempre per Firenze
+la città del tempo cambiala in Genova
+da adesso le previsioni dammele per Bari
+sono di Palermo, metti questa città
+
+## reminders_cancel | Cancellare un promemoria
+cancella il promemoria
+togli il promemoria delle 5
+elimina la sveglia
+annulla il promemoria del dottore
+non mi serve più il promemoria della spesa, cancellalo
+via tutti i promemoria
+togli la sveglia di domani
+annulla il timer
+elimina il promemoria per chiamare Paolo
+cancellami il promemoria del compleanno
+
+## privacy | Dire se Mingo manda i dati a qualcuno (no, restano sul PC)
+i miei dati vanno su internet?
+mandi a qualcuno quello che scrivo?
+le mie informazioni restano sul computer?
+chi legge le mie domande?
+sei sicuro per la privacy?
+registri quello che dico?
+i miei file li vede qualcuno?
+mandi le mie conversazioni a qualcuno?
+
+## what_i_did | Dire cosa ha fatto Mingo prima
+raccontami cosa hai combinato
+cosa hai fatto oggi?
+che cosa hai cambiato?
+dimmi cosa hai fatto ultimamente
+quali file hai spostato?
+che modifiche hai fatto?
+cosa hai sistemato prima?
+fammi l'elenco di quello che hai fatto
+fammi vedere cosa hai fatto
+ci sono novità oggi?
+novità?
+mostrami le novità
+fammi vedere le novità
+quali sono le novità?
+che novità hai per me?
+
+## dictation | Scrivere a voce (dettatura)
+voglio dettare
+attiva la scrittura a voce
+scrivo con la voce
+fammi dettare una lettera
+dettatura
+inizia la dettatura
+scrivi quello che dico mentre parlo
+voglio parlare invece di scrivere con la tastiera
+
+## doc_correct | Correggere il documento aperto
+dai un'occhiata agli errori del documento aperto
+correggi quello che sto scrivendo in word
+controlla il testo che ho aperto
+correggimi il word che ho davanti
+rivedi il documento che sto scrivendo
+correggi gli errori nel documento che ho aperto adesso
+guarda se ci sono errori nel word aperto
+sistemami gli errori del documento che sto scrivendo
+
+## doc_outline | Fare uno schema degli appunti aperti
+fai uno schema del documento aperto
+sistema gli appunti aperti in uno schema
+fai la scaletta degli appunti aperti
+schematizza il documento aperto
+fammi lo schema di quello che ho aperto
+metti in ordine gli appunti aperti per studiarli
+riduci a schema gli appunti che ho davanti
+organizza in punti il documento aperto
+
+## doc_live_stop | Smettere di correggere mentre scrivo
+smetti di correggere
+non voglio più le correzioni mentre scrivo
+non correggere più quello che scrivo
+ferma le correzioni
+stop correzioni
+smettila di sottolineare gli errori
+togli la correzione mentre scrivo
+disattiva la correzione automatica di mingo
+
+## niente |
+svuota la lavatrice
+svuota il cassetto della scrivania
+il bambino ha dimenticato la cartella a scuola
+porta la cartella al commercialista
+raccogli i giocattoli dal pavimento
+manda un abbraccio alla zia
+la cartella delle analisi è sul tavolo
+metti la cartella nello zaino
+crea un bel ricordo con i tuoi figli
+il libro è nella cartella rossa
+correggi la postura quando stai seduto

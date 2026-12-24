@@ -14,6 +14,9 @@ EXAMPLES = ["carica su drive il contratto d'affitto", "salva la tesi su google d
 SETTINGS = {}
 JOBS = {"drive_bridge": {"every": 60, "heavy": False, "setting": None}}
 USES = []
+SKILLS = [{"id": "send_to_phone", "does": "mandare al telefono un messaggio scritto, non un file; in arg il messaggio",
+           "arg": "text"},
+          {"id": "drive_upload", "does": "caricare un file su Google Drive, anche per averlo sul telefono; in arg il nome del file", "arg": "query"}]
 
 log = logging.getLogger(__name__)
 

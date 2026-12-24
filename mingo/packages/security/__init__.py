@@ -19,6 +19,8 @@ SETTINGS = {"download_guard": "Sorveglia i file che scarichi",
             "clickfix_guard": "Blocca i comandi truffa copiati dai siti (ClickFix)"}
 JOBS = {}
 USES = []
+SKILLS = [{"id": "check_url", "does": "controllare se un sito o un link è sicuro o è una truffa; in arg il link",
+           "arg": "url"}]
 
 
 def ignore_restored(core, paths: list[Path]) -> None:
@@ -165,7 +167,8 @@ def rule_scam(raw, n, said, original):
 
 def rule_url_check(raw, n, said, original):
     url = find_url(raw)
-    if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus)", n):
+    if url and re.search(r"\b(sicur|affidabil|truff|fidar|phishing|vero|falso|controll|verific|virus|pericol)|"
+                         r"\b(?:posso|si puo|devo|e il caso di) (?:aprir|cliccar|visitar|entrar)|\blo posso (?:aprire|cliccare)", n):
         return Intent("check_url", {"url": url})
 
 

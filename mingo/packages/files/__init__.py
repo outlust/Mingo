@@ -30,7 +30,9 @@ SKILLS = [{"id": "make_folders", "does": "creare una o più cartelle nuove, anch
           {"id": "group_files", "does": "mettere o sistemare in una cartella sola i file di un tipo (tutti i .md, i pdf, "
                                         "le foto) che stanno in una cartella, senza riordinare il resto; in arg tutta "
                                         "la richiesta",
-           "arg": "text"}]
+           "arg": "text"},
+          {"id": "empty_folder", "does": "svuotare una cartella, togliendo tutti i file che ha dentro; in arg la "
+                                         "cartella", "arg": "folder"}]
 USES = []
 
 # The known problems about files, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The
@@ -133,7 +135,7 @@ def rule_where_is(raw, n, said, original):
 def rule_duplicates(raw, n, said, original):
     from mingo.understanding.router import find_folder_word  # inside: the router imports this package
 
-    if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali)", n):
+    if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali|ripetut[ie])", n):
         return Intent("duplicates", {"folder": find_folder_word(raw)})
 
 
@@ -201,6 +203,8 @@ def rule_space(raw, n, said, original):
 
 
 def rule_find_file(raw, n, said, original):
+    if re.match(r"(?:mingo,?\s+)?cerca(?:re)? di (?:non\b|\w+(?:are|ere|ire)(?:mi|ti|si|ci|vi|lo|la|li|le|ne)?\b)", n):
+        return None  # «cerca di non arrabbiarti», «cerca di stare calmo»: «try to», not a search
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
                  r"trovami|trovare|ritrova|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
                  r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \

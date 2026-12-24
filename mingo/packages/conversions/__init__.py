@@ -94,6 +94,9 @@ def parse(text: str) -> dict | None:
     if not to:
         return None
     what = m.group("what").strip(" ,.:;'\"«»")
+    wanted = re.match(r"(\w+(?:are|ere|ire))\b", what)
+    if wanted and not re.fullmatch(VERB, wanted.group(1)):
+        return None  # «voglio dettare un testo»: after «voglio» another verb, not a file (but «voglio convertire…»)
     if m.groupdict().get("source"):  # «da word a pdf la tesina»: the format it is in, said apart
         what = f"{m.group('source')} {what}"
     kinds: set[str] = set()

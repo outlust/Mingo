@@ -285,10 +285,20 @@ KEEP_AS_SAID = ("fact", "content")
 KEEP_AS_SAID_PLAIN = ("fact", "content", "query", "term", "name")
 
 
+# After the colon only a link, not a text to work on («controlla se questo link è pericoloso: <link>»): the rules of
+# links read it. (A comment, not a docstring: heard reads the words of the rules' code.)
+def _a_link_only(raw: str) -> bool:
+    from mingo.tools.browser import find_url
+
+    body = raw.split(":", 1)[1] if ":" in raw else ""
+    url = find_url(body)
+    return bool(url) and len(body.replace(url, " ").split()) <= 2
+
+
 def _route(said: str, text: str):
     raw = clean(said).strip()
     n = normalize(raw)
-    if PASTED_TEXT.match(raw):
+    if PASTED_TEXT.match(raw) and not _a_link_only(raw):
         # «correggi questo testo: … e o mangiato …»: after the colon is the text to work on, not the request; the
         # other rules would read it («o mangiato» is not the overwrite key, «spegni» in a letter is not the PC)
         intent = documents.rule_write(raw, n, said, text)
@@ -327,7 +337,9 @@ def rule_undo(raw, n, said, original):
     if re.fullmatch(r"(?:no,? )?(annulla|annulla l'?ultima( cosa| azione)?|torna indietro|disfa)"
                     r"(?:,? rimetti (?:tutto )?com'?era)?|(?:no,? )?(?:rimetti (?:tutto )?com'?era|torna (?:tutto )?come prima)|"
                     r"(?:no,? )?(?:annulla|disfa|togli) (?:quello|cio|quel) che hai (?:appena )?fatto|"
-                    r"(?:no,? )?(?:rimetti|riporta|torna) (?:tutto |le cose )?(?:a posto )?come (?:prima|era|erano)", n):
+                    r"(?:no,? )?(?:rimetti|riporta|torna) (?:tutto |le cose |(?:i |le |il |la |quei |quelle |questi |queste )?"
+                    r"(?:file|cartell[ae]|desktop|documenti|download|foto) )?(?:a posto )?come (?:prima|era|erano|stavano)"
+                    r"(?: prima)?", n):
         return Intent("undo_last")
 
 

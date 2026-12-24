@@ -27,6 +27,8 @@ SETTINGS = {}  # «Correzione anche con l'IA» is not a guard: it stays in Setti
 JOBS = {}
 TOOLS = {}  # filled at the end of the file: places_to_write, writer_for (the live transcription of study uses them)
 USES = []
+SKILLS = [{"id": "dictation", "does": "accendere la dettatura: la persona scrive parlando"},
+          {"id": "doc_live_stop", "does": "smettere di correggere il testo mentre la persona scrive"}]
 
 log = logging.getLogger(__name__)
 
@@ -106,7 +108,7 @@ def rule_documents(raw, n, said, original):
         if IT_REF.search(n):
             return Intent("doc_work", {"mode": "outline", "it": True})
         return Intent("doc_work", {"mode": "outline"})
-    if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}?(?: per favore)?", n) \
+    if re.fullmatch(rf"(?:mingo )?(?:correggi|correggimi|controlla gli errori (?:del|nel|di)|rileggi) {OPEN_DOC}{HERE}{{0,2}}(?: per favore)?", n) \
             or re.fullmatch(r"(?:mingo )?(?:correggi|correggimi|rileggi) (?:questo|quello che (?:ho|sto) scritt\w*|cio che ho scritto|"
                             r"il mio testo|tutto)(?: per favore)?", n) \
             or re.fullmatch(r"(?:mingo )?correggi(?:lo|la|melo|mela)?(?: per favore)?", n):  # the document in front
@@ -117,7 +119,10 @@ def rule_documents(raw, n, said, original):
 DICTATION_START = re.compile(r"(?:mingo,?\s+)?(?:(?:avvia|inizia|attiva|fai partire|accendi|comincia|parti con|apri)\s+"
                              r"(?:la\s+)?dettatura|dettatura|detta(?:mi)?\s+(?:nel|in|sul)\s+(?:documento|word|programma|"
                              r"file|foglio|mail|email|blocco note)|(?:voglio|fammi|lasciami)\s+dettare(?:\s+(?:un[oa]?|la|il|una)\s+\w+)?|"
-                             r"scrivi\s+(?:quello|cio|ciò)\s+che\s+(?:ti\s+)?dico)(?:\s+(?:nel|in)\s+(?:documento|word|"
+                             r"scrivi\s+(?:quello|cio|ciò)\s+che\s+(?:ti\s+)?dico|"
+                             # «voglio scrivere parlando», «posso scrivere con la voce?»: writing by speaking
+                             r"(?:(?:voglio|vorrei|fammi|lasciami|posso|devo|come faccio a)\s+)?scriv(?:ere|i|o)\s+(?:parlando|a voce|"
+                             r"con la (?:mia )?voce|dettando))(?:\s+(?:nel|in)\s+(?:documento|word|"
                              r"programma|file))?\W*")
 DICTATION_STOP = re.compile(r"(?:mingo,?\s+)?(?:fine|ferma|fermati con la|stop|basta|chiudi|termina|smetti)\s+"
                             r"(?:(?:la|con la|di)\s+)?(?:dettatura|dettare)\W*")
@@ -215,16 +220,19 @@ def rule_write(raw, n, said, original):
     if not body and COMPOSE.search(n):
         return Intent("chat")  # «scrivimi una mail formale per…»: a new text, written by the AI with its notes
     write_modes = [
-        (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese)", "formale"),
+        (r"\b(fraintend|ambigu|chiar)", "chiarisci"), (r"\b(formale|professional|cortese|gentil|educat)", "formale"),
         (r"\b(semplific|piu semplice)", "semplifica"), (r"\b(riassum|riassunto)", "riassumi"),
         (r"\b(correggi|correzione|errori|sistema il testo|rileggi)", "correggi"),
     ]
+    asked = normalize(raw.split(":", 1)[0]) if body else n
     for pattern, mode in write_modes:
-        if re.search(pattern, n):
+        if re.search(pattern, asked):
             if not body and mode == "correggi" and re.search(rf"\b{OPEN_DOC}{HERE}|\b(?:quello|cio) che (?:ho|sto) scri", n):
                 # the document in front, not a pasted text («ci sono errori in quello che ho scritto?»: as
                 # «correggi quello che ho scritto» in rule_documents)
                 return Intent("doc_work", {"mode": "correct"})
+            if not body and re.search(r"\b(?:file|si chiama|chiamato|chiamata)\b", n):
+                return None  # «c'è un file che si chiama lettera alla banca, me lo correggi?»: a file, not a text here
             if not body and not re.search(r"\b(?:testo|questo|questa|frase|messaggio|mail|email|lettera|scritto)\b", n):
                 # «guarda se ci sono errori in appunti»: no text given and none pointed at, so it is about something
                 # else (a file, the document in front): the next rules or the AI say what

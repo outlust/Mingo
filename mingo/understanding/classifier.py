@@ -134,7 +134,7 @@ def told_not_to(text: str) -> bool:
                          r"\w+(?:are|ere|ire|(?:ar|er|ir)(?:lo|la|li|le|mi|ci|ne))\b", _plain(text)))
 
 
-_WITH_DETAIL = ("fix_pc", "howto", "pc_do", "doc_work")
+_WITH_DETAIL = ("fix_pc", "howto", "pc_do")
 
 
 def label_of(intent: Intent | None) -> str | None:
@@ -143,12 +143,15 @@ def label_of(intent: Intent | None) -> str | None:
         return None
     if intent.name == "chat":
         return "niente"  # a chat with the AI: nothing the model should run
+    if intent.name == "doc_work":  # the open document: the catalog's two actions (an outline, or corrected)
+        return "doc_outline" if intent.args.get("mode") == "outline" else "doc_correct"
     if intent.name in _WITH_DETAIL:
         what = next((intent.args.get(k) for k in ("problem", "topic", "action", "task") if intent.args.get(k)), None)
         return f"{intent.name}:{what}" if isinstance(what, str) else None
     return intent.name
 
 
+ON_A_LINK = {"check_url", "open_site", "read_page", "remember_link"}  # what the rules read from a web address
 DOUBT = 0.5  # the model's first choice at least this sure…
 DOUBT_TIMES = 10  # …and this many times surer of it than of what the rules said: Mingo asks instead of running it
 DOUBT_WORDS = 3  # «bluetooth off», «luminosità su»: a command this short the rules read exactly, the model cannot
@@ -161,6 +164,8 @@ def doubts(text: str, intent: Intent) -> str | None:
     said = label_of(intent)
     m = _model()
     if said is None or said not in m["labels"] or told_not_to(text):  # it reads words, not «non»: no say then
+        return None
+    if said in ON_A_LINK:  # «è sicuro paypa1.com?»: the rules read the address, the model only bits of it
         return None
     if sum(w.isalnum() for w in _words(prepare(text))) < DOUBT_WORDS:
         return None

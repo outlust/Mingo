@@ -31,6 +31,22 @@ from mingo.understanding.router import intent_from_llm, route
     ("ricordami di chiamare il commercialista", "remember_fact", {"fact": "chiamare il commercialista"}),
     ("cosa sai del commercialista?", "recall", {"query": "commercialista"}),
     ("dove sono le fatture?", "where_is", {"query": "fatture"}),
+    # the words a rule missed on new requests (2026-12-23): said otherwise here, the measure has its own
+    ("ci sono file ripetuti nei download?", "duplicates", {"folder": "Download"}),
+    ("controlla se è pericoloso: offerte-poste.top", "check_url", {"url": "offerte-poste.top"}),
+    ("ho ricevuto bit.ly/abc123, posso aprirlo?", "check_url", {"url": "bit.ly/abc123"}),
+    ("riassumi questo articolo: https://example.com/notizia", "read_page", {"url": "https://example.com/notizia"}),
+    ("segnati questo sito per dopo: www.example.com", "remember_link", {"url": "www.example.com", "name": "www.example.com"}),
+    ("mi sono trasferita a Lecce", "set_city", {"city": "Lecce"}),
+    ("per le previsioni usa la città di Trento", "set_city", {"city": "Trento"}),
+    ("imposta Bologna come la mia città", "set_city", {"city": "Bologna"}),
+    ("correggi il testo che sto scrivendo in word", "doc_work", {"mode": "correct"}),
+    ("riscrivi in modo più educato: mandami i soldi", "write", {"mode": "formale", "text": "mandami i soldi"}),
+    ("correggi: il riassunto è pronto", "write", {"mode": "correggi", "text": "il riassunto è pronto"}),
+    ("vorrei scrivere con la voce", "dictation", {"stop": False}),
+    ("voglio dettare una mail", "dictation", {"stop": False}),  # not a conversion to a text file
+    ("vorrei convertire la tesina in pdf", "convert_file", {"query": "tesina", "to": ".pdf"}),
+    ("fammi un riassunto di questo articolo: https://example.com/a", "read_page", {"url": "https://example.com/a"}),
 ])
 def test_route(text, name, args):
     intent = route(text)
@@ -56,6 +72,14 @@ def test_write_with_inline_text():
     intent = route("correggi: ciao come stai, domani ci vediamo a lle 5")
     assert intent.name == "write"
     assert intent.args == {"mode": "correggi", "text": "ciao come stai, domani ci vediamo a lle 5"}
+
+
+def test_words_that_only_look_like_a_request():
+    # «cerca di…» is «try to», a file named like a letter is a file
+    for text, not_this in (("cerca di dormire di più", "find_file"),
+                           ("c'è un file che si chiama lettera a Marco, me lo correggi?", "write")):
+        intent = route(text)
+        assert intent is None or intent.name != not_this, text
 
 
 def test_unknown_returns_none():

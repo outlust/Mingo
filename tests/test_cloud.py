@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 import time
 import urllib.parse
@@ -199,7 +200,7 @@ def test_bridge_runs_package_commands_too(monkeypatch):
     from mingo.cloud import bridge
     monkeypatch.setattr(bridge, "REMOTE_INTENTS", bridge.REMOTE_INTENTS | {"time"})  # do_time lives in the everyday package
     pc = _assistant_with_drive(FakeGoogle())
-    assert "Sono le" in pc.bridge.remote_task("che ore sono")
+    assert re.match(r"Sono le|È l'una", pc.bridge.remote_task("che ore sono"))  # from 1 to 2: «È l'una e 42»
     pc.settings.packages["everyday"] = False
     assert "spento" in pc.bridge.remote_task("che ore sono")
 

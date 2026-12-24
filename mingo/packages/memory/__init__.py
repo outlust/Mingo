@@ -63,9 +63,13 @@ def rule_remember_place(raw, n, said, original):
 
 def rule_remember_link(raw, n, said, original):
     url = find_url(raw)
-    if url and re.match(r"(?:mingo,?\s+)?(ricorda|salva)(?:ti)?\s+(il |questo )?(sito|link|indirizzo)", n):
+    # the verbs of keeping, as for a fact (rule_remember_fact): «tieni questo indirizzo per dopo», «segnati il sito…»
+    if url and re.match(r"(?:mingo,?\s+)?(?:ricorda|salva|tieni|segna|memorizza|annota|metti)(?:ti|mi)?(?:\s+da\s+parte)?"
+                        r"\s+(?:il |questo |quest'|l')?(?:sito|link|indirizzo)", n):
         name = URL_RE.sub("", _after(r"(sito|link|indirizzo)", raw))
         name = re.sub(r"^(di|del|della|come|per)\s+", "", name.strip(" :,."), flags=re.I) or url
+        if normalize(name) in ("dopo", "piu tardi", "domani"):  # «per dopo» says when, not its name
+            name = url
         return Intent("remember_link", {"name": name, "url": url})
 
 
@@ -94,6 +98,10 @@ def rule_recall(raw, n, said, original):
         or re.search(r"\b(?:qual|quale|com|cos)['’ ]?\s*era\s+(.+?)\s+che ti (?:avevo|ho) (?:detto|dato|scritto)", raw, re.I)
     if m:
         return Intent("recall", {"query": re.sub(r"^(?:il|la|lo|i|le|gli|l')\s*", "", m.group(m.lastindex).strip(" ?."), flags=re.I)})
+    m = re.match(r"(?:mingo,?\s+)?(?:ti\s+)?ricordi\s+(?:quando|dove|cosa|che cosa|chi|come|qual|quale|quanto|quanti|quante|se)\s+"
+                 r"(?:(?:è|e|era|sono|erano|si chiama|si chiamava|ho|hai|abbiamo)\s+)?(.+)", raw, re.I)
+    if m:
+        return Intent("recall", {"query": re.sub(r"^(?:il|la|lo|i|le|gli|l')\s*", "", m.group(1).strip(" ?."), flags=re.I)})
     # «dove ho messo gli occhiali?»: a thing of the house, maybe told to Mingo; files are looked for after
     m = re.search(r"\bdove (?:ho messo|ho lasciato|tengo|ho nascosto)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I)
     if m and not FILE_WORDS.search(normalize(m.group(1))) and not find_folder_word(m.group(1)):
