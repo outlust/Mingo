@@ -89,6 +89,13 @@ if (-not (Test-Path (Join-Path $espeakBin "espeak-ng.exe"))) {
     Copy-Item (Join-Path $etmp "eSpeak NG\espeak-ng.exe") $espeakBin
 }
 
+# The Visual C++ runtime beside each engine: on a PC that never had it (a new Windows) they do not start without.
+foreach ($folder in $bin, $whisperBin, $espeakBin) {
+    foreach ($name in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+        Copy-Item (Join-Path $env:WINDIR "System32\$name") $folder -Force
+    }
+}
+
 # Google OAuth client (Desktop app) from the GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET repository secrets.
 $clientFile = Join-Path $root "mingo\google_client.json"
 if ($env:GOOGLE_CLIENT_ID) {

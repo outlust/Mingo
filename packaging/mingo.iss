@@ -43,6 +43,9 @@ Type: filesandordirs; Name: "{app}\_internal\bin\piper"
 
 [Files]
 Source: "..\dist\Mingo\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+; a USB stick with the AI and the voices in "modelli" beside the installer: copied, so the new PC downloads nothing.
+; Without that folder Mingo downloads them by itself, as always
+Source: "{src}\modelli\*"; DestDir: "{localappdata}\Mingo\models"; ExternalSize: 5300000000; Check: ModelsBeside; Flags: external skipifsourcedoesntexist onlyifdoesntexist recursesubdirs createallsubdirs
 
 [Icons]
 Name: "{autoprograms}\Mingo"; Filename: "{app}\Mingo.exe"
@@ -68,6 +71,11 @@ var
   Version: String;
 begin
   Result := RegQueryStringValue(Root, WebView2Key, 'pv', Version) and (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+function ModelsBeside: Boolean;
+begin
+  Result := DirExists(ExpandConstant('{src}\modelli'));
 end;
 
 function WebView2Installed: Boolean;
