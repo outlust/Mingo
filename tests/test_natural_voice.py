@@ -233,6 +233,7 @@ def test_no_word_is_lost_when_espeak_cuts_a_piece_in_two(voice_pc, monkeypatch):
 
 
 def test_why_espeak_failed_is_in_the_log(voice_pc, monkeypatch, caplog):
+    pytest.importorskip("numpy")
     failed = SimpleNamespace(returncode=1, stdout=b"", stderr=b"The specified espeak-ng voice does not exist.\r\n")
     monkeypatch.setattr(speech.subprocess, "run", lambda args, **options: failed)
     monkeypatch.setattr(speech.NaturalVoice, "ready", lambda self, voice="Leo": voice == "Leo")

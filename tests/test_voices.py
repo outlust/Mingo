@@ -3,7 +3,6 @@ two real phrases have was measured apart."""
 import time
 from concurrent.futures import Future
 
-import numpy as np
 import pytest
 
 from mingo.audio import ambient, voice, voices
@@ -11,6 +10,8 @@ from mingo.core.assistant import Assistant
 from mingo.engines.engine import Download
 from mingo.packages import everyday
 from test_ambient import FakeEar, Mic, ears, silence, tone, until  # noqa: F401
+
+np = pytest.importorskip("numpy")
 
 MARIA, PAOLO = np.array([1.0, 0.1, 0]), np.array([0.2, 1.0, 0])  # alike for a quarter
 

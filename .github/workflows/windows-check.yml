@@ -61,4 +61,4 @@ jobs:
               path = download.dest
               print("Voice file:", path, "bytes:", path.stat().st_size if path.exists() else "missing", flush=True)
           print("Sounds:", voice._sounds("Ciao, sono Mingo."), flush=True)  # what espeak-ng says if it fails
-          print("WAV bytes:", len(voice.wav("Ciao, sono Mingo.")), flush=True)
+          print("WAV bytes:", len(voice.wav("Ciao, sono Mingo.", "Leo")), flush=True)

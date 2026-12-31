@@ -43,6 +43,7 @@ def test_mac_reading_uses_stdin_not_shell_or_command_options(monkeypatch):
     proc = Mock()
     proc.poll.return_value = None
     launch = Mock(return_value=proc)
+    monkeypatch.setattr(macos_system, "italian_man", lambda: [])
     monkeypatch.setattr(macos_system.subprocess, "Popen", launch)
     speaker = macos_system.MacSpeaker()
     assert speaker.say('--voice=bad `bad` $HOME')

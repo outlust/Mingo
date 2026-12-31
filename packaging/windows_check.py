@@ -101,7 +101,7 @@ def check_natural_voice():
         return
     t0 = time.time()
     try:
-        data = voice.wav("Ciao, sono Mingo. Ho corretto il tuo documento: tre parole cambiate.")
+        data = voice.wav("Ciao, sono Mingo. Ho corretto il tuo documento: tre parole cambiate.", "Leo")
     except Exception:
         traceback.print_exc()
         results["natural Italian voice speaks"] = False
