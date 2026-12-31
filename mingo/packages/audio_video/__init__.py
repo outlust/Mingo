@@ -1,19 +1,25 @@
 """Audio e video: suono, cuffie, microfono, webcam, volume e musica. Leggi README.md."""
+import re
+import time
+
+from mingo.audio import voices
 from mingo.core.answer import reply
+from mingo.core.intent import Intent
 from mingo.tools import pcdo
 from mingo.understanding.problems import BROKEN
 
-from . import windows
+from . import spotify, windows
 from .windows import act_fix_balance  # noqa: F401  the «Rimetti l'audio al centro» button of the audio_balance guide
 
 NAME = "audio_video"
 TITLE = "Audio e video"
 EXAMPLES = ["le cuffie non si sentono", "non mi sentono in videochiamata", "la webcam non va",
-            "sento solo da una cuffia", "alza il volume"]
+            "sento solo da una cuffia", "alza il volume", "metti una canzone di Vasco Rossi"]
 SETTINGS = {}
 JOBS = {}
 TOOLS = {}
 USES = []
+SKILLS = [{"id": "play_song", "does": "far partire una canzone, un cantante o una playlist su Spotify; in arg il titolo o il cantante", "arg": "query"}]
 
 # The known problems, tried by the core's engine (mingo/understanding/problems.py) in its ORDER. The regexes moved
 # as they were from the old fixit and pcguide.
@@ -55,6 +61,44 @@ PROBLEMS = [
 ]
 
 
+# «metti Albachiara di Vasco Rossi», «fammi sentire una canzone dei Pooh», «metti il jazz su Spotify». Not «metti la musica»
+# (it goes on from where it was) nor «metti la canzone di prima»
+_PUT = r"(?:metti\w*|mett(?:i|ere)\s+su|fa(?:i|mmi|cci)\s+(?:partire|sentire|ascoltare)|riproduc\w+|suona\w*|(?:vorrei|voglio|vogliamo)\s+(?:ascoltare|sentire)|ascoltiamo|play)"
+_SONG = r"(?:canzon[ei]|bran[oi]|musica|musiche|album|disco|playlist)"
+_ANY = r"(?:(?:la|il|l|le|i|una|un|qualche|un\s+po['’]?\s+di|della|delle|dei|quella|quel)\s+)?"
+_NOT_A_SONG = re.compile(r"\b(?:di\s+prima|precedente|prossim\w*|successiv\w*|pausa|sveglia|timer|promemoria|agenda|voce|vocale|audio\s+de\w+|messaggi\w*|lezione|"
+                         r"registrazion\w*|file|cartella|volume|desktop|chiavetta|telefono|tasto|sfondo)\b")
+
+
+def rule_play_song(raw, n, said, original):
+    if _NOT_A_SONG.search(n):
+        return None
+    start = r"(?:mingo\s+|mi\s+|puoi\s+|potresti\s+)*"
+    m = re.fullmatch(rf"{start}{_PUT}\s+(.+?)\s+(?:su|con|da|in)\s+spotify(?:\s+per\s+favore)?", n) \
+        or re.fullmatch(rf"{start}(?:su\s+)?spotify\s+{_PUT}\s+(.+)", n) \
+        or re.fullmatch(rf"{start}{_PUT}\s+({_ANY}{_SONG}\s+\w.+)", n)
+    if not m and not re.search(r"\d", n):  # a title and who sings it, by their capital letters
+        m = re.match(rf"\s*(?:mingo,?\s+)?{_PUT}\s+((?:[A-ZÀ-Ý]|[Ll][aoe]\s+[A-ZÀ-Ý]).*?\s+(?:di|dei|degli|della|delle|d['’])\s*[A-ZÀ-Ý].*)", original, re.I) \
+            if re.search(r"\b(?:di|dei|degli|della|delle|d['’])\s*[A-ZÀ-Ý]", original) and re.search(rf"(?i:{_PUT})\s+(?:(?:[Ll][aoe]|[Ii]l)\s+)?[A-ZÀ-Ý]", original) else None
+    if m:
+        query = re.sub(rf"^{_ANY}{_SONG}(?:\s+(?:che\s+si\s+chiama|intitolat\w|di|dei|degli|della|delle|del|dello|d))?\s+", "", m.group(1).strip(" .!?"), flags=re.I)
+        query = re.sub(r"\s+(?:per\s+favore|grazie|su\s+spotify)$", "", query, flags=re.I)
+        if not re.fullmatch(r"(?:adesso|ora|subito|ancora|un\s+po|di\s+nuovo|e\s+basta|per\s+favore|grazie|bella|qualcosa|qualunque)", query):
+            return Intent("play_song", {"query": query})
+
+
+def do_play_song(core, query: str) -> dict:
+    if not spotify.there():
+        return reply("Per la musica uso Spotify, e su questo PC non c'è. Si installa gratis dal Microsoft Store.", kind="warn")
+    playing = spotify.play(query)
+    if playing:
+        return reply(f"Metto {playing}.", kind="ok")
+    return reply(f"Ti ho aperto su Spotify la ricerca di «{query}»: premi ▶ sulla canzone che vuoi.", kind="info")
+
+
+PLAY_CHECKS = 10  # every quarter of a second
+
+
 # «alza il volume», «muto», «metti in pausa la musica»: found by pcdo.match, done here (Assistant.do_pc_do asks for
 # act_<action>). They were the Assistant's _do_<action>.
 def act_volume_up(core) -> dict:
@@ -78,13 +122,19 @@ def act_unmute(core) -> dict:
 
 
 def act_media_pause(core) -> dict:
+    if voices.sound_in_use() is False:  # one key for both: with nothing playing it would start the music, saying «Pausa.»
+        return reply("Adesso non sta suonando niente.")
     pcdo.media("play_pause")
     return reply("Pausa.", kind="ok")
 
 
 def act_media_play(core) -> dict:
     pcdo.media("play_pause")
-    return reply("Riparte.", kind="ok")
+    for _ in range(PLAY_CHECKS):  # with no player open the key does nothing: «Riparte.» only if something is heard (None: not known)
+        if voices.sound_in_use() is not False:
+            return reply("Riparte.", kind="ok")
+        time.sleep(0.25)
+    return reply("Non è ripartito niente: apri prima il programma della musica, poi ci penso io.", kind="warn")
 
 
 def act_media_next(core) -> dict:

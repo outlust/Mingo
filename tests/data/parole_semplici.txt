@@ -317,3 +317,28 @@ ciao caro | greeting
 domattina ricordami di chiamare il medico | reminder
 tra mezz'ora dimmi di girare l'arrosto | reminder
 che tempo farà domenica | weather
+
+# detto a voce, 26 dicembre 2026
+non farmi dimenticare di chiamare mia sorella domani mattina | reminder
+non dimenticarti di ricordarmi la pastiglia alle otto | reminder
+com'è il tempo a Bologna | weather
+fammi un conto, trentasei per ventuno | calc
+# modi di chiedere che le regole non conoscevano, 26 dicembre 2026
+spegnilo tra mezz'ora | pc_do:shutdown
+ho finito, spegni pure tutto | pc_do:shutdown
+metti il pc in riposo | pc_do:sleep
+fai una fotografia di quello che vedo | pc_do:screenshot
+rimetti la voce al computer | pc_do:unmute
+aprimi il programmino per disegnare | pc_do:open_app
+le cuffiette senza filo non si attaccano | fix_pc:bluetooth
+mi hanno mandato una cartella compressa, come la apro? | howto:unzip
+se lo svuoto perdo le cose per sempre? | howto:bin_explain
+e ho messo anche la password | howto:scam_clicked
+domani mi serve il cappotto? | weather
+guarda su internet a che ora chiude il museo | web_search
+qual era il codice del cancello? | recall
+cosa mi hai spostato prima? | what_i_did
+fammi l'elenco di quello che mi devi ricordare | reminders_list
+non serve più che mi ricordi la pastiglia | reminders_cancel
+leggimi la lettera dell'INPS | read_file
+cosa dice in poche parole il regolamento del condominio? | read_file

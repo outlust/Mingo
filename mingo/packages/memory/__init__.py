@@ -102,6 +102,9 @@ def rule_recall(raw, n, said, original):
                  r"(?:(?:è|e|era|sono|erano|si chiama|si chiamava|ho|hai|abbiamo)\s+)?(.+)", raw, re.I)
     if m:
         return Intent("recall", {"query": re.sub(r"^(?:il|la|lo|i|le|gli|l')\s*", "", m.group(1).strip(" ?."), flags=re.I)})
+    m = re.match(r"(?:mingo,?\s+)?(?:qual['’ ]?\s?era|com['’ ]?\s?era|come\s+si\s+chiamava|chi\s+era)\s+(?:il|la|lo|l['’])\s*((?:[\w'’]+\s*){1,5})\?*$", raw, re.I)
+    if m:  # «qual era il codice del cancello?»: maybe told to Mingo; if not, a question like the others
+        return Intent("recall", {"query": m.group(1).strip(), "asked": raw})
     # «dove ho messo gli occhiali?»: a thing of the house, maybe told to Mingo; files are looked for after
     m = re.search(r"\bdove (?:ho messo|ho lasciato|tengo|ho nascosto)\s+(?:le |i |gli |la |il |lo |l')?(.+)", raw, re.I)
     if m and not FILE_WORDS.search(normalize(m.group(1))) and not find_folder_word(m.group(1)):
@@ -130,6 +133,10 @@ def do_remember_place(core, name: str, path: str) -> dict:
     return reply(f"Fatto! Mi ricorderò che «{name}» sono in {folder}{note}. Cercherò lì per primo.", kind="ok")
 
 
+# «chiamare Luca», «devo pagare la bolletta»: a thing to do, not one to know
+TO_DO = re.compile(r"(?:(?:io )?(?:devo|dobbiamo|bisogna|c'è da) )?\w+(?:[aei]re|rre|[aei]r(?:mi|ti|ci|si|l[oaie]|gli|ne))\b", re.I)
+
+
 def do_remember_fact(core, fact: str) -> dict:
     # a code that opens something is a PIN too: «il codice dell'allarme è 4512» was saved (seen on the real PC)
     if re.search(r"\b(pin|password|passw\w*|puk|cvv|cvc|otp|combinazione|codice (?:segreto|di sicurezza|di sblocco|"
@@ -139,7 +146,11 @@ def do_remember_fact(core, fact: str) -> dict:
         return reply("PIN e password non li scrivo: tienili a mente o in un posto sicuro, non sul computer. "
                      "Non ho salvato niente.", kind="warn")
     core.memory.remember_fact(fact)
-    return reply(f"Me lo segno: «{fact}».", {"type": "buttons", "buttons": [btn("Apri la memoria", "open_vault")]}, kind="ok")
+    answer = reply(f"Me lo segno: «{fact}».", {"type": "buttons", "buttons": [btn("Apri la memoria", "open_vault")]}, kind="ok")
+    if TO_DO.match(fact) and core.handler("reminder"):  # «ricordami di chiamare Luca»: a note alone would never ring
+        answer["text"] += " Quando te lo ricordo? Dimmi l'ora, per esempio «alle 15» o «domani alle 9»."
+        answer["ask"] = {"action": "reminder_when", "intent": "reminder", "args": {"text": f"ricordami di {fact}"}}
+    return answer
 
 
 def do_remember_link(core, name: str, url: str) -> dict:

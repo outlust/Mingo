@@ -77,7 +77,7 @@ def test_said_aloud_mingo_does_it_and_answers_in_a_few_words(tmp_path, monkeypat
     bill = tmp_path / "bolletta luce marzo.pdf"
     bill.write_text("x")
     said, opened = [], []
-    monkeypatch.setattr(a, "listen", lambda quick=False: {"text": "trovami la bolletta della luce"})
+    monkeypatch.setattr(a, "listen", lambda **how: {"text": "trovami la bolletta della luce"})
     monkeypatch.setattr(a.index, "search", lambda q, priority=None: [files_package.file_row(bill)])
     monkeypatch.setattr(files_package, "act_open_location", lambda core, path: opened.append(path) or {"text": "ok"})
     monkeypatch.setattr(a.speaker, "say", lambda text: said.append(text) or True)
@@ -152,14 +152,14 @@ def test_long_answers_said_short_and_read_whole(monkeypatch):
         def chat(self, system, user, schema=None, **kw):
             if schema is not None:  # which action: none, just talk
                 return json.dumps({"intent": "chat", "arg": ""})
-            assert "una o due frasi brevi" in user  # asked aloud: a short answer (in the user turn: the system prompt never changes)
+            assert "una o due frasi brevi" in system  # asked aloud: a short answer, from instructions of its own
             return "Prima frase. Seconda frase. Terza frase lunghissima con tanti dettagli."
     a.llm = Brain()
-    monkeypatch.setattr(a, "listen", lambda quick=False: {"text": "come si fa il pane in casa"})
+    monkeypatch.setattr(a, "listen", lambda **how: {"text": "come si fa il pane in casa"})
     monkeypatch.setattr(a.speaker, "say", lambda text: True)
     a.voice_turn()
     view = a.island_view()
-    assert view["text"] == "Prima frase. Seconda frase." and view["more"]
+    assert view["text"] == "Prima frase, signore. Seconda frase." and view["more"]
     whole = a.act_last_answer()
     assert "Terza frase" in whole["text"] and whole["text"].startswith("Mi hai chiesto: «come si fa il pane in casa»")
 

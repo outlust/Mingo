@@ -1,7 +1,7 @@
 "use strict";
 // Shared presentation only: commands and actions still belong to the existing UI.
 window.MingoUI = (() => {
-  const defaults = { user_name: "", assistant_name: "Mingo", color: "rose", theme: "dark", size: "medium", animations: true };
+  const defaults = { user_name: "", call_me: "signore", assistant_name: "Mingo", color: "rose", theme: "dark", size: "medium", animations: true, voice: "Leo" };
   const skins = { search: "ricerca_file", security: "sicurezza_pc", organize: "organizzazione_file", diagnostic: "diagnostica_pc", performance: "prestazioni_pc", modify: "modifica_pc", backup: "backup_dati", clean: "pulizia_pc", screenshot: "screenshot", transfer: "trasferimento_file" };
   const labels = { idle: "", search: "Ricerca", security: "Sicurezza", organize: "Organizzazione", diagnostic: "Diagnostica", performance: "Prestazioni", modify: "Al lavoro", backup: "Memoria e recupero", clean: "Pulizia", screenshot: "Screenshot", transfer: "Trasferimento" };
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");

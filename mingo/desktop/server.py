@@ -30,6 +30,8 @@ class MingoServer:
         self.httpd = ThreadingHTTPServer(("127.0.0.1", port), self._handler_class())
         self.httpd.daemon_threads = True
         self.port = self.httpd.server_address[1]
+        assistant.sign_shown = lambda: bool(self.island and self.island.visible)
+        assistant.island_free = lambda: assistant.sign_shown() and not (self.shell and self.shell.visible)
 
     @property
     def url(self) -> str:
@@ -49,24 +51,26 @@ class MingoServer:
     def island_op(self, op: str, data: dict | None = None) -> None:
         """A button of the island: from its page, or from the native island (mingo/desktop/island_native.py)."""
         a, island, data = self.assistant, self.island, data or {}
-        if op == "talk":  # the microphone: the chat opens and listens; what you say goes there, as if written
-            if a.recorder.active and not a.dictation.active:
+        if op == "talk":  # the microphone: Mingo listens and answers in the island, the chat stays closed
+            if a.by_ear or a.recorder.active and not a.dictation.active:
                 a.recorder.stop()  # pressed again: I finished talking, go on now
-            elif self.shell:
-                self.shell.show(listen=True)
             elif not (a.voice_state or a.recorder.active):
                 threading.Thread(target=a.voice_turn, name="voice-turn", daemon=True).start()
-        elif op == "cancel":  # ■ while talking to the island: throw it away, nothing is sent
-            if a.voice_state == "listening":
-                a.recorder.cancel()
+        elif op == "cancel":  # ■ while talking to the island: throw it away, nothing is sent. While it reads: quiet
+            a.quiet()
         elif op in ("expand", "chat") and island:
             island.expand()
         elif op == "more" and self.shell:  # «Leggi tutto»: the whole answer, in the chat
+            a.quiet()
             self.shell.show(run={"action": "last_answer", "args": {}})
         elif op == "menu" and self.menu:
             self.menu.show()
         elif op == "size" and island:
             island.set_wide(bool(data.get("wide")))
+        elif op == "press":  # «Sì», «No» of a question
+            a.island_press(str(data.get("id")), int(data.get("n", -1)))
+        elif op == "hush":  # the ear: one click and Mingo stops listening to the room
+            a.set_setting("always_listen", False)
 
     def stop(self) -> None:
         self.httpd.shutdown()
@@ -197,7 +201,7 @@ class MingoServer:
                     except ValueError as exc:
                         return self._json({"error": str(exc)}, 400)
                 if path == "/api/speak":
-                    spoken = a.settings.speak_replies and a.speaker.say(str(data.get("text", ""))[:2000])
+                    spoken = a.settings.speak_replies and a.speaker.say(a.sir(str(data.get("text", ""))[:2000]))
                     return self._json({"ok": bool(spoken)})
                 if path == "/api/quit":
                     if server.on_quit:
@@ -229,6 +233,9 @@ class MingoServer:
                             shell.show(command=data.get("command"), listen=bool(data.get("listen")), run=run,
                                        tutorial=bool(data.get("tutorial")))
                     return self._json({"ok": True, "shell": bool(shell)})
+                if path == "/api/stop":  # «Ferma» in the chat, while Mingo thinks
+                    a.quiet()
+                    return self._json({"ok": True})
                 if path == "/api/tutorial":  # seen: it does not open by itself again (the menu still has it)
                     a.settings.tutorial_done = True
                     a.settings.save()

@@ -2,6 +2,8 @@
 already uses beside it (and, with the AI, the ones its files need), each with a ×, and made them on «Crea»."""
 import json
 
+import pytest
+
 from mingo.core.assistant import Assistant
 from mingo.core.config import user_folders
 from mingo.packages.files import folders
@@ -61,6 +63,41 @@ def test_without_the_ai_the_subjects_the_person_already_has():
     answer = a.handler("make_folders")("dentro 2 anno crea una cartella per ogni materia")
     rows = next(b for b in answer["blocks"] if b["type"] == "list")["items"]
     assert [r["title"] for r in rows] == ["biologia", "matematica"]
+
+
+@pytest.mark.parametrize("said, where, made", [
+    ("Crea una cartella sul desktop che si chiama Foto Natale.", "Desktop", ["Foto Natale"]),
+    ("crea una cartella chiamata Dolci e torte", "Desktop", ["Dolci e torte"]),  # no place said: on the desktop
+    ("mi faresti una cartella per le ricette nei documenti?", "Documenti", ["ricette"]),
+    ("crea due cartelle nei documenti, una per la casa e una per la macchina", "Documenti", ["casa", "macchina"]),
+    ("Crea tre cartelle sul desktop: Marco, Anna e Luca, per favore.", "Desktop", ["Anna", "Luca", "Marco"]),
+    ("Crea la cartella Viaggio in Grecia sul desktop", "Desktop", ["Viaggio in Grecia"])])
+def test_folders_called_by_name_are_made_at_once(said, where, made):
+    answer = Assistant().handle(said)
+    assert answer["text"].startswith("Fatto: ho creato ") and "1 cartelle" not in answer["text"]
+    assert sorted(p.name for p in user_folders()[where].iterdir() if p.is_dir() and p.name != "Mingo") == made
+    assert answer["blocks"][0]["buttons"][0]["label"] == "Annulla"
+
+
+def test_the_name_is_asked_and_one_word_is_enough():
+    a, desk = Assistant(), user_folders()["Desktop"]
+    assert a.handle("crea una cartella sul desktop")["text"] == "Come la chiamo?"
+    assert a.handle("Vacanze.")["text"] == "Fatto: ho creato la cartella «Vacanze» in «Desktop»."
+    assert a.handle("crea una cartella")["text"] == "Come la chiamo?"
+    assert a.handle("chiamala Casa al mare")["text"].endswith("«Casa al mare» in «Desktop».")
+    assert a.handle("crea una cartella vacanze")["text"] == "C'è già in «Desktop»: «vacanze»."
+    a.handle("crea una cartella")
+    assert a.handle("lascia stare")["text"] == "Va bene, lascio stare."
+    a.handle("crea una cartella")
+    assert a.handle("che ore sono?")["text"].startswith(("Sono le", "È l'una"))  # another request
+    assert sorted(p.name for p in desk.iterdir() if p.is_dir()) == ["Casa al mare", "Vacanze"]
+
+
+def test_a_place_that_is_none_of_theirs_is_asked():
+    a = Assistant()
+    assert a.handle("crea una cartella Foto sulla chiavetta")["text"].startswith("In quale cartella?")
+    assert a.handle("nei documenti")["text"].endswith(" in «Documenti».")
+    assert router.route("fammi una cartella clinica") is None
 
 
 def test_a_folder_not_found_is_asked():

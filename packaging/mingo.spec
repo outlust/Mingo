@@ -34,10 +34,12 @@ a = Analysis(
            (str(ROOT / "mingo" / "tools" / "hunspell"), "mingo/tools/hunspell"),
            (str(ROOT / "mingo" / "data" / "classifier"), "mingo/data/classifier"),
            (str(ROOT / "mingo" / "addons"), "mingo/addons"),
+           (str(ROOT / "mingo" / "audio" / "ehi_mingo.wav"), "mingo/audio"),
            (str(ROOT / "mingo" / "packages" / "documents" / "word"), "mingo/packages/documents/word")] + silero + onnx_asr
     + ([(str(ROOT / "mingo" / "tools" / "omofoni.json.gz"), "mingo/tools")]
        if (ROOT / "mingo" / "tools" / "omofoni.json.gz").exists() else [])
-    + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else []),
+    + ([(str(ROOT / "mingo" / "google_client.json"), "mingo")] if (ROOT / "mingo" / "google_client.json").exists() else [])
+    + ([(str(ROOT / "mingo" / "microsoft_client.json"), "mingo")] if (ROOT / "mingo" / "microsoft_client.json").exists() else []),
     hiddenimports=["webview.platforms.edgechromium", "webview.platforms.winforms", "pystray._win32",
                    "win32com.client", "pythoncom", "pywintypes", "silero_vad_lite", "onnx_asr",
                    "spylls.hunspell", "winrt.windows.media.ocr", "winrt.windows.globalization",

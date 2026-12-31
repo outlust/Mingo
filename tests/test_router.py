@@ -56,6 +56,17 @@ def test_route(text, name, args):
         assert intent.args.get(k) == v
 
 
+def test_reminders_asked_about_and_what_is_no_timer():
+    assert route("ho dei promemoria per domani?").name == "reminders_list"
+    for text in ("suona una canzone", "quando sono passati i corrieri?", "conta le foto", "quanti minuti conta un'ora?"):
+        assert (route(text) or route("ciao")).name != "reminder", text
+
+
+@pytest.mark.parametrize("text", ["vorrei una camera doppia", "te l'ho detto ripetute volte", "la porta ha la serratura doppia"])
+def test_double_things_are_no_double_files(text):
+    assert route(text) is None
+
+
 def test_remember_place_with_path():
     intent = route(r"ricorda che le fatture sono in C:\Lavoro\Fatture")
     assert intent.name == "remember_place"

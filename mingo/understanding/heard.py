@@ -53,17 +53,25 @@ _SOUNDS = [
     (r"google[ -]chrome|google[ -]crom[e]?", "chrome"),  # «google chrome non va» is the program, not internet
     (r"crom[e]?", "chrome"),
     (r"spotif(?:ai|i)", "spotify"),
-    (r"excell|ex[ -]cel|ecsel", "excel"),
+    (r"e(?:x|xc|c|cc|cs|ks|s|ss)[ei]l+|ex[ -]cel", "excel"),
     (r"uord", "word"),
+    (r"(?:u|w|uh|wh)[aou]+(?:z|zz|ts|tz)[ -]?[au]p+", "whatsapp"),
+    (r"f(?:e[iy]?|a)[sc]e?[ -]?b(?:u|oo)[ck]", "facebook"),
+    (r"p(?:au|ao|o|ou|ow)[uw]?er[ -]point", "powerpoint"),
+    (r"(?:aut|out)[ -]?lu+[ck]|out[ -]look", "outlook"),
+    (r"g[ -]mail|gimeil|jmail", "gmail"),
     (r"ruter|rauter|rooter", "router"),
     (r"ma[u]s[e]?", "mouse"),
     (r"t[ae]c[h]?[ -]?pad|touch[ -]pad", "touchpad"),
     (r"air[ -]pods|erpods?|airpod", "airpods"),
-    (r"screen[ -]shot|scrinsciot|scrinshot", "screenshot"),
+    (r"scr(?:ee|i|e)n*[ -]?(?:sh|sci|sc|s)h?[oe]t+[oei]?", "screenshot"),
     (r"daun[ -]?load[s]?|down[ -]load[s]?|downlod[s]?", "download"),
     (r"desk[ -]top|destop|desctop|dextop", "desktop"),
     (r"acca di emme i", "hdmi"),
-    (r"pi di effe", "pdf"),
+    (r"pi di effe|pfd|dpf|pdff", "pdf"),
+    (r"fami", "fammi"),
+    (r"dimi", "dimmi"),
+    (r"dami", "dammi"),
     # «trova il mio CV» said «ci vi»: heard «civi», «C.V.»; «ci vi» only where a CV is meant (not «ci vi siete»)
     (r"c[iì]v[iì]|c[iì]-v[iì]|c\.\s?v\.?|ci vi(?=\s*(?:$|[.,;?!]|(?:di|del|della|dello|in|che|e|per|aggiornat\w*|"
      r"nuov\w*|vecchi\w*)\b))", "cv"),
@@ -186,6 +194,17 @@ _SPLIT_PREP = {("nel", "la"): "nella", ("nel", "le"): "nelle", ("nel", "i"): "ne
                ("sul", "le"): "sulle", ("del", "la"): "della", ("del", "il"): "del", ("del", "le"): "delle",
                ("al", "la"): "alla", ("al", "il"): "al", ("dal", "la"): "dalla", ("dal", "il"): "dal"}
 _SPLIT_PREP_RE = re.compile(r"(?<![\w'’])(nel|sul|del|al|dal)\s+(la|le|i|gli|il|lo)(?![\w'’])", re.I)
+# an order cut in two: «a pri la calcolatrice», «ri avvia il pc», «ab bassa il volume»
+_SPLIT_ORDER_RE = re.compile(r"^(\W*(?:mingo\W+|per favore\W+|puoi\W+)?)([a-z]{1,6}) ([a-z]{2,8})(?![\w'’])", re.I)
+
+
+def _split_order(m: re.Match) -> str:
+    from mingo.understanding.asking import VERBS
+
+    whole = (m.group(2) + m.group(3)).lower()
+    if whole not in VERBS.values() or _known(m.group(2).lower()) and _known(m.group(3).lower()):
+        return m.group(0)  # two true words: «ri» or «pri» is not one
+    return m.group(1) + whole
 _TWICE_OK = {"ciao", "no", "sì", "piano", "pian", "via", "bene", "molto", "poco", "subito", "presto", "ah", "oh"}
 
 
@@ -206,6 +225,10 @@ def fix(text: str) -> str:
     return s or text
 
 
+# «dimmi un po' quanto fa 18 per 12», «senti un po', che ore sono?»: said to begin. Not «senti un po' di musica»
+_A_BIT_RE = re.compile(r"\b(dimmi|senti|guarda|vedi|vediamo|ascolta|spiegami) un po['’]?(?![\w'’])(?!\s+(?:di|d['’]|più|piu|meno|meglio|troppo)\b)", re.I)
+
+
 def _fix_once(text: str) -> str:
     if not text:
         return text
@@ -224,6 +247,7 @@ def _fix_once(text: str) -> str:
         s = pattern.sub(word, s)
     s = _PAUSE_IN_COMMAND_RE.sub(_pause_in_command, s)
     s = _PAUSE_AFTER_RE.sub(r"\1 ", s)
+    s = _A_BIT_RE.sub(r"\1", s)
     s = _OF_TIPO_RE.sub(_of_tipo, s)
     s = _LETTERS_RE.sub(lambda m: m.group(1).replace(" ", "") if m.group(1).replace(" ", "").lower() in _ACRONYMS
                         else m.group(1), s)
@@ -234,6 +258,7 @@ def _fix_once(text: str) -> str:
     s = _E_IS_RE.sub("è ", s)
     s = _LATE_APOSTROPHE_RE.sub(lambda m: m.group(1) + "'" + m.group(2), s)
     s = _SPLIT_PREP_RE.sub(lambda m: _SPLIT_PREP.get((m.group(1).lower(), m.group(2).lower()), m.group(0)), s)
+    s = _SPLIT_ORDER_RE.sub(_split_order, s)
     s = _APOSTROPHE_RE.sub(lambda m: m.group(0) if m.group(1).lower() == "un" else m.group(1) + "'", s)
     s = re.sub(r"un'(?=[aeiou])", "un'", s)
     for _ in range(2):
@@ -397,8 +422,18 @@ def _known(word: str) -> bool:
     return word in _TECH or italian.known(word)
 
 
+def _doubles(word: str) -> list[str]:
+    """The words with one or two letters doubled, or doubled ones said once: «coregi» → «correggi», «volumme» → «volume»."""
+    def once(w: str) -> set[str]:
+        return {w[:i] + w[i] + w[i:] for i in range(1, len(w) - 1) if w[i] not in "aeiouh" and w[i] not in (w[i - 1], w[i + 1])} \
+            | {w[:i] + w[i + 1:] for i in range(1, len(w)) if w[i] == w[i - 1] and w[i] not in "aeiou"}
+    first = once(word)
+    return sorted(first | {c for w in first for c in once(w)} - {word})
+
+
 def swaps(text: str, names: bool = True) -> str:
-    """Two letters swapped («vetnola», «aggoirnato», «winodws»): put back when exactly one swap makes a known word.
+    """Two letters swapped («vetnola», «aggoirnato», «winodws»), or a double letter written once or the other way
+    round («abbasa», «coregi», «volumme»: the mistake people make most): put back when exactly one word comes out.
     Words with a capital in the middle of a sentence are names, and stay as they are."""
     def fix(m: re.Match) -> str:
         w = m.group(1)
@@ -421,7 +456,8 @@ def swaps(text: str, names: bool = True) -> str:
             found = [c for c in found if c in _vocab()]  # «il mirco delle cuffie»; but «torino» is a town, not «tornio»
         else:
             found = ([c for c in found if c in _vocab()] or [c for c in found if _known(c) and c[:6] in _stems()]
-                     or [c for c in found if _known(c)])
+                     # only into Mingo's words: «fattua» is «fattura» to who looks for the file, not «fatua»
+                     or [c for c in _doubles(low) if c in _vocab()] or [c for c in found if _known(c)])
         if len(found) != 1:
             return w
         return found[0].capitalize() if w[:1].isupper() else found[0]

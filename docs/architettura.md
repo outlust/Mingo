@@ -16,8 +16,10 @@ Principio: **prima le regole, poi il modello**. Le frasi riconosciute dalle rego
 | `mingo/understanding/classifier.py`, `context.py`, `learned.py` | Modello minuscolo; la conversazione per «correggilo»; le scelte insegnate con «Intendi…?» (vedi [flusso-richiesta.md](flusso-richiesta.md)) |
 | `mingo/engines/llm.py`, `engine.py` | Client di llama-server; `ManagedServer` che avvia e spegne i motori, `Download` con sha256 |
 | `mingo/engines/machine.py`, `config.py` | Profilo hardware (`plan()`), modelli, percorsi, `Settings` |
-| `mingo/audio/voice.py`, `speech.py` | Microfono + Silero VAD + Whisper; voce Piper o SAPI |
+| `mingo/audio/voice.py`, `speech.py` | Microfono + Silero VAD + Whisper; voce Supertonic 3 (quattro, le più naturali) o Klein-TTS (cinque), a scelta in `VOICES`, o SAPI |
 | `mingo/audio/dictation.py`, `live.py` | Dettatura nel programma attivo; trascrizione dal vivo in Markdown |
+| `mingo/audio/ambient.py` | «Ascolta sempre»: il microfono sempre aperto, le frasi dette nella stanza a chi le usa (pacchetto `everyday`); lascia il microfono a tutti gli altri |
+| `mingo/audio/voices.py` | Chi parla a Mingo è solo? Un'impronta della voce per frase, solo in memoria, e chi altro usa il microfono o le casse adesso (Windows); solo con `chime_in` acceso |
 | `mingo/packages/documents/office.py`, `textdocs.py` | Documento attivo (Word via COM) e correzione live |
 | `mingo/desktop/shell.py`, `island_native.py`, `tray.py` | Finestre WebView2 (`Bar`, `Menu`, `Island`), isola Win32, tray |
 | `mingo/desktop/appearance.py` | Aspetto scelto (colori, tema, dimensione, animazioni) e costume di Mingo durante le attività |
@@ -42,7 +44,7 @@ flowchart TB
     Router["router + heard<br/>regole → intent"]
     Llama["llama-server<br/>LLM a richiesta"]
     Whisper["whisper-server<br/>voce → testo"]
-    Piper["Piper<br/>testo → voce"]
+    Klein["Supertonic 3 / Klein-TTS + espeak-ng<br/>testo → voce"]
     Tools["tools/<br/>21 strumenti"]
     Dati["Dati<br/>memoria, SQLite, Drive"]
 
@@ -52,10 +54,10 @@ flowchart TB
     Server --> Assistant
     BG --> Assistant
     Assistant --> Router
-    Assistant --> Llama & Whisper & Piper & Tools & Dati
+    Assistant --> Llama & Whisper & Klein & Tools & Dati
 ```
 
-- Un solo processo Python con molti thread. llama-server, whisper-server e piper sono processi figli su 127.0.0.1. All'avvio Mingo chiude i suoi llama-server e whisper-server rimasti accesi da un crash o da una chiusura forzata (solo quelli nella sua cartella `bin`).
+- Un solo processo Python con molti thread. llama-server e whisper-server sono processi figli su 127.0.0.1; espeak-ng parte per ogni frase da leggere e finisce subito. All'avvio Mingo chiude i suoi llama-server e whisper-server rimasti accesi da un crash o da una chiusura forzata (solo quelli nella sua cartella `bin`).
 - L'LLM si spegne dopo 120 / 300 / 600 s di inattività (profilo leggero / medio / forte, `machine.py`); Whisper dopo al massimo 300 s.
 - Le pagine web chiedono `?t=<token>`, le `/api/*` l'header `X-Mingo-Token`; Host ammesso solo 127.0.0.1 o localhost.
 - La chat legge `/api/status` e `/api/events` a polling; l'isola nativa chiama `Assistant.island_view()` direttamente circa due volte al secondo.

@@ -202,9 +202,9 @@ def test_heavy_jobs_wait_for_windows_to_finish_starting(monkeypatch):
     monkeypatch.setattr(background.psutil, "cpu_percent", lambda interval: 5)
     monkeypatch.setattr(background.psutil, "sensors_battery", lambda: None)
     monkeypatch.setattr(background.psutil, "boot_time", lambda: time.time() - 60)
-    assert background._pc_is_busy()
+    assert background.pc_is_busy()
     monkeypatch.setattr(background.psutil, "boot_time", lambda: time.time() - 3600)
-    assert not background._pc_is_busy()
+    assert not background.pc_is_busy()
 
 
 def test_a_slow_voice_steps_down_one_model_at_a_time(monkeypatch):

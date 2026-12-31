@@ -17,8 +17,8 @@ from mingo.understanding import heard, router
     ("apri tipo crom", "apri chrome"),
     ("per faovre apri word", "per favore apri word"),
     ("ehi mango chiudi spotify", "ehi mingo chiudi spotify"),
-    ("trova il file Matteo Vaona civi", "trova il file Matteo Vaona cv"),  # «CV» said «ci vi»
-    ("trova il file Matteo Vaona ci vi", "trova il file Matteo Vaona cv"),
+    ("trova il file Luca Zanella civi", "trova il file Luca Zanella cv"),  # «CV» said «ci vi»
+    ("trova il file Luca Zanella ci vi", "trova il file Luca Zanella cv"),
     ("mandami il ci vi di Giulia", "mandami il cv di Giulia"),
     ("trova il C.V. aggiornato", "trova il cv aggiornato"),
 ])
@@ -119,3 +119,18 @@ def test_vocabulary_is_only_mingos_words():
     words = heard._vocab()
     assert {"stampante", "nevica"} <= words  # read from the rules
     assert not {"builtins", "dataclass", "pycache", "windowserror"} & words  # not Python's names, not the folder
+
+
+@pytest.mark.parametrize("said, name, action", [  # a double letter written once or the other way round, an order cut in two
+    ("abasa il volume", "pc_do", "volume_down"), ("alza il vollume", "pc_do", "volume_up"),
+    ("ri avvia il computer", "pc_do", "restart"), ("a pri la calcolatrice", "pc_do", "open_app"),
+    ("fami uno screnshot", "pc_do", "screenshot"), ("apri uozzap", "pc_do", "open_app"), ("apri exel", "pc_do", "open_app"),
+])
+def test_doubles_and_split_orders(said, name, action):
+    intent = router.route(said)
+    assert intent and (intent.name, intent.args.get("action")) == (name, action), (said, intent)
+
+
+def test_a_double_letter_never_makes_a_word_mingo_does_not_use():
+    assert heard.swaps("trova la fattua del gas") == "trova la fattua del gas"  # not «fatua»
+    assert heard.fix("il pane e la pala") == "il pane e la pala" and heard.swaps("la pala e il casello") == "la pala e il casello"

@@ -150,7 +150,7 @@ def test_pc_said_by_people(said, want):
     ("ehm le scritte sono troppo piccole, non ci vedo, puoi farle più grandi", ("fix_pc", "small_text")),
     ("scrivi le cose più grandi che non ci vedo bene", ("fix_pc", "small_text")),
     ("è sparita la barra sotto, quella con le iconcine, non c'è più", ("fix_pc", "taskbar")),
-    ("buongiorno mingo, vorrei fare la foto di quello che vedo sul computer per mandarla a mio nipote", ("howto", "screenshot")),
+    ("buongiorno mingo, vorrei fare la foto di quello che vedo sul computer per mandarla a mio nipote", ("pc_do", "screenshot")),
     ("fai una foto dello schermo così la mando a mio nipote che mi dice se è virus", ("pc_do", "screenshot")),
     ("apri internet", ("pc_do", "open_app")), ("spegni internet", ("pc_do", "wifi_off")),
     ("stacca la rete", ("pc_do", "wifi_off")), ("accendi internet", ("pc_do", "wifi_on")),

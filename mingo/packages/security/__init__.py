@@ -67,7 +67,8 @@ PROBLEMS = [
      "examples": ["mi è arrivata una mail strana dalle poste", "ho ricevuto un messaggio sospetto", "è arrivata una mail falsa"],
      "guide": "Non cliccare niente e non rispondere. Una mail è falsa quando mette fretta («entro 24 ore»), promette premi, "
               "minaccia (conto bloccato, multa), ha errori di italiano o chiede dati, codici o soldi. Banche e Poste non "
-              "chiedono mai dati per mail. Se c'è un indirizzo, scrivimelo e lo controllo senza aprirlo.",
+              "chiedono mai dati per mail. Se dice di essere un parente con un numero nuovo, chiamalo al numero che avevi. "
+              "Se c'è un indirizzo, scrivimelo e lo controllo senza aprirlo.",
      "first": False},
     {"id": "stolen_password", "group": "Truffe",
      "about": r"\b(?:password|account|profilo|facebook|whatsapp|mail|posta)\b",
@@ -88,8 +89,9 @@ PROBLEMS = [
 ]
 
 HOWTO = [
-    ("scam", r"\b(?:mail|email|messaggio|sms|dice)\b.*\bho\s+vinto\b|\bpagare\s+(?:solo\s+)?la\s+spedizione\b|"
-             r"\b(?:mail|messaggio|sms|pacco)\b.*\bdati\s+della\s+carta\b",
+    ("scam", r"\b(?:mail|email|messaggio|sms|dice|scritto|scrivono|chiamat\w*)\b.*\bho\s+vinto\b|\bpagare\s+(?:solo\s+)?la\s+spedizione\b|"
+             r"\b(?:mail|messaggio|sms|pacco)\b.*\bdati\s+della\s+carta\b|"
+             r"\b(?:pacco|corriere)\b.*\b(?:un|due|tre|pochi|[1-5])\s+euro\b",  # «il pacco è fermo, devo pagare due euro»
      "È una truffa. Nessuno regala telefoni o premi. Non cliccare, non mettere i dati della carta e non pagare niente, "
      "neanche 2 euro di spedizione. Cancella il messaggio.", None),
     ("scam_link", r"\blink\b.*\b(?:pacco|giacenza|rimborso|inps|corriere)\b|\b(?:pacco|giacenza|rimborso|inps|corriere)\b.*\blink\b|"
@@ -119,7 +121,9 @@ HOWTO = [
      "Stacca subito internet: con «Fallo tu» spengo il Wi-Fi (se c'è il cavo di rete, staccalo). Poi disinstalla "
      "AnyDesk o il programma che ti hanno fatto mettere, chiama la banca al numero scritto sulla carta e cambia le "
      "password da un altro dispositivo, per esempio il telefono.", {"do": "spegni il wifi"}),
-    ("scam_clicked", r"\bho\s+(?:cliccato|aperto|premuto)\b.*\b(?:link|mail|messaggio)\b.*\b(?:password|dati|carta|codice|pin)\b",
+    ("scam_clicked", r"\bho\s+(?:messo|scritto|dato|inserito|detto)\s+(?:anche|pure)\s+(?:la\s+(?:mia\s+)?password|il\s+(?:mio\s+)?(?:pin|codice(?!\s+fiscale)|iban)|i\s+(?:miei\s+)?dati)\b|"
+                     r"\b(?:gli|le|li)\s+ho\s+dato\s+(?:il\s+(?:pin|codice|numero)|i\s+dati)\s+della\s+(?:mia\s+)?carta\b|"
+                     r"\bho\s+(?:cliccato|aperto|premuto)\b.*\b(?:link|mail|messaggio)\b.*\b(?:password|dati|carta|codice|pin)\b",
      "Chiama subito la banca al numero scritto sulla carta e fai bloccare l'accesso. Poi cambia la password, dal "
      "telefono o da un altro computer. Non rispondere più a quel messaggio.", None),
     ("change_email_password", r"\b(?:rubat\w*|hackerat\w*|bucat\w*)\b.*\b(?:posta|mail|email|account)\b|"
@@ -153,6 +157,16 @@ HOWTO = [
 
 # ---- rules (their order is in router.RULES) ----------------------------------
 
+# «mi è arrivato un messaggio delle poste, il pacco è fermo e devo pagare due euro»: a message that came, who it says it is and what
+# it wants, all three. Maybe it is a true one («la mail dell'Enel con la bolletta da pagare»): the guide says how to tell, not «è una truffa»
+_WRITTEN = (r"\b(?:sms|messagg\w+|mail|email|whatsapp|scritt[oa]|scriv\w+)\b",
+            r"\b(?:arrivat\w*|ricevut\w*|dice|dicono|(?:mi|ci) (?:ha|hanno) (?:scritt|mandat|inviat|chiest)\w*|(?:mi|ci) (?:scriv|mand|chied)\w+)\b",
+            r"\b(?:poste|banca|inps|agenzia|entrate|corriere|pacco|spedizione|multa|polizia|carabinieri|amazon|enel|(?:mio|il) conto|carta|"
+            r"(?:numero nuovo|nuovo numero|cambiato (?:il )?numero))\b",
+            r"\b(?:pag\w+|euro|soldi|bonifico|dati|codic[ei]|pin|password|iban|ricaric\w+|clicc\w+|bloccat\w+)\b")
+_LOOK_AT_IT = re.compile(r"\b(?:trova|cerca|stampa|apri|salva|scarica|leggi)\w*\b")
+
+
 def rule_scam(raw, n, said, original):
     # «ho vinto un iphone», «link per il pacco in giacenza»: the warning first, before any check or action
     from mingo.tools import howto
@@ -163,6 +177,8 @@ def rule_scam(raw, n, said, original):
             continue  # with the address written, rule_url_check looks at it
         if re.search(rx, text):
             return Intent("howto", {"topic": gid})
+    if all(re.search(rx, text) for rx in _WRITTEN) and not _LOOK_AT_IT.search(text) and not find_url(raw):
+        return Intent("fix_pc", {"problem": "strange_mail"})
 
 
 def rule_url_check(raw, n, said, original):

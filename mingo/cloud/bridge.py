@@ -153,7 +153,10 @@ class Bridge:
         if not handler:
             return packages.switched_off(self.assistant, f"do_{intent.name}") or "Questo da qui non lo so fare."
         shown = self.assistant.last_files
-        answer = plain_text(handler(**intent.args))
+        done = handler(**intent.args)
+        if done.get("ask"):  # Mingo would ask something: from the phone nobody can answer it
+            done["text"] = re.split(r"(?<=[.!?»])\s", done["text"])[0]
+        answer = plain_text(done)
         self.assistant.last_files = shown  # «aprilo» on the PC is about what the PC showed, not the phone
         return answer
 

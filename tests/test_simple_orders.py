@@ -20,6 +20,8 @@ from mingo.understanding import classifier, problems, router
     ("più luce", "brightness_up"),
     ("meno luce", "brightness_down"),
     ("metti più forte", "volume_up"),
+    ("fai più scuro lo schermo", "brightness_down"),  # the thing said after
+    ("metti meno forte l'audio", "volume_down"),
     ("fai più piano", "volume_down"),
     # «mi»: the same order
     ("attivami il bluetooth", "bluetooth_on"),
@@ -124,6 +126,8 @@ def test_che_says_why_not_which_file():
     ("quanta carica ho", "battery_level"), ("come sta la batteria", "battery_level"), ("che ip ho", "ip_address"),
     ("prossimo brano", "media_next"), ("salta questa canzone", "media_next"), ("vai avanti di una canzone", "media_next"),
     ("rimetti la canzone di prima", "media_prev"), ("metti in pausa spotify", "media_pause"),
+    ("spegni la musica", "media_pause"), ("mi togli la musica un attimo?", "media_pause"), ("togli la musica", "media_pause"),
+    ("accendi la musica", "media_play"), ("fai dormire il computer", "sleep"), ("metti il pc a riposo", "sleep"),
     ("disattiva l'audio", "mute"), ("spegni le casse", "mute"), ("riaccendi l'audio", "unmute"),
     ("aumentalo", "volume_up"), ("abbassa lo schermo", "brightness_down"), ("schiarisci lo schermo", "brightness_up"),
     ("schermo al massimo della luminosità", "brightness_set"), ("volume al minimo", "volume_set"),
@@ -155,6 +159,63 @@ def test_the_table_gives_the_detail():
 def test_not_orders_for_the_table(said):
     intent = router.route(said)
     assert intent is None or intent.name != "pc_do" or intent.args["action"] == "shutdown_cancel", intent
+
+
+@pytest.mark.parametrize("playing, pressed", [(True, 1), (None, 1), (False, 0)])  # None: not known
+def test_pause_never_starts_the_music(monkeypatch, playing, pressed):
+    from mingo.audio import voices
+    from mingo.packages import audio_video
+
+    keys = []
+    monkeypatch.setattr(pcdo, "media", keys.append)  # never the real key in a test
+    monkeypatch.setattr(voices, "sound_in_use", lambda: playing)
+    said = audio_video.act_media_pause(None)["text"]
+    assert len(keys) == pressed and (said == "Pausa.") == bool(pressed)
+
+
+@pytest.mark.parametrize("heard, said", [([False, True], "Riparte."), ([None], "Riparte."), ([False] * 99, "Non è ripartito niente")])
+def test_play_says_whether_something_started(monkeypatch, heard, said):
+    from mingo.audio import voices
+    from mingo.packages import audio_video
+
+    left = iter(heard)
+    monkeypatch.setattr(pcdo, "media", lambda key: True)
+    monkeypatch.setattr(voices, "sound_in_use", lambda: next(left))
+    monkeypatch.setattr(audio_video.time, "sleep", lambda seconds: None)
+    assert audio_video.act_media_play(None)["text"].startswith(said)
+
+
+def test_a_program_that_is_not_there_is_not_said_to_open(monkeypatch):
+    """«Apro teams.» with no Teams on the PC. What Windows answers (pcdo._there) was tried by hand: no DLL in a test."""
+    from mingo.packages import desktop
+
+    opened = []
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    monkeypatch.setattr(pcdo.os, "startfile", opened.append)
+    monkeypatch.setattr(pcdo, "_there", lambda target: target != "msteams:")
+    assert desktop.act_open_app(None, "teams")["text"].startswith("Non riesco ad aprire «teams»") and not opened
+    assert desktop.act_open_app(None, "spotify")["text"] == "Apro spotify." and opened == ["spotify:"]
+
+
+def test_a_program_is_looked_for_in_the_start_menu(monkeypatch):
+    """The new Outlook, and any program: «apri zoom» listed the files, with Zoom on the PC."""
+    from types import SimpleNamespace
+    from mingo.packages import desktop, files
+
+    opened = []
+    monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
+    monkeypatch.setattr(pcdo.os, "startfile", opened.append)
+    monkeypatch.setattr(pcdo, "_there", lambda target: False)
+    monkeypatch.setattr(pcdo, "_start_menu", lambda ten_minutes: [
+        {"Name": "Outlook", "AppID": "Microsoft.Outlook!App"}, {"Name": "Zoom Workplace", "AppID": "zoom.us"},
+        {"Name": "Disinstalla Zoom", "AppID": "zoom.off"}, {"Name": "Zoom", "AppID": "https://zoom.us/guida"}])
+    assert desktop.act_open_app(None, "posta")["text"] == "Apro posta." and opened == ["shell:AppsFolder\\Microsoft.Outlook!App"]
+    answer = files.do_find_file(SimpleNamespace(request="mi apri zoom?"), "zoom")
+    assert answer["text"] == "Apro zoom." and opened[1:] == ["shell:AppsFolder\\zoom.us"]
+    for said, query in [("trova zoom", "zoom"), ("apri la zoom", "la zoom"), ("apri l'ultima zoom", "ultima zoom")]:
+        with pytest.raises(AttributeError):  # on to the files, that this core has not
+            files.do_find_file(SimpleNamespace(request=said), query)
+    assert len(opened) == 2
 
 
 def test_the_table_is_fast():

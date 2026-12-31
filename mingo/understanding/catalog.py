@@ -15,6 +15,7 @@ schema without describing it in the prompt.
 `chat` is the action "no script does this": the answer is written by the AI with the add-ons
 (mingo/understanding/addons.py) that fit the request.
 """
+import re
 from dataclasses import dataclass
 
 
@@ -178,6 +179,11 @@ THIS_PC = ("Mingo è l'assistente sul computer Windows di una persona. Ti do una
            "caldaia, la macchina, il televisore o il decoder, il campanello, un orologio da polso o da muro, il telefono "
            "quando è lui che non va. Rispondi solo con il numero.")
 THIS_PC_START = '{"parla_di": '
+# One action alone, when the AI answered in words and the tiny model sees that one (Assistant._passed_over)
+WANTS_IT = ("Mingo è l'assistente sul computer Windows di una persona che usa poco il computer. Ti do una frase della persona e una cosa che Mingo sa "
+            "fare: dimmi se la persona sta chiedendo proprio quella cosa, anche con parole sue. 1 = sì. 2 = no: chiede un'altra cosa, parla d'altro o "
+            "di un altro oggetto, racconta, o vuole solo un consiglio, una spiegazione, un testo. Rispondi solo con il numero.")
+WANTS_START = '{"la_chiede": '
 # the words an action picked by the AI needs, asked apart and only then (Assistant._arg)
 ARG = ("Ti do una richiesta e l'azione scelta per farla. In «arg» copia dalla richiesta le parole che servono "
        "all'azione: per cercare o aprire un file, il suo nome o cosa c'è dentro; per ricordare, tutta l'informazione, "
@@ -195,6 +201,9 @@ SAID = {
     "send_to_phone": "mandare un messaggio scritto al telefono",
     "drive_upload": "caricare un file su Google Drive o mandarlo al telefono",
     "reminders_cancel": "cancellare un promemoria", "read_page": "riassumere una pagina internet (un link)",
+    "agenda_add": "segnare un appuntamento in agenda", "agenda_list": "dire che impegni ho in agenda",
+    "agenda_move": "spostare un appuntamento dell'agenda", "agenda_cancel": "cancellare un appuntamento dall'agenda",
+    "calendar_connect": "collegare il calendario del telefono (Google o Outlook)",
     "dictation": "scrivere a voce (dettatura)", "empty_folder": "svuotare una cartella",
     "doc_live_stop": "smettere di correggere mentre scrivo", "open_shown": "aprire un file della lista appena mostrata",
     "doc_work": "correggere o schematizzare il documento aperto", "write": "correggere o riscrivere il testo incollato",
@@ -226,11 +235,68 @@ def describe(label: str) -> str:
     from mingo import packages
 
     name = label.split(":")[0]
-    return (said or SAID.get(label) or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "")
+    return (OWN.get(label) or said or SAID.get(label) or SAID.get(name) or next((s.does for s in CORE if s.id == name and s.does), "")
             # a package's action: its words, without the note for the AI («; in arg …»). With the bare id the AI
             # that chooses dropped «group_files» for «riordinare una cartella» (2026-12-20)
             or next((s.does.split("; in arg")[0] for s in package_skills(packages.ALL) if s.id == name and s.does), "")
             or name)
+
+
+# What only tells or shows something: a question may start it («quanta batteria ho?», «perché non si sente?»). All the
+# rest changes the PC, the files, the agenda or what Mingo remembers: a question to know never starts it
+# (Assistant._other_thing). A new action counts as one that changes things until it is written here. The last ones change
+# how Mingo itself listens and speaks: their rules read whole sentences, questions too («mi stai ascoltando?»)
+TELLS = {"chat", "niente", "dont_act", "help", "greeting", "thanks", "how_are_you", "privacy", "what_i_did", "howto",
+         "fix_pc", "explain", "spell", "write", "time", "date", "countdown", "weather", "calc", "convert", "recall",
+         "agenda_list", "reminders_list", "web_search", "read_page", "read_file", "find_file", "where_is", "open_shown",
+         "undo_last", "space", "performance", "duplicates", "pc_security", "check_downloads", "check_url", "live_summary",
+         "quiz_start", "pc_do:battery_level", "pc_do:battery_health", "pc_do:ip_address", "pc_do:pc_info",
+         "pc_do:disk_health", "pc_do:crash_report", "smalltalk", "overheard", "listen", "speak_answers", "use_voice", "call_me"}
+
+
+# What people ask by telling how things are («domani alle 10 ho il dentista», «la visita è stata annullata», «la mia
+# città è Padova»). The other actions that change something need an order or a favour asked (asking.asks): «ho provato
+# a mettere i pdf in una cartella» moves nothing before the AI has read it (Assistant._sure)
+TOLD = {"agenda_add", "agenda_move", "agenda_cancel", "calendar_connect", "reminder", "remember_fact", "remember_place",
+        "remember_link", "set_city", "live_stop", "doc_live_stop"}
+
+
+def changes(label: str) -> bool:
+    """Does this action change something, more than telling or showing it?"""
+    return label not in TELLS and label.split(":")[0] not in TELLS
+
+
+# What Mingo looks up on this PC. The same words are in questions about the world («dove si fa il passaporto?», «il
+# bluetooth acceso consuma tanto?»), where they fool the rules and the tiny model together: a question to know is read by
+# the AI too, and its «in words» wins (Assistant._sure, _choose). 2026-12-26: of 501 sentences 11 more right, none lost
+LOOKS = ("fix_pc", "find_file", "where_is", "space", "performance", "duplicates", "pc_security", "check_downloads")
+# What only Mingo can tell, and the AI in its own words would make up: the hour, the weather, a sum, the agenda, what it was
+# told, what it can do, who hears it
+KNOWS = ("time", "date", "countdown", "weather", "calc", "convert", "agenda_list", "reminders_list", "recall", "what_i_did",
+         "help", "privacy", "listen", "speak_answers", "use_voice", "call_me")
+
+
+# Mingo's own ear and voice, said in ways the rules do not read («tappati le orecchie», «niente voce, solo scritto»). The
+# tiny model never learnt them: a word of hearing or of speaking puts them among the AI's choices (Assistant._choose).
+# Measured 2026-12-26 on 28 sentences never seen: from 7 right to 20
+OWN = {
+    "listen:on": "tenere il microfono di Mingo sempre acceso, per ascoltare quello che si dice nella stanza",
+    "listen:off": "far smettere Mingo di ascoltare quello che si dice nella stanza",
+    "listen:asked": "sapere se Mingo sta ascoltando o registra quello che si dice",
+    "speak_answers:on": "avere le risposte di Mingo lette ad alta voce",
+    "speak_answers:off": "far tacere Mingo: risposte solo scritte, non più a voce",
+    # without this one «puoi parlare più lentamente» was «far tacere Mingo»
+    "use_voice:asked": "cambiare come parla Mingo: più lento, più piano, un'altra voce",
+}
+HEARS = re.compile(r"\b(?:ascolt|orecchi|origli|registr|microfon|accorg|spi(?:a|i|ando|are|ate)\b|\b(?:che|tu) senta\b|"
+                   r"sent(?:i|ire|irmi|irci|iss\w*|endo)\b(?!\s+(?:più\s+)?(?:i|il|la|le|l'|quest\w+|quell?\w*)\s*(?:suon|notific|rumor|music|audio|"
+                   r"canzon|video|bip|allarm|avvis)))", re.I)  # «non farmi più sentire i suoni di Windows»
+SPEAKS = re.compile(r"\b(?:zitt|mut[oai]\b|voce\b|parla\w*|rispo(?:nd|st)\w*)", re.I)
+
+
+def own(text: str) -> list[str]:
+    """What Mingo may be asked about its own ear and voice, by the words of the request."""
+    return [label for label in OWN if (HEARS if label.startswith("listen") else SPEAKS).search(text)]
 
 
 # the upkeep of the PC: about the computer like its problems, its orders and its guides

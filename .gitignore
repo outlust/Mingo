@@ -8,6 +8,7 @@ dist/
 venv/
 *.gguf
 mingo/google_client.json
+mingo/microsoft_client.json
 CLAUDE.md
 
 # Generated, standalone UI preview

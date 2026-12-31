@@ -12,6 +12,9 @@ import re
 
 # (what people say, what the rules understand). In order: the longer, more specific ones first.
 _PLAIN = [
+    # «apri il coso delle foto», «avvia quella cosa per scrivere»: the program for that
+    (r"^(\W*(?:apri|aprimi|avvia|avviami|lancia|fammi\s+partire)\s+)(?:il|quel|quello|la|quella|l'?)\s*(?:coso|cosa|cosino|affare|"
+     r"aggeggio|robo)\s+(?=(?:per|dei|delle|della|del|dello|di)\b)", r"\1il programma "),
     # the mouse and the touchpad
     (r"\b(?:la\s+)?(?:freccetta|freccina|freccia)\s+(?:del|sul)\s+(?:computer|pc|portatile)\b", "la freccina"),
     (r"\bnon\s+si\s+sposta(?:no)?\b", "non si muove"),
@@ -26,6 +29,10 @@ _PLAIN = [
     (r"\b(?:togli|leva|spegni)\s+(?:la\s+)?voce\b", "togli l'audio"),
     (r"\b(?:la\s+)?calcolatrice\s+per\s+(?:fare\s+)?(?:i\s+)?conti\b", "la calcolatrice"),
     (r"\bdomattina\b", "domani mattina"),
+    # said with a «not», and it is an order to do it
+    (r"\bnon\s+(?:far|lasciar)(?:mi|ci)\s+(?:dimenticar|scordar)(?:e|mi|ci)\b|\bnon\s+(?:dimenticar|scordar)(?:e|ti)\s+di\s+ricordarmi\b", "ricordami"),
+    (r"\bcom['’ ]?\s?(?:è|e)\s+il\s+tempo\b(?!\s+(?:libero|passato))", "che tempo fa"),
+    (r"\bfa(?:mmi|i)\s+(?:un|il|questo)\s+(?:conto|calcolo)\W+(?=\d|\w+\s+(?:per|più|meno|diviso)\b)", "quanto fa "),
     (r"\b(?:il\s+coso|la\s+cosa|l'?\s?aggeggio|quello|quella\s+cosa)\s+(?:per|che\s+serve\s+per|con\s+cui\s+(?:si\s+)?)\s*"
      r"muove(?:re)?\s+la\s+(?:freccia|freccina|freccetta)\b", "il mouse"),
     (r"\b(?:il\s+)?topo(?:lino)?\s+(?:del|per\s+il)\s+(?:computer|pc|portatile)\b|\btopolino\b", "il mouse"),
@@ -107,10 +114,15 @@ _PLAIN = [
     (r"\b(?:butta|getta|cancella)\s+via\s+(?:le\s+cose|tutto|quello|la\s+roba)\s+(?:che\s+c'?\s?(?:è|e)\s+)?(?:nel|del|dal)\s+cestino\b",
      "svuota il cestino"),
     # programs said by what they do
+    (r"\bprogrammino\b", "programma"),
     (r"\b(?:il\s+)?programma\s+(?:per|che\s+serve\s+per|con\s+cui)\s+scrivere(?:\s+le\s+lettere)?\b", "word"),
+    (r"\b(?:il\s+)?programma\s+(?:per|che\s+serve\s+per)\s+(?:disegnare|colorare|dipingere|pitturare|(?:fare\s+)?i\s+disegni)\b", "paint"),
+    (r"\b(cuffi\w+|auricolar\w+)\s+(?:senza\s+(?:il\s+)?fil[oi]|wireless)(?=\s+(?:non|si|fanno|danno|sono)\b)", r"\1 bluetooth"),
+    (r"\bla\s+voce\s+(al|del)\s+(computer|pc|portatile)\b", r"il volume \1 \2"),
     (r"\b(?:il\s+)?programma\s+(?:per|dei|delle|che\s+fa\s+i)\s+(?:fare\s+)?(?:i\s+|le\s+)?(?:conti|tabelle|calcoli)\b", "excel"),
     (r"\b(?:il\s+)?programma\s+(?:per|della|di)\s+(?:la\s+)?posta\b", "la posta"),
-    (r"\b(?:il\s+)?programma\s+(?:per|delle|di)\s+(?:vedere\s+)?(?:le\s+)?(?:foto|fotografie|immagini)\b", "foto"),
+    (r"\b(?:il\s+)?programma\s+(?:per|delle|di|dove\s+(?:si\s+vedono|vedo))\s+(?:vedere\s+|guardare\s+)?(?:le\s+)?(?:mie\s+)?"
+     r"(?:foto|fotografie|immagini)\b", "foto"),
     (r"\b(?:il\s+)?programma\s+(?:per|di)\s+(?:internet|navigare|andare\s+su\s+internet)\b", "internet"),
     (r"^(?:fammi\s+vedere|mostrami|apri(?:mi)?)\s+(?:tutte\s+)?le\s+mie\s+(?:foto|fotografie)\W*$", "apri la cartella immagini"),
     # files and folders said in everyday words

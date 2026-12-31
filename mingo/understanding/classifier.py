@@ -182,6 +182,8 @@ def to_intent(label: str) -> Intent | None:
     if label in RISKY or label in NEEDS_DETAIL:
         return None
     kind, _, what = label.partition(":")
+    if kind in ("listen", "speak_answers", "use_voice"):  # catalog.OWN: «listen:off»
+        return Intent(kind, {} if what == "asked" else {"on": what == "on"})
     if kind == "fix_pc":
         return Intent("fix_pc", {"problem": what})
     if kind == "howto":

@@ -205,6 +205,11 @@ def test_bridge_runs_package_commands_too(monkeypatch):
     assert "spento" in pc.bridge.remote_task("che ore sono")
 
 
+def test_the_phone_is_not_asked_what_it_cannot_answer():
+    pc = _assistant_with_drive(FakeGoogle())
+    assert pc.bridge.remote_task("ricordami di chiamare Luca") == "Me lo segno: «chiamare Luca»."  # on the PC: «Quando te lo ricordo?»
+
+
 def test_bridge_deletes_its_old_messages_once_a_day():
     class Drive:
         def __init__(self):

@@ -2,6 +2,7 @@ import json
 import logging
 import os
 import sys
+import time
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 
@@ -74,6 +75,9 @@ DEFAULT_JOBS = {
     "duplicate_scan": True,
     "health_watch": True,
     "clickfix_guard": True,
+    "web_answers": True,
+    "always_listen": False,  # the microphone open all the time: only for who turns it on
+    "chime_in": False,  # a question said to nobody goes on the internet: the same
 }
 
 HOTKEY_LABEL = "Ctrl+Alt+M"
@@ -228,7 +232,7 @@ class Settings:
         path = data_dir() / "settings.json"
         if path.exists():
             try:
-                raw = json.loads(path.read_text(encoding="utf-8"))
+                raw = json.loads(_patiently(lambda: path.read_text(encoding="utf-8")))
                 known = {k: v for k, v in raw.items() if k in cls.__dataclass_fields__}
                 if known.get("llm_context") == 4096:
                     known["llm_context"] = 0  # the old fixed value: now the profile decides
@@ -250,4 +254,53 @@ def write_safely(path: Path, text: str) -> None:
         f.write(text)
         f.flush()
         os.fsync(f.fileno())  # on disk before the swap, or a power cut can still leave it empty
-    os.replace(tmp, path)
+    _patiently(lambda: os.replace(tmp, path))
+
+
+def _patiently(do):
+    """do(), again for some seconds while an antivirus or a backup holds the file."""
+    for wait in (0.1, 0.4, 1, 2):
+        try:
+            return do()
+        except PermissionError:
+            time.sleep(wait)
+    return do()
+
+
+class Kept:
+    """The json file of something of the person (the agenda, the reminders). Held by another program it is not an empty one:
+    nothing is written over it, and what was said meanwhile goes in with the rest as soon as it opens (again)."""
+
+    def __init__(self, path: Path, take, give):
+        """take(data): what was on the disk, to put with what is in memory; give(): what to write."""
+        self.path, self._take, self._give = path, take, give
+        self.unread, self.unsaved, self._tried = True, False, 0.0
+        try:
+            self._read()
+        except OSError as exc:
+            logging.warning("%s cannot be read now: %s", path.name, exc)
+
+    def _read(self) -> None:
+        try:
+            self._take(json.loads(_patiently(lambda: self.path.read_text(encoding="utf-8"))))
+        except FileNotFoundError:
+            pass
+        except ValueError:  # damaged: put aside, never written over, it may still be read by hand
+            _patiently(lambda: self.path.replace(self.path.with_name(self.path.stem + ".broken.json")))
+        self.unread = False
+
+    def save(self) -> None:
+        self._tried = time.time()
+        try:
+            if self.unread:
+                self._read()
+            write_safely(self.path, json.dumps(self._give(), ensure_ascii=False))
+            self.unsaved = False
+        except OSError as exc:
+            logging.warning("%s was not saved: %s", self.path.name, exc)
+            self.unsaved = True
+
+    def again(self) -> None:
+        """What could not be read or written, every half a minute."""
+        if (self.unread or self.unsaved) and time.time() - self._tried > 30:
+            self.save()

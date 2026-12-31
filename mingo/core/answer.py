@@ -1,4 +1,5 @@
 """How an answer is built: its text, its blocks and its buttons. Apart from assistant.py so packages can use it."""
+import re
 from datetime import date
 
 WEEKDAYS = ["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"]
@@ -36,6 +37,37 @@ def btn(label: str, action: str, args: dict | None = None, style: str = "ghost",
 
 def reply(text: str, *blocks: dict, kind: str = "info") -> dict:
     return {"text": text, "blocks": [b for b in blocks if b], "kind": kind}
+
+
+# The first clause of an answer: not cut inside a name in quotes, «17:05», «spesa.txt», «dott. Rossi»
+_CLAUSE = re.compile(r"(?:^\d+\. |«[^»]*»|\([^)]*\)|\b(?:dott|dr|sig|prof|avv|ing|geom|art|pag|es|ecc|n)\.(?= )|[.!?…:;](?=\S)|"
+                     r"[^.!?…:;\n])+", re.I)
+# Words an answer begins with that are no names: after «Signore, » they get their small letter. Before an apostrophe too
+_SMALL = set("""il lo la i gli le l un uno una di a da in con su per tra fra del dello della dei degli delle dell al allo alla ai agli alle all
+dal dallo dalla dai dagli dalle dall nel nello nella nei negli nelle nell sul sullo sulla sui sugli sulle sull io tu lui lei noi voi loro mi ti si
+ci vi ne me te c d questo questa questi queste quest quello quella quelli quelle quel quell quei chi che cosa cos quale quali qual quanto quanta
+quanti quante non no sì se quando mentre come com dove dov perché poi ora adesso oggi domani dopodomani ieri stasera stamattina ecco anche ancora
+già forse certo purtroppo prima dopo qui così allora però ma e o ogni tutto tutti tutte nessun nessuno nessuna solo mi ho hai ha abbiamo hanno è
+era erano sono sei siamo puoi può posso possono vuoi va vado vanno fai sto stai sta devi deve serve servono apro creo cerco spengo riavvio rimetto
+metto tolgo sposto segno scrivo correggo controllo aggiorno svuoto blocco fermo salvo preparo leggo trovo copio mando chiudo accendo""".split())
+_LONG = 45  # letters: a longer sentence is over before its «signore» comes
+_OPENING = re.compile(r"(?:ok|va bene|sì|no|certo|fatto|perfetto|d'accordo|ciao|buongiorno|buonasera|scusa|mi dispiace), ", re.I)
+
+
+def titled(text: str, title: str) -> str:
+    """What Mingo says, with how the person wants to be called, once and where a good butler puts it: «Fatto, signore.»,
+    «Ecco i file, signore: …», «Va bene, signore, …», «Signore, domani a Padova piove tutto il giorno, tra 4 e 9 gradi.»
+    No title, or already there: the text as it is."""
+    clause = _CLAUSE.match(text)
+    if not title or not clause or re.search(rf"\b{re.escape(title)}\b", text, re.I):
+        return text
+    if opening := _OPENING.match(text):
+        return f"{opening.group()}{title}, {text[opening.end():]}"
+    head = clause.group().rstrip(" .!?…:;")
+    first = re.match(r"\w+", head)
+    if len(head) > _LONG and first and first.group().lower() in _SMALL:
+        return f"{title[:1].upper()}{title[1:]}, {text[:1].lower()}{text[1:]}"
+    return f"{head}, {title}{text[len(head):]}" if head else text
 
 
 def settings_btn(label: str, page: str) -> dict:

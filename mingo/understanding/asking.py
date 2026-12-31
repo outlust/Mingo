@@ -17,33 +17,38 @@ import re
 VERBS = {
     "abbassare": "abbassa", "abilitare": "abilita", "accelerare": "accelera", "accendere": "accendi",
     "aggiornare": "aggiorna", "aggiungere": "aggiungi", "allegare": "allega", "alzare": "alza", "analizzare": "analizza",
-    "andare": "vai", "annotare": "annota", "annullare": "annulla", "aprire": "apri", "attivare": "attiva",
+    "andare": "vai", "annotare": "annota", "annullare": "annulla", "anticipare": "anticipa", "aprire": "apri",
+    "ascoltare": "ascolta", "attivare": "attiva",
     "aumentare": "aumenta", "avviare": "avvia", "avvisare": "avvisa", "bloccare": "blocca", "buttare": "butta",
     "calcolare": "calcola", "cambiare": "cambia", "cancellare": "cancella", "caricare": "carica", "catturare": "cattura",
-    "cercare": "cerca", "chiudere": "chiudi", "collegare": "collega", "comprimere": "comprimi", "condividere": "condividi",
+    "cercare": "cerca", "chiudere": "chiudi", "collegare": "collega", "cominciare": "comincia", "comprimere": "comprimi", "condividere": "condividi",
     "connettere": "connetti", "conservare": "conserva", "continuare": "continua", "controllare": "controlla",
     "convertire": "converti", "copiare": "copia", "correggere": "correggi", "creare": "crea", "dare": "dai",
     "dettare": "detta", "dire": "di", "diminuire": "diminuisci", "disabilitare": "disabilita", "disattivare": "disattiva",
-    "disconnettere": "disconnetti", "disinstallare": "disinstalla", "eliminare": "elimina", "eseguire": "esegui",
-    "estrarre": "estrai", "fare": "fai", "fermare": "ferma", "fotografare": "fotografa", "impostare": "imposta",
-    "incollare": "incolla", "ingrandire": "ingrandisci", "insegnare": "insegna", "installare": "installa",
+    "disconnettere": "disconnetti", "disdire": "disdici", "disinstallare": "disinstalla", "eliminare": "elimina", "eseguire": "esegui",
+    "esportare": "esporta", "estrarre": "estrai", "fare": "fai", "fermare": "ferma", "fotografare": "fotografa", "generare": "genera", "guardare": "guarda",
+    "impostare": "imposta",
+    "incollare": "incolla", "ingrandire": "ingrandisci", "iniziare": "inizia", "insegnare": "insegna", "installare": "installa",
     "interrogare": "interroga", "inviare": "invia", "lanciare": "lancia", "leggere": "leggi", "levare": "leva",
     "liberare": "libera", "mandare": "manda", "memorizzare": "memorizza", "mettere": "metti", "minimizzare": "minimizza",
     "mostrare": "mostra", "nascondere": "nascondi", "ordinare": "ordina", "organizzare": "organizza",
-    "ottimizzare": "ottimizza", "passare": "passa", "preparare": "prepara", "prendere": "prendi", "pulire": "pulisci",
-    "recuperare": "recupera", "registrare": "registra", "regolare": "regola", "riaccendere": "riaccendi",
+    "ottimizzare": "ottimizza", "passare": "passa", "portare": "porta", "posticipare": "posticipa", "preparare": "prepara", "prendere": "prendi",
+    "pulire": "pulisci", "raccogliere": "raccogli", "raggruppare": "raggruppa",
+    "recuperare": "recupera", "registrare": "registra", "regolare": "regola", "rendere": "rendi", "riaccendere": "riaccendi",
     "riaprire": "riapri", "riassumere": "riassumi", "riattivare": "riattiva", "riavviare": "riavvia",
-    "ricordare": "ricorda", "ridurre": "riduci", "rileggere": "rileggi", "rimettere": "rimetti", "rimuovere": "rimuovi",
-    "rimpicciolire": "rimpicciolisci", "rinominare": "rinomina", "riordinare": "riordina", "riparare": "ripara",
+    "ricordare": "ricorda", "ridurre": "riduci", "rileggere": "rileggi", "rimandare": "rimanda", "rimettere": "rimetti",
+    "rimuovere": "rimuovi", "rinviare": "rinvia", "riunire": "riunisci",
+    "rimpicciolire": "rimpicciolisci", "rinominare": "rinomina", "rivedere": "rivedi", "riordinare": "riordina", "riparare": "ripara",
     "ripristinare": "ripristina", "riprendere": "riprendi", "riprodurre": "riproduci", "ripulire": "ripulisci",
     "riscrivere": "riscrivi", "risolvere": "risolvi", "ritrovare": "ritrova", "salvare": "salva", "saltare": "salta",
     "sbloccare": "sblocca", "scansionare": "scansiona", "scaricare": "scarica", "scattare": "scatta",
-    "schiarire": "schiarisci", "scollegare": "scollega", "scrivere": "scrivi", "scurire": "scurisci", "segnare": "segna",
+    "schematizzare": "schematizza", "schiarire": "schiarisci", "scollegare": "scollega", "scrivere": "scrivi",
+    "scurire": "scurisci", "segnare": "segna",
     "selezionare": "seleziona", "silenziare": "silenzia", "sistemare": "sistema", "smettere": "smetti",
     "sospendere": "sospendi", "spedire": "spedisci", "spegnere": "spegni", "spiegare": "spiega", "spostare": "sposta",
     "staccare": "stacca", "stampare": "stampa", "svegliare": "sveglia", "svuotare": "svuota", "tenere": "tieni",
-    "togliere": "togli", "tornare": "torna", "tradurre": "traduci", "trascrivere": "trascrivi",
-    "trasformare": "trasforma", "trovare": "trova", "velocizzare": "velocizza", "verificare": "verifica",
+    "terminare": "termina", "togliere": "togli", "tornare": "torna", "tradurre": "traduci", "trascrivere": "trascrivi",
+    "trasformare": "trasforma", "trovare": "trova", "velocizzare": "velocizza", "verificare": "verifica", "vuotare": "vuota",
     "zittire": "zittisci",
 }
 # the forms that are not made by the rule: (before a pronoun, «tu» present, conditional, subjunctives)
@@ -54,6 +59,8 @@ _IRREGULAR = {
     "andare": ("andar", "vai", "andresti", ("vada", "andassi")),
     "tenere": ("tener", "tieni", "terresti", ("tenga", "tenessi")),
     "togliere": ("toglier", "togli", "toglieresti", ("tolga", "togliessi")),
+    "raccogliere": ("raccoglier", "raccogli", "raccoglieresti", ("raccolga", "raccogliessi")),
+    "disdire": ("disdir", "disdici", "disdiresti", ("disdica", "disdicessi")),
     "spegnere": ("spegner", "spegni", "spegneresti", ("spenga", "spegnessi")),
     "tradurre": ("tradur", "traduci", "tradurresti", ("traduca", "traducessi")),
     "ridurre": ("ridur", "riduci", "ridurresti", ("riduca", "riducessi")),
@@ -66,7 +73,7 @@ _SHORT = {"fai": "fa", "di": "di", "dai": "da", "vai": "va"}
 # whom. With the other verbs it says nothing («mi chiudi chrome?» = «chiudi chrome») and goes.
 _KEEP_MI = {"ricordare", "dire", "mostrare", "insegnare", "spiegare", "leggere", "rileggere", "interrogare", "avvisare",
             "svegliare", "mandare", "inviare", "spedire", "dare", "scrivere", "fare", "segnare", "annotare",
-            "riassumere", "tradurre"}
+            "riassumere", "tradurre", "portare"}
 
 # what the person wants to know, see, learn: what Mingo does for that («vorrei sapere l'ora» → «dimmi l'ora»)
 _CONVERSE = {"sapere": "dimmi", "conoscere": "dimmi", "vedere": "fammi vedere", "imparare": "insegnami",
@@ -88,12 +95,14 @@ _LEAD = (r"(?P<lead>(?:\W*(?:mingo|ehi|ciao|senti|scusa|scusami|ascolta|dai|allo
 _FILL = r"(?:(?:per\s+favore|per\s+piacere|per\s+cortesia|per\s+caso|gentilmente|cortesemente|un\s+attimo|subito|tu)\s+)*"
 
 # «puoi…», «potresti…», «mi faresti il favore di…», «ti chiedo di…»: a question to you that asks for something
-_YOU = (r"(?:puoi|potresti|potrai|riesci\s+a|riusciresti\s+a|ce\s+la\s+fai\s+a|ce\s+la\s+faresti\s+a|vuoi|vorresti|"
-        r"devi|dovresti|ti\s+va\s+di|ti\s+andrebbe\s+di|ti\s+dispiace|ti\s+dispiacerebbe|ti\s+spiace|ti\s+spiacerebbe|"
+_YOU = (r"(?:puoi|potresti|potrai|riesci\s+ad?|riusciresti\s+ad?|ce\s+la\s+fai\s+ad?|ce\s+la\s+faresti\s+ad?|vuoi|vorresti|"
+        r"devi|dovresti|ti\s+va\s+di|ti\s+andrebbe\s+di|che\s+ne\s+dici\s+di|che\s+ne\s+diresti\s+di|"
+        r"ti\s+dispiace|ti\s+dispiacerebbe|ti\s+spiace|ti\s+spiacerebbe|"
         r"mi\s+faresti\s+(?:il\s+favore|la\s+cortesia|la\s+gentilezza)\s+di|fammi\s+(?:il\s+favore|la\s+cortesia)\s+di|"
         r"faresti\s+(?:il\s+favore|la\s+cortesia)\s+di|saresti\s+cos[iì]\s+gentile\s+da|sarebbe\s+possibile|"
         r"si\s+potrebbe|ti\s+chiedo\s+di|ti\s+chiederei\s+di|volevo\s+chiederti\s+di|ti\s+volevo\s+chiedere\s+di|"
-        r"vorrei\s+chiederti\s+di|ti\s+prego\s+di|ti\s+pregherei\s+di|(?P<can>sai|sapresti))")
+        r"vorrei\s+chiederti\s+di|ti\s+prego\s+di|ti\s+pregherei\s+di|"
+        r"(?P<can>sai|sapresti|(?:sei|saresti)\s+(?:capace|in\s+grado)\s+di))")
 # not «aiutami a…», «mi dai una mano a…»: help to do it oneself, the guide (howto.is_lesson)
 # «vorrei…», «ho bisogno di…»: what the person wants. The second group may also be a story or a question
 # («devo spegnere il computer ogni sera?», «devo mandare la foto ma non so come»): see _NEED_NOT
@@ -169,8 +178,13 @@ def _tables():
         "want": re.compile(rf"(?:io\s+)?(?P<w>{_WANT}|{_NEED})\s+{_FILL}(?:{infinitive}|{converse})", re.I),
         "that": re.compile(rf"(?P<neg>non\s+)?{_WANT_THAT}\s+(?:tu\s+)?(?:(?P<pro>{_TO_YOU})\s+)?(?P<fin>{alt({**subj, **now})})"
                            rf"{end}(?:\s+tu{end})?", re.I),
+        # «e se mi mettessi la sveglia alle sette?»: with «mi» it is you who does it («se mettessi…» would be me)
+        "if": re.compile(rf"(?:e\s+)?se\s+(?P<pro>mi|ci|me\s+(?:lo|la|li|le|ne))\s+(?P<fin>{alt(w for w in subj if w.endswith('ssi'))}){end}", re.I),
         "dont": re.compile(rf"non\s+(?:devi|dovresti)\s+(?:(?P<pro>{_TO_YOU})\s+)?{infinitive}", re.I),
         "asks": re.compile(rf"(?P<pro>{_TO_ME})\s+(?P<fin>{finite}){end}(?:\s+tu{end})?", re.I),
+        # «domani alle 8 mi svegli?»: wherever it stands, but not «se mi svegli…», «perché mi chiudi…?», «dove mi salvi…?»
+        "me": re.compile(r"(?<!\bse )(?<!\bnon )(?<!\bche )(?<!\bcome )(?<!\bdove )(?<!\bcosa )(?<!\bquando )(?<!\bperch[eé] )"
+                         rf"(?<![\w'’])(?:mi|ci|me\s+(?:lo|la|li|le|ne))\s+(?:{finite}){end}", re.I),
         "cond": re.compile(rf"(?P<fin>{alt(would)}){end}(?:\s+tu{end})?", re.I),
         "bare": re.compile(infinitive, re.I),
         "lead": re.compile(_LEAD, re.I),
@@ -224,8 +238,18 @@ def _clause(s: str, first: bool) -> str:
     return s if out is None else head + out
 
 
+# «ti volevo chiedere se mi apri la calcolatrice», «mi chiedevo se potevi alzare il volume»: the favour is after «se»
+_FROM_FAR = re.compile(r"(?:(?:ti\s+)?(?:volevo|vorrei|voglio)\s+(?:chieder(?:ti|e)|sapere)|mi\s+chied(?:o|evo))\s+se\s+", re.I)
+
+
 def _order(body: str, first: bool, t: dict) -> str | None:
     """`body` (after the polite words) said as an order, or None when it is not a request asked in another way."""
+    far = _FROM_FAR.match(body)
+    if far:
+        favour = re.sub(r"\bpote(?:vi|ssi)\b", "puoi", body[far.end():], count=1, flags=re.I)
+        if t["you"].match(favour) or t["asks"].match(favour):  # not «volevo sapere se piove»
+            return _order(favour, False, t)
+
     opening = _ASK_OPENING.match(body)
     if opening:
         return body[opening.end():]
@@ -244,6 +268,12 @@ def _order(body: str, first: bool, t: dict) -> str | None:
         if m.group("neg"):  # «non voglio che apri word» → «non aprire word»
             return "non " + (_stem(inf) + _pronouns(to, what) if to or what else inf) + rest
         return _imperative(inf, to, what, rest) + rest
+
+    m = t["if"].match(body)
+    if m:
+        to, what = _split([m.group("pro")])
+        rest = _ASKED.sub("", body[m.end():])
+        return _imperative(t["subj"][m.group("fin").lower()], to, what, rest) + rest
 
     m = t["you"].match(body)
     if m and not (m.group("can") and not _has_me(m)):  # «sai aprire i pdf?» asks what Mingo can do
@@ -326,6 +356,70 @@ def _has_me(m: re.Match) -> bool:
                for g in ("pro", "pro2", "enc"))
 
 
+# ---- a question to know, not a request ---------------------------------------------------------------------------
+# «mi accendi la modalità scura?» asks to do it, «la modalità scura consuma meno?» asks to know: the same words of the
+# PC in both, so what was read in them (by the rules, the tiny model, the AI) cannot tell; the way of asking can.
+_YOU_DO = re.compile(  # asked to you anywhere, also with a verb not in VERBS: «i pdf me li puoi raggruppare?»
+    rf"\b(?:puoi|potresti|(?:riesci|riusciresti|ce\s+la\s+fai)\s+{_FILL}ad?|vuoi|vorresti|ti\s+va\s+di|ti\s+dispiace)\s+"
+    rf"{_FILL}(?:{_TO_YOU}\s+)?\w+r(?:e|{_PRONOUN})(?![\w'’])|"
+    r"\bperch[eé]\s+non\s+(?:(?:mi|ci|lo|la|li|le|me\s+l[oaie])\s+)?\w+i(?![\w'’])", re.I)
+_YOU_START = re.compile(  # «me li raggruppi…?», «alzi il volume?», «mettiamo la modalità scura?»: how a favour begins
+    rf"(?:(?:mi|ci|me\s+(?:lo|la|li|le|ne))\s+\w+i|(?!(?:siamo|abbiamo|dobbiamo|possiamo)\b)\w+iamo(?:{_PRONOUN})?)(?![\w'’])", re.I)
+_WANTED = re.compile(  # «mi serve una cartella per le ricette», «il file lo voglio in pdf»: a wish, not a story
+    r"(?<!\bnon )\b(?:voglio|vorrei|desidero|mi\s+piacerebbe|(?:ho|avrei)\s+bisogno|mi\s+(?:serv|occorr)(?:e|ono|irebbe(?:ro)?|erebbe(?:ro)?))\b"
+    r"(?!\s+(?:sapere|capire|chieder\w+|che\s+tu\s+sapessi)\b)(?!.*\b(?:ma|per[oò]|non\s+so|non\s+riesco)\b)", re.I)
+_TAG = re.compile(r"[\s,]+(?:ok|okay|va\s+bene|d['’]accordo|giusto|vero|no|eh|s[iì]|capito|grazie|per\s+(?:favore|piacere|"
+                  r"cortesia))\s*\?+\s*$", re.I)  # «domani alle 10 ho il dentista, ok?»: said, not asked
+# said to know, whatever verb comes after: «vorrei capire se svuotare il cestino libera spazio». Not «non so perché», «non
+# capisco come mai»: so one complains of something broken
+_WONDERS = re.compile(r"(?:(?:ma|e|però|quindi)\s+)*(?:(?:ti\s+)?(?:vorrei|volevo|voglio|mi\s+piacerebbe)\s+(?:sapere|capire|chieder(?:ti|e))|"
+                      r"mi\s+chied(?:o|evo)|chiss[aà])\s+", re.I)
+# how a question to know begins, for who writes no «?» (nor an order in it: «se hai finito spegni il pc»)
+_TO_KNOW = re.compile(
+    rf"(?:{_WONDERS.pattern})?(?:(?:ma|e|però|quindi|secondo\s+te|dimmi|(?:mi\s+)?(?:sai|sapresti)\s+(?:dirmi\s+|dire\s+)?)\s+)*(?:"
+    r"a\s+(?:che\s+)?(?:cosa|che)\s+serv\w+|(?:che\s+)?cosa\s+(?:succede|cambia|comporta|fa)\b|che\s+succede\b|come\s+mai\b|"
+    r"perch[eé]\b|ogni\s+quanto\b|quanto\s+(?:consuma|occupa|pesa|dura|costa|tempo|ci)\b|(?:mi\s+)?conviene\b|"
+    r"(?:è|e['’])\s+(?:vero|meglio|utile|inutile|pericoloso|normale|possibile|sicuro)\b|vale\s+la\s+pena\b|ha\s+senso\b|"
+    r"che\s+differenza\b|se\s+(?:io\s+|uno?\s+|una\s+|si\s+|lo\s+|la\s+|li\s+|le\s+|il\s+|i\s+|gli\s+|l['’]\s*)*\w+[oaei]\b)", re.I)
+
+
+def asks(text: str) -> bool:
+    """Is Mingo told or asked to do something, in an order or a favour? «sposta i pdf…», «mi alzi il volume?», «riesci a
+    spostarmi le foto?», «ho il dentista alle 9, me lo segni?». Not «ho provato a spostare i pdf in una cartella»."""
+    t, (order, _, order_to_me, order_first) = _tables(), _orders()
+    said = as_order(text)
+    # «tra mezz'ora ricordami la lavatrice»
+    # in the words as they came too: «puoi dare una sistemata…» is now «dai una sistemata…», and «dai» is also just a word
+    if _YOU_DO.search(said) or _YOU_DO.search(text) or t["me"].search(said) or order_to_me.search(said) or _WANTED.search(said):
+        return True
+    for clause in _CLAUSE.split(said):
+        body = clause[t["lead"].match(clause).end():]
+        start = re.match(r"[\w'’]+", body)
+        bare = t["bare"].match(body)  # «mettere tutti i pdf del desktop insieme in una cartella»: as_order takes the short ones
+        if order.match(body) or _YOU_START.match(body) or bare and not _NOT_ORDER.search(body[bare.end():]) \
+                or start and start.group(0).lower() in t["now"] \
+                or order_first.match(body) or len(clause.split()) > 1 and order.match(clause):  # «ascolta la lezione»
+            return True
+    return False
+
+
+def to_know(text: str) -> bool:
+    """«se metto le foto in una cartella va più veloce?», «conviene spegnerlo ogni sera»: the person wants to know, and
+    whatever was read in it, nothing is done (Assistant._other_thing). Not a favour asked with a question (asks)."""
+    t, (order, *_) = _tables(), _orders()
+    text = _TAG.sub("", text.strip(" \"«»"))
+    if asks(text):
+        return False
+    said = as_order(text)
+    if text.endswith("?"):
+        return len(re.findall(r"\w+", said)) > 3  # «modalità scura?», «volume più alto?»: a short request
+    body = said[t["lead"].match(said).end():]
+    wonder = _WONDERS.match(text)
+    if wonder and re.match(r"se\b", text[wonder.end():], re.I):  # «chissà se i pdf occupano tanto»
+        return True
+    return bool(_TO_KNOW.match(body) and (wonder or not re.search(rf"(?<![\w'’]){order.pattern}", body, re.I)))
+
+
 _CLAUSE = re.compile(r"(?<=[,;:?!.])\s+")
 
 
@@ -337,6 +431,31 @@ def as_order(text: str) -> str:
     seps = _CLAUSE.findall(text)
     out = [_clause(p, i == 0) for i, p in enumerate(parts)]
     return "".join(p + (seps[i] if i < len(seps) else "") for i, p in enumerate(out)).strip()
+
+
+# «il cestino è pieno, svuotalo», «ho perso il file della tesi, me lo trovi?», «spotify è bloccato, chiudilo»: the thing first, then
+# an order that has only its pronoun. The first thing with an article that agrees with it («il», not «un file»), or the name the sentence starts with
+_THING = (r"(?:(?!(?:non|che|si|mi|ci|ho|hai|ha|hanno|è|e['’]|era|erano|sono|sta|stanno|va|vanno|fa|fanno|d[aà]|consuma|occupa|resta|rimane|sembra|"
+          r"ormai|adesso|ora|prima|poi|domani|oggi|stasera)(?![\w'’]))[\w'’.-]+(?:\s+|(?=[,;:.]|$))){1,5}(?:che\s+[^,;:]+)?")
+_AGREES = {"lo": r"(?:il|lo|questo|quell?o?)\s+|[lL]['’]\s*", "la": r"(?:la|questa|quella)\s+|[lL]['’]\s*",
+           "li": r"(?:i|gli|questi|que(?:i|gli|lli))\s+", "le": r"(?:le|queste|quelle)\s+"}
+
+
+def named_first(order: str) -> str | None:
+    """The order with its thing in it, «svuota il cestino», of a request (as_order) that names it before; None when it is not said so."""
+    first, last = (parts[0], parts[-1]) if len(parts := _CLAUSE.split(order)) > 1 else ("", "")
+    body = last[_tables()["lead"].match(last).end():]
+    said = _orders()[1].match(body)
+    m = said and re.fullmatch(r"(?P<verb>\w+?)(?P<to>m?me|c?ce|gli?e|te|ve)?(?P<it>l?lo|l?la|l?li|l?le)", said.group(0), re.I)
+    if not m:
+        return None
+    thing = re.search(rf"(?<![\w'’])(?:{_AGREES[m['it'][-2:].lower()]}){_THING}", first, re.I) or \
+        re.match(rf"(?!{_ARTICLE.pattern}|(?:mi|c['’]|ci|ho|ne\w*|su\w*|all\w*)(?![\w]))\W*{_THING}", first, re.I)
+    if not thing:
+        return None
+    short = {"fa": "fai", "da": "dai", "va": "vai"}.get(m["verb"].lower(), m["verb"])
+    verb = m["verb"] + "mmi" if m["to"] and m["verb"].lower() in ("fa", "di", "da") else short  # «fammela in jpg», «dimmela»
+    return f"{verb} {thing.group(0).strip(' ,;:.')}{body[said.end():]}"
 
 
 # ---- several requests in one sentence ---------------------------------------------------------------------------
@@ -363,9 +482,10 @@ _ARTICLE = re.compile(r"(?<![\w'’])(?:l['’]|(?:il|lo|la|i|gli|le|un|una|uno)
 _NOT_A_THING = re.compile(r"(?:di|a|da|in|con|su|per|tra|fra|che|se|non|mi|ti|ci|si|ne|ma|o|poi|quando)\b", re.I)
 
 
-# «fammi», «dimmelo», «fallo»: the short imperatives with their pronoun (the ones with a thing: «-lo», «-la»…)
-_DOUBLED = r"(?:fa|di|da|va)(?:mmi|cci|gli|mme(?:lo|la|li|le|ne)|cce(?:lo|la|li|le|ne)|gli(?:elo|ela|eli|ele|ene)|llo|lla|lli|lle|nne)"
-_DOUBLED_THING = r"(?:fa|di|da|va)(?:mme(?:lo|la|li|le|ne)|cce(?:lo|la|li|le|ne)|gli(?:elo|ela|eli|ele|ene)|llo|lla|lli|lle|nne)"
+# «fammi», «dimmelo», «fallo»: the short imperatives with their pronoun (the ones with a thing: «-lo», «-la»…). Not
+# «dalla», «dallo»: they are nearly always «from the»
+_DOUBLED = r"(?!dall[oaie]\b)(?:fa|di|da|va)(?:mmi|cci|gli|mme(?:lo|la|li|le|ne)|cce(?:lo|la|li|le|ne)|gli(?:elo|ela|eli|ele|ene)|llo|lla|lli|lle|nne)"
+_DOUBLED_THING = r"(?!dall[oaie]\b)(?:fa|di|da|va)(?:mme(?:lo|la|li|le|ne)|cce(?:lo|la|li|le|ne)|gli(?:elo|ela|eli|ele|ene)|llo|lla|lli|lle|nne)"
 
 
 @functools.cache
@@ -375,24 +495,30 @@ def _orders():
     imps = sorted(set(VERBS.values()) - {"di", "dai"}, key=len, reverse=True)
     alt = "|".join(re.escape(v) for v in imps)
     return (re.compile(rf"(?:{_DOUBLED}|(?:{alt})(?:{_PRONOUN})?)(?![\w'’])", re.I),
-            re.compile(rf"(?:{_DOUBLED_THING}|(?:{alt})(?:me|te|ce|ve|glie)?(?:lo|la|li|le|ne))(?![\w'’])", re.I))
+            re.compile(rf"(?:{_DOUBLED_THING}|(?:{alt})(?:me|te|ce|ve|glie)?(?:lo|la|li|le|ne))(?![\w'’])", re.I),
+            # said to you wherever it stands: «ricordami», «mandamelo», «i pdf mettili…» (not «scaricati», «ad aprile»)
+            re.compile(rf"(?<![\w'’])(?!(?:aprile|segnal[ei]|cambiali|mandala)\b)(?:{_DOUBLED}|(?:{alt})(?:mi|(?:me)?(?:lo|la|li|le|ne)))"
+                       r"(?![\w'’])", re.I),
+            # after where or when: «nella cartella documenti crea…», «tra 10 minuti chiudi chrome»
+            re.compile(r"(?:ne(?:l|i|ll[aoe]|gli)|su(?:l|i|ll[aoe])?|da(?:l|i|ll[ae])|in|tra|fra|alle|domani|oggi|stasera|adesso|ora|poi)"
+                       rf"\s+(?:[\w'’:.]+\s+){{0,2}}?(?:{alt})(?![\w'’])", re.I))
 
 
 def _starts_request(text: str) -> bool:
     body = text[_tables()["lead"].match(text).end():]
-    order, _ = _orders()
+    order, *_ = _orders()
     return bool(order.match(body) or _QUESTION.match(body) or as_order(body) != body)
 
 
 def _leans_back(text: str) -> bool:
     """«mandalo sul telefono», «aprila»: it is about what the first request gives; one request, not two."""
-    _, back = _orders()
+    back = _orders()[1]
     return bool(back.match(text[_tables()["lead"].match(text).end():]))
 
 
 def _verb_part(text: str) -> str | None:
     """«metti in pausa» of «metti in pausa la musica», «apri» of «apri spotify»: to say it again with the next thing."""
-    order, _ = _orders()
+    order, *_ = _orders()
     said = as_order(text)
     m = order.match(said)
     if not m:

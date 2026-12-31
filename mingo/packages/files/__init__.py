@@ -10,7 +10,7 @@ from mingo.core.answer import btn, reply, undo_block
 from mingo.core.config import IS_WINDOWS, IS_MACOS, screenshots_dir, user_folders
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
-from mingo.tools import docfix, files, finder, security, system
+from mingo.tools import docfix, files, finder, pcdo, security, system
 
 from . import folders as folder_names, organize, winsearch
 
@@ -132,10 +132,16 @@ def rule_where_is(raw, n, said, original):
         return Intent("where_is", {"query": m.group(2).strip(" ?.")})
 
 
+# «i doppioni», «file doppi», «foto ripetute». Not «vorrei una camera doppia», «te l'ho detto ripetute volte»
+_THINGS = r"\b(?:file|cose|foto\w*|immagin\w*|document\w*|copie|cartell\w*|canzon\w*|video|film|pdf)\b"
+_TWICE = r"\b(?:doppie?|ripetut[ie])\b"
+_SAME = re.compile(rf"\b(?:doppion|duplicat|(?:copie|file|foto) uguali)|{_THINGS}.*{_TWICE}|{_TWICE}.*{_THINGS}")
+
+
 def rule_duplicates(raw, n, said, original):
     from mingo.understanding.router import find_folder_word  # inside: the router imports this package
 
-    if re.search(r"\b(doppi|doppioni|duplicat|copie uguali|file uguali|ripetut[ie])", n):
+    if _SAME.search(n):
         return Intent("duplicates", {"folder": find_folder_word(raw)})
 
 
@@ -154,7 +160,7 @@ def rule_empty_folder(raw, n, said, original):
         return Intent("empty_folder", {"folder": "Screenshot"})
     m = re.search(r"\b(?:la\s+cartella|cartella|tutti\s+i\s+file|i\s+file|tutto|il\s+contenuto)\s+"
                   r"(?:(?:di|del|della|dei|degli|delle|in|nella|nel|nei|dalla|dal|dai|sulla|sul)\s+)?(?:la\s+|il\s+|i\s+)?(\w+)", n) \
-        or re.match(rf"{REMOVE}\s+(?:il|la|i|gli|le)\s+(\w+)$", n)
+        or re.match(rf"(?!(?:togli|leva)\w*\s+(?:la\s+musica|il\s+video)$){REMOVE}\s+(?:il|la|i|gli|le)\s+(\w+)$", n)  # that one is playing
     if m and m.group(1) in FOLDER_WORDS:
         return Intent("empty_folder", {"folder": FOLDER_WORDS[m.group(1)]})
 
@@ -164,16 +170,19 @@ READ_VERB = (r"(?:leggi|leggimi|rileggimi|fammi\s+leggere|fammi\s+vedere\s+cosa\
              r"cosa\s+c\W*e\s+scritto|che\s+cosa\s+c\W*e\s+scritto|cosa\s+dice|che\s+cosa\s+dice|"
              r"riassumi|riassumimi|fammi\s+(?:un|il)\s+riassunto|di\s+cosa\s+parla|di\s+che\s+parla)")
 READ_WHAT = r"(?:il\s+|nel\s+|del\s+|dal\s+|lo\s+|la\s+|nella\s+|della\s+)?(?:file|documento|testo|pdf|word)\s+(.+)"
+# what is called by its name, not «file»: «leggimi la lettera dell'INPS», «cosa dice il regolamento del condominio?»
+READ_PAPER = (r"(?:in\s+(?:breve|poche\s+parole)\s+)?(?:il|la|nel|nella)\s+((?:lettera|contratto|regolamento|verbale|relazione|preventivo|fattura|"
+              r"bolletta|referto|curriculum|modulo|tesi|tesina)\b.*)")
 
 
 def rule_read_file(raw, n, said, original):
     if "://" in raw or re.search(r"\b(?:mail|email|messaggi|notifiche|appunti\s+copiati)\b", n):
         return None  # a web page or the mail: not a file
-    m = re.search(rf"\b{READ_VERB}\b(?:\s+ad\s+alta\s+voce)?\s+{READ_WHAT}", n) \
+    m = re.search(rf"\b{READ_VERB}\b(?:\s+ad\s+alta\s+voce)?\s+(?:{READ_WHAT}|{READ_PAPER})", n) \
         or re.search(rf"\b{READ_VERB}\b(?:\s+ad\s+alta\s+voce)?\s+(?:il\s+|la\s+)?([\w ()'-]+\.(?:txt|md|docx?|odt|pdf|rtf))\b", raw, re.I)
     if not m:
         return None
-    query = re.sub(r"\s+(?:ad\s+alta\s+voce|per\s+favore|grazie)\s*$", "", m.group(1).strip(" ?.!\"'«»"))
+    query = re.sub(r"\s+(?:ad\s+alta\s+voce|per\s+favore|grazie)\s*$", "", (m.group(1) or m.group(2)).strip(" ?.!\"'«»"))
     summary = bool(re.search(r"\b(?:riassum|riassunto|di\s+cosa\s+parla|di\s+che\s+parla|cosa\s+dice|che\s+cosa\s+dice)", n))
     aloud = bool(re.search(r"\bad\s+alta\s+voce\b", n))
     return Intent("read_file", {"query": query, "summary": summary, "aloud": aloud})
@@ -227,6 +236,11 @@ WRITTEN_INSIDE = re.compile(r"\b(?:con (?:sopra |dentro )?scritt[oa]|che contien
 
 FOLDER_ASKED = re.compile(r"\bcartell[ae]\b")
 
+# «apri zoom», «avvia il programma VLC»: a program of the Start menu. With an article it is a file: «apri la relazione»
+OPEN_ASKED = re.compile(r"\b(?:apri|aprimi|aprire|avvia\w*|lancia\w*|partire)\b", re.I)
+A_PROGRAM = re.compile(r"(?:(?:(?:il|la|un)\s+|l['’]\s*)?(?:programma|app|applicazione)\s+(?:(?:di|per)\s+)?)?"
+                       r"(?!(?:il|lo|la|i|gli|le|un|uno|una|quest\w+|quel\w*|ultim\w+)\b)(.+)", re.I)
+
 
 def do_find_file(core, query: str) -> dict:
     m = WRITTEN_INSIDE.search(query)
@@ -236,6 +250,9 @@ def do_find_file(core, query: str) -> dict:
         if inside:
             return reply(f"{len(inside)} file {'contiene' if len(inside) == 1 else 'contengono'} «{words}»:", file_list(core, [file_row(p) for p in inside]))
         query = words  # nothing inside (or Windows does not index there): maybe it is in the name
+    program = OPEN_ASKED.search(core.request) and A_PROGRAM.fullmatch(query)
+    if program and pcdo.open_app(normalize(program.group(1))):
+        return reply(f"Apro {program.group(1)}.", kind="ok") | {"silent": True}
     folders = core.index.folders(query)
     if folders and FOLDER_ASKED.search(normalize(query)):  # «trova la cartella delle fatture»: the folder itself
         if core.voice_mode:  # said aloud: open the best one
@@ -259,6 +276,14 @@ def do_find_file(core, query: str) -> dict:
         if inside:
             return reply(f"Nessun nome corrisponde, ma {len(inside)} file {'parla' if len(inside) == 1 else 'parlano'} di «{query}» al loro interno:",
                          file_list(core, [file_row(p) for p in inside]))
+    near = pcdo.similar_apps(program.group(1)) if program and not results else []
+    if near:
+        return reply(f"Non trovo «{program.group(1)}». Intendevi {' o '.join(near)}?", {"type": "buttons", "buttons": [
+            btn(name, "pc_do", {"action": "open_app", "app": normalize(name)}, style="primary") for name in near]})
+    alike = core.index.similar(query) if not results else []
+    if alike:
+        return reply(f"Con il nome «{query}» non trovo niente. Forse intendevi {'questo' if len(alike) == 1 else 'uno di questi'}:",
+                     file_list(core, alike))
     if not results and core.index.building:
         return reply("Sto ancora imparando dove sono i tuoi file (succede solo la prima volta). Riprova tra un minuto.")
     if not results:
@@ -712,24 +737,27 @@ def _group_in(core, folder: Path, text: str) -> dict:
 
 
 def do_make_folders(core, text: str) -> dict:
-    """New folders in a folder of the person: proposed first, each with its × («questa no»), made on «Crea»."""
+    """New folders in a folder of the person, on the desktop if they name none: those called by name are made at once, those
+    that Mingo chose itself («una per ogni materia») are proposed first, each with its × («questa no»), and made on «Crea»."""
     found, words = folder_names.place(text)
     names, kind = folder_names.wanted(text, words)
+    if not found and not kind and not folder_names.elsewhere(text):
+        found = [user_folders()["Desktop"]]
     roots = core.roots()
     found = [f for f in found if files.is_allowed(f, roots)]
     if not found:
-        return {**reply("In quale cartella le creo? Dimmi per esempio «dentro scuola», «nei Documenti» o «sul desktop».",
+        return {**reply("In quale cartella? Dimmi per esempio «dentro scuola», «nei Documenti» o «sul desktop».",
                         kind="warn"),
                 "ask": {"action": "make_folders_answer", "intent": "make_folders", "args": {"text": text}}}
     if len(found) > 1:
-        return reply(f"Hai più cartelle «{found[0].name}»: in quale le creo?",
+        return reply(f"Hai più cartelle «{found[0].name}»: in quale?",
                      {"type": "buttons", "buttons": [btn(organize.friendly_path(f), "make_folders_in",
                                                          {"path": str(f), "text": text}) for f in found[:6]]})
-    return _propose_folders(core, found[0], names, kind)
+    return _new_folders(core, found[0], names, kind, one=not re.search(r"\bcartelle\b", normalize(text)))
 
 
 def act_make_folders_answer(core, text: str, said: str) -> dict | None:
-    """«In quale cartella le creo?» › «dentro scuola», «sul desktop», «scuola»; None when no folder is named."""
+    """«In quale cartella?» › «dentro scuola», «sul desktop», «scuola»; None when no folder is named."""
     where = said if re.search(rf"\b{folder_names.PLACE}\w", normalize(said)) else "in " + said
     if not folder_names.place(where)[0]:
         return None
@@ -741,22 +769,34 @@ def act_make_folders_in(core, path: str, text: str) -> dict:
     if not files.is_allowed(folder, core.roots()):
         raise PermissionError("Questa cartella non la tocco.")
     names, kind = folder_names.wanted(text, normalize(folder.name))
-    return _propose_folders(core, folder, names, kind)
+    return _new_folders(core, folder, names, kind, one=not re.search(r"\bcartelle\b", normalize(text)))
 
 
-def _propose_folders(core, folder: Path, names: list[str], kind: str) -> dict:
+def act_make_folders_names(core, path: str, one: bool, said: str) -> dict | None:
+    """«Come la chiamo?» › «Vacanze», «chiamala Casa al mare». None when it is a question or a speech: a new request."""
+    names = folder_names.names(said, one)
+    return _new_folders(core, Path(path), names, "", one) if names and "?" not in said and len(said.split()) < 9 else None
+
+
+def _new_folders(core, folder: Path, names: list[str], kind: str, one: bool) -> dict:
     where = organize.friendly_path(folder)
     if kind and not names:
         names = folder_names.names_for(folder, kind, core.llm_if_ready())
-    names = [n for n in dict.fromkeys(folder_names.safe(n) for n in names) if n and not (folder / n).exists()]
+    said = [n for n in dict.fromkeys(folder_names.safe(n) for n in names) if n]
+    names = [n for n in said if not (folder / n).exists()]
+    if said and not names and not kind:
+        return reply(f"C'è già in «{where}»: {', '.join(f'«{n}»' for n in said)}.",
+                     {"type": "buttons", "buttons": [btn("Mostra", "open_location", {"path": str(folder / said[0])})]})
     if not names:
-        what = f"una per ogni {kind}" if kind else "le cartelle"
-        return reply(f"Non so ancora quali fare in «{where}» ({what}): dimmi i nomi, per esempio «crea le cartelle storia "
-                     f"e inglese dentro {folder.name}».", kind="warn")
+        ask = f"Non so ancora quali fare in «{where}», una per ogni {kind}: dimmi i nomi, per esempio «storia e inglese»." if kind else \
+            "Come la chiamo?" if one else "Come le chiamo? Dimmi i nomi, per esempio «storia e inglese»."
+        return {**reply(ask), "ask": {"action": "make_folders_names", "intent": "make_folders",
+                                      "args": {"path": str(folder), "one": one and not kind}}}
     pid = core.make_plan("make_folders", folder=str(folder), names=names, per=kind)
+    if not kind:  # their own words: nothing to choose, and «Annulla» is there
+        return act_make_folders(core, pid)
     return reply(
-        f"Creo in «{where}» " + (f"una cartella per ogni {kind}" if kind else "queste cartelle") + ". Togli con la × quelle "
-        "che non vuoi.",
+        f"Creo in «{where}» una cartella per ogni {kind}. Togli con la × quelle che non vuoi.",
         {"type": "list", "items": [{"icon": "folder", "title": n, "buttons": [
             {**btn("×", "make_folders_drop", {"plan": pid, "name": n}), "drop": True, "hint": f"Non creare «{n}»"}]}
             for n in names]},
@@ -780,7 +820,8 @@ def act_make_folders(core, plan: str) -> dict:
     if not names:
         return reply("Non creo niente: hai tolto tutte le cartelle.", kind="ok")
     where = organize.friendly_path(folder)
-    batch = core.log.begin("make_folders", f"Ho creato {len(names)} cartelle in «{where}»")
+    made = f"la cartella «{names[0]}» in «{where}»" if len(names) == 1 else f"{len(names)} cartelle in «{where}»"
+    batch = core.log.begin("make_folders", f"Ho creato {made}")
     for n in names:
         batch.mkdir(folder / n)
     action_id = batch.commit()
@@ -789,7 +830,8 @@ def act_make_folders(core, plan: str) -> dict:
         topic = next((known[str(p)][0] for p in (folder, folder.parent) if str(p) in known), "vari")
         inside = tuple(sorted(p.name for p in folder.iterdir() if p.is_dir()))
         core.memory.remember_folder_order(folder, topic, data["per"], "", inside)
-    return reply(f"Fatto: ho creato {len(names)} cartelle in «{where}»: {', '.join(names)}.", undo_block(action_id), kind="ok")
+    listed = f": {', '.join(names)}" if len(names) > 1 else ""
+    return reply(f"Fatto: ho creato {made}{listed}.", undo_block(action_id), kind="ok")
 
 
 def act_organize_drop(core, plan: str, dest: str) -> dict:
@@ -897,7 +939,8 @@ def job_duplicate_scan(core) -> None:
 # howto.ORDER, do_howto answers. (id, what the question is about, the answer, extra: {"settings": page} or
 # {"do": request for Mingo}).
 HOWTO = [
-    ("unzip", r"\bestra(?:rre|ggo|rlo|rla|rli|rle|i|e|endo)\b|scompatt\w*|decomprim\w*|apr\w*\s+(?:un\s+|il\s+|uno\s+)?(?:file\s+)?(?:zip|rar|7z)|unzip|\brar\b|\b7z\b|zippat\w*\b.*\bapr\w*|apr\w*\b.*\bzippat\w*",
+    ("unzip", r"\bestra(?:rre|ggo|rlo|rla|rli|rle|i|e|endo)\b|scompatt\w*|decomprim\w*|apr\w*\s+(?:un\s+|il\s+|uno\s+)?(?:file\s+)?(?:zip|rar|7z)|unzip|\brar\b|\b7z\b|zippat\w*\b.*\bapr\w*|apr\w*\b.*\bzippat\w*|"
+              r"\b(?:cartella|file)\s+compress\w*\b.*\bapr\w*|\bapr\w*\b.*\b(?:cartella|file)\s+compress\w*",
      "Tasto destro sul file ZIP › «Estrai tutto» › «Estrai». I RAR e 7z si aprono allo stesso modo su Windows 11; "
      "su Windows 10 serve un programma come 7-Zip.", None),
     ("zip", r"\bzip\w*|comprim\w*|compress\w*|archivio\s+zip|file\s+zip|cartella\s+compressa|ridurre\s+(?:il\s+)?peso\s+di\s+una\s+cartella",
@@ -909,9 +952,11 @@ HOWTO = [
                           r"\bdove\s+(?:va|vanno|finisc\w*)\b.*\b(?:scaric\w*|allegat\w*|download)",
      "I file scaricati (anche gli allegati delle mail) finiscono nella cartella Download. Te la apro io.",
      {"do": "apri i download"}),
-    ("bin_explain", r"cestino\b.*\b(?:devo|bisogna|va)\s+svuot\w*|svuot\w*\b.*\bo\s+no\b",
-     "Non è obbligatorio. Nel Cestino ci sono le cose buttate: finché non lo svuoti si possono ancora riprendere. "
-     "Svuotalo solo quando sei sicura di non volerle più; io non lo svuoto mai senza chiedertelo.", None),
+    ("bin_explain", r"cestino\b.*\b(?:devo|bisogna|va)\s+svuot\w*|svuot\w*\b.*\bo\s+no\b|(?:cestino|svuot\w*)\b.*\bper\s+sempre\b|"
+                    r"^(?!.*\b(?:cartell\w*|download|memoria|cache)\b)(?:.*\bsvuot\w*\b.*\b(?:perd\w*|recuper\w*|riprend\w*)|"
+                    r".*\b(?:perd\w*|recuper\w*|riprend\w*)\b.*\bsvuot\w*)",
+     "Quando svuoti il Cestino le cose buttate spariscono per sempre: finché non lo svuoti si possono ancora riprendere. "
+     "Svuotarlo non è obbligatorio, e io non lo faccio mai senza chiedertelo.", None),
     ("empty_bin", r"svuot\w*\s+(?:il\s+)?cestino",
      "Tasto destro sul Cestino (sul desktop) › «Svuota cestino». Oppure dimmi «svuota il cestino».", {"do": "svuota il cestino"}),
     ("recover_deleted", r"recuper\w*|ripristin\w*\s+(?:un\s+)?file|file\s+cancellat\w*|cancellato\s+(?:un\s+)?file|cestino",

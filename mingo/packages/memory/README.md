@@ -17,6 +17,7 @@ Si ricorda quello che la persona gli chiede di ricordare e lo ritrova quando lo 
 | Frase | Intent | Risposta |
 |---|---|---|
 | «ricordati che il commercialista si chiama Rossi», «segnati che…», «memorizza…» | `remember_fact` | «Me lo segno: «…».» con «Apri la memoria» |
+| «ricordami di chiamare Luca», «ricordami che devo pagare la bolletta» (una cosa da fare, senza l'ora: `TO_DO`) | `remember_fact` | come sopra, e «Quando te lo ricordo?»: con «alle 15» diventa anche un promemoria (`act_reminder_when` di `everyday`). Dal telefono non lo chiede |
 | «il numero del dottor Rossi è 035 223344, tienilo a mente» («ricordatelo», «segnatelo» in fondo) | `remember_fact` | come sopra. PIN e password (con numeri, o «non te lo dico») **non** si salvano: «PIN e password non li scrivo…» |
 | «ricordati che le fatture sono in Documenti», «ricorda che i contratti sono in C:\Lavoro» | `remember_place` | «Fatto! Mi ricorderò che…» (avvisa se la cartella non esiste) |
 | «ricordati il link della banca www.bancaditalia.it», «salva il sito …» | `remember_link` | «Salvato il link «…».», oppure «Non salvo questo link: sembra un sito truffa.» |

@@ -14,7 +14,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from mingo.core.answer import MONTHS, WEEKDAYS, say_date
-from mingo.core.config import data_dir
+from mingo.core.config import Kept, data_dir
 from mingo.core.memory import normalize
 
 UNITS = {"zero": 0, "un": 1, "uno": 1, "una": 1, "due": 2, "tre": 3, "quattro": 4, "cinque": 5, "sei": 6,
@@ -87,20 +87,35 @@ HOLIDAYS = {
     "halloween": lambda y: date(y, 10, 31), "ognissanti": lambda y: date(y, 11, 1),
     "immacolata": lambda y: date(y, 12, 8), "vigilia di natale": lambda y: date(y, 12, 24),
     "natale": lambda y: date(y, 12, 25), "santo stefano": lambda y: date(y, 12, 26),
-    "san silvestro": lambda y: date(y, 12, 31), "capodanno prossimo": lambda y: date(y + 1, 1, 1),
+    "san silvestro": lambda y: date(y, 12, 31), "ultimo dell'anno": lambda y: date(y, 12, 31), "capodanno prossimo": lambda y: date(y + 1, 1, 1),
 }
 
 
+NAMED = {"epifania": "l'Epifania", "befana": "la Befana", "festa della liberazione": "la festa della Liberazione", "liberazione": "la Liberazione",
+         "festa dei lavoratori": "la festa dei lavoratori", "primo maggio": "il Primo maggio", "festa della repubblica": "la festa della Repubblica",
+         "immacolata": "l'Immacolata", "vigilia di natale": "la vigilia di Natale", "san valentino": "San Valentino", "santo stefano": "Santo Stefano",
+         "san silvestro": "San Silvestro", "ultimo dell'anno": "San Silvestro"}
+
+
 def _label(d: date, said: str, today: date) -> str:
-    """'Natale' for a holiday, 'il 15 agosto' for a date said as numbers or words."""
+    """'Natale', 'la Befana' for a holiday, 'il 15 agosto' for a date said as numbers or words."""
     if said in HOLIDAYS:
-        return said[0].upper() + said[1:]
+        return NAMED.get(said, said.capitalize())
     return f"il {d.day} {MONTHS[d.month - 1]}" + (f" {d.year}" if d.year != today.year else "")
+
+
+# a day that is not the one meant: «a venerdì, perché domani ho il dentista», «venerdì invece di lunedì», «non il 4, il 6» (text without accents)
+OTHER_DAY = re.compile(r"\b(?:perche|siccome|visto che|dato che|poiche|(?<!ogni )tanto)\b[^,.;:]*|"
+                       r"\b(?:invece (?:di|che)|anziche|al posto di)\s+(?:di\s+)?(?:il\s+)?\w+|\bnon il \d{1,2}(?:/\d{1,2})?\b")
 
 
 def find_date(text: str, today: date) -> tuple[date, str] | None:
     """The day a sentence talks about: oggi, domani, il 15 agosto, 15/8, lunedì prossimo, tra 3 giorni, Natale..."""
     t = numbers_to_digits(normalize(text))
+    return _date_in(OTHER_DAY.sub(" ", t), today) or _date_in(t, today)
+
+
+def _date_in(t: str, today: date) -> tuple[date, str] | None:
     for word, delta in (("dopodomani", 2), ("domani", 1), ("ieri l altro", -2), ("altro ieri", -2),
                         ("ieri", -1), ("oggi", 0)):
         if re.search(rf"\b{word}\b", t):
@@ -130,12 +145,12 @@ def find_date(text: str, today: date) -> tuple[date, str] | None:
         if not m.group(3) and d < today - timedelta(days=1) and "scors" not in t:
             d = d.replace(year=d.year + 1)
         return d, m.group(0)
-    for i, name in enumerate(normalize(w) for w in WEEKDAYS):
-        if re.search(rf"\b{name}\b", t):
-            ahead = (i - today.weekday()) % 7 or 7
-            if "scors" in t:
-                ahead -= 7
-            return today + timedelta(ahead), name
+    week = [normalize(w) for w in WEEKDAYS]
+    days = list(re.finditer(rf"\b(?:{'|'.join(week)})\b", t))
+    if days:  # the first one said, but for the one it is moved from: «da venerdì a lunedì»
+        name = next((m for m in days if not re.search(r"\b(?:da|dal|dalla|non)\s+$", t[:m.start()])), days[0]).group(0)
+        ahead = (week.index(name) - today.weekday()) % 7 or 7
+        return today + timedelta(ahead - 7 if "scors" in t else ahead), name
     return None
 
 
@@ -163,7 +178,8 @@ def answer_date(text: str, now: datetime | None = None) -> str:
     days = (d - today).days
     when = f"tra {days} giorni" if days > 0 else f"{-days} giorni fa"
     if said in HOLIDAYS:
-        return f"{_label(d, said, today)} {verb} {say_date(d, today)} ({when})."
+        label = _label(d, said, today)
+        return f"{label[0].upper()}{label[1:]} {verb} {say_date(d, today)} ({when})."
     label = _label(d, said, today) if re.search(r"\d", said) else said.capitalize()
     if label.startswith("il "):
         return f"{label.capitalize()} {verb} {WEEKDAYS[d.weekday()]} ({when})."
@@ -183,7 +199,7 @@ def answer_countdown(text: str, now: datetime | None = None) -> str:
         return f"È già passato: era {say_date(d, today)}, {-days} giorni fa."
     weeks = ""
     if days >= 14:
-        weeks = f", cioè {days // 7} settimane" + (f" e {days % 7} giorni" if days % 7 else "")
+        weeks = f", cioè {days // 7} settimane" + (f" e {days % 7} giorn{'o' if days % 7 == 1 else 'i'}" if days % 7 else "")
     label = _label(d, said, today)
     if days == 1:
         return f"Manca 1 giorno: {label} è domani."
@@ -240,26 +256,47 @@ def _money(x: float) -> str:
     return f"{x:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".") + " €"
 
 
+# sums as they are said: «dividi 100 per 8» is no «100 per 8», «sottrai 9 da 12» has its numbers the other way round
+_N = r"(\d+(?:\.\d+)?)"
+SAID_SUMS = [(re.compile(said), sum_) for said, sum_ in (
+    (rf"\bdivi(?:di(?:mi)?|do|dere|dendo) {_N} (?:per|in|tra) {_N}", r"\1 / \2"), (r"\bdiviso per\b", "/"),
+    (rf"\b(?:sottrai|sottraggo|togli|tolgo) {_N} (?:da|a) {_N}", r"\2 - \1"), (rf"\baggiung(?:i|o) {_N} a {_N}", r"\2 + \1"),
+    (rf"\b(?:il )?doppio di {_N}", r"\1 * 2"), (rf"\b(?:il )?triplo di {_N}", r"\1 * 3"), (rf"\b(?:la )?meta di {_N}", r"\1 / 2"),
+    (rf"\bun terzo di {_N}", r"\1 / 3"), (rf"\bun quarto di {_N}", r"\1 / 4"), (rf"\bun quinto di {_N}", r"\1 / 5"), (rf"\bun decimo di {_N}", r"\1 / 10"),
+    (r"\b(?:fa(?:i|mmi) )?(?:la )?somma(?:mi|re)?(?: di| tra)? ((?:\d[\d.]*(?:,? e |,? piu |, )?)+)",  # «la somma di 12, 30 e 8»
+     lambda m: " + ".join(re.findall(r"\d+(?:\.\d+)?", m[1]))),
+    (rf"radice quadrata di {_N}", r"sqrt(\1)"), (rf"{_N} ?% (?:di|su) {_N}", r"(\1 * \2 / 100)"),
+    (rf"{_N} ?(meno|piu|\+|-) ?(?:il |lo |l'|un )?{_N} ?%", lambda m: f"{m[1]} * (1 {'-' if m[2] in ('meno', '-') else '+'} {m[3]} / 100)"))]
+# the words around a sum. With any other one it is no sum: «quanto viene il volo del 12 per 2»
+AROUND_A_SUM = re.compile(
+    r"\b(?:quant\W?\s?e|quanto|fa|fai|fare|fammi|fanno|viene|verrebbe|calcola\w*|calcoli|moltiplica\w*|risultato|dimmi|sapere|sai|mi|dici|puoi|"
+    r"potresti|vorrei|voglio|se|e|il|lo|la|un|di|del|persone|amici|parti|uguale|mingo|ehi|hey|scusa|senti|allora|dai|tipo|ma|per favore|"
+    r"per piacere|grazie|please|adesso|ora|subito)\b")
+
+
 def calculate(text: str) -> str | None:
     """'quanto fa il 20% di 350', '12 per 7', 'radice quadrata di 81', '3 alla seconda'."""
     t = numbers_to_digits(re.sub(r"\bper ?cento\b", "%", normalize(text)))
     t = re.sub(r"(\d)\.(\d{3})\b", r"\1\2", t)  # 1.500 -> 1500
     t = re.sub(r"(\d),(\d)", r"\1.\2", t)  # 2,5 -> 2.5
+    t = re.sub(r"\b(\d+) e mezz[oa]\b", r"\1.5", t)
     vat = _vat(t)
     if vat:
         return vat
-    m = re.search(r"(\d+(?:\.\d+)?) ?(?:%|per ?cento) (?:di|su) (\d+(?:\.\d+)?)", t)
-    if m:
-        a, b = float(m.group(1)), float(m.group(2))
+    t = re.sub(r" ?(?:\beuro\b|€)", "", t)
+    share = re.search(rf"{_N} ?% (?:di|su) {_N}", t)
+    if share and not re.search(r"\d", t[:share.start()] + t[share.end():]):
+        a, b = float(share[1]), float(share[2])
         return f"Il {nice(a)}% di {nice(b)} fa {nice(a * b / 100)}."
-    t = re.sub(r"\b(?:quanto fa|quanto fanno|calcola|calcolami|mi calcoli|quant e|quanto e|fa|fanno|risultato di)\b", " ", t)
-    t = re.sub(r"radice quadrata di (\d+(?:\.\d+)?)", r"sqrt(\1)", t)
-    for words, symbol in ((r"\bpiu\b", "+"), (r"\bmeno\b", "-"), (r"\b(?:per|x|moltiplicato per|volte)\b", "*"),
+    for said, sum_ in SAID_SUMS:
+        t = said.sub(sum_, t)
+    t = AROUND_A_SUM.sub(" ", t)
+    for words, symbol in ((r"\bpiu\b", "+"), (r"\bmeno\b", "-"), (r"\b(?:per|x|moltiplicato per|volte)\b|(?<=\d)x(?=\d)", "*"),
                           (r"\b(?:diviso|diviso per|fratto)\b", "/"), (r"\balla seconda\b", "**2"),
                           (r"\bal quadrato\b", "**2"), (r"\balla terza\b", "**3"), (r"\belevato (?:alla|a)\b", "**")):
         t = re.sub(words, symbol, t)
-    expr = re.sub(r"[^\d+\-*/().sqrt ]", " ", t).strip()
-    if not re.search(r"\d", expr) or not re.search(r"[+\-*/]|sqrt", expr):
+    expr = re.sub(r"[^\w+\-*/(). ]", " ", t).strip(" .")
+    if "%" in t or re.search(r"(?!sqrt\b)\b[^\W\d]", expr) or not re.search(r"\d\)? *[+\-*/]|sqrt", expr):
         return None
     try:
         value = _evaluate(ast.parse(expr, mode="eval").body)
@@ -301,11 +338,31 @@ def _unit_after(words: list[str], i: int) -> str | None:
     return None
 
 
+def _whole(m: re.Match) -> str:
+    """«2 ore e mezza» → «2.5 ore», «1 metro e 80» → «1.8 metro», «1 ora e 20 minuti» → «1.33 ora»."""
+    n, unit, more = float(m[1]), m[2], m[3]
+    more = 0.5 if more.startswith("mezz") else 0.25 if more.startswith("un") else float(more.split()[0]) / (100 if unit.startswith("metr") else 60)
+    return f"{n + more:.10g} {unit}"
+
+
+def _unit(n: float, unit: str) -> str:
+    """The unit as said, one or many: «1 ora», «1,5 ore»."""
+    same = [u for u in UNIT_TABLE if len(u) > 2 and UNIT_TABLE[u] == UNIT_TABLE[unit]]
+    return unit if len(unit) < 3 or not same else same[n == 1 and len(same) > 1]
+
+
 def convert(text: str) -> str | None:
     """'10 miglia in km', 'quanti grammi sono 2 etti', '100 fahrenheit in celsius': the unit after the number
     is the one you have, the other one is the one you want."""
     t = numbers_to_digits(normalize(text)).replace(",", ".")
+    for part, n in ((r"tre quarti", "0.75"), (r"3 quarti", "0.75"), (r"un quarto", "0.25"), (r"mezz[oa]?", "0.5")):
+        t = re.sub(rf"\b{part}(?: di |(?: d)?['’ ] ?)(?=(?:{'|'.join(UNIT_TABLE)})\b)", n + " ", t)
+    t = re.sub(rf"\bun(?:[oa]? |['’] ?)(?=(?:{'|'.join(UNIT_TABLE)})\b)", "1 ", t)  # «una libbra», «un'ora e mezza»
+    t = re.sub(r"\b(\d+) (\w+) e (mezz[oa]\b|un quarto\b(?! d))", _whole, t)
+    t = re.sub(r"\b(\d+) (metr[oi]|or[ae]) e (\d\d?(?: minuti)?)\b(?! \w*(?:metr|or[ae]\b|giorn))", _whole, t)
     words = re.findall(r"\d+(?:\.\d+)?|[a-z]+", t)
+    if sum(w[0].isdigit() for w in words) > 1:  # «3 giorni e 4 ore»: not «3 giorni»
+        return None
     at = next((i for i, w in enumerate(words) if w[0].isdigit()), None)
     if at is None:
         return None
@@ -326,7 +383,7 @@ def convert(text: str) -> str | None:
     if not dst:
         return None
     result = value * UNIT_TABLE[src][1] / UNIT_TABLE[dst][1]
-    return f"{nice(value)} {src} sono {nice(round(result, 3))} {dst}."
+    return f"{nice(value)} {_unit(value, src)} sono {nice(round(result, 3))} {_unit(round(result, 3), dst)}."
 
 
 # ---- weather (Open-Meteo: free, no account; only the city name leaves the PC) ---------------------
@@ -355,8 +412,8 @@ def _get_json(url: str, timeout: float = 8) -> dict:
 
 def find_city(text: str) -> str | None:
     """'che tempo fa a Milano', 'meteo di Reggio Emilia domani' -> the place, as written."""
-    m = re.search(r"\b(?:a|ad|di|su|per|in|da)\s+([A-ZÀ-Ý][\wà-ÿ'’-]*(?:\s+(?:di|del|della|sul|sull|d'|de|in)?\s*[A-ZÀ-Ý][\wà-ÿ'’-]*)*)", text)
-    return m.group(1).strip() if m else None
+    places = re.findall(r"\b(?:a|ad|di|su|per|in|da)\s+([A-ZÀ-Ý][\wà-ÿ'’-]*(?:\s+(?:di|del|della|sul|sull|d'|de|in)?\s*[A-ZÀ-Ý][\wà-ÿ'’-]*)*)", text)
+    return next((p.strip() for p in places if normalize(p) not in HOLIDAYS), None)  # «a Capodanno» is a day
 
 
 class Weather:
@@ -453,52 +510,102 @@ def describe_weather(data: dict, text: str, today: date) -> str:
 
 LEAD_WORDS = {"mingo", "ricordami", "ricordamelo", "ricordati", "ricorda", "avvisami", "svegliami", "metti", "imposta",
               "fai", "partire", "un", "una", "il", "la", "timer", "sveglia", "promemoria", "domani", "dopodomani", "oggi",
-              "stasera", "stamattina", "di", "che", "per", "a", "e", "mi", "ricordi"}
-DAILY = re.compile(r"\b(?:tutti i giorni|ogni giorno|ogni mattina|ogni sera)\b", re.I)
+              "stasera", "stamattina", "presto", "dimmi", "fammi", "ricordare", "di", "che", "per", "a", "e", "mi", "ricordi",
+              "avvertimi", "sapere", "suona", "suoni", "suonare", "squilla", "chiamami", "conta", "contami", "conti", "qualcosa"}
+DAILY = re.compile(r"\b(?:tutti i giorni|ogni giorno|ogni (mattina|sera))\b", re.I)
+
+
+def _rings_at(t: str, day: date | None, now: datetime, daily: bool) -> tuple[datetime | None, str]:
+    # When a reminder rings, and the sentence without it. The hours are read as in the agenda: «stasera alle 8», «alle
+    # 7 di sera», «a mezzogiorno» («alle 8 di sera la pillola» rang at 8 in the morning, 2026-12-25). An hour with no part
+    # of the day is the next time it comes; on another day, or every day, a daytime one; an alarm rings as said.
+    # (comments, not a docstring: heard.py reads the strings of this file as words that people say)
+    from . import agenda  # it imports this file
+
+    rest, clock, _end = agenda.take_times(t)
+    part = re.search(agenda.DAY_PART, t)
+    if not clock and part and (day or daily):  # «ricordami stasera la pillola»: at 20
+        clock = (agenda.PARTS[part.group(1).lower()], 0)
+    if not clock:
+        return None, t
+    rest = re.sub(agenda.DAY_PART, " ", rest)
+    said = agenda.TIME_RE.search(t) or agenda.BARE_TIME.search(t)
+    if part or not said or not 1 <= int(said.group(1)) < 12:
+        due = agenda.at(day or now.date(), clock, t, now)
+        return due + timedelta(days=1) if due <= now and not day else due, rest
+    early = datetime.combine(day or now.date(), datetime.min.time()).replace(hour=clock[0] % 12, minute=clock[1])
+    late = early + timedelta(hours=12)
+    if re.search(r"\b(?:svegliami|sveglia|svegliarmi)\b", t, re.I) and day != now.date():
+        times = [early]
+    elif daily or day and day > now.date():
+        times = [early if early.hour > 5 else late]
+    else:
+        times = [early, late]
+    return next((x for x in times if x > now), None if day else times[0] + timedelta(days=1)), rest
+
+
+# «un'oretta», «un quarto d'ora», «un'ora e mezza»: how long, in numbers
+_LASTS = ((r"\bminutin([io])\b", r"minut\1"), (r"\b(or|mezz['’ ]?or)ett([ae])\b", r"\1\2"), (r"\b(?:una )?mezz['’ ]?ora\b", "30 minuti"),
+          (r"\bun quarto d['’ ]?ora\b", "15 minuti"), (r"\b(?:tre|3) quarti d['’ ]?ora\b", "45 minuti"), (r"\bun['’ ]ora\b", "1 ora"),
+          (r"\bun paio d(?:i |['’ ])\s*(?=or|min)", "2 "), (r"\b(or[ae]) e mezz[ao]\b", r"\1 e 30 minuti"),
+          (r"\b(or[ae]) e un quarto\b", r"\1 e 15 minuti"), (r"\b(or[ae]) e (?:tre|3) quarti\b", r"\1 e 45 minuti"))
+
+
+def _in_numbers(text: str) -> str:
+    for said, number in _LASTS:
+        text = re.sub(said, number, text, flags=re.I)
+    return text
 
 
 def parse_reminder(text: str, now: datetime | None = None) -> tuple[datetime, str] | None:
     """'ricordami tra 10 minuti di spegnere il forno', 'timer di 5 minuti', 'sveglia alle 7', 'domani alle 9 chiama Luca',
     'domani alle 10 ho il dottore, me lo ricordi un'ora prima?', 'il 3 dicembre pago la luce, me lo ricordi?' (at 9)."""
+    from . import agenda  # it imports this file
+
     now = now or datetime.now()
-    t = numbers_to_digits(DAILY.sub("", text))
-    t = re.sub(r"\bmezz['’ ]?ora\b", "30 minuti", t, flags=re.I)
-    t = re.sub(r"\bun quarto d['’ ]?ora\b", "15 minuti", t, flags=re.I)
-    t = re.sub(r"\bun['’ ]ora\b", "1 ora", t, flags=re.I)
-    t = re.sub(r"\b(\d{1,2}) e mezz[ao]\b", r"\1:30", t, flags=re.I)  # «alle dieci e mezza»
-    t = re.sub(r"\b(\d{1,2}) e un quarto\b", r"\1:15", t, flags=re.I)
+    t = agenda.plain(DAILY.sub(lambda every: f"di {every.group(1)}" if every.group(1) else "", text))
+    t = re.sub(r"\bquando (?:è|e'|e|sono) (?=(le |l['’])|mezz)", lambda m: "al" if m[1] else "a ", t, flags=re.I)  # «quando sono le 5»: «alle 5»
+    t = re.sub(r"\bquando (?:è|e'|e|sono|saranno|sarà) passat[aeio]\b", "tra", t, flags=re.I)
+    # «domani alle 15 di studiare 2 ore»: with a day or an hour that is how long it lasts, not when it rings («tra 2 ore»,
+    # «avvisami dopo 20 minuti», «un timer di 20 minuti per la torta di domani»)
+    lasts = (agenda.take_times(t)[1] or agenda.find_day(t, now.date())) and \
+        not re.search(r"\b(?:tra|fra)\s+(?:circa\s+)?\d+\s*(?:or[ae]|min|second)|^\W*(?:\w+\W+){0,3}dopo\s+\d+\s*(?:or[ae]|min|second)|"
+                      r"\b(?:timer|conto alla rovescia)\b", _in_numbers(t), re.I)
+    t = re.sub(r"(?:\S+\s+){1,3}prima\b", lambda m: _in_numbers(m.group(0)), t, flags=re.I) if lasts else _in_numbers(t)
     t = re.sub(r"[,\s]*\b(?:me lo|me la|mi) ricord\w*\s*", " ", t, flags=re.I)  # «…, me lo ricordi?»
+    if agenda.TIME_RE.search(t):  # «stasera, dopo cena, verso le nove»: the hour is enough
+        t = re.sub(r"\s*,\s*(?:dopo|prima di)\s+(?:cena|pranzo|colazione|merenda)\s*(?=,|$)", " ", t, flags=re.I)
     early = timedelta(0)
     b = re.search(r"\b(\d+)\s*(ore|ora|minuti)\s+prima\b", t, re.I)  # «un'ora prima»: of the time said
     if b:
         early = timedelta(hours=int(b.group(1))) if b.group(2).lower().startswith("or") else timedelta(minutes=int(b.group(1)))
         t = t[:b.start()] + t[b.end():]
-    due = None
-    m = re.search(r"\b(?:(?:tra|fra|di|da)\s+)?(\d+)\s*(ore|ora|minuti|minuto|min|secondi|secondo)\b"
-                  r"(?:\s+e\s+(\d+)\s*(?:minuti|minuto))?", t, re.I) if not b else None
-    day = find_date(text, now.date())
+    # «alle 5 di comprare il pane per domani»: what the bread is for, not when it rings
+    aim = re.search(rf"\b(?:di|a)\s+\w+r(?:e|(?:m|t|s|c|l|v|n)\w{{1,3}})\b.*?(\s+per\s+(?:l[ao]\s+|il\s+)?(?:{agenda._ONE_DAY}|"
+                    rf"{'|'.join(agenda.PARTS)}))\W*$", t, re.I) if agenda.take_times(t)[1] else None
+    t = t[:aim.start(1)] if aim else t
+    m = re.search(r"\b(?:(?:tra|fra|di|da|dopo)\s+(?:circa\s+)?)?(\d+)\s*(ore|ora|minuti|minuto|min|secondi|secondo)\b"
+                  r"(?:\s+e\s+(\d{1,2})\b(?:\s*(?:minuti|minuto)\b)?)?", t, re.I) if not (b or lasts) else None
+    day = agenda.find_day(t, now.date())
     if m:
         n, unit = int(m.group(1)), m.group(2).lower()
         seconds = n * (3600 if unit.startswith("or") else 1 if unit.startswith("second") else 60)
         if m.group(3):
             seconds += int(m.group(3)) * 60
-        due = now + timedelta(seconds=seconds)
+        due, rest = now + timedelta(seconds=seconds), t[:m.start()] + " " + t[m.end():]
     else:
-        m = re.search(r"\b(?:alle|all['’]|per le)\s*(\d{1,2})(?:[:.](\d{2}))?\b", t, re.I)
-        if m and int(m.group(1)) < 24:
-            base = day[0] if day else now.date()
-            due = datetime.combine(base, datetime.min.time()).replace(hour=int(m.group(1)), minute=int(m.group(2) or 0))
-            if due <= now and not day:
-                due += timedelta(days=1)
-        elif day and day[0] > now.date():  # a day but no time: in the morning, at 9
-            due, m = datetime.combine(day[0], datetime.min.time()).replace(hour=9), re.search(r"$", t)
+        due, rest = _rings_at(t, day and day[0], now, bool(DAILY.search(text)))
+        if not due and day and day[0] > now.date():  # a day but no time: in the morning, at 9
+            due = datetime.combine(day[0], datetime.min.time()).replace(hour=9)
     if not due or due - early <= now:
         return None
-    said = set(day[1].split()) if day else set()
-    words = [w for w in (t[:m.start()] + " " + t[m.end():]).split() if normalize(w.strip(",.:;!?")) not in said]
-    while words and words[0].lower().strip(",.:") in LEAD_WORDS:
-        words.pop(0)
-    return due - early, " ".join(words).strip(" ,.:;!?")
+    # «un timer di 20 minuti per la torta di domani»; «suona tra un'ora, che devo tirare fuori il pane»
+    words = re.sub(r"(?<!\w)[,;:](?=\s*che\b)", " ", agenda._strip_day(rest, day[1]) if day and not m else rest).split()
+    lead = ""
+    while words and words[0].lower().strip(",.:") in LEAD_WORDS and lead not in ("di", "che"):  # «di partire»: the thing itself
+        lead = words.pop(0).lower()
+    what = re.sub(r"^(?:devo|dobbiamo|bisogna|c'è da|ho da) (?=\w+r(?:e|mi|ti|ci|lo|la|li|le)\b)", "", " ".join(words).strip(" ,.:;!?"), flags=re.I)
+    return due - early, what + (aim.group(1) if aim else "")
 
 
 class Reminders:
@@ -506,12 +613,9 @@ class Reminders:
 
     def __init__(self, on_due, path: Path | None = None):
         self.on_due = on_due
-        self.path = path or data_dir() / "reminders.json"
         self._lock = threading.Lock()
-        try:
-            self.items: list[dict] = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            self.items = []
+        self.items: list[dict] = []
+        self.file = Kept(path or data_dir() / "reminders.json", lambda kept: self.items.extend(kept), lambda: self.items)
         self._stop = threading.Event()
 
     def add(self, due: datetime, text: str, daily: bool = False) -> dict:
@@ -554,6 +658,7 @@ class Reminders:
                     self.items.append(i | {"due": i["due"] + 86400 * (1 + int((now - i["due"]) // 86400))})
             if due:
                 self._save()
+            self.file.again()
         for item in due:
             late = now - item["due"] > 120  # Mingo was off when it was due
             self.on_due(item["text"], late)
@@ -563,7 +668,4 @@ class Reminders:
             self.check()
 
     def _save(self) -> None:
-        try:
-            self.path.write_text(json.dumps(self.items, ensure_ascii=False), encoding="utf-8")
-        except OSError:
-            pass
+        self.file.save()

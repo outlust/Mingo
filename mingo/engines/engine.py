@@ -10,6 +10,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from pathlib import Path
 
 import psutil
@@ -24,6 +25,71 @@ logger = logging.getLogger(__name__)
 
 class EngineUnavailable(Exception):
     pass
+
+
+class Stopped(BaseException):
+    """The person pressed «Ferma» while Mingo was thinking. Not an Exception: who goes on without the AI when it fails must
+    not go on now."""
+
+
+class Stop:
+    """«Ferma»: what the requests in progress are waiting for (the AI) is cut, and they do nothing more. Only the threads
+    inside during(): the work in the background goes on."""
+
+    def __init__(self):
+        self._lock, self._asking, self._stopped, self._calls = threading.Lock(), set(), set(), {}
+
+    @contextmanager
+    def during(self):
+        me = threading.get_ident()
+        with self._lock:
+            first = me not in self._asking
+            self._asking.add(me)
+        try:
+            yield
+        finally:
+            if first:
+                with self._lock:
+                    self._asking.discard(me)
+                    self._stopped.discard(me)
+
+    def now(self) -> None:
+        with self._lock:
+            self._stopped |= self._asking
+            calls = [self._calls[t] for t in self._asking if t in self._calls]
+        for call in calls:
+            try:
+                call.sock.shutdown(socket.SHUT_RDWR)  # llama-server sees it and stops writing the answer
+                socket.close(call.sock.detach())  # on Windows who waits for the answer wakes up only with this
+            except (OSError, AttributeError):  # over already, or not connected yet
+                pass
+
+    def asked(self) -> bool:
+        return threading.get_ident() in self._stopped
+
+    def check(self) -> None:
+        if self.asked():
+            raise Stopped
+
+    def connection(self, *args, **kwargs):
+        call = self._calls[threading.get_ident()] = http.client.HTTPConnection(*args, **kwargs)
+        return call
+
+
+STOP = Stop()
+
+
+class _Stoppable(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        STOP.check()
+        try:
+            return self.do_open(STOP.connection, req)
+        finally:
+            STOP._calls.pop(threading.get_ident(), None)
+            STOP.check()
+
+
+urllib.request.install_opener(urllib.request.build_opener(_Stoppable))
 
 
 def free_port() -> int:
@@ -304,6 +370,7 @@ class ManagedServer:
             proc, port = self.proc, self.port
         started = time.time()
         while time.time() - started < 180:
+            STOP.check()
             if proc.poll() is not None:
                 logger.error("%s exited with code %s while starting", self.binary_name, proc.returncode)
                 raise EngineUnavailable("crashed")

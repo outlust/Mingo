@@ -3,8 +3,12 @@ from contextlib import contextmanager
 import threading
 import time
 
-DEFAULTS = {"user_name": "", "assistant_name": "Mingo", "color": "rose",
-            "theme": "dark", "size": "medium", "animations": True}
+from mingo.audio.speech import VOICES
+
+# call_me: how Mingo calls the person when it speaks («signore», the user, 2026-12-25); "": no way
+DEFAULTS = {"user_name": "", "call_me": "signore", "assistant_name": "Mingo", "color": "rose",
+            "theme": "dark", "size": "medium", "animations": True, "voice": next(iter(VOICES))}
+NAMES = ("user_name", "call_me", "assistant_name")
 PALETTES = {
     "rose": ("Rosa", "#F38BB5", 0), "violet": ("Viola", "#B7A0F5", 300),
     "blue": ("Blu", "#84B9F5", 245), "mint": ("Verde", "#85D5B5", 190),
@@ -15,18 +19,19 @@ SKINS = {
     "diagnostic": "diagnostica_pc", "performance": "prestazioni_pc", "modify": "modifica_pc",
     "backup": "backup_dati", "clean": "pulizia_pc", "screenshot": "screenshot", "transfer": "trasferimento_file",
 }
-SKIN_LINGER_SECONDS = 20  # Time to recognise the costume after even an instant operation.
+SKIN_LINGER_SECONDS = 4  # Time to recognise the costume after even an instant operation: the island stays open meanwhile.
 
 
 def normalize(raw=None):
     raw = raw if isinstance(raw, dict) else {}
     value = dict(DEFAULTS)
-    for key in ("user_name", "assistant_name"):
+    for key in NAMES:
         text = raw.get(key, value[key])
         if isinstance(text, str):
             value[key] = " ".join("".join(c for c in text if c.isprintable()).split())[:32]
     value["assistant_name"] = value["assistant_name"] or "Mingo"
-    for key, choices in (("color", PALETTES), ("theme", ("dark", "light")), ("size", ("small", "medium", "large"))):
+    for key, choices in (("color", PALETTES), ("theme", ("dark", "light")), ("size", ("small", "medium", "large")),
+                         ("voice", VOICES)):
         if isinstance(raw.get(key), str) and raw[key] in choices:
             value[key] = raw[key]
     if isinstance(raw.get("animations"), bool):
@@ -39,9 +44,9 @@ def validate(raw):
         raise ValueError("Preferenze non valide.")
     result = normalize(raw)
     for key, value in raw.items():
-        if key not in ("user_name", "assistant_name") and (value != result[key] or type(value) is not type(result[key])):
+        if key not in NAMES and (value != result[key] or type(value) is not type(result[key])):
             raise ValueError("Preferenza non valida: " + key)
-        if key in ("user_name", "assistant_name") and not isinstance(value, str):
+        if key in NAMES and not isinstance(value, str):
             raise ValueError("Il nome deve essere un testo.")
     return result
 

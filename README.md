@@ -37,9 +37,19 @@ I lavori pesanti partono solo quando il PC è poco usato e non con la batteria s
 
 ### Voce
 
-Quando premi il microfono (nell'isola o nella chat) si apre la chat e Mingo ti ascolta: le parole compaiono nella casella mentre parli, con punteggiatura e maiuscole, e quando smetti di parlare partono come se le avessi scritte. Con «Quando smetto di parlare, manda quello che ho detto» spento, le mandi tu premendo di nuovo il microfono. Tutto avviene sul PC, senza internet e senza finestre di Windows: la voce la capisce **Parakeet** di NVIDIA (circa 670 MB, scaricato una volta), dentro Mingo. Finché non è scaricato, capisce whisper.cpp.
+Premi il microfono **nell'isola** e parla: le parole compaiono lì mentre parli, senza aprire la chat. Quando smetti resta scritto quello che Mingo ha capito, poi arriva la risposta, scritta nell'isola e detta a voce. I suoi pulsanti («Sì», «Apri») si premono lì, «Leggi tutto» la apre intera nella chat e ■ lo fa tacere. Se Mingo ti chiede qualcosa, dopo la domanda ascolta da solo per 7 secondi: basta rispondere «sì», «no» o «alle sei». Se la risposta tarda te lo dice («Un momento, signore»).
+
+Con il microfono **della chat** le parole compaiono nella casella mentre parli, con punteggiatura e maiuscole, e quando smetti di parlare partono come se le avessi scritte. Con «Quando smetto di parlare, manda quello che ho detto» spento, le mandi tu premendo di nuovo il microfono, nell'isola e nella chat.
+
+Con «Ascolta sempre» acceso non serve nemmeno il microfono: di' «Hey Mingo» e la tua richiesta, e Mingo risponde nell'isola allo stesso modo.
+
+Mingo ti chiama «signore». Per cambiare di' «chiamami signora», «chiamami Anna» o «non chiamarmi signore», oppure scrivilo in **Impostazioni → Personalizza Mingo**.
+
+Tutto avviene sul PC, senza internet e senza finestre di Windows: la voce la capisce **Parakeet** di NVIDIA (circa 670 MB, scaricato una volta), dentro Mingo. Finché non è scaricato, capisce whisper.cpp.
 
 La dettatura nei programmi (Ctrl+Alt+D) e le lezioni usano ancora **whisper.cpp**, sul PC e offline. Al primo uso scarica un modello: *medium* (circa 540 MB, più preciso) sui PC con almeno 4 core, *small* (circa 190 MB) sui PC più deboli, così la risposta resta veloce. Mingo misura comunque quanto ci mette: se sul tuo PC la voce precisa impiega più di 8 secondi a frase per tre volte di fila, passa da sola a quella veloce (e te lo dice nelle Novità).
+
+Mingo ti risponde con una **voce da uomo**, anche lei sul PC e senza internet (Supertonic 3, circa 400 MB scaricati una volta; le voci più leggere sono di Klein-TTS, 53 MB). In **Impostazioni → Personalizza Mingo → La voce di Mingo** scegli quale, e «Ascolta» te la fa sentire: Leo (allegra, quella di partenza), Fabio (brillante), Dario (cordiale), Sandro (calda) o Marco (calma). Puoi anche dirlo: «cambia voce», «usa la voce di Fabio», «vorrei una voce più calda». Finché non è scaricata legge la voce italiana di Windows.
 
 ### Google Drive e ponte tra due IA
 
@@ -51,18 +61,29 @@ Permessi usati: solo `drive.file` e `drive.appdata` (Mingo vede solo i file che 
 
 Per attivarlo nella build servono due *repository secrets* su GitHub, `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, di un client OAuth di tipo **App desktop** creato su Google Cloud Console (progetto con Google Drive API attiva).
 
+### Agenda e calendario del telefono
+
+Basta dirlo come a una persona: «segna dal dentista martedì alle 10», «domani alle 10 ho il dottore, me lo ricordi un'ora prima?», «che impegni ho domani?», «sposta il dentista a giovedì», «cancella la cena di sabato». Mingo avvisa sul PC un'ora prima (o quando gli hai detto), dice se a quell'ora hai già qualcosa e ogni cosa si annulla con un pulsante. Le frasi solite le capiscono le regole, subito e senza IA.
+
+Senza collegare niente l'agenda sta sul PC. Con **Impostazioni ⚙️ → Calendario → Google** (o **Outlook**) gli appuntamenti vanno nel calendario del telefono e quelli messi sul telefono Mingo li vede e li ricorda. Detto senza internet, resta sul PC e parte appena torna.
+
+Per attivare Google e Outlook nella build (una volta sola, chi usa Mingo preme solo «Collega»):
+- **Google**: nello stesso progetto di Drive attiva la *Google Calendar API* e aggiungi il permesso `calendar.events.owned` alla schermata di consenso. Lo stesso client OAuth (`GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`) vale per Drive e calendario. Il permesso del calendario è «sensibile»: finché Google non verifica l'app (serve una pagina con l'informativa sulla privacy), chi si collega vede «app non verificata» e si possono collegare al massimo 100 utenti di prova.
+- **Outlook**: su Microsoft Entra (portal.azure.com → *App registrations*) registra un'app per «account di qualsiasi organizzazione e account Microsoft personali», piattaforma *Mobile and desktop applications* con redirect `http://localhost`, permesso delegato `Calendars.ReadWrite`. Il suo *Application (client) ID* va nel secret `MICROSOFT_CLIENT_ID` (nessun secret del client: è un'app pubblica con PKCE).
+
 ## Cosa fa
 
 | | Funzione | Esempio | Serve l'IA? |
 |---|---|---|---|
 | 🔎 | **Trova file in un attimo** anche senza il nome esatto: perdona plurali ed errori di battitura, capisce le parole di tutti i giorni (luce → Enel, busta paga → cedolino), guarda le cartelle e mette in cima i file più probabili | «trovami la bolletta della luce di marzo» | No |
+| 📅 | **Agenda**: segna gli appuntamenti detti a parole, avvisa prima, dice cosa hai in un giorno, sposta e cancella; si collega al calendario Google o Outlook del telefono | «segna dal dentista martedì alle 10», «che impegni ho domani?» | No |
 | 🧹 | **Mette in ordine** Download, Desktop e Documenti per argomento (Bollette, Banca, Salute…), con un solo «Annulla»; il desktop resta pieno ma raggruppato | «metti in ordine download, desktop e documenti», «riordina tutto», «sistema il desktop» | No |
 | 👯 | **Trova i file doppi** (contenuto identico, non solo nome) e mette da parte le copie | «trova i file doppi» | No |
 | 💾 | **Spazio su disco**: file più grandi, vecchi installer, file temporanei | «libera spazio» | No |
 | 🐢 | **PC lento**: programmi più pesanti (con pulsante Chiudi), consigli chiari, programmi all'avvio | «il pc è lento» | No |
 | 🛡️ | **Siti truffa**: riconosce i siti che imitano Poste, banche, Amazon, PayPal, corrieri… | «è sicuro poste-ita1iane.com?» | No |
 | 📥 | **Sorveglia i download**: avvisa subito se scarichi un file pericoloso (es. `fattura.pdf.exe`) e lo fa controllare a Windows Defender | automatico | No |
-| 🌐 | **Browser al posto tuo**: cerca su internet, apre siti solo dopo averli controllati, legge e riassume una pagina | «riassumi https://…» | Sì (riassunto) |
+| 🌐 | **Risposte da internet**: alle domande sul mondo (prezzi, orari, risultati, persone, pratiche degli uffici) cerca su DuckDuckGo e risponde in una o due frasi, con le pagine da cui viene la risposta; apre i siti solo dopo averli controllati, legge e riassume una pagina | «quanto costa il passaporto?», «cerca su google chi ha vinto Sanremo», «riassumi https://…» | Sì (risposta, riassunto) |
 | ✍️ | **Scrittura**: corregge errori, trova le frasi che possono essere fraintese, rende un testo più formale o più semplice | «correggi un testo» | Sì |
 | 🎓 | **Lezioni, riunioni, interrogazioni**: «trascrivi la lezione di storia» ascolta il microfono, l'audio del PC (videolezioni, Teams/Zoom) o tutti e due e scrive tutto dal vivo (anche una voce lontana dal microfono: si scarta solo il silenzio), con l'orario, in un file nella memoria di Mingo. Alla fine: riassunto, punti chiave e parole da sapere; poi «interrogami» fa le domande e valuta le risposte; «cosa vuol dire …» spiega una parola usando la lezione | «trascrivi la lezione», «interrogami» | Sì (riassunto, domande) |
 | 🎙️ | **Dettatura nei documenti**: premi **Ctrl+Alt+D** (o «Detta nel documento» nel menu) e quello che dici viene scritto nel programma aperto (Word, email, Blocco note…), frase per frase. Comandi a voce: «a capo», «nuovo paragrafo», «virgola», «punto», «cancella», «fine dettatura» | Ctrl+Alt+D | No |
@@ -117,7 +138,7 @@ mingo/
 │   ├── machine.py              quali modelli e quanti core usare su questo PC
 │   └── background.py           lavori automatici (download, doppioni, salute del PC)
 ├── audio/
-│   ├── voice.py · speech.py    voce → testo (whisper.cpp + Silero VAD) · testo → voce (Piper)
+│   ├── voice.py · speech.py    voce → testo (whisper.cpp + Silero VAD) · testo → voce (Supertonic 3, Klein-TTS)
 │   └── dictation.py · live.py  dettatura nei programmi · trascrizione di lezioni e riunioni
 ├── desktop/
 │   ├── island_native.py · shell.py   isola in alto e barra della chat (finestre native + pywebview)
@@ -191,13 +212,15 @@ Spunta la casella quando un'idea è fatta e provata. Ognuno può aggiungerne.
 
 ### Personalizzazione del personaggio
 - [ ] Scegliere l'aspetto di Mingo (colori, stile, espressioni).
-- [ ] Scegliere nome e voce con cui risponde.
+- [x] Scegliere nome e voce con cui risponde.
 - [ ] Scegliere il carattere delle risposte (più breve, più scherzoso, più formale).
 
 ## Componenti e licenze
 
 - **Modelli IA**: Qwen3-1.7B o Qwen3-4B Instruct, quantizzati Q4_K_M (licenza Apache 2.0), scaricati da Hugging Face al primo avvio, controllati con `sha256` (`mingo/core/config.py`).
-- **Voce**: whisper.cpp (MIT), Silero VAD con `silero-vad-lite` (MIT), voce italiana Piper «Paola».
+- **Voce**: whisper.cpp (MIT), Silero VAD con `silero-vad-lite` (MIT), voci Vittorio, Enea, Bruno e Pietro di Supertonic 3 (modello OpenRAIL-M, si scarica da Hugging Face), le altre miscelate dai parlanti di Klein-TTS X1.5 Pro (Apache 2.0; anche `mingo/audio/ehi_mingo.wav`), eSpeak NG 1.52.0 (GPL 3, programma a parte in `bin/espeak`, con le sue licenze e l'indirizzo del codice sorgente accanto).
+- **Microfono**: Parakeet TDT 0.6b v3 di NVIDIA (licenza CC BY 4.0), nella versione ONNX di [istupakov](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) (CC BY 4.0), letto con `onnx-asr` (MIT).
+- **Riconoscere se chi parla è solo**: [WeSpeaker ResNet34-LM](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM) (26 MB), imparato dalle voci di VoxCeleb (licenza CC BY 4.0). Lo scarica solo chi accende «Risponde anche alle domande che fai ad alta voce».
 - **Tabella e/è, a/ha, li/gli** (`mingo/tools/omofoni.json.gz`): imparata da `packaging/italian_corpus.py` su circa 800 000 frasi italiane di [Tatoeba](https://tatoeba.org) (licenza CC BY 2.0 FR); contiene solo le decisioni, non le frasi.
 - **Dizionario italiano di LibreOffice** (`mingo/tools/hunspell/`, LibreItalia, licenza GPL 3, letto con `spylls`).
 

@@ -37,6 +37,10 @@ Name: "desktopicon"; Description: "Crea un'icona sul desktop"; GroupDescription:
 [Registry]
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Mingo"; ValueData: """{app}\Mingo.exe"" --background"; Tasks: autostart; Flags: uninsdeletevalue
 
+[InstallDelete]
+; Piper, the voice engine of before (38 MB): an update does not remove by itself what is no longer in the package
+Type: filesandordirs; Name: "{app}\_internal\bin\piper"
+
 [Files]
 Source: "..\dist\Mingo\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 

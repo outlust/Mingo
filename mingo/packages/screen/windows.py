@@ -3,6 +3,7 @@ fix_<id>(core) looks at the PC, fixes what is safe and answers; brightness(core,
 «alza la luminosità», «Rimetti la risoluzione», «Luminosità 80%», «Riporta le finestre». Below, the Windows calls
 they use (user32 through ctypes, no extra library)."""
 import ctypes
+import re
 import subprocess
 import threading
 import time
@@ -111,9 +112,10 @@ def act_fix_offscreen(core) -> dict:
 
 # ---- «alza la luminosità» (it was the Assistant's _brightness) ------------------------------------------
 
-def brightness(core, level: int) -> dict:
-    if set_brightness(level):
-        return reply(f"Luminosità al {level}%.", kind="ok")
+def brightness(core, level: int | None = None, change: int = 0) -> dict:
+    done = set_brightness(level, change)
+    if done:
+        return reply(f"Luminosità al {done[1]}%.", kind="ok") | {"back": {"action": "brightness_set", "args": {"level": done[0]}}}
     return reply("Questo schermo non si regola da qui: usa i tasti col sole (o i pulsanti del monitor).",
                  {"type": "buttons", "buttons": [settings_btn("Impostazioni schermo", "display")]}, kind="warn")
 
@@ -275,14 +277,17 @@ def monitor_count() -> int:
     return ctypes.windll.user32.GetSystemMetrics(80) if fixit.IS_WINDOWS else 1  # SM_CMONITORS
 
 
-def set_brightness(percent: int) -> bool:
-    """Laptop screens (an external monitor has its own buttons)."""
+def set_brightness(percent: int | None, change: int = 0) -> tuple[int, int] | None:
+    """Laptop screens (an external monitor has its own buttons): to a level or, with none, a change from where it is. Before and now."""
     if not fixit.IS_WINDOWS:
-        return False
-    out = fixit.ps("$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop; "
-                    f"Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{{Timeout=1; Brightness={int(percent)}}} "
-                    "| Out-Null; 'ok'")
-    return "ok" in out
+        return None
+    to = int(percent) if percent is not None else f"[Math]::Max(10, [Math]::Min(100, $b + {int(change)}))"
+    out = fixit.ps("$m = Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods -ErrorAction Stop | Select-Object -First 1; "
+                   "$b = [int](Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness | Select-Object -First 1).CurrentBrightness; "
+                   f"$to = {to}; Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{{Timeout=1; Brightness=$to}} "
+                   "| Out-Null; \"ok $b $to\"")
+    done = re.search(r"ok (\d+) (\d+)", out)
+    return (int(done[1]), int(done[2])) if done else None
 
 
 def windows_off_screen() -> int:

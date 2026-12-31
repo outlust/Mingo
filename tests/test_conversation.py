@@ -30,6 +30,41 @@ def test_real_requests_stay_requests(text, name):
     assert route(text).name == name, text
 
 
+@pytest.mark.parametrize("jobs, true, false", [
+    ({"always_listen": False}, "SPENTO", "ACCESO"),
+    ({"always_listen": True, "chime_in": False}, "ACCESO", "internet solo la domanda"),
+    ({"always_listen": True, "chime_in": True}, "internet solo la domanda", "SPENTO"),
+])
+def test_the_ai_is_told_whether_the_microphone_is_open(jobs, true, false):
+    """Asked «lo sai cosa dico a mio marito?» it made the answer up."""
+    from mingo.packages import conversation
+
+    a = Assistant()
+    a.settings.jobs.update({**jobs, "web_answers": False})
+    seen = []
+    a.llm.chat = lambda system, user, *args, **more: seen.append(user) or "va bene"
+    conversation.do_chat(a, "ma lo sai cosa dico a mio marito?")
+    conversation.do_chat(a, "chi era Garibaldi?")
+    assert true in seen[0] and false not in seen[0] and "microfono" not in seen[1]
+
+
+@pytest.mark.parametrize("answer, letter", [
+    ("Oggetto: ritardo\n\nBuongiorno Carla,\n\narrivo tardi.\n\nUn saluto", True),
+    ("Gentile dottor Bianchi,\nle scrivo per la visita.", True), ("Ciao Marco,\nva bene.", True),
+    ("Ciao! Come posso aiutarti?\nDimmi pure.", False), ("Garibaldi era un generale,\nnato a Nizza.", False),
+    ("Non posso mandare una mail: apri la tua posta e scrivi a Carla.", False),
+])
+def test_a_letter_on_the_screen_is_said_not_sent(answer, letter):
+    """«Manda una mail a Carla»: the AI only writes it, and nobody said it had not gone."""
+    from mingo.packages import conversation
+
+    a = Assistant()
+    a.settings.jobs["web_answers"] = False
+    a.llm.chat = lambda *args, **more: answer
+    said = conversation.do_chat(a, "manda una mail a Carla che arrivo tardi")
+    assert said["text"] == answer and ("non l'ho mandato" in str(said["blocks"])) == letter
+
+
 def test_dont_act_answers_kindly():
     r = Assistant().handle("non svuotare il cestino che c'è roba che mi serve")
     assert r["text"].startswith("Va bene, non tocco niente") and "non cancello mai" in r["text"]
@@ -74,3 +109,21 @@ def test_good_news_and_privacy():
     assert a.handle("ma tu leggi le mie cose? mandi tutto su internet?")["text"].startswith("No: tutto resta")
     assert a.handle("zxqv blorp frammi")["text"].startswith("Non ho capito")  # nonsense is still not understood
     assert a.handle("e se non lo è cosa devo fare?")["text"].startswith("Non ho capito")  # a follow-up, not chit-chat
+
+
+@pytest.mark.parametrize("text", ["a domani", "ciao, a lunedì", "vado a casa, ci sentiamo domani", "per oggi basta così, a presto",
+                                  "adesso vado a dormire, a domani"])
+def test_a_goodbye_with_a_day_is_no_appointment(text):
+    """«vado a letto, a domani» was written in the agenda (2026-12-25)."""
+    assert route(text).name == "greeting", text
+
+
+def test_goodbye_is_answered_as_a_goodbye():
+    assert Assistant().handle("ci vediamo domani")["text"].startswith("A presto")
+    assert route("vado a letto presto, domani alle 8 ho il treno").name == "agenda_add"  # with a time and a thing it is one
+
+
+def test_how_something_else_works_is_not_the_help():
+    assert route("come funzioni?").name == route("come funziona questo programma?").name == "help"
+    for text in ("come funziona il bancomat?", "come funziona la dichiarazione dei redditi?"):
+        assert route(text) is None or route(text).name != "help", text

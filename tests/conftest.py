@@ -3,6 +3,15 @@ import sys
 import pytest
 
 
+@pytest.fixture(autouse=True, scope="session")
+def never_the_real_folders(tmp_path_factory):
+    """Under isolated_home: a test that undoes its patches (monkeypatch.undo) finds another empty home, not the person's Desktop."""
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("MINGO_HOME_OVERRIDE", str(tmp_path_factory.mktemp("no_home")))
+        mp.setenv("MINGO_DATA_DIR", str(tmp_path_factory.mktemp("no_data")))
+        yield
+
+
 @pytest.fixture(autouse=True)
 def isolated_home(tmp_path, monkeypatch):
     home = tmp_path / "home"
@@ -11,6 +20,14 @@ def isolated_home(tmp_path, monkeypatch):
     monkeypatch.setenv("MINGO_HOME_OVERRIDE", str(home))
     monkeypatch.setenv("MINGO_DATA_DIR", str(tmp_path / "data"))
     return home
+
+
+@pytest.fixture(autouse=True)
+def no_internet_search(monkeypatch):
+    """No test asks DuckDuckGo: a search finds nothing. Tests of the answers give their own pages (tests/test_web.py)."""
+    from mingo.tools import browser
+
+    monkeypatch.setattr(browser, "SEARCH_PAGES", ())
 
 
 @pytest.fixture(autouse=True)
@@ -29,6 +46,26 @@ def loudness_only(monkeypatch, request):
         from mingo.audio import voice
 
         monkeypatch.setattr(voice.Speech, "available", property(lambda self: False))
+
+
+@pytest.fixture(autouse=True, scope="session")
+def no_real_microphone():
+    """No test listens to the room it runs in: Mingo's own microphone never opens (those that need one give their own)."""
+    from mingo.audio import voice
+
+    def none(self):
+        raise voice.EngineUnavailable("no_mic")
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(voice.Recorder, "_stream", none)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def answers_in_time(monkeypatch):
+    """On a busy PC a test may take more than a second: without this, now and then Mingo would also say «Un momento.»."""
+    from mingo.core import assistant
+
+    monkeypatch.setattr(assistant, "VOICE_PATIENCE", 60)
 
 
 def pytest_configure(config):

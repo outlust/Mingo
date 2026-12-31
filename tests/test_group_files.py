@@ -64,3 +64,20 @@ def test_with_the_ai_that_chooses_the_rules_reading_stays(monkeypatch):
     learned.remember_intent(said, "organize", {"folder": "Download"})  # what the bug had learnt
     assert a._learnt(said) is None
     assert a._from_choice("organize", "il desktop è un disastro, mettilo a posto").args == {"folder": "Desktop"}
+
+
+def test_told_or_only_asked_no_file_moves():
+    """«se metto tutte le foto in una cartella il computer va più veloce?» moved them (2026-12-25)."""
+    a = Assistant()
+    desktop = user_folders()["Desktop"]
+    desktop.mkdir(parents=True, exist_ok=True)
+    for name in ("a.pdf", "b.pdf", "mare.jpg"):
+        (desktop / name).write_text("x", encoding="utf-8")
+    for said in ("se metto i pdf del desktop in una cartella il computer va più veloce?",
+                 "mettere i pdf del desktop in una cartella li cancella?",
+                 "ho messo i pdf del desktop in una cartella e adesso non si aprono",
+                 "mio figlio mette sempre i pdf del desktop in una cartella"):
+        a.handle(said)
+        assert sorted(p.name for p in desktop.iterdir()) == ["a.pdf", "b.pdf", "mare.jpg"], said
+    a.handle("riesci a mettermi i pdf del desktop in una cartella?")  # asked as a question, but asked to do it
+    assert sorted(p.name for p in (desktop / "File PDF").iterdir()) == ["a.pdf", "b.pdf"]

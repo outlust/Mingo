@@ -809,7 +809,7 @@ tutto bene mingo
 come va oggi
 stai bene
 
-## time |
+## time | Che ore sono adesso
 che ore sono
 che ora è
 sai dirmi che ora si è fatta
@@ -1762,3 +1762,121 @@ metti la cartella nello zaino
 crea un bel ricordo con i tuoi figli
 il libro è nella cartella rossa
 correggi la postura quando stai seduto
+
+# L'agenda (2026-12-24): appuntamenti da segnare, chiedere, spostare, cancellare, e il calendario del telefono
+
+## agenda_add | Segnare in agenda un mio appuntamento o impegno, con il suo giorno
+devo segnarmi che giovedì ho l'oculista alle quattro
+mettimi nel calendario la riunione condominiale di lunedì sera
+scrivi in agenda che sabato mattina porto la macchina a fare il tagliando
+appuntati che il 9 febbraio alle 11 c'è il colloquio di lavoro
+venerdì alle 17 ho la lezione di ballo segnalo
+aggiungi un impegno per domani pomeriggio ritirare le analisi
+il 20 gennaio alle 9 visita dal cardiologo mettila in agenda
+prenditi nota che mercoledì cena dai suoceri alle otto
+nota in calendario martedì prossimo assemblea a scuola alle 18
+domenica a pranzo vengono i nonni segnalo
+mi segni la partita del bambino sabato alle 15
+ho fissato dal parrucchiere per giovedì alle 10 scrivilo
+lunedì devo portare il cane dal veterinario alle 9 e mezza appuntalo
+tieni in agenda il corso di inglese di martedì alle 18
+il dentista mi ha dato appuntamento per il 14 alle 16
+domani alle 8 ho il prelievo del sangue me lo segni
+annota la riunione con la maestra venerdì alle 16 e 30
+segnami l'appuntamento in banca per lunedì mattina
+registra in agenda mercoledì 13 cena di lavoro
+inserisci nel calendario il volo per Roma del 2 febbraio alle 7
+giovedì alle 18 ho nuoto
+domani pomeriggio ho palestra segnalo
+ricordati che mercoledì ho nuoto alle 17
+venerdì sera ho teatro alle nove scrivilo
+
+## agenda_list | Guardare nella mia agenda: quando ho un appuntamento (che giorno, a che ora) o cosa ho in un giorno
+domani cosa ho da fare
+fammi sapere gli appuntamenti di questa settimana
+c'è qualcosa in agenda per venerdì
+ho appuntamenti domani mattina
+leggimi gli impegni di oggi
+com'è messa la mia settimana
+che giorno era il dentista
+a che ora era la riunione di domani
+cosa mi aspetta lunedì
+sabato ho qualche impegno
+quali appuntamenti ho a gennaio
+sono impegnato giovedì pomeriggio
+dimmi cosa c'è in calendario per il weekend
+che programmi ho per stasera
+quand'è che ho la visita dall'oculista
+ho tempo libero mercoledì
+la mia agenda di domani
+elencami gli impegni della prossima settimana
+c'è qualcosa di segnato per dopodomani
+in che giorno ho la visita dal cardiologo
+che giorno è la cena con i colleghi
+a che ora inizia la riunione di venerdì
+a che ora è la lezione di nuoto
+a che ora devo essere dal medico
+per che ora è fissato l'avvocato
+quand'è l'incontro con il geometra
+quando c'è la partita di mio figlio
+
+## agenda_move | Spostare un mio appuntamento dell'agenda: anticiparlo, rimandarlo, cambiargli giorno o ora
+il parrucchiere l'hanno spostato a venerdì cambialo
+la riunione è slittata alle quattro
+porta la cena con Marco a domenica
+cambia l'orario del dentista alle undici invece che alle dieci
+l'oculista non è più giovedì ma lunedì
+metti la visita di martedì a mercoledì stessa ora
+il colloquio è stato rinviato alla settimana prossima
+fai slittare l'appuntamento col commercialista di un'ora
+la partita di calcetto passa alle nove di sera
+cambia giorno alla cena da sabato a venerdì
+rinvia l'incontro con la maestra a lunedì
+l'appuntamento in banca è diventato alle 12
+posticipa di mezz'ora la riunione di domani
+anticipa la palestra alle 17
+il volo è stato spostato al 3 febbraio
+il geometra non è più martedì ma mercoledì
+la cena la facciamo venerdì invece che sabato
+l'appuntamento col geometra è diventato alle 10
+la lezione di nuoto slitta a giovedì
+anticipa la visita dal dottore alle 8
+anticipa la cena alle sette
+anticipa di mezz'ora il pranzo con Luca
+anticipiamo la riunione a lunedì
+anticipa a domani il meccanico
+puoi anticipare l'appuntamento col notaio alle 10
+posticipa il corso di inglese a giovedì
+posticipa la cena di un'ora
+rimanda la palestra a domani
+rimanda di una settimana la visita
+rinvia il parrucchiere a sabato
+sposta di un giorno il commercialista
+
+## agenda_cancel | Cancellare un mio appuntamento dall'agenda
+il dentista è saltato toglilo
+non vado più alla cena di sabato cancellala
+elimina dall'agenda la riunione di lunedì
+la visita è stata annullata levala dal calendario
+disdici il parrucchiere di giovedì
+togli l'impegno di domani pomeriggio
+il colloquio non c'è più eliminalo
+leva la partita di calcetto dall'agenda
+rimuovi la cena dai suoceri
+la lezione di ballo è annullata cancellala dal calendario
+non devo più andare dal meccanico togli l'appuntamento
+annulla l'appuntamento col notaio
+
+## calendar_connect | Collegare a Mingo il calendario del telefono (Google o Outlook)
+voglio vedere gli appuntamenti anche sul telefono
+sincronizza l'agenda con il mio cellulare
+collega il mio calendario google
+metti gli impegni anche nel calendario del telefono
+usa il calendario di outlook
+aggancia il calendario di gmail
+voglio che l'agenda sia uguale a quella del telefono
+collegati al mio calendario
+connetti outlook per gli appuntamenti
+associa il calendario dell'account microsoft
+unisci l'agenda di Mingo con google calendar
+come faccio a vedere l'agenda sul cellulare

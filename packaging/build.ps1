@@ -61,18 +61,32 @@ if (-not (Test-Path (Join-Path $whisperBin "whisper-server.exe"))) {
     Set-Content (Join-Path $whisperBin "WHISPER_CPP_VERSION.txt") $wrelease.tag_name
 }
 
-# Piper: a natural Italian voice to read replies aloud, offline (the voice itself is downloaded by Mingo).
-$piperBin = Join-Path $bin "piper"
-if (-not (Test-Path (Join-Path $piperBin "piper.exe"))) {
-    $pzip = Join-Path $env:TEMP "piper_windows_amd64.zip"
-    Invoke-WebRequest "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip" -OutFile $pzip
-    $ptmp = Join-Path $env:TEMP "piper-extract"
-    Remove-Item -Recurse -Force $ptmp -ErrorAction SilentlyContinue
-    Expand-Archive $pzip $ptmp
-    $pexe = Get-ChildItem $ptmp -Recurse -Filter "piper.exe" | Select-Object -First 1
-    if (-not $pexe) { throw "piper.exe missing from the Piper release" }
-    New-Item -ItemType Directory -Force $piperBin | Out-Null
-    Copy-Item (Join-Path $pexe.DirectoryName "*") $piperBin -Recurse -Force
+# eSpeak NG: from the written words to their sounds, for the voice that reads replies aloud (the voice itself is
+# downloaded by Mingo). It is GPL-3: a program of its own, with its licences and the address of its source beside it.
+$espeakBin = Join-Path $bin "espeak"
+if (-not (Test-Path (Join-Path $espeakBin "espeak-ng.exe"))) {
+    $msi = Join-Path $env:TEMP "espeak-ng-1.52.0.msi"
+    Invoke-WebRequest "https://github.com/espeak-ng/espeak-ng/releases/download/1.52.0/espeak-ng.msi" -OutFile $msi
+    if ((Get-FileHash $msi -Algorithm SHA256).Hash -ne "7f673c709ea5dd579d3b5ebb98688cc575328a6ab7438d2bc405b88cedaeafb9") {
+        throw "espeak-ng.msi is not the one chosen for Mingo"
+    }
+    $etmp = Join-Path $env:TEMP "espeak-extract"
+    Remove-Item -Recurse -Force $etmp -ErrorAction SilentlyContinue
+    # /a unpacks it, nothing is installed
+    $unpack = Start-Process msiexec.exe -ArgumentList "/a `"$msi`" /qn TARGETDIR=`"$etmp`"" -Wait -PassThru
+    if ($unpack.ExitCode -ne 0) { throw "espeak-ng.msi could not be unpacked ($($unpack.ExitCode))" }
+    $espeakData = Join-Path $espeakBin "espeak-ng-data"
+    New-Item -ItemType Directory -Force $espeakData | Out-Null
+    foreach ($name in "COPYING", "COPYING.APACHE", "COPYING.BSD2", "COPYING.UCD") {
+        Invoke-WebRequest "https://raw.githubusercontent.com/espeak-ng/espeak-ng/1.52.0/$name" -OutFile (Join-Path $espeakBin $name)
+    }
+    Set-Content (Join-Path $espeakBin "SOURCE.txt") "eSpeak NG 1.52.0, GPL-3.0-or-later (COPYING). Its source code: https://github.com/espeak-ng/espeak-ng/tree/1.52.0"
+    # Italian, and English for the words that it takes for English ("Google"): 2 MB instead of 25
+    foreach ($name in "phondata", "phonindex", "phontab", "intonations", "it_dict", "en_dict", "lang", "voices") {
+        Copy-Item (Join-Path $etmp "eSpeak NG\espeak-ng-data\$name") $espeakData -Recurse
+    }
+    Copy-Item (Join-Path $etmp "eSpeak NG\libespeak-ng.dll") $espeakBin
+    Copy-Item (Join-Path $etmp "eSpeak NG\espeak-ng.exe") $espeakBin
 }
 
 # Google OAuth client (Desktop app) from the GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET repository secrets.
@@ -82,6 +96,14 @@ if ($env:GOOGLE_CLIENT_ID) {
     Write-Host "Google Drive: enabled"
 } else {
     Write-Host "Google Drive: no GOOGLE_CLIENT_ID secret, building without Drive"
+}
+# Microsoft app (public client: only its id) from the MICROSOFT_CLIENT_ID repository secret: the Outlook calendar.
+$msFile = Join-Path $root "mingo\microsoft_client.json"
+if ($env:MICROSOFT_CLIENT_ID) {
+    @{ client_id = $env:MICROSOFT_CLIENT_ID } | ConvertTo-Json | Set-Content -Encoding utf8 $msFile
+    Write-Host "Outlook calendar: enabled"
+} else {
+    Write-Host "Outlook calendar: no MICROSOFT_CLIENT_ID secret, building without it"
 }
 
 # PyInstaller's own launcher, compiled here instead of the prebuilt one: antivirus programs know the prebuilt

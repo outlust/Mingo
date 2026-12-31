@@ -3,6 +3,7 @@ import re
 
 from mingo.core.answer import btn, reply
 from mingo.core.config import screenshots_dir
+from mingo.core.memory import normalize
 from mingo.tools import pcdo
 
 from .windows import act_show_desktop_icons  # noqa: F401  the «Mostra le icone» button of the desktop_icons guide
@@ -116,7 +117,8 @@ HOWTO = [
 # pcdo.ORDER, Assistant.do_pc_do runs act_<action>. (action, the regex on the request as pcdo._plain writes it).
 ACTIONS = [
     ("screenshot", r"^foto\s+(?:allo\s+|dello\s+)?schermo$|\b(?:screenshot|screen\s+shot|screen|cattura\s+(?:lo\s+|dello\s+)?schermo|foto\s+(?:allo|dello)\s+schermo|"
-                   r"istantanea\s+dello\s+schermo|schermata(?!\s+(?:blu|nera|bianca|di\s+errore|di\s+blocco))|salva\s+(?:quello|cio)\s+che\s+(?:vedo|c\s+e)\s+(?:sullo|nello)\s+schermo)\b"),
+                   r"istantanea\s+dello\s+schermo|schermata(?!\s+(?:blu|nera|bianca|di\s+errore|di\s+blocco))|salva\s+(?:quello|cio)\s+che\s+(?:vedo|c\s+e)\s+(?:sullo|nello)\s+schermo|fotografa\w*\s+(?:lo\s+)?schermo|"
+                   r"(?:fai|fammi)\s+(?:(?:una|la)\s+)?(?:foto|fotografia|copia)\s+(?:di|a)\s+(?:quello|cio)\s+che\s+(?:vedo|si\s+vede|c\s+e\s+(?:adesso\s+|ora\s+)?sullo\s+schermo))\b"),
     ("light_mode", r"\b(?:modalita|tema)\s+chiar[ao]\b|\blight\s+mode\b|\b(?:togli|disattiva|leva)\s+(?:la\s+|il\s+)?(?:modalita\s+scura|tema\s+scuro)\b"),
     ("dark_mode", r"\b(?:modalita|tema|sfondo\s+delle\s+finestre)\s+scur[ao]\b|\bdark\s+mode\b|\b(?:metti|attiva)\s+(?:il\s+)?nero\b"),
     ("show_desktop", r"^desktop$|\b(?:mostra|fammi\s+vedere|vai\s+al|vai\s+sul|torna\s+al)\s+(?:il\s+)?desktop\b|"
@@ -157,4 +159,8 @@ def act_show_desktop(core) -> dict:
 def act_open_app(core, app: str) -> dict:
     if pcdo.open_app(app):
         return reply(f"Apro {app}.", kind="ok") | {"silent": True}
-    return reply(f"Non trovo «{app}» su questo PC.", kind="warn")
+    near = pcdo.similar_apps(app)
+    if near:
+        return reply(f"Non trovo «{app}». Intendevi {' o '.join(near)}?", {"type": "buttons", "buttons": [
+            btn(name, "pc_do", {"action": "open_app", "app": normalize(name)}, style="primary") for name in near]})
+    return reply(f"Non riesco ad aprire «{app}»: forse su questo PC non c'è.", kind="warn")

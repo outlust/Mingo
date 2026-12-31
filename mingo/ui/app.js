@@ -369,7 +369,8 @@ function addUser(text) {
 
 function addTyping() {
   clearEmpty();
-  const node = el("div", { class: "msg bot" }, el("span", { class: "typing", "aria-label": "Mingo sta pensando" }, el("i"), el("i"), el("i")));
+  const node = el("div", { class: "msg bot" }, el("span", { class: "typing", "aria-label": "Mingo sta pensando" }, el("i"), el("i"), el("i")),
+    el("button", { class: "btn small", type: "button", text: "Ferma", onclick: (e) => { e.currentTarget.disabled = true; api("/api/stop", {}).catch(() => {}); } }));
   chat.append(node);
   scrollToEnd();
   fitWindow();
@@ -638,7 +639,7 @@ window.mingo = {
 
 const TUTORIAL = [
   { focus: "logo", title: "Mingo si nasconde in alto", text: "Porta il mouse al bordo alto dello schermo, al centro: Mingo si apre. Quando ti allontani si richiude." },
-  { focus: "talk", title: "Premi il microfono e parla", text: "Quando smetti di parlare, quello che hai detto arriva nella chat come se l'avessi scritto.",
+  { focus: "talk", title: "Premi il microfono e parla", text: "Scrivo lì quello che sento. Quando smetti di parlare lo faccio e ti rispondo a voce.",
     example: "«Crea un file sul desktop chiamato spesa e scrivi latte e uova»" },
   { focus: "chat", title: "Preferisci scrivere?", text: "Apri la chat dall'isola, oppure premi Ctrl+Alt+M ovunque." },
   { focus: "menu", title: "Tutto il resto è nel menu", text: "Impostazioni, azioni rapide e questo tutorial, quando vuoi." },

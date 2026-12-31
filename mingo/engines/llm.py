@@ -1,16 +1,23 @@
+import hashlib
 import json
+import logging
 import math
 import re
+import shutil
+import threading
 import time
 import urllib.request
 from collections import deque
 from pathlib import Path
 
-from mingo.core.config import LEGACY_LLM_FILES, LLM_MODELS, Settings
+from mingo.core.config import LEGACY_LLM_FILES, LLM_MODELS, Settings, data_dir
 from mingo.engines.engine import ManagedServer
 from mingo.engines.machine import engine_threads, free_ram_gb
 
+log = logging.getLogger(__name__)
+
 SLOW_TOKENS_PER_SECOND = 4.0  # below this the big AI makes you wait too long for a correction
+PIECE = 900  # letters of instructions read at once in the background: 4-5 s, the most a request waits for them
 
 
 class LocalLLM(ManagedServer):
@@ -26,6 +33,9 @@ class LocalLLM(ManagedServer):
         self.idle_shutdown = settings.plan().idle_seconds
         self.speeds: deque[float] = deque(maxlen=3)  # words per second of the last answers (tokens, really)
         self.on_slow = lambda: None  # the assistant moves to the small AI
+        self.always = lambda: []  # the instructions that never change, the assistant gives them: kept once read
+        self._turn = threading.RLock()  # the server does one request at a time: each with its own instructions ready
+        self._has: tuple | None = None  # (the server's process, the instructions it has ready)
 
     def usable_model(self) -> Path | None:
         """With little free memory the small AI is used, even where the big one is chosen: the PC must not
@@ -61,7 +71,59 @@ class LocalLLM(ManagedServer):
     def _threads(self) -> int:
         return self.settings.llm_threads or engine_threads()
 
+    # ---- the instructions already read -------------------------------------------------------------------------
+    # On a CPU most of the wait is the AI reading its instructions, again each time it starts after a rest: 5 s to choose
+    # an action, 22 s for the list of all of them. What the server worked out stays on the disk (78 KB a token) and comes
+    # back in 15 ms, with the same answers (2026-12-25)
+
+    def _kept(self, system: str) -> Path:
+        model = self.loaded_model or self.usable_model()
+        name = hashlib.sha1(f"{model.name}\n{system}".encode()).hexdigest()[:16]
+        return data_dir() / "models" / "istruzioni" / f"{name}.bin"
+
+    def _slot(self, action: str, file: Path) -> None:
+        req = urllib.request.Request(f"http://127.0.0.1:{self.port}/slots/0?action={action}",
+                                     data=json.dumps({"filename": file.name}).encode(),
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            resp.read()
+
+    def _recall(self, system: str) -> None:
+        """Right before a request: its instructions back from the disk, unless the server has them ready."""
+        if self._has == (self.proc, system):
+            return
+        self._has = (self.proc, system)
+        known = max((s for s in self.always() if system.startswith(s)), key=len, default=None)  # «…» + what this one adds
+        file = known and self._kept(known)
+        if file and file.exists():
+            try:
+                self._slot("restore", file)
+            except OSError:  # another version of llama.cpp, a file cut short: read as usual, kept again later
+                log.info("instructions kept on the disk not usable: read again")
+                file.unlink(missing_ok=True)
+
+    def keep_read(self) -> None:
+        """In the background, once on each PC (and when they change): the instructions of `always` are read and kept.
+        Never a word of the person with them: between the reading and the saving no other request gets in."""
+        if all(self._kept(system).exists() for system in self.always()):
+            return  # not worth starting the AI
+        self.ensure_running()
+        files = {self._kept(system): system for system in self.always()}
+        for old in (data_dir() / "models" / "istruzioni").glob("*.bin"):
+            if old not in files:
+                old.unlink(missing_ok=True)
+        if shutil.disk_usage(data_dir()).free < 3 * 1024**3:
+            return
+        for file, system in files.items():
+            for end in [] if file.exists() else [*range(PIECE, len(system), PIECE), len(system)]:
+                with self._turn:
+                    self.next_token(system[:end], "ciao", "")
+                    if end == len(system):
+                        self._slot("save", file)
+
     def command(self, binary: Path) -> list[str]:
+        kept = data_dir() / "models" / "istruzioni"
+        kept.mkdir(parents=True, exist_ok=True)
         return [
             str(binary), "-m", str(self.loaded_model), "--host", "127.0.0.1", "--port", str(self.port),
             "-c", str(self.settings.context()), "-t", str(self._threads()), "--jinja",
@@ -69,6 +131,7 @@ class LocalLLM(ManagedServer):
             # the requests already read are kept in RAM to answer the next ones sooner: 8 GB by default, it reached
             # 7 GB after a few hundred requests (2026-12-08). A few are enough: the instructions are always the same
             "--cache-ram", "256",
+            "--slot-save-path", str(kept), "--no-warmup",  # the first request warms it up: half a second sooner
         ]
 
     def chat(self, system: str, user: str, max_tokens: int = 800, temperature: float = 0.2,
@@ -95,8 +158,10 @@ class LocalLLM(ManagedServer):
             f"http://127.0.0.1:{self.port}/v1/chat/completions",
             data=json.dumps(body).encode(), headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            data = json.loads(resp.read())
+        with self._turn:
+            self._recall(system)
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                data = json.loads(resp.read())
         self.last_used = time.time()
         timings = data.get("timings") or {}
         if timings.get("predicted_n", 0) >= 20 and timings.get("predicted_per_second"):
@@ -125,8 +190,10 @@ class LocalLLM(ManagedServer):
             f"http://127.0.0.1:{self.port}/v1/chat/completions",
             data=json.dumps(body).encode(), headers={"Content-Type": "application/json"},
         )
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            data = json.loads(resp.read())
+        with self._turn:
+            self._recall(system)
+            with urllib.request.urlopen(req, timeout=180) as resp:
+                data = json.loads(resp.read())
         self.last_used = time.time()
         first = ((data["choices"][0].get("logprobs") or {}).get("content") or [{}])[0]
         out: dict[str, float] = {}

@@ -123,9 +123,9 @@ def volume(core, change=None, level=None, muted=None) -> dict:
         final = audio.level(RENDER)
     finally:
         audio.close()
-    if final and final[0]:
-        return reply("Audio in muto.", kind="ok")
-    return reply(f"Volume al {round((final or now)[1] * 100)}%.", kind="ok")
+    said = "Audio in muto." if final and final[0] else f"Volume al {round((final or now)[1] * 100)}%."
+    back = {"action": "mute", "args": {}} if now[0] else {"action": "volume_set", "args": {"level": round(now[1] * 100)}}
+    return reply(said, kind="ok") | {"back": back}  # «rimettilo com'era»
 
 
 # ---- sound: Windows' Core Audio through COM (no extra library) --------------------------------------------

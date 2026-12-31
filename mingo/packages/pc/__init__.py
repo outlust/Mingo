@@ -25,7 +25,8 @@ USES = []
 # as they were from the old fixit and pcguide. Updates, battery and the desktop are packages of their own.
 PROBLEMS = [
     {"id": "time",
-     "about": r"\b(?:(?<!mezz\s)ora|ore|orario|orologio|data|giorno)\b",  # «ci mette mezz'ora» is not the clock
+     # «ci mette mezz'ora», «sposta la riunione avanti di un'ora», «d'ora in avanti» are not the clock; «il pc è avanti di un'ora» is
+     "about": r"\b(?:(?<!mezz\s)(?<!\bun\s)(?<!\d\s)(?<!\bd\s)(?<!\bda\s)or[ae]|orario|orologio|data|giorno|(?:pc|computer)(?=.*\b(?:un|\d+)\s+or[ae]\b))\b",
      "broken": r"\b(?:sbagliat\w*|indietro|avanti|non\s+e\s+giust\w*|errat\w*|non\s+torna|sballat\w*|diversa|vecchi[ao]|"
                r"(?:di|del)\s+(?:ieri|domani|l\s+altro\s+ieri|un\s+altro\s+giorno))\b",
      "examples": ["l'ora del pc è sbagliata", "l'orologio va indietro", "la data è sbagliata"],
@@ -199,13 +200,13 @@ HOWTO = [
 ACTIONS = [
     ("lock", r"\b(?:blocca|bloccami)\s+(?:il\s+|lo\s+)?(?:pc|computer|schermo|portatile)\b|\bblocco\s+schermo\b"),
     ("shutdown_cancel", r"\b(?:annulla|ferma|stoppa|togli|cancella)\b.*\b(?:spegnimento|riavvio|spegnere)\b"),
-    ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+tutto\b|\barresta\s+il\s+sistema\b|"
+    ("shutdown", r"\b(?:spegni|spegnimi|chiudi|arresta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|\bspegni\s+(?:pure\s+)?tutto\b|\barresta\s+il\s+sistema\b|"
                  r"\bchiudi\s+tutto\s+e\s+spegni\b|"
-                 r"^spegni(?:lo)?(?:\s+pure)?$"),  # «spegni pure» alone: the PC, asked with the button
+                 r"^(?:ho\s+finito\s+)?spegni(?:lo)?(?:\s+pure)?(?:\s+ho\s+finito)?(?:\s+(?:tra|fra)\s+(?:\w+\s+){0,4}(?:minut\w+|or[ae]))?$"),  # «spegni pure» alone: the PC, asked with the button
     ("restart", r"\b(?:riavvia|riavviami|fai\s+ripartire|resetta)\s+(?:il\s+)?(?:pc|computer|portatile)\b|^riavvia(?:lo)?(?:\s+pure)?$"),
     ("sleep", r"\b(?:metti|mandami|manda)\s+(?:il\s+)?(?:pc|computer|portatile)?\s*(?:in\s+)?(?:sospensione|standby|stand\s+by)\b|"
               # «a dormire» only with the PC named, or alone: «metti a dormire il bambino» is not the PC
-              r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+a\s+dormire\b|"
+              r"\b(?:metti|manda)\s+(?:il\s+)?(?:pc|computer|portatile)\s+(?:a\s+(?:dormire|nanna|riposo|riposare)|in\s+riposo)\b|"
               r"\b(?:metti|manda)\s+a\s+dormire(?:\s+(?:il\s+)?(?:pc|computer|portatile))?$|"
               r"\bsospendi\s+(?:il\s+)?(?:pc|computer)\b|\b(?:metti|manda)\s+in\s+pausa\s+(?:il\s+)?(?:pc|computer|portatile)\b"),
     ("empty_bin", r"\b(?:svuota|svuotami|pulisci|vuota)\s+(?:il\s+|la\s+cartella\s+(?:del\s+)?)?cestino\b"),
@@ -347,6 +348,18 @@ def do_close_program(core, name: str) -> dict:
     match = system.find_program(name)
     if not match:
         return reply(f"Non trovo nessun programma aperto che si chiama «{name}».", kind="warn")
+    if match.get("similar"):  # never closed on a guess
+        return reply(f"Non trovo «{name}» aperto. Intendevi {match['label']}?", {"type": "buttons", "buttons": [
+            btn(f"Chiudi {match['label']}", "close_shown", {"name": match["name"]}, style="primary")]})
+    return _close(match)
+
+
+def act_close_shown(core, name: str) -> dict:
+    match = system.find_program(name)
+    return _close(match) if match else reply("Il programma era già chiuso.")
+
+
+def _close(match: dict) -> dict:
     try:
         how = system.close_gracefully(match["name"])
     except PermissionError as exc:

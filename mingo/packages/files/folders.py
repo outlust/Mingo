@@ -6,6 +6,7 @@ beside it («1 anno › biologia, matematica»), and with the AI the files that 
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 from mingo.core.config import user_folders
@@ -15,8 +16,14 @@ from . import user_style
 ROOTS = ("Desktop", "Documenti", "Immagini", "Download")
 PLACE = r"(?:dentro|in|nella|nel|nei|sotto|sul|sulla)\s+(?:(?:la|il|alla|al)\s+)?(?:cartella\s+)?"
 # «crea cartelle», «creami tre cartelle», «fai una cartella nuova»: not «crea un file nella cartella …»
-ASK = re.compile(r"\b(?:crea|creami|fammi|fai|prepara|preparami|aggiungi)\s+(?:(?:una?|delle|le|tante|alcune|altre?|"
-                 r"nuov[ae]|\d+|due|tre|quattro|cinque|sei|dieci)\s+)*cartell[ae]\b")
+ASK = re.compile(rf"\b(?:crea|creami|fammi|fai|prepara|preparami|aggiungi)\s+(?:{PLACE}\w+\s+)?(?:(?:una?|delle|la|le|tante|alcune|altre?|"
+                 r"nuov[ae]|\d+|due|tre|quattro|cinque|sei|dieci)\s+)*cartell[ae]\b(?! (?:clinic|esattorial|medic)[ah])")
+# between «cartella» and its name. After the first ones everything is the name («Regali per Anna», «Viaggio in Grecia»)
+CALLED = re.compile(r"\W*(?:nuov[ae]\s+|vuot[ae]\s+)?(?:(?:chiamat|intitolat|nominat)[ae]|(?:di|dal|col|con|con il)\s+nome|"
+                    r"(?:(?:che|e)\s+)?(?:(?:si|la|le)\s+)?(?:chiam|nomin|intitol)\w+)\s+")
+BEFORE = re.compile(r"\W*(?:(?:nuov|vuot)[ae]\b\W*)*(?:una?\s+)?(?:(?:per|di|con)\s+)?(?:(?:le|la|il|lo|i|gli)\s+|l['’]\s*)?")
+AFTER = re.compile(r"\s+(?:per|che|dove|cosi|in cui)\s.*")
+MANNERS = re.compile(r"(?:[\W_]|\b(?:per favore|per piacere|grazie|mingo)\b)+$")
 NAMES_SYSTEM = (
     "Una persona vuole dentro una sua cartella una cartella per ogni {kind}. Ti do le cartelle di quel tipo che ha già "
     "fatto accanto e i file che ci sono dentro. Rispondi con i nomi delle cartelle da fare: quelle che usa già, più "
@@ -70,20 +77,43 @@ def place(text: str) -> tuple[list[Path], str]:
     return best, words
 
 
+def _flat(text: str) -> str:
+    """The text small and without accents, letter for letter: what is found in it is cut from the text as it was said."""
+    return "".join((unicodedata.normalize("NFKD", c.lower()) or c)[0] for c in text)
+
+
 def wanted(text: str, place_words: str) -> tuple[list[str], str]:
-    """The names said («le cartelle storia, inglese e latino») or, «una per ogni materia», the kind («materia»)."""
-    n = normalize(text)
-    if place_words:
-        n = re.sub(rf"\b{PLACE}{re.escape(place_words)}\b", " ", n)
-    kind = re.search(r"\bper\s+(?:ogni|ciascun[ao]?)\s+(?:tipo\s+di\s+)?(\w+)", n)
-    if kind:
-        return [], kind.group(1)
-    m = re.search(r"\bcartell[ae]\s+(?:chiamat[ae]\s+|di\s+nome\s+|con\s+(?:il\s+)?nome\s+)?(.+)$", n)
-    if not m:
-        return [], ""
-    said = re.split(r"\s+(?:per|che|dove|cosi|così)\s+", m.group(1))[0]
-    names = [w.strip(" .,:;«»\"'") for w in re.split(r",|\s+e\s+|\s+ed\s+", said)]
-    return [w for w in names if w and w not in ("nuova", "nuove", "vuota", "vuote")], ""
+    """The names said, as they were said («le cartelle Storia, Inglese e Latino»), or, «una per ogni materia», the kind
+    («materia»)."""
+    for m in reversed(list(re.finditer(rf"\b{PLACE}{re.escape(place_words)}\b", _flat(text))) if place_words else []):
+        text = text[:m.start()] + text[m.end():]
+    flat = _flat(text)
+    kind = re.search(r"\bper\s+(?:ogni|ciascun[ao]?)\s+(?:tipo\s+di\s+)?(\w+)(\s*:)?", flat)
+    if kind:  # «una per ogni figlio: Marco, Giulia e Paolo»
+        return (names(text[kind.end():]), "") if kind.group(2) else ([], kind.group(1))
+    said = re.search(r"\bcartell([ae])\b", flat)
+    return names(text[said.end():], one=said.group(1) == "a") if said else [], ""
+
+
+def names(said: str, one: bool = False) -> list[str]:
+    """The names in what was said after «cartella», or as an answer to «Come la chiamo?». one: a folder alone, and
+    «Dolci e torte» is its name."""
+    end, called, out = MANNERS.search(_flat(said)), CALLED.match(_flat(said)), []
+    said = said[called.end() if called else 0:end.start() if end else None]
+    for part in [said] if one else re.split(r"[,;]|\s+ed?\s+", said):
+        part = part[BEFORE.match(_flat(part)).end():] if not called else part
+        if not called and (more := AFTER.search(_flat(part))):
+            part = part[:more.start()]
+        out.append(part.strip(" «»\"'“”.,:;"))
+    return [name for name in out if name]
+
+
+def elsewhere(text: str) -> bool:
+    """Is a place named, that is none of the person's folders («sulla chiavetta»)? Not inside a name («Viaggio in Grecia»)."""
+    flat = _flat(text)
+    folder = re.search(r"\bcartell[ae]\b", flat)
+    called = folder and CALLED.search(flat, folder.end())
+    return bool(re.search(rf"\b{PLACE}\w", flat[:called.start()] if called else flat))
 
 
 def like_it(folder: Path) -> list[str]:

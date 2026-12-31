@@ -20,6 +20,7 @@ HELD_OUT = [  # said differently from packaging/fixit_corpus.py
     ("è tutto zoomato non vedo niente", "display_resolution"), ("collego la tv col cavo hdmi e resta nera", "second_monitor"),
     ("lo schermo è diventato giallino la sera", "brightness"), ("le cuffie bluetooth non si accoppiano", "bluetooth"),
     ("la stampante è collegata ma non stampa niente", "printer"), ("non riesco a fare la chiocciola", "keyboard"),
+    ("il simbolo dell'euro non esce", "keyboard"), ("ho speso due euro sbagliati", None),
     ("la freccia del mouse è sparita", "mouse"), ("il pc non vede l'hard disk esterno", "usb"),
     ("windows si è bloccato durante l'aggiornamento", "updates"), ("la batteria del portatile dura un'ora", "battery"),
     ("l'orologio in basso segna l'ora sbagliata", "time"), ("word si è congelato con il documento aperto", "frozen_app"),

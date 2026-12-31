@@ -86,33 +86,35 @@ def check_notepad():
 
 
 def check_natural_voice():
-    """Piper speaks Italian: a sentence becomes a WAV file (the runner has no speakers to play it)."""
+    """Mingo's voice speaks Italian: a sentence becomes a WAV file (the runner has no speakers to play it)."""
     import tempfile
-    import wave
+    import traceback
     from pathlib import Path
 
     from mingo.audio.speech import NaturalVoice
+    from mingo.audio.voice import wav_seconds
 
     voice = NaturalVoice()
     if not voice.ready():
-        print("natural voice not prepared on this machine:", voice.binary(), voice.model.exists())
+        print("natural voice not prepared on this machine:", voice.binary(), [d.dest.exists() for d in voice.downloads])
         results["natural Italian voice ready"] = False
         return
-    wav = Path(tempfile.gettempdir()) / "mingo-check.wav"
     t0 = time.time()
-    ok = voice.synthesize(voice.binary(), "Ciao, sono Mingo. Ho corretto il tuo documento: tre parole cambiate.", wav)
-    seconds = 0.0
-    if ok:
-        with wave.open(str(wav)) as w:
-            seconds = w.getnframes() / w.getframerate()
-    print(f"natural voice: {seconds:.1f} s of speech made in {time.time() - t0:.1f} s")
-    results["natural Italian voice speaks"] = ok and seconds > 2
-    if ok:
-        check_voice_detector(wav)
+    try:
+        data = voice.wav("Ciao, sono Mingo. Ho corretto il tuo documento: tre parole cambiate.")
+    except Exception:
+        traceback.print_exc()
+        results["natural Italian voice speaks"] = False
+        return
+    print(f"natural voice: {wav_seconds(data):.1f} s of speech made in {time.time() - t0:.1f} s")
+    results["natural Italian voice speaks"] = wav_seconds(data) > 2
+    wav = Path(tempfile.gettempdir()) / "mingo-check.wav"
+    wav.write_bytes(data)
+    check_voice_detector(wav)
 
 
 def check_voice_detector(wav_path):
-    """Silero VAD loads on Windows and hears Piper's voice, not the silence after it."""
+    """Silero VAD loads on Windows and hears Mingo's voice, not the silence after it."""
     import wave
 
     from mingo.audio.live import to_16k_mono

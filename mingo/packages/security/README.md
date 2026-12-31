@@ -13,13 +13,14 @@ Protegge la persona dalle truffe e dai file pericolosi:
   - la **sorveglianza dei download**: appena un file finisce di scaricarsi, se è rischioso avvisa con una Novità;
   - il **blocco ClickFix**: se una pagina web copia di nascosto un comando pericoloso negli appunti lo toglie, e se il comando parte lo stesso da Esegui (Win+R) o dal Terminale lo ferma.
 
-È un pacchetto **extra** (regole, `do_`, `act_`, guardie in `start`/`stop`, gli avvisi sulle truffe in `HOWTO`), senza `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md). Prima tutto questo era in `assistant.py` e in `tools/clickfix.py` (ora `windows.py` di questo pacchetto).
+È un pacchetto **extra** (regole, `do_`, `act_`, guardie in `start`/`stop`, gli avvisi sulle truffe in `HOWTO`, le guide in `PROBLEMS`). Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md). Prima tutto questo era in `assistant.py` e in `tools/clickfix.py` (ora `windows.py` di questo pacchetto).
 
 ## Frasi che capisce
 
 | Frase | Intent | Risposta |
 |---|---|---|
-| «mi è arrivata una mail che dice che ho vinto un iphone», «mi chiedono i dati della carta per mail», «devo solo pagare la spedizione» | `howto` `scam` | «È una truffa… non pagare niente» |
+| «mi è arrivata una mail che dice che ho vinto un iphone», «mi chiedono i dati della carta per mail», «devo solo pagare la spedizione», «il pacco è fermo, devo pagare due euro» | `howto` `scam` | «È una truffa… non pagare niente» |
+| «mia figlia mi ha scritto da un numero nuovo e mi chiede dei soldi», «un sms della banca: il conto è bloccato, devo cliccare» (un messaggio arrivato, da chi, che cosa vuole: tutti e tre) | `fix_pc` `strange_mail` | non cliccare e non rispondere, come si riconosce un messaggio falso (può anche essere vero: non dice «è una truffa») |
 | «messaggio con un link: il pacco è in giacenza», «sms dall'INPS con un link per il rimborso» (senza indirizzo) | `howto` `scam_link` | «Non aprirlo…», e se scrive l'indirizzo lo controlla |
 | «come faccio a capire se una mail è falsa» | `howto` `phishing` | i segni di una mail falsa |
 | «è uscita una finestra che dice che il PC ha virus e devo chiamare un numero», «mcafee è scaduto, devo pagare» | `howto` `fake_virus_popup` | «È una truffa: è una pagina internet…», come chiudere il browser; «Fallo tu» → «controlla se il pc è protetto» |

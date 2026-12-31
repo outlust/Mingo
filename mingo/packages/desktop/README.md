@@ -93,5 +93,5 @@ Ultima misura (2026-11-18, separato dal pacchetto `pc`): `fixit_corpus` e `inten
 - Spento il pacchetto, le frasi arrivano lo stesso al motore e Mingo risponde che il pacchetto è spento.
 - Chi aveva spento il pacchetto `pc` prima della divisione ritrova questi problemi accesi: è un pacchetto nuovo, acceso di serie.
 - `act_restart_explorer` e `fixit.restart_explorer` restano nel nucleo: li usa anche la guida `file_in_use`. Spento il pacchetto, quel pulsante continua a funzionare.
-- Screenshot, tema e app usano gli attrezzi comuni di `mingo/tools/pcdo.py` (`screenshot`, `set_theme`, `open_app`, l'elenco `APPS`): il pacchetto dà la regola e la risposta. «Apri Word» funziona solo con i programmi di `pcdo.APPS`.
+- Screenshot, tema e app usano gli attrezzi comuni di `mingo/tools/pcdo.py` (`screenshot`, `set_theme`, `open_app`, l'elenco `APPS`): il pacchetto dà la regola e la risposta. «Apri Word» funziona con i programmi di `pcdo.APPS`; prima di dire «Apro…» `open_app` controlla che il programma ci sia, e se non lo trova con quel nome lo cerca nel menu Start («posta» → Outlook), altrimenti «Non riesco ad aprire…». Gli altri programmi del menu Start («apri zoom») li apre `do_find_file` del pacchetto `files`, prima di cercare tra i file.
 - Sfondo e colori Mingo non li cambia da solo: sono solo guide «come faccio» (`wallpaper`, `dark_mode`) in `HOWTO`.

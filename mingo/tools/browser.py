@@ -1,10 +1,12 @@
+import html
 import re
 import urllib.request
 import webbrowser
 from html.parser import HTMLParser
-from urllib.parse import quote_plus
+from urllib.parse import parse_qs, quote_plus, urlparse
 
 MAX_BYTES = 3 * 1024 * 1024
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Mingo/0.1", "Accept-Language": "it-IT,it;q=0.9,en;q=0.5"}
 
 URL_RE = re.compile(
     r"(https?://[^\s<>\"']+|www\.[^\s<>\"']+|\b(?:[a-z0-9-]+\.)+(?:it|com|net|org|eu|info|io|me|ly|co|de|fr|es|uk|xyz|top|zip|mov|click|app|shop|online|site|store)\b[^\s<>\"']*)",
@@ -124,10 +126,7 @@ def network_problem(exc: BaseException) -> str | None:
 
 
 def fetch_text(url: str) -> tuple[str, str]:
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Mingo/0.1",
-        "Accept-Language": "it-IT,it;q=0.9,en;q=0.5",
-    })
+    req = urllib.request.Request(url, headers=HEADERS)
     with urllib.request.urlopen(req, timeout=20) as resp:
         ctype = resp.headers.get("Content-Type", "")
         if "html" not in ctype and "text" not in ctype:
@@ -140,3 +139,50 @@ def fetch_text(url: str) -> tuple[str, str]:
     lines = [l.strip() for l in text.split("\n")]
     text = "\n".join(l for l in lines if len(l) > 30)
     return parser.title.strip(), text
+
+
+# A search read the way a browser without JavaScript reads it: no key, nothing to sign up for. Google shows no results
+# without JavaScript; DuckDuckGo's light page first, its other page when the first refuses (after many searches in a
+# minute it answers with a check for robots instead of the results)
+SEARCH_PAGES = ("https://lite.duckduckgo.com/lite/?q={q}&kl=it-it", "https://html.duckduckgo.com/html/?q={q}&kl=it-it")
+
+
+def search(query: str, limit: int = 8) -> list[dict]:
+    """The first results of a search on the internet, as {"title", "url", "text"}, ads left out; [] when no page gave
+    any. When no page answered at all the network error is raised: network_problem() says it in plain words."""
+    error = None
+    for page in SEARCH_PAGES:
+        try:
+            req = urllib.request.Request(page.format(q=quote_plus(query)), headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                found = search_results(resp.read(MAX_BYTES).decode(resp.headers.get_content_charset() or "utf-8", "replace"))
+        except OSError as exc:  # no internet, too slow: the other page may still answer
+            error = exc
+            continue
+        if found:
+            return found[:limit]
+    if error:
+        raise error
+    return []
+
+
+def search_results(page: str) -> list[dict]:
+    """The results on a page of DuckDuckGo, the light one or the other, without the ads."""
+    page = re.sub(r"<tr class=[\"']result-sponsored[\"']>.*?</tr>", "", page, flags=re.S)  # the light page's ads
+    page = "".join(part for part in re.split(r"(?=<div class=\"result results_links)", page) if "result--ad" not in part[:200])
+    links = list(re.finditer(r"<a\s([^>]*class=[\"'](?:result-link|result__a)[\"'][^>]*)>(.*?)</a>", page, re.S))
+    found = []
+    for i, link in enumerate(links):
+        href = re.search(r"href=[\"']([^\"']+)", link.group(1))
+        after = page[link.end():links[i + 1].start() if i + 1 < len(links) else len(page)]
+        text = re.search(r"class=[\"'](?:result-snippet|result__snippet)[\"'][^>]*>(.*?)</(?:td|a)>", after, re.S)
+        url = html.unescape(href.group(1)) if href else ""
+        if "uddg=" in url:  # DuckDuckGo's link that leads to the page
+            url = parse_qs(urlparse(url).query).get("uddg", [""])[0]
+        if url.startswith("http") and "duckduckgo.com" not in urlparse(url).netloc and text:
+            found.append({"title": _plain(link.group(2)), "url": url, "text": _plain(text.group(1))})
+    return found
+
+
+def _plain(fragment: str) -> str:
+    return " ".join(html.unescape(re.sub(r"<[^>]+>", "", fragment)).split())

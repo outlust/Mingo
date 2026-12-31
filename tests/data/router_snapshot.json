@@ -15187,7 +15187,12 @@ null
 ],
 [
 "spegni la musica",
-null
+[
+"pc_do",
+{
+"action": "media_pause"
+}
+]
 ],
 [
 "spegni la luce notturna",

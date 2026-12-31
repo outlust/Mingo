@@ -33,3 +33,20 @@ def test_what_is_not_a_pc_word_is_left_alone():
     assert plain.translate("mi piace la musica") == "mi piace la musica"
     assert plain.translate("la ventola fa rumore") == "la ventola fa rumore"
     assert router.route("spegni il wireless").args["action"] == "wifi_off"  # «wireless» is the Wi-Fi, not bluetooth
+
+
+@pytest.mark.parametrize("said", ["apri il coso per vedere le foto", "avvia quella cosa per scrivere le lettere"])
+def test_a_thing_whose_name_is_not_known_is_the_program_for_that(said):
+    intent = router.route(said)
+    assert intent and intent.name == "pc_do" and intent.args["action"] in ("open_app", "open_folder"), (said, intent)
+
+
+@pytest.mark.parametrize("said", ["spegni tra un'ora il forno", "mi serve una giacca nuova?", "quando porto il cappotto in lavanderia?",
+                                  "ho messo anche il sale", "ho scritto anche il codice fiscale", "se svuoto la cartella download perdo anche le foto?",
+                                  "ho svuotato la soffitta e ho perso un anello", "leggimi una storia"])
+def test_words_of_every_day_that_are_not_for_the_pc(said):
+    assert router.route(said) is None, router.route(said)
+
+
+def test_what_is_written_down_keeps_the_persons_words():
+    assert router.route("ricordami di buttare la spazzatura alle 9").args["text"] == "ricordami di buttare la spazzatura alle 9"

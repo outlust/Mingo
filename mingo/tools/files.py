@@ -392,6 +392,16 @@ class FileIndex:
             for r in ranked[:limit]
         ]
 
+    def similar(self, query: str) -> list[dict]:
+        """When search() finds nothing: the files whose name sounds like what was said («rachele bikoli» → «Rachele Piccoli»)."""
+        vocabulary, words = self.vocabulary(), []
+        for c in finder.parse(query, KIND_WORDS).words:
+            if vocabulary.known(c.word, c.stem) or not c.word.isalpha():
+                words.append(c.word)
+            elif len(c.word) >= 4:
+                words += finder.nearest(c.word, [w for w in vocabulary.words if abs(len(w) - len(c.word)) <= 3], limit=1)
+        return self.search(" ".join(words)) if words else []
+
     def folders(self, query: str, limit: int = 5) -> list[dict]:
         """Folders whose name, with the folders above it, has every word of the request («la cartella delle fatture
         2024»). Taken from the paths of the indexed files: no scan of its own.
@@ -455,7 +465,7 @@ class FileIndex:
         name_terms = sorted(set().union(*(c.name_terms() for c in q.words))) if q.words else []
         folder_terms = sorted(set().union(*(c.folder_terms() for c in q.words))) if q.words else []
         # a word that is in the path of the searched folders themselves (the Windows user name, as in
-        # C:/Users/vaona) would match every file: only the folders inside them count
+        # C:/Users/maria) would match every file: only the folders inside them count
         roots_text = " ".join(normalize(str(r)) for r in self.roots_provider())
         folder_terms = [t for t in folder_terms if t not in roots_text]
         where, params = [], []

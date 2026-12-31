@@ -17,19 +17,20 @@ from mingo.desktop import appearance
 from mingo.desktop import winsys
 from mingo.audio.dictation import Dictation
 from mingo.core.actions import ActionLog
-from mingo.core.answer import HELP_EXAMPLES, btn, count, reply, settings_btn, together, undo_block
+from mingo.core.answer import HELP_EXAMPLES, btn, count, reply, settings_btn, titled, together, undo_block
 from mingo.engines.background import News
 from mingo.cloud.bridge import Bridge
 from mingo.cloud.google import Drive, GoogleAccount
 from mingo.core.config import IS_WINDOWS, IS_MACOS, LLM_MODELS, VOICE_MODELS, Settings, data_dir, user_folders
-from mingo.engines.engine import EngineUnavailable
+from mingo.engines.engine import STOP, EngineUnavailable, Stopped
 from mingo.tools.browser import network_problem
 from mingo.engines.llm import LocalLLM, unavailable_message
 from mingo.core.memory import Memory
 from mingo.tools import browser, files, fixit, howto, italian, pcdo, system
 from mingo.audio import speech
+from mingo.audio.ambient import SAID, THINKS, example, finished, request
 from mingo.audio.speech import Speaker
-from mingo.audio.voice import Parakeet, Recorder, Whisper, clean_transcript, voice_message
+from mingo.audio.voice import Parakeet, Recorder, Whisper, clean_transcript, voice_message, wav_seconds
 
 log = logging.getLogger(__name__)
 
@@ -53,22 +54,62 @@ RETRY = re.compile(r"(?:(?:ok|okay|dai|ecco|ora|adesso|fatto|si|sì|mingo|(?:l'?
 # (the user, 2026-12-20: Mingo explained how to group the .md files by hand, then «non posso fare azioni sul PC»)
 DO_IT = re.compile(r"\b(?:fallo|falla|falli|fammelo|fammela|fammeli|pensaci|farlo|farla|lo fai|la fai)\b.*"
                    r"\b(?:tu|da solo|da sola|al posto mio|per me)\b")
+# «no, cancellalo», «ho cambiato idea, togli», «rimettili com'erano»: right after something Mingo did it is its «Annulla».
+# Read on the request already made an order («me lo cancelli?» → «cancellamelo»). «Lascia stare», «non segnarlo» (`leave`)
+# too, but after «La annullo?» they say no
+_NO = r"(?:no|si|anzi|ma|aspetta|scusa|ok|ho sbagliato|mi sono sbagliat[oa]|ho cambiato idea|ci ho ripensato)"
+UNDO_IT = re.compile(rf"(?:{_NO}[ ,.!]+)*(?:"
+                     r"(?:annulla|cancella|elimina|togli|leva|disfa)(?:l[oaie]|mel[oaie])?(?: tutto)?|torna indietro|"
+                     r"(?:annulla|cancella|elimina|togli|leva|disfa) (?:quello|cio|quel) che hai (?:appena )?\w+|"
+                     r"(?:(?:rimetti|lascia|riporta|torna)(?:l[oaie]|mel[oaie])?(?: tutto)? )?(?:(?:a )?com'?era(?:no)?|come prima|dov'?era(?:no)?)(?: prima)?|"
+                     r"rimetti(?:l[oaie]|mel[oaie])?(?: tutto)? (?:a posto|in agenda)|rimetti(?:l[oaie]|mel[oaie])|"
+                     r"(?P<leave>non (?:l[oaie] )?(?:segnar|metter|salvar|scriver|far|spostar)(?:l[oaie]|e)|lascia (?:stare|perdere)|anzi no))"
+                     rf"(?:[ ,.]+(?:{_NO}|non (?:mi )?serve(?: piu)?|grazie|pure))*")
 ASKED_MINUTES = 10  # what Mingo asked («in quale cartella?»): the answer is expected soon after, not an hour later
 
 
 # The island's microphone listens until you press it again: a pause to think never cuts what you say (measured in
 # packaging/voice_scenarios.py: any automatic end cut long requests). Only safety nets: nobody talks for 15 s,
 # a minute of silence after you spoke (you forgot it on), 3 minutes in all.
-VOICE_LISTENING = "Ti ascolto… poi invia o annulla"
+VOICE_LISTENING = "Ti ascolto…"
 VOICE_WAIT = "Un attimo…"  # until the microphone really listens: what is said before is lost
+VOICE_THINKING = "Ci penso…"
+VOICE_ANSWER = 7  # seconds: Mingo has asked something aloud, and listens by itself for the answer to begin
+ISLAND_REST = (2, 6)  # seconds the island stays after the last word: (nothing to press, a button or «Leggi tutto»)
+VOICE_SHORT = 3  # seconds, with the air around it: an answer up to here is understood together with the question
+VOICE_ANSWERS = 6  # … so many times in a row: with a television on, the talk would never end
+VOICE_PATIENCE = 1.5  # seconds without an answer, and Mingo says one of these: who spoke knows it was heard
+VOICE_MEANWHILE = ("Un momento.", "Vediamo.", "Ci penso.")  # always true, whatever it is doing
 ISLAND_LISTEN = {"max_seconds": 180, "silence_after_speech": 60, "wait_for_speech": 15}
 
 
+def _plain(text: str) -> str:
+    return " ".join(re.sub(r"[_•→]", " ", re.sub(r"[*#`]", "", text)).split())  # «**Dentista**, domani»: no space left behind
+
+
 def spoken(text: str) -> str:
-    """The first sentences of an answer, without lists and symbols: what Mingo says aloud."""
-    text = re.sub(r"[*_#`•→]", " ", text.split("\n")[0])
-    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
-    return " ".join(sentences[:2]).strip()
+    """The first sentences of an answer, without lists and symbols, and the question it ends with: what Mingo says aloud."""
+    lines = [re.split(r"(?<=[.!?])\s+", line) for line in map(_plain, text.split("\n")) if line] or [[""]]
+    return " ".join(lines[0][:2] + (lines[-1][-1:] if len(lines) > 1 and lines[-1][-1].endswith("?") else []))
+
+
+# «Spengo il PC?» › «sì vai», «no aspetta»: only an answer that says nothing else
+YES = re.compile(r"(?:si|sì|vai|fallo|procedi|certo)(?:,? (?:vai|fallo|pure|grazie|procedi))*")
+NO = re.compile(r"(?:no,? )*(?:aspetta|fermo|fermati|no)(?:,? (?:aspetta|fermo|no))*"
+                r"(?:,? non (?:farlo|lo fare|spegnere|riavviare|svuotare|spegnerlo|riavviarlo))?")
+
+
+def island_buttons(blocks: list) -> list[dict]:
+    """The buttons of an answer that are pressed in the island: its main ones, or all of them when none is, if they are
+    one or two. Not those that ask to be sure («confirm»): the chat does it."""
+    every = [b for block in blocks for b in block.get("buttons", []) if not b.get("confirm")]
+    main = [b for b in every if b.get("style") in ("primary", "danger")] or every
+    return main if len(main) <= 2 else []
+
+
+def _more(text: str, blocks: list, shown: str, buttons: list[dict]) -> bool:
+    """Is there more in the answer than what the island shows of it («Leggi tutto»)?"""
+    return shown != _plain(text) or any(b not in buttons for block in blocks for b in block.get("buttons", [block]))
 
 
 class EventBus:
@@ -106,13 +147,27 @@ class Assistant:
         self.voice_mode = False  # a request said aloud from the island: the answer is spoken and short
         self.from_voice = False  # a request said into the microphone (island or chat): written by the recogniser
         self.voice_state = ""  # "listening", "thinking" while a voice turn runs
-        self.voice_words = ""  # while listening: the words understood until now, shown in the island
+        self.voice_words = ""  # the words understood until now, shown in the island also while it thinks about them
+        self.by_ear = False  # listening through the ear that is always open (hear): it must not close now
+        self._turn = threading.RLock()  # one voice turn at a time, also when «Hey Mingo» and a click come together
+        self._ear_at = self._ear_skip = 0.0  # time.monotonic(): its last words, and until when they are of a dropped phrase
+        self._answers = 0  # how many answers in a row Mingo has listened to by itself
+        self._meanwhiles = 0  # how many times it said that the answer was coming
         self.island_message: tuple[str, str, float] | None = None  # (text, kind, until): shown in the island
+        self.island_question: dict | None = None  # a question in the island with its buttons (island_ask)
+        # server.py gives these: is the island (or only the dot of who listens) on the screen? Can it show a question,
+        # or is the chat open over it?
+        self.sign_shown = self.island_free = lambda: False
         self.last_answer: dict | None = None  # the whole answer to the last request said aloud: «Leggi tutto»
         self.last_files: list[str] = []  # the files of the last answer, for "aprilo", "il secondo"
         self.waiting: dict | None = None  # the one button the last answer asks to press: «sì vai», «no aspetta»
         # the detail the last answer asked for («in quale cartella sono?», «la città?»): the next message may be it
         self.asked: dict | None = None
+        self.undo_button: dict | None = None  # the «Annulla» of what the last answer did: «no, cancellalo»
+        self._to_undo: dict | None = None  # … the one before, while the next request is understood
+        self._set: str | None = None  # the action on the PC just done: «ancora», «un filo di meno»
+        self.shown: list = []  # the blocks of an answer that asked to choose («Quale sposto?»): «la seconda» is one of them
+        self.request = ""  # the last request in the person's own words: an action may get it written whole by the AI
         self._learnt_now = ""  # the words of a request whose reading was just learnt from the AI: a «no» forgets it
         self._read_for = None  # the AI server that has read the list of actions ahead (_read_ahead)
         self.understood_as = ""  # a request written whole with the conversation («e domani?» → the weather tomorrow)
@@ -124,6 +179,7 @@ class Assistant:
         self.last_request = ""  # what «riprova» asks again
         self.on_dictation = lambda active: None  # the tray icon turns red while dictating
         self.speaker = Speaker()
+        self.speaker.voice = appearance.normalize(self.settings.appearance)["voice"]
         self.google = GoogleAccount()
         self.drive = Drive(self.google)
         self.bridge = Bridge(self, self.drive)
@@ -170,14 +226,19 @@ class Assistant:
         items.append({"key": "island_autohide", "label": "Nascondi l'isola: compare portando il mouse in alto",
                       "value": s.island_autohide})
         phone_on = any(p.NAME == "phone" for p in packages.on(self))  # «Collega» is the phone package's
+        calendar = self.tool("calendar_status")  # the agenda's (everyday package): Google or Outlook
         return {"items": items, "memory": str(self.memory.root), "google": self.google_status() if phone_on else None,
+                "calendar": calendar(self) if calendar else None,
                 "performance": self.performance_view(), "packages": self.packages_view(),
+                "voices": [{"name": name, "like": how[0]} for name, how in speech.VOICES.items()] if self.speaker.natural.usable() else [],
                 "appearance": appearance.normalize(s.appearance)}
 
     def set_appearance(self, values: dict) -> dict:
         values = appearance.validate(values)
         self.settings.appearance = values
         self.settings.save()
+        self.speaker.voice = values["voice"]
+        self.start_natural_voice()
         return values
 
     def packages_view(self) -> list[dict]:
@@ -191,7 +252,7 @@ class Assistant:
 
     def _new_llm(self) -> LocalLLM:
         llm = LocalLLM(self.settings)
-        llm.on_slow = self._brain_too_slow
+        llm.on_slow, llm.always = self._brain_too_slow, self._always
         return llm
 
     def _new_whisper(self) -> Whisper:
@@ -252,9 +313,15 @@ class Assistant:
         self.ears.start_download()
 
     def start_natural_voice(self) -> None:
-        """Who has «leggi le risposte» on gets the natural voice, downloaded once in the background."""
-        if self.settings.speak_replies and not self.speaker.natural.ready():
-            self.speaker.natural.start_download()
+        """Who has the answers read aloud, or talks to Mingo from afar (a spoken request always gets a spoken answer), gets
+        the natural voice, downloaded once in the background."""
+        shutil.rmtree(data_dir() / "models" / "piper", ignore_errors=True)  # Paola, the voice of before: 60 MB of no use
+        speaks = self.settings.speak_replies or self.settings.job("always_listen")
+        voice = self.speaker.voice
+        if speaks and not self.speaker.natural.ready(voice) and self.speaker.natural.start_download(voice):
+            self.news.add("mic", f"Ho una voce mia, più naturale: la scarico una volta sola (circa "
+                                 f"{speech.SUPERTONIC['size'] if len(speech.VOICES[voice]) == 2 else speech.KLEIN['size']}) e "
+                                 "finché non arriva leggo con un'altra.", key="natural_voice")
 
     def start_brain_upgrade(self) -> None:
         """On a capable PC the bigger AI downloads in the background; the small one answers meanwhile."""
@@ -267,7 +334,7 @@ class Assistant:
         size = self.llm.model.get("size", "")
         if large:
             text = (f"Il tuo PC ha memoria per un'IA più intelligente: la scarico (circa {size}). Capisce e scrive meglio "
-                    "l'italiano e corregge anche i concetti difficili. Intanto uso quella di prima, poi passo da sola alla nuova.")
+                    "l'italiano e corregge anche i concetti difficili. Intanto uso quella di prima, poi passo da solo alla nuova.")
         else:
             text = f"Passo all'IA leggera (circa {size}): risponde più in fretta su questo PC. Intanto uso quella di prima."
         self.news.add("memory", text, key="brain_upgrade")
@@ -316,13 +383,20 @@ class Assistant:
             s.speak_replies = bool(value)
             if not value:
                 self.speaker.stop()
-            elif not self.speaker.natural.ready() and self.speaker.natural.start_download():
-                self.news.add("mic", f"Scarico una voce italiana più naturale (circa {speech.PIPER_VOICE['size']}): "
-                                     "intanto leggo con la voce di Windows.", key="natural_voice")
         else:
             raise ValueError("Impostazione sconosciuta.")
         s.save()
+        self.start_natural_voice()  # what was just turned on may speak
         return self.settings_view()
+
+    def act_hear_voice(self) -> dict:
+        """«Ascolta»: the voice chosen for Mingo says a line, also with the answers read aloud switched off."""
+        voice = self.speaker.voice
+        if not self.speaker.natural.ready(voice):  # another would be read instead
+            self.speaker.natural.start_download(voice)
+            return reply(f"Scarico la mia voce, una volta sola (circa {speech.KLEIN['size']}): riprova tra qualche minuto.")
+        self.speaker.say(self.sir(f"Buongiorno! Questa è la voce di {voice}. Come posso aiutarti oggi?"))
+        return reply(f"Questa è la voce di **{voice}**, {speech.VOICES[voice][0]}.")
 
     # ---- quick bar home & voice ------------------------------------------------
 
@@ -339,6 +413,7 @@ class Assistant:
             "dictation": self.dictation.active,
             "live": self.live_status(),
             "live_fix": self.live_fix_status(),
+            "listening": self.listening(),
         }
 
     def start_voice_upgrade(self) -> None:
@@ -355,7 +430,7 @@ class Assistant:
                     "Intanto continuo con quella di prima.")
         else:
             text = (f"Sto scaricando una voce più precisa (circa {size}). "
-                    "Intanto uso quella di prima: quando ha finito passo da sola alla nuova.")
+                    "Intanto uso quella di prima: quando ha finito passo da solo alla nuova.")
         self.news.add("mic", text, key="voice_upgrade")
 
     def _check_voice_speed(self) -> None:
@@ -372,10 +447,10 @@ class Assistant:
         self.whisper = Whisper(self.settings.voice_model)
         self.start_voice_upgrade()
 
-    def listen(self, quick: bool = False) -> dict:
-        """One phrase from the microphone, as text. quick: from the island: it listens until you press the
-        microphone again (pauses to think never cut you), and the recogniser answers faster. From the chat it ends
-        when you stop talking («Quando smetto di parlare…» in the settings; off: when you press it again)."""
+    def listen(self, quick: bool = False, wait: float | None = None) -> dict:
+        """One phrase from the microphone, as text. It ends when you stop talking («Quando smetto di parlare…» in the
+        settings; off: when you press the microphone again). quick: from the island, the recogniser answers faster.
+        wait: seconds for the first word, then it closes."""
         if self.live_status():
             return {"error": "Il microfono sta trascrivendo la lezione: scrivimi pure la domanda, oppure ferma la trascrizione."}
         if self.dictation.active:
@@ -392,20 +467,30 @@ class Assistant:
             self.news.add("mic", "Fatto: ora uso la voce veloce, ti rispondo prima." if self.settings.voice_choice
                           else "Fatto: ora uso la voce nuova, capisco meglio quello che dici.", key="voice_upgrade")
 
+        # «sì» alone is too little sound to tell the language («Yeah»): the recogniser hears Mingo's question before it.
+        # On 144 short answers in 8 voices 139 right, 113 without (2026-12-25)
+        asked = self.speaker.just_said() if wait and ears else b""
+
         def understand(wav: bytes, live: bool = False) -> str:
-            if ears:
-                return clean_transcript(self.ears.transcribe(wav))
-            return self.whisper.transcribe(wav, fast=quick or live, live=live)
+            if not ears:
+                return self.whisper.transcribe(wav, fast=quick or live, live=live)
+            words = "" if asked and wav_seconds(wav) < VOICE_SHORT else self.ears.transcribe(wav)
+            # one or two words may come in another language, «See» for «sì»: after a question of Mingo's, or an example in
+            # Italian, 298 single words of 429 are right and not 133. A longer phrase is better alone (2026-12-26)
+            if len(words.split()) <= 2:
+                again = self.ears.transcribe(wav, asked or example())
+                # half a word alone would show up in Cyrillic
+                words = again or ("" if live else words or self.ears.transcribe(wav))
+            called = "mingo" not in words.lower() and request(words)  # «Ehi Ringo, che ore sono?»: it knows its own name
+            return clean_transcript(f"Ehi Mingo, {called[1]}" if called else words)
 
         self.voice_words, heard = "", threading.Event()
         threading.Thread(target=self._live_words, args=(heard, understand, self.ears.warm if ears else None),
                          name="live-words", daemon=True).start()
         try:
             try:
-                if quick or not self.settings.voice_stop_at_pause:
-                    wav = self.recorder.record(**ISLAND_LISTEN)  # until the microphone is pressed again
-                else:
-                    wav = self.recorder.record(max_seconds=120)
+                how = {"max_seconds": 120} if self.settings.voice_stop_at_pause else ISLAND_LISTEN  # until it is pressed again
+                wav = self.recorder.record(**(how | {"wait_for_speech": wait} if wait else how))
             finally:
                 heard.set()
             if quick and self.recorder.cancelled:  # ■ pressed: nothing to understand, nothing to do
@@ -442,6 +527,8 @@ class Assistant:
             except EngineUnavailable:
                 return  # the final understanding says what is wrong
         while not heard.wait(0.5 if warm else 0.8) and listening():
+            phrase = self.recorder.detector
+            last = phrase and phrase.last
             wav = self.recorder.so_far(30 if warm else 10)
             if not wav:
                 continue
@@ -452,6 +539,8 @@ class Assistant:
                 return
             if listening() and words:
                 self.voice_words = words
+                if phrase and self.settings.voice_stop_at_pause:  # a finished question ends sooner, as for the ear (ambient.py)
+                    phrase.silence_blocks = SAID if finished(words) and phrase.last == last else THINKS
             if time.time() - started > self.LIVE_WORDS_MAX_SECONDS:
                 return
 
@@ -481,14 +570,36 @@ class Assistant:
     # ---- chat entry point -------------------------------------------------
 
     def handle(self, text: str, voice: bool = False) -> dict:
+        with STOP.during():
+            try:
+                answer = self._handle(text, voice)
+            except Stopped:
+                answer = None
+            if answer is None or STOP.asked() and answer.get("kind") != "ok":  # «ok»: already done when it was stopped, and it says so
+                return reply("Va bene, mi sono fermato.") | {"stopped": True}
+            return answer
+
+    def _handle(self, text: str, voice: bool) -> dict:
         # «Spengo il PC?» › «sì vai» presses its button, «no aspetta» does not; only right after that answer
+        self.request = text
         waiting, self.waiting = self.waiting, None
+        if waiting and time.time() - waiting["at"] > ASKED_MINUTES * 60:  # «vai», hours after «Spengo il PC?»
+            waiting = None
+        done, self.undo_button = self.undo_button, None
+        if done and time.time() - done["at"] > ASKED_MINUTES * 60:
+            done = None
+        self._to_undo = done
+        shown, self.shown = self.shown, []
         said = router.normalize(text).strip(" !.,")
-        if waiting and re.fullmatch(r"(?:si|sì|vai|fallo|procedi|certo)(?:,? (?:vai|fallo|pure|grazie|procedi))*", said):
-            log.info("«sì» presses the waiting button %s", waiting["action"])
-            return self.act(waiting["action"], waiting["args"])
-        if waiting and re.fullmatch(r"(?:no,? )*(?:aspetta|fermo|fermati|no)(?:,? (?:aspetta|fermo|no))*"
-                                    r"(?:,? non (?:farlo|lo fare|spegnere|riavviare|svuotare|spegnerlo|riavviarlo))?", said):
+        undo = next(filter(None, (UNDO_IT.fullmatch(router.normalize(router.asking.as_order(router.clean(t))).strip(" !.,?"))
+                                  for t in (self._without_reason(text) if waiting or done else (text,)))), None)
+        # «Quale sposto?» › «la seconda», «il dentista»
+        yes = waiting and ((context.AGREES if waiting["asks"] else YES).fullmatch(said) or context.says_again(said, waiting["text"]))
+        pressed = waiting if yes else context.choice(text, shown)
+        if undo and not pressed and done and not (done["asks"] and undo["leave"]):
+            pressed = done  # «Segnato: dentista…» › «no, cancellalo»; «La annullo?» › «annulla», not «lascia stare»
+        # «cancellalo» refuses only what was asked: not after «Ho creato nota.txt» [Apri]
+        if waiting and not pressed and (NO.fullmatch(said) or waiting["asks"] and (undo or context.REFUSES.fullmatch(said))):
             return reply("Va bene, non lo faccio.", kind="ok")
         asked, self.asked = self.asked, None
         if asked and time.time() - asked.get("at", 0) > ASKED_MINUTES * 60:
@@ -499,24 +610,50 @@ class Assistant:
         self.from_voice = voice  # said into the microphone: the AI is told a word may be misheard
         self.understood_as = ""
         try:
-            answer = (asked and self._answer_to(asked, text)) or self._answer(text)
+            if pressed:
+                log.info("the answer presses the button %s", pressed["action"])
+                self._did, answer = pressed["action"], self.act(pressed["action"], pressed["args"])
+            else:
+                answer = asked and self._answer_to(asked, text)
+                if not answer and voice and not self._was_asking() and context.noise(text) and router.route(text) is None:
+                    self._did, answer = "", reply("Non ho capito bene. Puoi ripetere?")  # not a question for the AI
+                answer = answer or self._answer(text)
         finally:
             self.from_voice = False
         ask = answer.pop("ask", None) if isinstance(answer, dict) else None
+        back = answer.pop("back", None) if isinstance(answer, dict) else None  # what puts it back as it was, with no button to show
         self.asked = {**ask, "at": time.time()} if ask else None
+        self.shown = answer.get("blocks", []) if context.asks(answer.get("text") or "") else []
         if self._did == "chat":
             self._read_ahead()
-        buttons = [b for block in answer.get("blocks", []) for b in block.get("buttons", [])
-                   if b.get("style") in ("primary", "danger") and not b.get("confirm")]  # a «confirm» needs its own yes
-        self.waiting = buttons[0] if len(buttons) == 1 else None
+        every = [b for block in answer.get("blocks", []) for b in block.get("buttons", [])]
+        buttons = [b for b in every if b.get("style") in ("primary", "danger") and not b.get("confirm")]  # a «confirm» needs its own yes
+        undo = [back] if back else [b for b in every if b.get("label") in ("Annulla", "Rimettilo")]
+        now = {"at": time.time(), "asks": context.wants_yes(answer.get("text") or ""), "text": answer.get("text") or ""}
+        self.waiting = {**buttons[0], **now} if len(buttons) == 1 else None
+        self.undo_button = {**undo[0], **now} if len(undo) == 1 else None
         self.conversation.add(self.understood_as or text, answer, self._did)  # whole: what the next one leans on
         return answer
+
+    def _without_reason(self, text: str) -> list[str]:
+        """What is asked without the reason said before or after it, then the whole: «lunedì non posso, spostala a martedì»,
+        «toglimelo, fa troppo freddo»."""
+        before = re.fullmatch(r"(.*\w.*)[,;:.!]\s+(\S[^,;:.!]*)[.!?\s]*", text, re.S)
+        after = re.fullmatch(rf"\W*(?:(?:{context.AROUND}|no|s[iì]|ok|anzi)\W+)*({context.CHANGE_IT}[^,;:.!?]*)[,;:.!]\s+(.*\w.*)", text, re.S | re.I)
+        said = [before[2]] if before and router.route(before[1]) is None else []
+        return [*said, *([after[1]] if after and router.route(after[2]) is None else []), text]
+
+    def _was_asking(self) -> bool:
+        """Did the last answer ask for something?"""
+        return not self.conversation.empty() and bool(self.conversation.turns) and self.conversation.turns[-1]["asks"]
 
     def _answer_to(self, asked: dict, text: str) -> dict | None:
         """The answer to what Mingo just asked («in quale cartella?» › «sul desktop», «la città?» › «Padova»): the
         action asked about goes on with it (its act_<action>, given `said`). None when the message is not that
         answer: it names nothing the action needs, or the rules read another request in it («riordina il desktop»).
         It is then understood as a new request."""
+        if context.REFUSES.fullmatch(router.normalize(text)):  # also «annulla»: the question, not the last thing done
+            return reply("Va bene, lascio stare.", kind="ok")
         said = router.route(text)
         if said is not None and said.name != asked.get("intent"):
             return None
@@ -536,26 +673,31 @@ class Assistant:
             self._did = asked.get("intent") or asked["action"]
         return answer
 
+    def _always(self) -> list[str]:
+        """The AI's instructions that are the same at every request, the most used first (LocalLLM.always)."""
+        return [catalog.CHOOSE + " /no_think", *(text for p in packages.on(self) for text in getattr(p, "INSTRUCTIONS", ())),
+                catalog.THIS_PC + " /no_think", catalog.ARG + " /no_think", catalog.COMPLETE,
+                catalog.system(catalog.available(self))]  # the very beginning of what _llm_route sends
+
     def _read_ahead(self) -> None:
-        """After an answer in words the next message may be «fallo tu»: the AI reads the list of actions now, while
-        the answer is read (24 s the first time, 2 s once read: 2026-12-20). Once for each start of the AI server."""
+        """While an answer is read, the AI reads the instructions it has never read on this PC and keeps them on the disk
+        (LocalLLM.keep_read): about 45 s in all, once. Looked at once for each start of the AI server."""
         proc = getattr(self.llm, "proc", None)
         if proc is None or self._read_for is proc or self.llm.status()["state"] != "running":
             return
         self._read_for = proc
-        system = catalog.system(catalog.available(self))  # the very beginning _llm_route sends
 
         def read():
             try:
-                self.llm.chat(system, "ciao", max_tokens=1, temperature=0)
-            except Exception:
-                log.info("the AI did not read the actions ahead")
+                self.llm.keep_read()
+            except Exception as exc:
+                log.info("the AI did not read its instructions ahead: %s", type(exc).__name__)
         threading.Thread(target=read, name="ai-read-ahead", daemon=True).start()
 
-    def _do_it(self, request: str) -> dict:
+    def _do_it(self, request: str, with_context: bool = False) -> dict:
         """«Fallo tu» after an answer in words: the request before is read again as something to do on the PC, this
         time never words; Mingo says it plainly when none of its actions does it."""
-        intent = self._llm_route(request, act=True)
+        intent = self._llm_route(request, with_context=with_context, act=True)
         if intent is None or intent.name == "chat":
             return reply("Questo non lo so ancora fare da solo: posso solo spiegarti come si fa.", kind="warn")
         checked = self._check_ai(request, intent)
@@ -576,6 +718,9 @@ class Assistant:
             return False
         if context.FOLLOWS.search(text):  # «e anche il bluetooth»: alone too little, whatever the rules read in it
             return True
+        if self._was_asking() and self.conversation.turns[-1]["did"] not in ("", "chat") and len(text.split()) < 9 \
+                and router.route(text) is None:
+            return True  # «dimmi i nomi» › «vacanze»
         return context.refers(text) and not context.stands_alone(text, router.route(text))
 
     def _complete(self, text: str) -> str:
@@ -642,12 +787,25 @@ class Assistant:
                     return reply(f"L'ho già fatto qui sopra: {last['mingo'][:120]}\n\nSe intendevi un'altra cosa, "
                                  "dimmela con altre parole.")
             intent = router.route_followup(text, len(self.last_files)) if self.last_files else None
+            again = last and last["did"] == "pc_do" and context.a_bit(text, self._set or "")  # «ancora», «un filo di meno»
+            if again:
+                return self._run(router.Intent("pc_do", {"action": again} | ({"bit": True} if again.startswith("bright") else {})), text)
+            goes_on = intent is None and self.tool("goes_on")  # «cancella la piscina», «facciamo un'ora dopo»: a package knows of what
+            for said in self._without_reason(text) if goes_on else ():
+                intent = intent or goes_on(self, said, router.route(said))
+            follows = goes_on and intent is None and self.tool("follows")  # the rules do not know: the AI
+            meant = follows and follows(self, text, router.route(text))
+            if meant:
+                return self._run(meant, text)
             # «e domani?», «ancora», «no, intendevo il desktop»: written whole with the conversation, then understood
             # as if said so, by the rules first (the volume again is an order they know; the AI's list has no orders)
             if intent is None and self._goes_on(text):
                 whole = self._complete(text)
                 if whole:
                     log.info("request completed with the conversation")
+                    read = self._to_undo and context.takes_back(text) and router.route(whole)
+                    if read and read.name == last["did"]:  # «no, chiamala Ricette»: that folder instead of the one just made
+                        self.act(self._to_undo["action"], self._to_undo["args"])
                     text = self.last_request = self.understood_as = whole
             # «spegni il bluetooth e poi accendi il wifi»: several requests, each understood on its own. Their «poi»,
             # «anche» join them and do not lean on the conversation; what is left may («apri word e anche l'altro»)
@@ -741,13 +899,17 @@ class Assistant:
     def _run(self, intent: router.Intent, text: str, *more: dict) -> dict:
         """Run what Mingo understood; `more` are blocks added under its answer."""
         log.info("request understood as %s", intent.name)  # the name only, never what was written
-        self._did = intent.name
+        STOP.check()
+        self._did, self._set = intent.name, intent.args.get("action") if intent.name == "pc_do" else None
         handler = self.handler(intent.name)
         if not handler:
             off = packages.switched_off(self, f"do_{intent.name}")
             return reply(off, kind="warn") if off else self._not_understood(text)
         with self.visual_activity.show(intent.name, intent.args):
             answer = handler(**intent.args) if intent.name != "chat" else handler(text)
+        if intent.name == "chat" and not router.to_know(text) and context.claims(answer.get("text") or "", text):
+            log.info("the AI said in words that it did something: read again as an order")
+            return self._do_it(text, with_context=True)
         if more and isinstance(answer, dict):
             answer["blocks"] = [*answer.get("blocks", []), *more]
         return answer
@@ -758,7 +920,7 @@ class Assistant:
         merged = together([{"text": a.get("text", ""), "blocks": a.get("blocks", []), "kind": a.get("kind", "info")}
                            for a in answers])
         for a in answers:  # what else an answer tells the window, the first one's when two say it
-            merged = {**{k: v for k, v in a.items() if k not in ("text", "blocks", "kind")}, **merged}
+            merged = {**{k: v for k, v in a.items() if k not in ("text", "blocks", "kind", "back")}, **merged}
         return merged
 
     def handler(self, name: str):
@@ -793,6 +955,9 @@ class Assistant:
             if task and isinstance(n, int) and 1 <= n <= len(files):  # «correggilo»: that file, no search by name
                 return router.Intent("file_task", {"task": task, "path": files[n - 1], "text": text}, confidence=0.6)
             intent = router.intent_from_llm(data, skills)
+            skill = next((s for s in skills if s.id == data.get("intent")), None)
+            if intent and skill and skill.arg == "text" and "in arg tutta la richiesta" in skill.does:
+                intent.args = {"text": router.clean(text)}  # as the action asks: the AI wrote only a piece («a lunedì»)
             if intent and intent.name == "organize":  # the folder from what was said: the AI's arg lost «sul desktop»
                 intent.args = router.organize_args(router.clean(text) + " " + str(data.get("arg") or ""))
             if intent and intent.name in router.EVERYDAY_INTENTS:
@@ -804,35 +969,70 @@ class Assistant:
             log.exception("AI could not classify %r", text[:80])
             return None
 
+    # «non farmi più vedere la pubblicità»: what happens to the person must stop, and «Va bene, non tocco niente» would
+    # promise it. «Non spostare più i miei file» is said of what Mingo does: an order to leave alone
+    NO_MORE = re.compile(r"\bnon\s+(?:\w+(?:mi|ci)|(?:mi|ci)\s+\w+)\s+pi[uù]\b", re.I)
+
     def _sure(self, text: str, intent: router.Intent | None) -> bool:
         """What the rules found runs at once, without the AI, only when it cannot be read another way: a PC order
         said plainly («alza un po' la musica»), a request of a few words («che ore sono», «ciao mingo»), an order not
         to do something, a text to work on («correggi: …»), a question the AI answers anyway («è vero che…»); or
         when the tiny model, reading the whole request, finds the same: where the two agree the AI changed the right
-        reading more often than a wrong one (2026-12-08, docs/piani/modelli-specifici.md)."""
-        if intent is None:
+        reading more often than a wrong one (2026-12-08, docs/piani/modelli-specifici.md), but for what Mingo looks up on
+        the PC read in a question to know (catalog.LOOKS)."""
+        if intent is None or self._not_asked(text, intent):
             return False
-        if intent.name in ("chat", "dont_act", "write"):
-            return True
+        # a search on the internet the person asked for («cerca su google…», «cerca chi ha inventato il telefono»):
+        # only an answer, nothing done; doubting it asked a question for «telefono» (2026-12-24)
+        if intent.name in ("chat", "dont_act", "write", "web_search"):
+            # «non farmi più sentire la tua voce», «non farmi più vedere la pubblicità»: something to change
+            return not (intent.name == "dont_act" and (catalog.own(text) or self.NO_MORE.search(text)))
+        if intent.name in ("fix_pc", "close_program") and catalog.own(text) and router.asks(text):
+            return False  # «spegni il microfono e non ascoltare nessuno» is said to Mingo's ear: no microphone is broken
+        if intent.name == "reminder" and self.REMIND_ME.match(router.clean(text)):
+            return True  # its day or its hour is read already, or it would not be one
         if intent.name == "pc_do":  # as the rules read it: «metti la musica più piano» is «abbassa il volume»
             meant = router.meant(text)  # not the tiny model: the verbs fool both («abbassa la serranda»)
             return any(pcdo.is_order(t) for t in (text, meant, router.asking.as_order(meant)))
         if len(router.clean(router.asking.as_order(text)).split()) <= classifier.DOUBT_WORDS:
             return True
-        try:
-            if learned.recall(text) == learned.RULES:  # the person picked what the rules read for these words
-                return True
-        except Exception:  # a broken file: the AI reads it, as if nothing was learnt
-            log.exception("could not read what Mingo learnt")
+        if self._right_before(text):
+            return True
         if not classifier.knows_kind(classifier.label_of(intent) or intent.name):
             # the tiny model never learnt this action («metti i .md in una cartella»): it cannot agree, and the AI
             # then chose among its guesses, all wrong (riordina Download, 2026-12-20). «Is it this PC?» still asks
             return True
+        if intent.name in catalog.LOOKS and router.to_know(text):
+            return False
         try:
             return classifier.top(text, 1)[0][0] == (classifier.label_of(intent) or intent.name)
         except Exception:  # a missing or broken model file: the AI reads it
             log.exception("tiny model failed on %r", text[:80])
             return False
+
+    # «ricordami lunedì mattina di pagare la luce», said plainly. Not «ricordami a che ora ho il dentista»
+    REMIND_ME = re.compile(r"\W*(?:(?:mingo|ok|allora|senti|scusa|per favore|puoi|potresti)\W+)*(?:(?:mi|me l[oa]) ricordi|ricord(?:ami|armi|amelo)|avvis(?:ami|armi)|"
+                           r"avvert(?:imi|irmi)|sveglia(?:mi|rmi)|(?:metti|imposta|fai|fammi)(?:mi)? (?:un |una |il |la )?(?:timer|sveglia|promemoria)|suona)\b"
+                           r"(?!\W+(?:(?:a )?che (?:cosa|or[ae]|giorno)|cos\w*|quando|dove|chi|come|qual\w*|quant\w*|se|perch\w*)\b)", re.I)
+
+    def _right_before(self, text: str) -> bool:
+        """Did the person already pick what the rules read for these same words?"""
+        try:
+            return learned.recall(text) == learned.RULES
+        except Exception:  # a broken file: as if nothing was learnt
+            log.exception("could not read what Mingo learnt")
+            return False
+
+    def _not_asked(self, text: str, intent: router.Intent) -> bool:
+        """An action that changes something, read in what does not ask to do it: to know («la modalità scura consuma
+        meno batteria?») or told («mio marito ha messo i pdf in una cartella»). Whoever read it there, rules, tiny model
+        or the AI at 1.00, fell on the words of the PC: files were moved (2026-12-25), and asking costs a «sì» for 3
+        requests in a thousand."""
+        label = classifier.label_of(intent) or intent.name
+        if not catalog.changes(label) or self._right_before(text):
+            return False
+        return router.to_know(text) or intent.name != "pc_do" and label not in catalog.TOLD \
+            and len(router.clean(router.asking.as_order(text)).split()) > classifier.DOUBT_WORDS and not router.asks(text)
 
     OTHER_THING = 0.8  # how sure the AI must be that the request is for another thing, to ask before a PC action
     # the request names this computer: no question to the AI, it is about it (a shortcut for speed, not understanding)
@@ -844,24 +1044,80 @@ class Assistant:
         fell on the same words (15 of 40 new traps, 2026-12-08). One question to the AI, «is it this computer?», one
         token (~0,5 s); if it is sure it is not, Mingo asks instead of doing it: a real request taken for another
         thing (6 of 327 measured) costs one click, not a wrong answer. Only with the big AI, only for the PC's actions,
-        not when the request names the computer."""
-        if intent is None or self.NAMES_THE_PC.search(router.clean(text)):
+        not when the request names the computer. All that is understood passes here before it runs, so an action nobody
+        asked for stops here too, with or without the AI (_not_asked)."""
+        if intent is None:
             return None
         label = classifier.label_of(intent) or intent.name
+        yes_no = {"type": "buttons", "buttons": [
+            btn(f"Sì: {catalog.describe(label)}", "meant", {"name": intent.name, "args": intent.args, "text": text}),
+            btn("No: rispondimi e basta", "answer", {"text": text})]}
+        if self._not_asked(text, intent):
+            log.info("an action read in what does not ask for it: asked")
+            return reply("Vuoi che lo faccia io?", yes_no)
+        if self.NAMES_THE_PC.search(router.clean(text)):
+            return None
         if not catalog.choice(label).startswith("PC: ") or not (self.llm_if_ready() and self.llm.status().get("chooses")):
             return None
-        try:
-            said = self.llm.next_token(catalog.THIS_PC + " /no_think", f"Richiesta: «{router.clean(text)}»",
-                                       catalog.THIS_PC_START)
-        except Exception:
-            log.exception("AI could not tell whether %r is for the PC", text[:80])
-            return None
-        if said.get("2", 0.0) < self.OTHER_THING * (said.get("1", 0.0) + said.get("2", 0.0)) or not said.get("2"):
+        about = self._about_pc(text)
+        if about is None or 1 - about < self.OTHER_THING:
             return None
         log.info("request maybe not for the PC: asked")
-        return reply("Parli di questo computer?", {"type": "buttons", "buttons": [
-            btn(f"Sì: {catalog.describe(label)}", "meant", {"name": intent.name, "args": intent.args, "text": text}),
-            btn("No: rispondimi e basta", "answer", {"text": text})]})
+        return reply("Parli di questo computer?", yes_no)
+
+    _asked_pc: tuple = ("", None)  # the last answer of _about_pc: _told_fault and _other_thing ask for the same request
+
+    def _about_pc(self, text: str) -> float | None:
+        """How sure the AI is that a request is about this computer: one token, ~0,5 s. None when it did not say."""
+        if self._asked_pc[0] != text:
+            self._asked_pc = (text, self._yes(catalog.THIS_PC, f"Richiesta: «{router.clean(text)}»", catalog.THIS_PC_START))
+        return self._asked_pc[1]
+
+    def _yes(self, asked: str, user: str, start: str) -> float | None:
+        """How sure the AI is of 1 against 2 in its answer to a question of one token. None when it did not say."""
+        try:
+            said = self.llm.next_token(asked + " /no_think", user, start)
+        except Exception:
+            log.exception("the AI did not answer 1 or 2 about %r", user[:80])
+            return None
+        yes, no = said.get("1", 0.0), said.get("2", 0.0)
+        return yes / (yes + no) if yes + no else None
+
+    FAULT = 0.35  # how sure the tiny model must be of a problem of the PC; the same results from 0.2 up to here
+
+    def _told_fault(self, text: str) -> router.Intent | None:
+        """A problem of this computer told in everyday words («la stampante fa rumore ma il foglio esce bianco»): the AI
+        that chooses takes it for talk, 100% «in words», and yet asked apart it says it is about the PC. The tiny model
+        knows the problems: where the two agree it is that one. Not a question to know nor an order. Measured 2026-12-26
+        on the 199 of 501 sentences the AI answered in words: 4 more right, none lost."""
+        if router.to_know(text) or router.asks(text) or context.follows_on(text):  # «e in tedesco?» after a translation
+            return None
+        try:
+            label, sure = classifier.top(text, 1)[0]
+        except Exception:  # a missing or broken model file: in words, as the AI said
+            log.exception("tiny model failed on %r", text[:80])
+            return None
+        if not label.startswith("fix_pc:") or sure < self.FAULT or (self._about_pc(text) or 0) < self.OTHER_THING:
+            return None
+        return classifier.to_intent(label)
+
+    PASSED_OVER = 0.3  # how sure the tiny model must be of an action for the AI, that answers in words, to look at it again
+
+    def _passed_over(self, text: str, keys: list[str]) -> router.Intent | dict | None:
+        """The AI answers in words, but the first of the list is an action the tiny model believes in: asked about that one alone, the AI sees
+        what it passed over («cosa hai appena fatto?», «ho i documenti tutti sparsi sul desktop, dagli un ordine»). What changes something is
+        only asked, and only for an order. Not to write in the window in front: every «scrivimi due righe» looked like that. Measured 2026-12-26
+        on 107 sentences the AI answered in words: 16 of the 17 the tiny model had right, and none of those that wanted words."""
+        try:
+            best, p = classifier.top(text, 1)[0]
+        except Exception:  # a missing or broken model file: in words, as the AI said
+            log.exception("tiny model failed on %r", text[:80])
+            return None
+        changes = catalog.changes(best)
+        if best not in keys or p < self.PASSED_OVER or best == "type_here" or best.startswith("fix_pc:") or changes and not router.asks(text) \
+                or (self._yes(catalog.WANTS_IT, f"Frase: «{router.clean(text)}»\nMingo sa: «{catalog.describe(best)}»", catalog.WANTS_START) or 0) < 0.9:
+            return None
+        return self._ask_between(text, None, None, keys, [keys.index(best) + 1]) if changes else self._from_choice(best, text)
 
     CHOICES = 3  # the tiny model's best guesses the AI chooses among, besides what the rules found and «chat»
 
@@ -872,11 +1128,21 @@ class Assistant:
         A dict when Mingo asks; None when the AI could not answer, said «none of these» to what the rules read, or
         picked what cannot be run: the old way then."""
         said_id = (classifier.label_of(said) or said.name) if said is not None else None
-        options = {said_id: said} if said_id else {}
+        own = catalog.own(text) if self.handler("listen") else []
+        options = ({said_id: said} if said_id else {}) | dict.fromkeys(own)
         for label in self._choices(text):
-            if len(options) >= self.CHOICES + bool(said_id):
+            if len(options) >= min(self.CHOICES + bool(said_id) + len(own), 8):  # the answer is one digit, 9 is «in words»
                 break
             options.setdefault(label, None)
+        only_know = router.to_know(text)
+
+        def fits(label: str) -> bool:
+            """Not an action for a question to know, nor what its package says it cannot do with these words (a tool
+            `can_calc`: «quanto mi deve Paolo» is no sum)."""
+            reader = self.tool(f"can_{label}")
+            return not (only_know and catalog.changes(label)) and (reader is None or bool(reader(self, text)))
+        # taken away, not replaced by worse guesses, which the AI then picked
+        options = {k: v for k, v in options.items() if k == said_id or fits(k)}
         options.pop("niente", None)
         options.pop("chat", None)
         keys = list(options)
@@ -892,7 +1158,11 @@ class Assistant:
         if not order:
             return None
         n = order[0]
-        if sure[str(n)] < self.UNSURE * sum(sure[str(i)] for i in order):
+        picked = keys[n - 1] if 0 < n <= len(keys) else ""
+        # not an order of the PC the rules read too and that is taken back in a word: «me la fai ripartire la musica?»
+        does = picked and catalog.changes(picked) and not (
+            picked == said_id and picked.startswith("pc_do:") and picked not in classifier.RISKY)
+        if sure[str(n)] < (self.SURE_TO_DO if does else self.UNSURE) * sum(sure[str(i)] for i in order):
             asked = self._ask_between(text, said, said_id, keys, order)
             if asked:
                 return asked
@@ -902,25 +1172,45 @@ class Assistant:
             if asked:
                 return asked
         if n == 0 and said is not None:
-            return None  # none of these, though the rules read something: the old way (the tiny model's doubt, then it)
+            # none of these, though the rules read something: the old way (the tiny model's doubt, then it), but for
+            # an action that changes something a question
+            return self._ask_between(text, said, said_id, keys, [1]) if catalog.changes(said_id) else None
         self._ai_picked = 0 < n <= len(keys)  # an action the AI picked (learnt), not «words» nor the rules kept
         if n in (0, len(keys) + 1):
             # words: a question, an apparatus that is not the PC. «None of these» with nothing the rules read is no
-            # action either: the AI with every action found the right one 2 times in 34, after up to 17 s. An action
-            # the rules read is not replaced by words: the AI cannot tell the weather (4 right of 4; 2026-12-08)
+            # action either: the AI with every action found the right one 2 times in 34, after up to 17 s. An answer
+            # the rules read is not replaced by words: the AI cannot tell the weather (4 right of 4; 2026-12-08). An
+            # action that changes something is: it runs only if nobody who read the whole request says it was not asked;
+            # and so is what Mingo looks up on the PC, for a question to know: «dove si fa il passaporto?» is no file
             if classifier.told_not_to(text):
                 return router.Intent("dont_act")
-            return said or router.Intent("chat")
+            if said is None:
+                return self._told_fault(text) or self._passed_over(text, keys) or router.Intent("chat")
+            words = catalog.changes(said_id) or said.name not in catalog.KNOWS and router.to_know(text)
+            return router.Intent("chat") if words else said
         if keys[n - 1] == said_id:
             return said
-        if classifier.told_not_to(text):  # «non abbassare il volume»: never an action on the AI's word
+        # «non abbassare il volume»: never an action on the AI's word. «Non stare a sentire» is to stop listening
+        if classifier.told_not_to(text) and keys[n - 1] not in ("listen:off", "speak_answers:off") \
+                and (catalog.changes(keys[n - 1]) or not self.NO_MORE.search(text)):
             return router.Intent("dont_act")
+        # an order for the PC only the AI saw is asked: verbs fool both («abbassa la serranda» → the volume). Not one that does no
+        # harm and is put back in a word («annulla»), when it is an order and surely for this computer
+        if picked in self.HARMLESS and (not does or router.asks(text)) and (self._about_pc(text) or 0) >= (0.95 if does else 0.8):
+            return router.Intent("pc_do", {"action": picked.partition(":")[2]})
         return self._from_choice(keys[n - 1], text)
 
+    # Measured 2026-12-26 on 20 new ways to say them and 25 traps: 5 of the 8 orders understood and yet asked are now done, none of the 25 traps; no trap done
+    HARMLESS = {f"pc_do:{a}" for a in ("volume_up", "volume_down", "mute", "unmute", "brightness_up", "brightness_down", "media_next", "media_prev",
+                                       "media_play", "media_pause", "battery_level")}
     # Below this the AI is not sure between two readings: Mingo asks, with both and «rispondimi e basta». Measured
     # 2026-12-24: under 0.9 the new requests were all wrong (4 of 4) and of the 424 sentences only traps were right
     # («chiudi la finestra» is no shutdown), where a question does no harm: one click instead of a wrong action
     UNSURE = 0.9
+    # An action that changes something (a file, the agenda, what Mingo remembers) needs the AI surer: of the 40 it
+    # picked right on six sets none was under 0.98, the wrong ones were at 0.90, 0.92, 0.97 («vado a letto, a domani»
+    # in the agenda; 2026-12-25)
+    SURE_TO_DO = 0.98
 
     def _ask_between(self, text: str, said: router.Intent | None, said_id: str | None, keys: list[str],
                      order: list[int]) -> dict | None:
@@ -935,7 +1225,7 @@ class Assistant:
                 buttons.append(btn(f"Intendi: {self._meaning(said, key)}?", "as_said", {"text": text}))
                 continue
             if classifier.to_intent(key):  # a guide, a problem of the PC, an order: the tiny model's own button
-                buttons.append(btn(f"Intendi: {classifier.describe(key)}?", "guess", {"label": key, "text": text}))
+                buttons.append(btn(f"Intendi: {catalog.describe(key)}?", "guess", {"label": key, "text": text}))
                 continue
             intent = self._from_choice(key, text)
             if isinstance(intent, router.Intent):
@@ -1002,6 +1292,10 @@ class Assistant:
             return reply("Non sono sicuro di aver capito bene. Intendi questo?", {"type": "buttons", "buttons": [
                 btn(f"Intendi: {classifier.describe(label)}?", "guess", {"label": label, "text": text}),
                 btn("Nessuna: rispondimi e basta", "answer", {"text": text})]})
+        if label == "listen:on":  # the microphone always open: never on the AI's word alone
+            return reply("Vuoi che ascolti sempre quello che si dice qui?", {"type": "buttons", "buttons": [
+                btn("Sì, ascolta sempre", "guess", {"label": label, "text": text}),
+                btn("No: rispondimi e basta", "answer", {"text": text})]})
         intent = classifier.to_intent(label)
         if intent is None and label in router.EVERYDAY_INTENTS:
             intent = router.Intent(label, {} if label == "time" else {"text": text})  # dates, numbers: the sentence
@@ -1058,20 +1352,19 @@ class Assistant:
         if said:
             return said
         skill = next((s for s in catalog.CORE + catalog.available(self) if intent.name in (s.id, s.runs) and s.does), None)
-        what = next((v for v in intent.args.values() if isinstance(v, str) and v.strip()), "")
-        does = skill.does.split(" (")[0].split(",")[0] if skill else intent.name
-        return f"{does}: «{what[:40]}»" if what else does
+        return (skill.does.split(" (")[0].split(",")[0] if skill else catalog.describe(label or intent.name)) + self._what(intent)
 
     def act_meant(self, name: str, args: dict | None = None, text: str = "") -> dict:
-        """The «Intendi…?» button with what the AI understood: only an action the AI may pick."""
-        allowed = {s.runs for s in catalog.available(self)} | {s.id for s in catalog.available(self)} | {"file_task"}
-        if name not in allowed or not self.handler(name):
+        """The «Intendi…?» and «Sì» buttons with what was understood, by the AI or by the rules."""
+        if not self.handler(name):
             off = packages.switched_off(self, f"do_{name}")
             return reply(off or "Questo da qui non lo so fare.", kind="warn")
         intent = router.Intent(name, dict(args or {}))
         label = classifier.label_of(intent)
         if text and label and classifier.to_intent(label):  # the next time it is said like this, no question
             learned.remember(text, label)
+        elif text and (said := router.route(text)) and (said.name, said.args) == (name, intent.args):
+            learned.remember(text, learned.RULES)
         return self._run(intent, text)
 
     def act_answer(self, text: str) -> dict:
@@ -1107,14 +1400,15 @@ class Assistant:
         # what the AI understood is a shortcut for what the rules do not read, never above them: a wrong reading
         # learnt once («i .md sul desktop» → riordina Download) came back every time (2026-12-20)
         if known and self.handler(known[0]) and router.route(text) is None:
-            return router.Intent(known[0], known[1], confidence=0.6)
+            intent = router.Intent(known[0], known[1], confidence=0.6)
+            return None if self._not_asked(text, intent) else intent
         return classifier.to_intent(label) if label and label != learned.RULES else None
 
     def _doubt(self, text: str, intent: router.Intent) -> dict | None:
         """The rules understood one thing and the tiny model is sure of another («non riesco a leggere, è tutto
         minuscolo»: the resolution for the rules, the small text for the model): Mingo asks, with both, instead of
         guessing."""
-        if intent.name == "chat":  # «è vero che si rovina la batteria?», «traduci: …»: a question, the AI answers it
+        if intent.name in ("chat", "web_search"):  # «è vero che si rovina la batteria?», «cerca su internet…»: answers
             return None
         if intent.name == "pc_do" and (pcdo.is_order(text) or pcdo.is_order(router.asking.as_order(text))):
             return None  # «diminuisci l'audio», «potresti abbassare il volume?» are orders, not a broken sound
@@ -1229,7 +1523,7 @@ class Assistant:
             if item["undoable"]:
                 when = time.strftime("%d/%m alle %H:%M", time.localtime(item["ts"]))
                 return reply(f"L'ultima cosa che posso annullare è del {when}: «{item['summary']}». La annullo?",
-                             undo_block(item["id"]))
+                             {"type": "buttons", "buttons": [btn("Annulla", "undo", {"id": item["id"]}, style="primary")]})
         return reply("Non c'è niente da annullare.")
 
     def llm_if_ready(self):
@@ -1371,56 +1665,290 @@ class Assistant:
 
     ISLAND_MESSAGE_SECONDS = 9
 
-    def island_say(self, text: str, kind: str = "info", seconds: float | None = None, more: bool = False) -> None:
+    def island_say(self, text: str, kind: str = "info", seconds: float | None = None, more: bool = False,
+                   voice: bool = False) -> None:
         """A short message in the island (an answer, a warning): it widens a moment, then goes back small.
-        more: there is a longer answer, opened in the chat with «Leggi tutto»."""
-        self.island_message = (text, kind, time.time() + (seconds or self.ISLAND_MESSAGE_SECONDS), more)
+        more: there is a longer answer, opened in the chat with «Leggi tutto». voice: it answers what was said aloud, in the
+        same place and as big."""
+        self.island_message = (text, kind, time.time() + (seconds or self.ISLAND_MESSAGE_SECONDS), more, voice)
+
+    def island_ask(self, id: str, text: str, tail: str, buttons: list[dict], seconds: float = 30, more: bool = False,
+                   voice: bool = False) -> None:
+        """A question in the island with its buttons (answer.btn), for `seconds` from when it is seen. It never speaks
+        and never opens the chat. `tail` is its second line, never cut (a day and an hour). more, voice: as island_say."""
+        self.island_question = {"id": id, "text": text, "tail": tail, "buttons": buttons, "seconds": seconds,
+                                "until": time.time() + seconds if voice else None, "more": more, "voice": voice}
+
+    def _question_now(self) -> dict | None:
+        ask = self.island_question
+        return ask if ask and (not ask["until"] or ask["until"] > time.time()) else None
+
+    def island_unask(self, id: str) -> None:
+        """Answered elsewhere, or no longer true: the question goes away."""
+        if self.island_question and self.island_question["id"] == id:
+            self.island_question = None
+
+    def island_press(self, id: str, n: int) -> None:
+        """A button of the question in the island: Mingo does it and says it there, with the answer's first button."""
+        question = self.island_question
+        if not question or question["id"] != id or not 0 <= n < len(question["buttons"]):
+            return
+        self.quiet()  # it was reading the question, or listening for the answer
+        self.island_question = None
+        self.island_say(VOICE_WAIT, seconds=60, voice=question["voice"])  # a calendar on the internet may take some seconds
+        answer = self.act(question["buttons"][n]["action"], question["buttons"][n]["args"])
+        self.island_message = None
+        if question["voice"] and answer.get("text"):
+            return self.say_aloud(answer["text"], answer.get("kind", "info"), answer.get("blocks"))
+        text, kind, blocks = answer.get("text", ""), answer.get("kind", "info"), answer.get("blocks") or []
+        lines = [spoken(line) for line in text.split("\n\n") if line]
+        if not lines:
+            return
+        self.last_answer = {"heard": "", "text": text, "blocks": blocks, "kind": kind}
+        shown = " ".join(lines[:1] + lines[1:][-1:])  # what it did, and the last thing it says about it («Alla stessa ora hai già…»)
+        buttons = [b for block in blocks for b in block.get("buttons", [])][:1]
+        more = _more(text, blocks, shown, buttons)
+        if buttons:
+            self.island_ask(id + "+", self.sir(shown), "", buttons, seconds=12, more=more)
+        else:
+            self.island_say(self.sir(shown), kind, more=more)
+
+    def listening(self) -> str:
+        """Is the microphone open on what is said in the room («Ascolta sempre», in the everyday package)? "on",
+        "lost" when the microphone does not answer, "" when it is closed."""
+        tool = self.tool("listening")
+        return tool(self) if tool else ""
 
     def act_last_answer(self) -> dict:
         """«Leggi tutto» in the island: the whole answer to what you asked aloud, in the chat (nothing done again)."""
         last = self.last_answer
         if not last:
             return reply("Non ho una risposta da mostrarti: chiedimi qualcosa.")
-        return {**{k: v for k, v in last.items() if k != "heard"},
-                "text": f"Mi hai chiesto: «{last['heard']}»\n\n{last.get('text', '')}"}
+        asked = f"Mi hai chiesto: «{last['heard']}»\n\n" if last["heard"] else ""  # nothing: Mingo spoke first
+        return {**{k: v for k, v in last.items() if k != "heard"}, "text": asked + last.get("text", "")}
+
+    def sir(self, text: str) -> str:
+        """What Mingo is about to say, with how the person wants to be called: «Fatto, signore.». With "": that alone."""
+        title = appearance.normalize(self.settings.appearance)["call_me"]
+        return titled(text, title) if text else title
+
+    def say_aloud(self, text: str, kind: str = "info", blocks: list | None = None, asks: bool = False) -> None:
+        """Written in the island and read aloud, the first sentences: an answer to what was said, or something Mingo says
+        first. The whole of it is in the chat, with «Leggi tutto». Also with `speak_replies` off: that is for the answers
+        written in the chat, who speaks to Mingo is answered aloud (■ makes it quiet). A question is then listened to for
+        its answer; `asks`: it is one also without a «?» at the end."""
+        said, blocks = spoken(text), blocks or []
+        self.last_answer = {"heard": "", "text": text, "blocks": blocks, "kind": kind}
+        buttons, asks = island_buttons(blocks), asks or said.endswith("?") or context.asks(text)
+        more = _more(text, blocks, said, buttons)
+        if said.endswith("?") and (names := context.read_out(blocks)):  # «Quale sposto? Dentista o cena da Paolo?»
+            said = f"{said} {names}"
+        elif said.endswith(":") and (rows := context.read_rows(blocks)):  # «Domani hai 2 impegni: dentista, domani alle 10:00; …»
+            said = f"{said} {rows}"
+        said = self.sir(said) if said else ""
+        seconds = (30 if asks else 14 if more or buttons else self.ISLAND_MESSAGE_SECONDS) + len(said) / 10
+        self.island_message = question = None
+        self.island_unask("answer")
+        if asks or buttons:
+            question = re.split(r"(?<=[.!?])\s+", said)[-1]  # of a long answer that ends with one, what is there to answer
+            self.island_ask("answer", question if question.endswith("?") and len(said) > 100 else said, "", buttons, seconds, more,
+                            voice=True)
+            question = self.island_question
+        else:
+            self.island_say(said or self.sir("Fatto."), kind, seconds, more, voice=True)
+        if said and self.speaker.say(said):
+            rest = VOICE_ANSWER + 2 if asks else ISLAND_REST[bool(more or buttons)]
+            threading.Thread(target=self._close_soon, args=(question or self.island_message, rest), name="island-close", daemon=True).start()
+        if asks:
+            threading.Thread(target=self._listen_on, args=(question,), name="voice-answer", daemon=True).start()
+
+    def _close_soon(self, shown: tuple | dict, rest: float) -> None:
+        """What was read aloud does not stay in the island after the last word (the user, 2026-12-31): only `rest` seconds."""
+        while self.speaker.speaking():
+            time.sleep(0.05)
+        until = time.time() + rest
+        if self.island_message is shown:
+            self.island_message = (*shown[:2], until, *shown[3:])
+        elif self.island_question is shown:
+            shown["until"] = until
+
+    def _listen_on(self, question: dict) -> None:
+        """Once its question has been read, Mingo listens for the answer by itself: no «Hey Mingo», no click. Not after ■,
+        nor if the question is gone meanwhile (a button pressed, another request)."""
+        while self.speaker.speaking() or self.voice_state:
+            time.sleep(0.05)
+        if self.island_question is not question or question.get("quiet") or self._answers >= VOICE_ANSWERS:
+            return
+        expect = self.tool("expect")  # the ear that is always open, when it is; or the island's microphone
+        by_ear = bool(expect and expect(self, VOICE_ANSWER))
+        if self._start_turn(by_ear):
+            self._run_turn(by_ear, question)
+
+    def quiet(self) -> None:
+        """■: what is being said to Mingo is thrown away, or what it is thinking about, or what it reads stops. And it does
+        not listen for an answer."""
+        if self.island_question:
+            self.island_question["quiet"] = True
+        if self.voice_state == "listening":
+            self.recorder.cancel()
+        else:
+            STOP.now()
+            self.speaker.stop()
 
     def voice_turn(self) -> dict:
-        """The island's microphone: you speak, Mingo does it and answers aloud, in a few words."""
-        self.voice_state = "listening"
-        self.recorder.cancelled, self.recorder.state = False, ""
+        """The island's microphone: you speak, Mingo does it and answers there and aloud, in a few words."""
+        return self._run_turn(by_ear=False) if self._start_turn(by_ear=False) else {"cancelled": True}
+
+    def hear(self, words: str, final: bool) -> None:
+        """What is said to Mingo without touching the PC, from the ear that is always open (audio/ambient.py), on its
+        thread: it returns at once. ("", False): «Hey Mingo» just heard, the island listens. (words, False): the words
+        understood until now. (words, True): Mingo does it and answers, like voice_turn. ("", True): nobody said anything
+        more, the island closes without a word. Not listened to while Mingo hears the island's microphone, or thinks."""
+        words = clean_transcript(words)
+        with self._turn:
+            if time.monotonic() < self._ear_skip and (words or final):
+                self._ear_skip = 0.0 if final else time.monotonic() + 5
+                return
+            if (words or not final) and self._start_turn(by_ear=True):
+                threading.Thread(target=self._run_turn, args=(True,), name="voice-turn", daemon=True).start()
+            if self.by_ear:
+                self.voice_words, self._ear_at = words, time.monotonic()
+                if final:
+                    self._ear_done()
+
+    def _start_turn(self, by_ear: bool) -> bool:
+        """Mingo starts listening to a request; False if it is already busy with one, or its microphone is."""
+        with self._turn:
+            if self.voice_state or self.recorder.active:
+                return False
+            self.voice_state, self.voice_words, self.by_ear = "listening", "", by_ear
+            self.recorder.cancelled, self.recorder.state, self.island_message = False, "", None
+            if by_ear:  # its microphone is open already
+                self.recorder.state, self._ear_at = "hearing", time.monotonic()
+                self.recorder.stop_event.clear()
+        self.speaker.stop()
+        return True
+
+    def _ear_done(self) -> None:
+        self.by_ear, self.voice_state, self.recorder.state = False, "thinking", "done"
+        self.recorder.stop_event.set()
+
+    EAR_LOST = 20  # seconds without a word from the ear: it was closed in the middle of the phrase
+
+    def _from_ear(self, wait: float | None) -> dict:
+        """The request as the ear hears it (hear), in the way listen() gives the one of the microphone."""
+        self.warm_ai()  # while the person speaks
+        while not self.recorder.stop_event.wait(0.2):
+            # a second more than the ear itself waits: the first words come after they are said
+            if time.monotonic() - self._ear_at > (wait + 1 if wait and not self.voice_words else self.EAR_LOST):
+                break
+        with self._turn:
+            if self.by_ear:
+                if self.recorder.stop_event.is_set():  # ■ or send: the ear still hears the rest of the phrase, not for Mingo
+                    self._ear_skip = time.monotonic() + 5
+                else:
+                    self.voice_words = ""  # half a phrase is never done
+                self._ear_done()
+        if self.recorder.cancelled:
+            return {"cancelled": True}
+        return {"text": self.voice_words}
+
+    def _run_turn(self, by_ear: bool, question: dict | None = None) -> dict:
+        """From listening to the answer, for both microphones: the island's and the ear's. question: what Mingo has just
+        asked; when nobody answers it closes without a word, and only its buttons stay for a while."""
         try:
-            heard = self.listen(quick=True)
+            self.speaker.prepare(*map(self.sir, VOICE_MEANWHILE))
+            wait = VOICE_ANSWER if question else None
+            heard = self._from_ear(wait) if by_ear else self.listen(quick=True, wait=wait)
+            if question and not heard.get("text"):
+                if self.island_question is question and (heard.get("cancelled") or not question["buttons"]):
+                    self.island_question = None
+                question["until"] = time.time() + ISLAND_REST[True]
+                return heard
             if heard.get("cancelled"):
                 self.island_say("Annullato.", "info", seconds=2)
                 return heard
             if heard.get("error"):
-                self.island_say(heard["error"], "warn")
-                self.speaker.say(heard["error"])
+                self.say_aloud(heard["error"], "warn")
                 return heard
-            self.voice_state = "thinking"
-            self.voice_mode = True
+            if not heard["text"]:  # «Hey Mingo», and then nothing
+                return heard
+            words = self.voice_words = heard["text"]
+            self.voice_state, self.voice_mode = "thinking", True
+            self._answers = self._answers + 1 if question else 0
+            ready = threading.Event()
+            meanwhile = threading.Thread(target=self._meanwhile, args=(ready,), name="voice-meanwhile", daemon=True)
+            meanwhile.start()
             try:
-                answer = self.handle(heard["text"], voice=True)
+                pressed = self._answer_question(words, question)
+                answer = pressed or self.handle(words, voice=True)
             finally:
                 self.voice_mode = False
-            said = spoken(answer.get("text", ""))
-            self.last_answer = {"heard": heard["text"], **answer}
-            more = said != answer.get("text", "").strip() or bool(answer.get("blocks"))
-            self.island_say(said or "Fatto.", answer.get("kind", "info"), seconds=14 if more else None, more=more)
-            if said:
-                self.speaker.say(said)
-            return {"heard": heard["text"], **answer}
+                ready.set()
+            if answer.get("hush"):  # the next slide: seen, not said over who is presenting
+                self.speaker.stop()
+                self.last_answer = {"heard": words, **answer}
+                return self.last_answer
+            if answer.get("stopped"):
+                self.speaker.stop()  # «Un momento.» was about to be said
+                self.island_say("Mi sono fermato.", seconds=2, voice=True)
+                return answer
+            meanwhile.join(2)  # the answer does not cut «Un momento» in half; no longer: a file may be being read instead
+            if question and not (pressed or self._did):  # not understood, twice: perhaps nobody is talking to Mingo
+                self._answers = VOICE_ANSWERS
+            text, kind, blocks = answer.get("text", ""), answer.get("kind", "info"), answer.get("blocks")
+            if answer.get("silent") and self.speaker.speaking():  # «leggimi il file»: it is being read, not to be talked over
+                self.island_say(self.sir(spoken(text)), kind, seconds=14, more=True, voice=True)
+            else:
+                # «Ecco come le metterei in ordine: …» waits for a yes; «Ascolto la lezione.» [Ferma] is done: it does not
+                # listen, and does not answer aloud to the «buongiorno a tutti» of the class
+                self.say_aloud(text, kind, blocks, asks=bool(self.asked or self.waiting and kind != "ok"))
+            self.last_answer = {"heard": words, **answer}
+            return self.last_answer
         finally:
-            self.voice_state = ""
+            self.voice_state, self.by_ear = "", False
             self.recorder.cancelled = False
+
+    def _meanwhile(self, ready: threading.Event) -> None:
+        """The answer takes its time (the AI, the internet): a few words, never the same twice in a row, until they are said."""
+        if ready.wait(VOICE_PATIENCE) or self.speaker.speaking():
+            return
+        self._meanwhiles += 1
+        self.speaker.say(self.sir(VOICE_MEANWHILE[self._meanwhiles % len(VOICE_MEANWHILE)]))
+        while self.speaker.speaking():
+            time.sleep(0.05)
+
+    def _answer_question(self, words: str, asked: dict | None = None) -> dict | None:
+        """«Sì», «no» said to the question that is in the island: its button. None when it is something else. asked: the one
+        Mingo was waiting for the answer to, whatever is in the island now."""
+        ask, said = self._question_now(), router.normalize(words)
+        ask = ask and (asked or ask)  # none any more: a button was pressed meanwhile
+        if not ask or not ask["buttons"]:
+            return None
+        question = context.wants_yes(f"{ask['text']} {ask['tail']}")  # to a question «ok» is no thanks; to «Ho trovato 4 doppioni.» it is
+        yes = (context.AGREES if question else YES).fullmatch(said.strip(" !.,")) or context.says_again(said.strip(" !.,"), ask["text"])
+        no = context.REFUSES.fullmatch(said)
+        if not (yes or no) or not (asked or question):
+            return None
+        button = next((b for b in ask["buttons"] if b["label"].startswith("Sì" if yes else "No")), None)
+        if yes and not button:
+            if len(ask["buttons"]) > 1:  # «Word o PDF?» › «sì»
+                return None
+            button = ask["buttons"][0]
+        self.island_unask(ask["id"])
+        self.waiting = self.asked = None
+        answer = self.act(button["action"], button["args"]) if button else {}
+        return answer if answer.get("text") else reply("Va bene.", kind="ok")
 
     def visual_view(self) -> dict:
         view = self.island_view()
+        view["reading"] = self.speaker.speaking() and view["kind"] != "think"  # ■ makes it quiet; not «Un momento, signore.»
         view["appearance"] = appearance.normalize(self.settings.appearance)
         skin = self.visual_activity.current()
         if skin == "idle":
             skin = {"index": "search", "download": "transfer", "doc": "modify", "fix": "modify"}.get(view.get("kind"), "idle")
         view["skin"] = skin
+        view["listening"] = self.listening()
         return view
 
     def island_view(self) -> dict:
@@ -1428,24 +1956,30 @@ class Assistant:
         def mb(n: int) -> str:
             return f"{n / 1024**2:,.0f} MB".replace(",", ".")
 
-        if self.voice_state == "listening" and self.recorder.cancelled:  # ■ pressed: nothing will be sent
-            return {"text": "Annullato.", "kind": "say", "level": "", "busy": False}
-        if self.voice_state == "listening" and self.recorder.state == "done":  # send pressed: now it is understanding
-            return {"text": "Ci penso…", "kind": "think", "busy": True}
-        if self.voice_state == "listening" and self.recorder.state != "hearing":  # the microphone is opening
-            return {"text": VOICE_WAIT, "kind": "mic", "busy": True, "voice": True}
-        words = self.voice_words
-        if len(words) > 42:  # the newest words: the island cuts the end of what does not fit
-            words = "…" + words[-42:].split(" ", 1)[-1]
-        if self.voice_state == "listening":  # the island's microphone: send (paper plane) sends what you said, ■ throws it away
-            return {"text": f"«{words}»" if words else VOICE_LISTENING, "kind": "mic", "busy": True, "voice": True}
+        words, ask = f"«{self.voice_words}»" if self.voice_words else "", self._question_now()
+        # voice: what is said to Mingo and what it answers, in the same place, on two lines
+        if self.voice_state == "listening" and self.recorder.cancelled and not (ask or self.island_message):  # ■: nothing is sent
+            return {"text": "Annullato.", "kind": "say", "level": "", "busy": False, "voice": True}
+        if self.voice_state == "thinking" or self.voice_state and self.recorder.state == "done":
+            # with what it understood: who spoke sees at once if it is right
+            return {"text": words or VOICE_THINKING, "tail": VOICE_THINKING if words else "", "kind": "think", "busy": True,
+                    "voice": True}
+        if self.voice_state:  # the island's microphone: send (paper plane) sends what you said, ■ throws it away
+            now = words or (VOICE_LISTENING if self.recorder.state == "hearing" else VOICE_WAIT)
+            view = {"text": now, "kind": "mic", "busy": True, "voice": True}
+            return view | self._question_view(ask) | {"text": f"{ask['text']} {ask['tail']}".strip(), "tail": now} if ask else view
         if self.recorder.active and not self.dictation.active:
-            return {"text": f"«{words}»" if words else "Ti ascolto… premi ■ quando hai finito", "kind": "mic", "busy": True}
-        if self.voice_state == "thinking":
-            return {"text": "Ci penso…", "kind": "think", "busy": True}
+            if len(words) > 44:  # one line: the newest words
+                words = "«…" + words[-43:].split(" ", 1)[-1]
+            return {"text": words or "Ti ascolto… premi ■ quando hai finito", "kind": "mic", "busy": True}
         msg = self.island_message
         if msg and msg[2] > time.time():
-            return {"text": msg[0], "kind": "say", "level": msg[1], "busy": False, "more": msg[3]}
+            return {"text": msg[0], "kind": "say", "level": msg[1], "busy": False, "more": msg[3], "voice": msg[4]}
+        if ask and not ask["until"] and self.island_free():
+            ask["until"] = time.time() + ask["seconds"]
+        if ask:
+            return {"text": ask["text"], "tail": ask["tail"], "kind": "ask", "busy": False, "more": ask["more"],
+                    "voice": ask["voice"]} | self._question_view(ask)
         if self.dictation.active:
             return {"text": "Dettatura: parla pure", "kind": "mic", "busy": True}
         st = self.live_status()
@@ -1468,7 +2002,13 @@ class Assistant:
                         "kind": "download", "busy": True, "quiet": True}
         if self.index.building:
             return {"text": "Imparo dove sono i tuoi file…", "kind": "index", "busy": True, "quiet": True}
+        if self.speaker.speaking():
+            return {"text": "Leggo ad alta voce…", "kind": "read", "busy": True}
         return {"text": "", "kind": "idle", "busy": False}
+
+    @staticmethod
+    def _question_view(ask: dict) -> dict:
+        return {"id": ask["id"], "buttons": [b["label"] for b in ask["buttons"]]}
 
     def live_fix_status(self) -> dict | None:
         c = self.state.get("documents", {}).get("live_fix")  # the documents package's correction while you write
@@ -1477,18 +2017,20 @@ class Assistant:
     # ---- button actions -----------------------------------------------------
 
     def act(self, name: str, args: dict) -> dict:
-        self.asked = None  # a button pressed: what the answer asked is settled
+        self.asked, self.shown, self.undo_button = None, [], None  # a button pressed: what the answer asked is settled
         handler = getattr(self, f"act_{name}", None) or packages.find(self, f"act_{name}")
         log.info("action %s", name)  # which button ran (only its name): «who pressed Annulla?» is in the log
         if not handler:
             off = packages.switched_off(self, f"act_{name}")
             return reply(off, kind="warn") if off else reply("Azione sconosciuta.", kind="error")
         try:
-            with self.visual_activity.show(name, args):
+            with STOP.during(), self.visual_activity.show(name, args):
                 answer = handler(**args)
             if isinstance(answer, dict):
                 self.conversation.note_files(answer)
             return answer
+        except Stopped:
+            return reply("Va bene, mi sono fermato.") | {"stopped": True}
         except EngineUnavailable as exc:
             return self.llm_missing(str(exc))
         except (ValueError, PermissionError, FileNotFoundError) as exc:
@@ -1548,9 +2090,9 @@ class Assistant:
             self.news.drop_action(int(id))
         back = [(dst, src) for src, dst in moves if not Path(dst).exists()]
         self.index.apply_moves(back, keep_under=self.roots())
-        text = f"Annullato: ho rimesso a posto {restored} file."
-        if problems:
-            text += " Alcuni non li ho potuti ripristinare: " + "; ".join(problems[:5])
+        text = f"Annullato: ho rimesso a posto {restored} file." if restored else "Annullato."
+        if problems:  # never «Annullato» for what is still there
+            text = (f"{text} Alcuni non li ho potuti ripristinare: " if restored else "Non ho annullato niente: ") + "; ".join(problems[:5])
         return reply(text, kind="ok" if not problems else "warn")
 
     def act_download_model(self) -> dict:

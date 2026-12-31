@@ -221,19 +221,34 @@ def no_activate(hwnd: int) -> None:
     user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | 0x08000000)  # WS_EX_NOACTIVATE
 
 
-def fullscreen_in_front() -> bool:
-    """A game, a full-screen video or a presentation is in front: the island steps aside."""
+def _notification_state() -> int:
+    """What Windows says the person is doing (its QUNS_ numbers), 0 when it does not say."""
     if not IS_WINDOWS:
-        return False
+        return 0
     state = ctypes.c_int(0)
     try:
         if _dll("shell32").SHQueryUserNotificationState(ctypes.byref(state)) != 0:
-            return False
+            return 0
     except (AttributeError, OSError):
+        return 0
+    return state.value
+
+
+def away() -> bool:
+    """Nobody can see the screen: the PC is locked, the screen saver is on, another user is in front."""
+    return _notification_state() == 1  # QUNS_NOT_PRESENT
+
+
+def fullscreen_in_front() -> bool:
+    """A game or a full-screen video is in front: the island steps aside. Not for PowerPoint's own presentation: «Hey Mingo,
+    avanti» changes the slide."""
+    front = _user32().GetForegroundWindow()
+    if front and front == _user32().FindWindowW("screenClass", None):
         return False
-    if state.value in (3, 4):  # QUNS_RUNNING_D3D_FULL_SCREEN (a game), QUNS_PRESENTATION_MODE
+    state = _notification_state()
+    if state in (3, 4):  # QUNS_RUNNING_D3D_FULL_SCREEN (a game), QUNS_PRESENTATION_MODE
         return True
-    if state.value != 2:
+    if state != 2:
         return False
     # QUNS_BUSY is also what Windows says for a plain maximized window when the taskbar hides itself: it fills the
     # screen too. Full screen for real is a window without a title bar (a video, F11, a slideshow) over the monitor.

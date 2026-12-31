@@ -33,7 +33,7 @@ PROBLEMS = [
      "related": ["internet"]},  # a network printer needs the network
     {"id": "keyboard", "group": "Tastiera e mouse",
      "about": r"\b(?:tastiera|tasti|tasto|chiocciola|accenti|accentat\w*|lettere|caratteri|simboli|bloc\s+num|"
-                r"maiuscol\w*|cancelletto|euro|apostrofo)\b",
+                r"maiuscol\w*|cancelletto|(?:del)?l\W?euro|apostrofo)\b",
      "broken": BROKEN + r"|sbagliat\w*|stran\w*|invertit\w*|al\s+posto|invece\s+di|divers[ie]|numeri\s+invece|"
                     r"impazzit\w*|in\s+inglese|in\s+americano|in\s+un\s+altra\s+lingua|layout|"
                     r"esce\s+(?:un\s+)?(?:altr\w*|sbagliat\w*)|altro\s+simbolo|(?:tutto\s+)?in\s+maiuscolo|"

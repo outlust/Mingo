@@ -108,3 +108,12 @@ def test_a_sure_guess_never_runs_a_pc_action(monkeypatch):
     assert a._guess("abbassa la serranda") is None
     monkeypatch.setattr(a, "_guesses", lambda text: [("fix_pc:printer", 0.99)])
     assert a._guess("la stampamte non va").name == "fix_pc"
+
+
+@pytest.mark.parametrize("name, args", [("howto", {"topic": "screenshot"}), ("pc_do", {"action": "volume_up"}),
+                                        ("undo_last", {}), ("group_files", {"kinds": [".pdf"], "folder": "Desktop"})])
+def test_yes_runs_what_the_rules_read_too(monkeypatch, name, args):
+    """«Parli di questo computer?» › «Sì»: the guides and the orders of the PC answered «non lo so fare» (2026-12-25)."""
+    a, ran = _mingo(monkeypatch, {}, [])
+    monkeypatch.setattr(a, f"do_{name}", lambda **kw: ran.append(kw) or {"text": "fatto"}, raising=False)
+    assert a.act_meant(name, args, "x")["text"] == "fatto" and ran == [args]

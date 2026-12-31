@@ -101,12 +101,12 @@ PROBLEMS = [
 
 # «alza la luminosità», «luminosità al 50»: found by pcdo.match, done here (Assistant.do_pc_do asks for act_<action>).
 # They were the Assistant's _do_<action>.
-def act_brightness_up(core) -> dict:
-    return windows.brightness(core, 90)
+def act_brightness_up(core, bit: bool = False) -> dict:
+    return windows.brightness(core, change=20) if bit else windows.brightness(core, 90)
 
 
-def act_brightness_down(core) -> dict:
-    return windows.brightness(core, 40)
+def act_brightness_down(core, bit: bool = False) -> dict:
+    return windows.brightness(core, change=-20) if bit else windows.brightness(core, 40)
 
 
 def act_brightness_set(core, level: int) -> dict:

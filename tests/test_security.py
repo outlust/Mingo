@@ -90,12 +90,27 @@ SCAMS = [
     ("ho trovato una chiavetta per terra al supermercato, la metto nel pc per vedere di chi è?", "found_usb"),
     ("ma se spengo il pc il virus se ne va?", "virus_shutdown"),
     ("la carta del bancomat me l'hanno clonata, si può vedere dal computer?", "card_cloned"),
+    ("mi hanno chiamato e dicono che ho vinto un viaggio", "scam"),
+    ("dalle poste scrivono che il pacco è fermo e devo pagare due euro", "scam"),
 ]
 
 
 @pytest.mark.parametrize("text,topic", SCAMS)
 def test_scams_get_a_warning(text, topic):
     assert router.route(text) == router.Intent("howto", {"topic": topic}), text
+
+
+@pytest.mark.parametrize("text", ["mia figlia mi ha scritto da un numero nuovo e mi chiede dei soldi",
+                                  "mi è arrivato un sms della banca, il conto è bloccato e devo cliccare"])
+def test_a_message_that_wants_money_gets_the_guide_to_tell_if_it_is_true(text):
+    assert router.route(text) == router.Intent("fix_pc", {"problem": "strange_mail"})
+
+
+@pytest.mark.parametrize("text", ["leggimi la mail della banca con i dati del conto", "ho mandato un messaggio alla banca",
+                                  "stampa la mail dell'enel con la bolletta da pagare", "ricordami di pagare la multa"])
+def test_a_true_message_is_no_strange_one(text):
+    intent = router.route(text)
+    assert not (intent and intent.args.get("problem") == "strange_mail"), (text, intent)
 
 
 @pytest.mark.parametrize("text", [

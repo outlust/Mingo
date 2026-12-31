@@ -55,7 +55,9 @@ def test_the_ai_picks_a_package_action_and_it_runs(monkeypatch):
             assert "send_invoice" in schema["properties"]["intent"]["enum"]
             return json.dumps({"intent": "send_invoice", "arg": "Rossi srl"})
     a.llm = Brain()
-    assert a.handle("quella cosa del documento coi soldi per la Rossi srl")["text"] == "fattura a Rossi srl"
+    assert a.handle("fammi quella cosa del documento coi soldi per la Rossi srl")["text"] == "fattura a Rossi srl"
+    # only named, not asked to do: an action of a package counts as one that changes something (catalog.changes)
+    assert a.handle("quella cosa del documento coi soldi per la Rossi srl")["text"] == "Vuoi che lo faccia io?"
 
 
 # ---- add-ons -----------------------------------------------------------------------------------------------

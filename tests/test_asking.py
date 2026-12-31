@@ -5,7 +5,7 @@ import time
 import pytest
 
 from mingo.core.assistant import Assistant
-from mingo.understanding import asking, classifier, router
+from mingo.understanding import asking, classifier, context, router
 
 
 @pytest.mark.parametrize("said, order", [
@@ -84,6 +84,7 @@ def test_what_is_not_asked_another_way_stays(said):
     ("potresti aprirmi la cartella download?", "pc_do", "open_folder"),
     ("puoi accendere il bluetooth?", "pc_do", "bluetooth_on"),  # was «the bluetooth is broken»
     ("riusciresti a spegnere il wifi?", "pc_do", "wifi_off"),  # was «internet is broken»
+    ("mi porti sul sito delle poste?", "open_site", None),
     ("vorrei aprire word", "pc_do", "open_app"),  # was a search for a file called «word»
     ("potresti svuotare il cestino?", "pc_do", "empty_bin"),  # was the guide; it still asks before emptying
     ("mi abbassi il volume?", "pc_do", "volume_down"),
@@ -223,3 +224,74 @@ def test_fast():
             asking.as_order(s)
             asking.splits(s)
     assert (time.perf_counter() - start) / 1000 < 0.001  # under a millisecond a sentence
+
+
+@pytest.mark.parametrize("favour, question", [  # the same things of the PC, asked to do them and asked to know
+    ("mi accendi il bluetooth?", "il bluetooth acceso scarica la batteria?"),
+    ("riesci a mettermi le foto in una cartella?", "le foto in una cartella occupano di più?"),
+    ("puoi abbassare la luminosità?", "abbassare la luminosità fa bene agli occhi?"),
+    ("chiudi chrome, per favore?", "chiudere chrome fa perdere le schede?"),
+    ("svuoti il cestino?", "svuotando il cestino recupero spazio?"),
+    ("non è che mi alzeresti il volume?", "alzare il volume al massimo rovina le casse?"),
+    ("potresti gentilmente riavviare il pc?", "riavviare il pc risolve i problemi?"),
+    ("mi faresti la cortesia di togliere i file doppi?", "se tolgo i file doppi perdo qualcosa?"),
+    ("domani alle 8 mi svegli?", "la sveglia suona anche con il pc spento?"),
+    ("i pdf me li puoi raggruppare?", "conviene raggruppare i pdf"),
+    ("ho il dentista domani alle 9, me lo segni?", "come mai non mi segni gli appuntamenti sul telefono?"),
+    ("perché non metti la modalità scura?", "perché la modalità scura stanca meno gli occhi?"),
+    ("domani alle 10 ho il dentista, ok?", "il dentista delle 10 è già in agenda?"),
+    ("vorrei che mettessi in ordine i download", "vorrei capire se mettere in ordine i download libera spazio"),
+    ("mi metti il tema scuro?", "mi chiedevo se il tema scuro stanca meno"),
+    ("puoi dare una sistemata alle cose che ho sul desktop?", "dare una sistemata al desktop lo rende più veloce?"),
+    ("ti volevo chiedere se mi apri la calcolatrice", "volevo sapere se la calcolatrice è già aperta"),
+    ("volevo chiederti se mi alzi il volume", "volevo chiederti se alzare il volume rovina le casse"),
+    ("mi chiedevo se potessi mettere i pdf in una cartella", "chissà se i pdf in una cartella occupano meno"),
+])
+def test_a_favour_is_told_from_a_question_to_know(favour, question):
+    assert not router.to_know(favour)
+    assert router.to_know(question) and not router.asks(question)
+
+
+def test_what_is_told_is_not_asked():
+    for said in ("ho provato a spostare i pdf in una cartella ma non ci riesco", "mio marito ha messo le foto in una cartella",
+                 "mia sorella mette sempre il volume al massimo", "vorrei mettere i pdf in una cartella ma non so come"):
+        assert not router.asks(said) and not router.to_know(said), said
+    for said in ("orgnaizza i download", "sposta i pdf in una cartella", "tra mezz'ora ricordami la lavatrice", "i pdf mettili in una cartella",
+                 "mettere tutti i pdf del desktop insieme in una cartella", "mi serve una cartella per le ricette", "il file del bilancio lo voglio in pdf", "guarda se ci sono errori nella tesina"):
+        assert router.asks(said), said  # typos of the voice and of the fingers put right first
+
+
+# «il cestino è pieno, svuotalo»: the thing first, then an order that has only its pronoun
+@pytest.mark.parametrize("said, order", [
+    ("il cestino è pieno, svuotalo", "svuota il cestino"),
+    ("la calcolatrice, me la apri?", "apri la calcolatrice"),
+    ("ho perso il file della tesi, trovamelo", "trova il file della tesi"),
+    ("spotify è bloccato, chiudilo", "chiudi spotify"),
+    ("il documento che ho scritto ieri, aprimelo", "apri il documento che ho scritto ieri"),
+    ("la foto della patente è in heic, me la fai in jpg?", "fammi la foto della patente in jpg"),
+    ("la scrivania è un macello, sistemala un po' tu", "sistema la scrivania un po' tu"),
+])
+def test_the_thing_named_first(said, order):
+    assert asking.named_first(asking.as_order(said)) == order
+
+
+@pytest.mark.parametrize("said", ["mi hanno mandato un file, aprilo",  # which one?
+                                  "la mamma ha un cane, portalo fuori", "sei gentile, grazie", "apri word", "che ore sono, scusa?"])
+def test_nothing_named_first(said):
+    assert asking.named_first(asking.as_order(said)) is None
+
+
+@pytest.mark.parametrize("said, name, detail", [
+    ("la cartella download è piena di roba, sistemala", "organize", "Download"),
+    ("word non risponde, chiudilo", "close_program", "word"),
+    ("il bluetooth, spegnilo", "pc_do", "bluetooth_off"),
+    ("il promemoria della pastiglia, toglilo", "reminders_cancel", None),
+    # these take the whole sentence: the code, the day are said first
+    ("il codice del cancello è 4581, ricordatelo", "remember_fact", "4581"),
+    ("domani alle 10 ho il dentista, segnalo", "agenda_add", "domani alle 10"),
+    ("il computer è lento, sistemalo", "performance", None),
+])
+def test_the_thing_named_first_is_done(said, name, detail):
+    intent = router.route(said)
+    assert intent.name == name and (detail is None or detail in str(intent.args)), intent
+    assert name in ("remember_fact", "agenda_add", "performance") or context.stands_alone(said, intent)

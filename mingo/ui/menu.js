@@ -67,7 +67,11 @@ function showStatus(s) {
   const pct = (d) => (d.total ? Math.floor((d.done / d.total) * 100) : 0);
   $("menu-dot").className = "dot " + (ready ? "ok" : "warn");
   let text = "Tutto sul tuo PC";
-  if (s.live) text = `Trascrivo «${s.live.title}» · ${s.live.elapsed}`;
+  $("menu-hush").hidden = !s.listening;
+  if (s.listening) {
+    $("menu-dot").className = "dot " + (s.listening === "lost" ? "warn" : "rec");
+    text = s.listening === "lost" ? "Nessun microfono da usare" : "Ti ascolto, e chi è con te";
+  } else if (s.live) text = `Trascrivo «${s.live.title}» · ${s.live.elapsed}`;
   else if (s.live_fix) text = `Correggo «${s.live_fix.name}» mentre scrivi` + (s.live_fix.fixed ? ` · ${s.live_fix.fixed} corrette` : "");
   else if (s.llm.state === "download") text = `Scarico il cervello IA… ${pct(s.llm.download)}%`;
   else if (s.voice.state === "download" || s.voice.upgrading) {
@@ -75,7 +79,7 @@ function showStatus(s) {
   }
   $("menu-status").textContent = text;
   if (s.llm.state === "download" || s.voice.state === "download" || s.voice.upgrading) {
-    statusTimer = setTimeout(async () => { try { showStatus(await api("/api/status")); } catch { /* ignore */ } }, 1000);
+    statusTimer = setTimeout(async () => { try { showStatus(await api("/api/home")); } catch { /* ignore */ } }, 1000);
   }
 }
 
@@ -88,12 +92,15 @@ function newsItem(n) {
   return el("li", {},
     el("span", { class: "tile small" }, mingoIcon(MINGO_ICONS[n.icon] ? n.icon : "alert")),
     el("div", { class: "news-main" },
-      el("div", { class: "menu-news-text", text: n.text, title: "Clic per leggere tutto",
+      // what was heard in the room is asked with its day and hour, at the end: never cut
+      el("div", { class: "menu-news-text" + (n.private ? " open" : ""), text: n.text, title: "Clic per leggere tutto",
         onclick: (e) => { e.currentTarget.classList.toggle("open"); fit(); } }),
       el("div", { class: "news-meta" }, el("span", { text: timeAgo(n.ts) }),
         (n.buttons || []).map((b) => el("button", { class: "btn small", type: "button", text: b.label,
-          // the answer appears in the chat, which also asks for confirmation when needed
-          onclick: () => openBar({ run: { action: b.action, args: b.args || {}, confirm: b.confirm || null } }) })))),
+          // the answer appears in the chat, which also asks for confirmation when needed; a «No» has nothing to say
+          onclick: b.quiet
+            ? async () => { await api("/api/action", { action: b.action, args: b.args || {} }).catch(() => {}); render(); }
+            : () => openBar({ run: { action: b.action, args: b.args || {}, confirm: b.confirm || null } }) })))),
     dismiss);
 }
 
@@ -109,6 +116,7 @@ async function render() {
   $("menu-items").replaceChildren(...[
     item("chat", "Apri la chat", () => openBar({}), { key: "Ctrl+Alt+M" }),
     item("mic", "Parla con Mingo", () => openBar({ listen: true })),
+    item("calendar", "Agenda", renderAgenda),
     home.live
       ? item("dictate", "Ferma la trascrizione", () => { closeMenu(); api("/api/action", { action: "live_stop", args: {} }).catch(() => {}); }, { danger: true })
       : item("dictate", "Trascrivi dal vivo", () => openBar({ command: "trascrivi dal vivo" })),
@@ -133,6 +141,26 @@ async function render() {
     item("help", "Come funziona", () => openBar({ tutorial: true })),
     item("power", "Esci da Mingo", () => { closeMenu(); api("/api/quit", {}).catch(() => {}); }, { danger: true }),
   ].filter(Boolean));
+  fit();
+}
+
+// ---- agenda page: every appointment and reminder to come ---------------------------------
+
+async function renderAgenda() {
+  page = "agenda";
+  let a = { text: "Non riesco a leggere l'agenda.", blocks: [] };
+  try { a = await api("/api/action", { action: "agenda_all", args: {} }); } catch { /* said above */ }
+  const rows = (a.blocks || []).flatMap((b) => b.items || []);
+  $("menu-items").replaceChildren(
+    el("button", { class: "menu-item menu-back", type: "button", onclick: render }, mingoIcon("back"), el("span", { class: "menu-label", text: "Agenda" })),
+    a.text ? el("p", { class: "menu-section", text: a.text }) : "",
+    el("ul", { class: "settings" }, rows.map((r) => el("li", {},
+      el("span", {}, el("strong", { text: r.title }), el("br"), el("small", { class: "muted", text: r.subtitle })),
+      (r.buttons || []).map((b) => confirmButton(b.label, "Sicuro?", async () => {
+        await api("/api/action", { action: b.action, args: b.args }).catch(() => {});
+        renderAgenda();
+      }))))),
+    item("chat", "Aggiungi un impegno", () => openBar({ command: "segna " })));
   fit();
 }
 
@@ -187,6 +215,34 @@ function googleRow(g) {
       action));
 }
 
+// The agenda's calendar: on this PC only, or Google's / Outlook's (then the phone shows the appointments too).
+function calendarRow(c) {
+  if (!c) return null;
+  let status, actions = [];
+  const connect = (which) => el("button", { class: "btn small primary", type: "button", text: which === "google" ? "Google" : "Outlook",
+    onclick: async () => { await api("/api/action", { action: "calendar_connect", args: { which, quiet: true } }).catch(() => {}); renderSettings(); } });
+  if (c.connecting) {
+    status = "Completa l'accesso nel browser…";
+    googleTimer = setTimeout(() => { if (page === "settings") renderSettings(); }, 2000);
+  } else if (c.connected) {
+    status = "Collegato a " + (c.connected === "google" ? "Google Calendar" : "Outlook") + ": gli appuntamenti sono anche sul telefono";
+    actions = [confirmButton("Scollega", "Sicuro? Scollega", async () => {
+      await api("/api/action", { action: "calendar_disconnect", args: { quiet: true } }).catch(() => {});
+      renderSettings();
+    })];
+  } else if (!c.google && !c.outlook) {
+    status = "Solo su questo PC (Google e Outlook non sono ancora attivi in questa versione)";
+  } else {
+    status = c.error ? "Collegamento non riuscito: riprova" : "Solo su questo PC: collegalo per vederlo sul telefono";
+    actions = ["google", "outlook"].filter((w) => c[w]).map(connect);
+  }
+  return el("ul", { class: "settings google" },
+    el("li", {},
+      el("span", { class: "google-main" }, mingoIcon("cloud"),
+        el("span", {}, el("strong", { text: "Calendario" }), el("br"), el("small", { class: "muted", text: status }))),
+      el("span", { class: "calendar-actions" }, ...actions)));
+}
+
 function showSettings(data, status) {
   page = "settings";
   clearTimeout(googleTimer);
@@ -196,7 +252,10 @@ function showSettings(data, status) {
       disabled: it.disabled ? "" : null,
       onclick: async () => {
         sw.disabled = true;
-        try { showSettings(await api("/api/settings", { key: it.key, value: !it.value }), status); } catch { sw.disabled = false; }
+        try {
+          showSettings(await api("/api/settings", { key: it.key, value: !it.value }), status);
+          showStatus(await api("/api/home"));  // «Ti ascolto» at once
+        } catch { sw.disabled = false; }
       },
     });
     return el("li", {}, el("span", { text: it.label }), sw);
@@ -204,10 +263,11 @@ function showSettings(data, status) {
   $("menu-items").replaceChildren(...[
     el("button", { class: "menu-item menu-back", type: "button", onclick: render },
       mingoIcon("back"), el("span", { class: "menu-label", text: "Impostazioni" })),
-    item("settings", "Personalizza Mingo", renderAppearance),
+    item("settings", "Personalizza Mingo", () => renderAppearance(data.voices)),
     switches,
     data.performance ? performanceBox(data.performance, status) : null,
     googleRow(data.google),
+    calendarRow(data.calendar),
     item("memory", "Apri la memoria (Obsidian)", () => { closeMenu(); api("/api/action", { action: "open_vault", args: {} }).catch(() => {}); }),
     status ? el("div", { class: "engines" },
       el("span", { text: engineLabel(status.llm, "Cervello IA", "~" + (status.llm.size || "1 GB")) }),
@@ -241,6 +301,7 @@ async function renderSettings() {
   showSettings(data, status);
 }
 
+$("menu-hush").addEventListener("click", async () => { await api("/api/island", { op: "hush" }).catch(() => {}); render(); });
 window.mingo = { onShow: () => { newsOpen = false; render(); } };
 window.addEventListener("blur", () => setTimeout(() => { if (!document.hasFocus()) closeMenu(); }, 120));
 document.addEventListener("keydown", (e) => {
@@ -254,7 +315,7 @@ render();
 
 
 // Visual preferences share the app's settings file and update every open surface.
-function renderAppearance() {
+function renderAppearance(voices = []) {
   page = "appearance";
   clearTimeout(googleTimer);
   clearTimeout(statusTimer);
@@ -284,15 +345,24 @@ function renderAppearance() {
         el("button", { type: "button", class: "preference-option", text: title, "data-pref": key, "data-value": value,
           "aria-pressed": String(current[key] === value), onclick: () => save(key, value) }))));
   }
+  const like = el("span");
+  const hear = el("button", { class: "btn small", type: "button", text: "Ascolta", onclick: async () => {
+    const said = await api("/api/action", { action: "hear_voice", args: {} }).catch(() => null);
+    if (said) feedback.textContent = said.text.replaceAll("**", "");
+    fit();
+  } });
   const colors = [["rose", "Rosa"], ["violet", "Viola"], ["blue", "Blu"], ["mint", "Verde"], ["amber", "Ambra"], ["coral", "Corallo"]];
   const form = el("div", { class: "personalize-form" },
     nameField("user_name", "Come ti chiami?", "Il tuo nome"),
+    nameField("call_me", "Come vuoi che ti chiami quando parlo?", "In nessun modo"),
     nameField("assistant_name", "Il nome del tuo assistente", "Mingo"),
     el("fieldset", { class: "preference" }, el("legend", { text: "Il colore di Mingo" }),
       el("div", { class: "swatches" }, colors.map(([value, label]) => el("button", {
         class: "swatch", type: "button", "data-color": value, "data-pref": "color", "data-value": value,
         "aria-label": label, title: label, "aria-pressed": String(current.color === value), onclick: () => save("color", value)
       })))),
+    voices.length ? options("voice", "La voce di Mingo", voices.map((v) => [v.name, v.name])) : null,
+    voices.length ? el("div", { class: "motion-choice" }, like, hear) : null,
     options("theme", "Aspetto", [["dark", "Scuro"], ["light", "Chiaro"]]),
     options("size", "Dimensione di Mingo", [["small", "Piccolo"], ["medium", "Medio"], ["large", "Grande"]]),
     el("div", { class: "motion-choice" }, el("span", { text: "Animazioni leggere" }),
@@ -312,7 +382,8 @@ function renderAppearance() {
     greeting.textContent = p.user_name ? `Ciao, ${p.user_name}.` : "Di cosa hai bisogno?";
     form.querySelectorAll("[data-pref]").forEach(b => b.setAttribute("aria-pressed", String(p[b.dataset.pref] === b.dataset.value)));
     form.querySelector("[data-animation-switch]").setAttribute("aria-checked", String(p.animations));
-    for (const key of ["user_name", "assistant_name"]) {
+    like.textContent = `${p.voice}: voce ${voices.find((v) => v.name === p.voice)?.like}`;
+    for (const key of ["user_name", "call_me", "assistant_name"]) {
       const field = $("pref-" + key);
       if (field !== document.activeElement) field.value = p[key];
     }

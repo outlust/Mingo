@@ -6,8 +6,10 @@ What cannot be undone (switching off, emptying the bin) is only proposed, with a
 """
 import ctypes
 import functools
+import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -234,7 +236,8 @@ def _frame(n: str) -> dict | None:
         topic, sign = topics.pop(), 1 if up else -1
     else:  # «più luce», «metti più forte», «un po' meno scuro»: only when that is the whole request
         m = re.fullmatch(r"(?:(?:metti|mettimi|fai|dammi|un|po|ancora|lo|il|l|schermo|volume|audio)\s+)*(piu|meno)\s+"
-                         r"(forte|alto|piano|basso|luminoso|chiaro|scuro|luce|volume|audio)(?:\s+(?:ancora|grazie))?", n)
+                         r"(forte|alto|piano|basso|luminoso|chiaro|scuro|luce|volume|audio)"
+                         r"(?:\s+(?:lo|il|l|schermo|volume|audio|ancora|grazie|per\s+favore))*", n)
         if not m:
             return None
         topic, sign = _HINT[m.group(2)]
@@ -257,7 +260,8 @@ _VERBS = {
     "off": r"spegni|disattiva|disabilita|stacca|togli|leva|scollega|scollegati|disconnetti|disconnettiti",
     "shut": r"spegni|arresta|chiudi",  # the PC: only these («stacca il computer» is unplugging it)
     "restart": r"riavvia|riaccendi|fai\s+ripartire|resetta",
-    "sleep": r"sospendi|iberna|(?:metti|manda)\s+(?:in\s+(?:sospensione|standby|stand\s+by|pausa)|a\s+dormire)",
+    "sleep": r"sospendi|iberna|(?:metti|manda)\s+(?:in\s+(?:sospensione|standby|stand\s+by|pausa)|a\s+(?:dormire|nanna|riposo))|"
+             r"addormenta|fai\s+(?:dormire|riposare)",
     "lock": r"blocca|chiudi\s+a\s+chiave",
     "empty": r"svuota|pulisci|ripulisci|vuota",
     "cancel": r"annulla|ferma|blocca|cancella|togli|disattiva|stoppa",
@@ -267,7 +271,7 @@ _VERBS = {
     "minimize": r"riduci\s+a\s+icona|minimizza|nascondi",  # «tutto» only with these: «abbassa tutto» is not the windows
     "show": r"mostra|mostrami|fammi\s+vedere|vai\s+(?:al|sul|alla|sulla|nella|nei|nelle|in)|torna\s+(?:al|alla|sul|sulla)",
     "open": r"apri|aprimi|avvia|avviami|lancia|fai\s+partire|fammi\s+partire|esegui",
-    "pause": r"ferma|fermami|stoppa|metti\s+in\s+pausa|blocca",
+    "pause": r"ferma|fermami|stoppa|interrompi|metti\s+in\s+pausa|blocca",
     "play": r"riprendi|fai\s+partire|fai\s+ripartire|continua|metti|rimetti|avvia",
     "skip": r"salta|passa\s+(?:a|al|alla)|vai\s+avanti|avanti|cambia|metti",
     "back": r"torna\s+indietro|vai\s+indietro|torna\s+(?:a|al|alla)|rimetti|metti",
@@ -294,6 +298,8 @@ _THINGS = [
     ("windows", r"(?:tutte\s+le\s+finestre|le\s+finestre)", {"hide": "show_desktop"}),
     ("everything", r"tutto", {"minimize": "show_desktop"}),
     ("desktop", r"(?:il\s+|la\s+)?(?:desktop|scrivania)", {"show": "show_desktop"}),
+    # not «spegni il video» (in a call it is the webcam), nor «togli la canzone» (maybe the file)
+    ("music", r"(?:la|questa|quella|sta|un\s+po\s+di)\s+musica", {"off": "media_pause", "on": "media_play"}),
     # not «spotify»: «ferma spotify» closes it (pc.rule_close_program); the regexes know «metti in pausa spotify»
     ("media", r"(?:(?:la|il|lo|l|un|una)\s+)?(?:musica|canzone|canzoni|video|brano|film|podcast|audiolibro)",
      {"pause": "media_pause", "play": "media_play"}),
@@ -335,7 +341,7 @@ def _table_compiled() -> tuple:
 
 def _table(n: str) -> dict | None:
     # «metti il pc in pausa», «manda il computer a dormire»: the verb back together («metti in pausa il pc»)
-    n = re.sub(rf"^(metti|manda)\s+((?:il\s+|lo\s+|l\s+)?(?:mio\s+)?{_PC})\s+(in\s+(?:pausa|sospensione|standby|stand\s+by)|a\s+dormire)\b",
+    n = re.sub(rf"^(metti|manda)\s+((?:il\s+|lo\s+|l\s+)?(?:mio\s+)?{_PC})\s+(in\s+(?:pausa|sospensione|standby|stand\s+by)|a\s+(?:dormire|nanna|riposo))\b",
                r"\1 \3 \2", n)
     # «cancella tutto quello che c'è nel cestino»: emptying it
     n = re.sub(r"^(?:cancella|elimina|butta(?:\s+via)?)\s+(?:definitivamente\s+|per\s+sempre\s+)?(?:tutto\s+(?:quello|cio)\s+che\s+c\s+e|"
@@ -516,12 +522,69 @@ def show_desktop() -> bool:
     return _keys(VK_LWIN, VK_D)
 
 
+def _there(target: str) -> bool:
+    """Is there a program behind it? Opening it does not tell: «Apro teams.» with no Teams on the PC (2026-12-26)."""
+    if ":" in target:  # «spotify:»: who opens it, asked to Windows (ASSOCF_IS_PROTOCOL): a program, or an app of the Store
+        who, said = ctypes.windll.shlwapi.AssocQueryStringW, ctypes.create_unicode_buffer(1024)
+        return any(who(0x1000, kind, target.split(":")[0], None, said, ctypes.byref(ctypes.c_ulong(1024))) == 0
+                   for kind in (2, 21))  # ASSOCSTR_EXECUTABLE, ASSOCSTR_APPID
+    import winreg
+
+    exe = target if target.endswith(".exe") else f"{target}.exe"
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):  # where `start` looks after the PATH
+        try:
+            path = winreg.QueryValue(root, rf"Software\Microsoft\Windows\CurrentVersion\App Paths\{exe}")
+        except OSError:
+            continue
+        if Path(os.path.expandvars(path.strip('"'))).exists():
+            return True
+    return bool(shutil.which(target))
+
+
+# Windows' Mail and its Calendar are inside Outlook now
+_NOW_IN = {"posta": "outlook", "mail": "outlook", "email": "outlook", "calendario": "outlook", "registratore": "registratore di suoni"}
+
+
+@functools.lru_cache(maxsize=1)
+def _start_menu(ten_minutes: int) -> list[dict]:
+    """The programs of the Start menu, the Store's too: [{"Name", "AppID"}]. Asked to PowerShell, about a second."""
+    from .fixit import ps
+
+    try:
+        found = json.loads(ps("ConvertTo-Json @(Get-StartApps)") or "[]")
+    except ValueError:
+        return []
+    return found if isinstance(found, list) else [found]
+
+
+def _in_start(name: str) -> str | None:
+    """«apri outlook», «apri zoom»: the program with these words in its name, the shortest one («Zoom Workplace»), and
+    not its uninstaller nor its manual."""
+    words = set(_plain(_NOW_IN.get(name, name)).split())
+    found = [p for p in _start_menu(int(time.time() // 600)) if words and words <= set(_plain(p["Name"]).split())
+             and not re.search(r"instal|\.(?:html?|chm|url|txt|pdf|rtf)$|https?:", f"{p['Name']} {p['AppID']}", re.I)]
+    return "shell:AppsFolder\\" + min(found, key=lambda p: len(p["Name"]))["AppID"] if found else None
+
+
+def similar_apps(name: str) -> list[str]:
+    """The programs whose name sounds like the one said («fairfocs» → «Firefox»), by the names Windows shows."""
+    if not IS_WINDOWS:
+        return []
+    from .finder import nearest
+
+    return nearest(name, [p["Name"] for p in _start_menu(int(time.time() // 600))
+                          if not re.search(r"instal|https?:", f"{p['Name']} {p['AppID']}", re.I)], limit=2)
+
+
 def open_app(name: str) -> bool:
     if not IS_WINDOWS:
         return False
-    target = APPS.get(name, name)
+    target = APPS.get(name)
+    target = target if target and _there(target) else _in_start(name)
+    if not target:
+        return False
     try:
-        if target.endswith(":") or ":" in target and not target.endswith(".exe"):
+        if target.startswith("shell:") or target.endswith(":") or ":" in target and not target.endswith(".exe"):
             os.startfile(target)
         else:
             subprocess.Popen(["cmd", "/c", "start", "", target], creationflags=NO_WINDOW)

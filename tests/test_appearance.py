@@ -45,7 +45,7 @@ def test_visual_activity_follows_real_router_and_reverts_to_idle(monkeypatch):
     assert len(called) == 1
     assert a.visual_view()["skin"] == "search"
     now = time.monotonic()
-    monkeypatch.setattr(appearance.time, "monotonic", lambda: now + 10)
+    monkeypatch.setattr(appearance.time, "monotonic", lambda: now + appearance.SKIN_LINGER_SECONDS - 1)
     assert a.visual_view()["skin"] == "search"
     monkeypatch.setattr(appearance.time, "monotonic", lambda: now + 21)
     assert a.visual_view()["skin"] == "idle"
@@ -64,14 +64,14 @@ def test_nested_activity_and_exception_do_not_leave_a_busy_skin(monkeypatch):
     assert activity.current() == "idle"
 
 
-def test_costume_stays_for_the_entire_operation_then_twenty_seconds(monkeypatch):
+def test_costume_stays_for_the_entire_operation_then_a_few_seconds(monkeypatch):
     now = [100.0]
     monkeypatch.setattr(appearance.time, "monotonic", lambda: now[0])
     activity = appearance.Activity()
     with activity.show("organize"):
         now[0] += 120
         assert activity.current() == "organize"
-    now[0] += 19.9
+    now[0] += appearance.SKIN_LINGER_SECONDS - 0.1
     assert activity.current() == "organize"
     now[0] += 0.1
     assert activity.current() == "idle"
@@ -86,7 +86,7 @@ def test_next_action_changes_costume_immediately_without_replaying_old_ones(monk
     now[0] += 2
     with activity.show("check_url"):
         assert activity.current() == "security"
-    now[0] += 19
+    now[0] += appearance.SKIN_LINGER_SECONDS - 1
     with activity.show("greeting"):
         assert activity.current() == "security"
     now[0] += 1

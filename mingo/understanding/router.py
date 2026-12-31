@@ -3,7 +3,7 @@ import re
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
 from mingo.understanding import asking, catalog
-from mingo.packages import conversation, conversions, devices, documents, everyday, files, memory, pc, phone, security, study
+from mingo.packages import audio_video, conversation, conversions, devices, documents, everyday, files, memory, pc, phone, security, study
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -202,7 +202,11 @@ def route(text: str) -> Intent | None:
     # way of asking is a lesson: «voglio togliere quel programma» is «how do I» (Mingo cannot do it), not «togli»
     found, asked = None, _as_said
     order = asking.as_order(meant)
-    if order != meant:
+    thing = asking.named_first(order)  # «il cestino è pieno, svuotalo» → «svuota il cestino»
+    named = thing and _route(thing, text)
+    if named and named[1].name in ON_A_THING:
+        found, asked = named, _thing_named
+    elif order != meant:
         found, asked = _route(order, text), asking.as_order
         if found is not None and found[1].name != "howto" and howto.is_lesson(meant):
             lesson = _route(meant, text)
@@ -215,13 +219,13 @@ def route(text: str) -> Intent | None:
     if found is None:
         return None
     rule, intent = found
-    if meant != said and any(k in intent.args for k in KEEP_AS_SAID_PLAIN):
+    keep = KEEP_AS_SAID_PLAIN + (("text",) if intent.name in WRITTEN_DOWN else ())
+    if meant != said and any(k in intent.args for k in keep):
         # «trova la lettera sulla spazzatura»: the words to look for are the person's, not the translation
         raw = clean(asked(said)).strip()
         plain_intent = rule(raw, normalize(raw), asked(said), text)
         if plain_intent is not None and plain_intent.name == intent.name:
-            intent.args.update({k: plain_intent.args[k] for k in KEEP_AS_SAID_PLAIN
-                                if k in plain_intent.args and k in intent.args})
+            intent.args.update({k: plain_intent.args[k] for k in keep if k in plain_intent.args and k in intent.args})
     named = heard.swaps(heard_as, names=False)
     if said != named and any(k in intent.args for k in KEEP_AS_SAID):
         # what is kept (a fact, a file's words) keeps the names as they were said: «ricordati che mirco è
@@ -241,8 +245,22 @@ def meant(text: str) -> str:
     return plain.translate(heard.swaps(heard.fix(text)))
 
 
+# a question to know («la modalità scura consuma meno?»), or something Mingo is asked to do («orgnaizza i download»):
+# asking.py on the request with its typos put right
+def to_know(text: str) -> bool:
+    return asking.to_know(clean(meant(text)))
+
+
+def asks(text: str) -> bool:
+    return asking.asks(clean(meant(text)))
+
+
 def _as_said(text: str) -> str:
     return text
+
+
+def _thing_named(text: str) -> str:
+    return asking.named_first(asking.as_order(text)) or text
 
 
 # «spegni il bluetooth e accendi il wifi»: the requests of one sentence, each understood on its own; [] when the
@@ -276,6 +294,8 @@ def _one(text: str) -> Intent | None:
     found = route(text)
     if found is not None and found.name == "pc_do" and not (pcdo.is_order(text) or pcdo.is_order(asking.as_order(text))):
         return None  # «è comparsa una schermata blu, poi…»: a piece of a longer sentence acts only when it is an order
+    if found is not None and catalog.changes(found.name) and found.name != "pc_do" and to_know(text):
+        return None  # «se metto i pdf in una cartella e …?»: to know, not to do (Assistant._other_thing)
     return found
 
 
@@ -283,6 +303,9 @@ def _one(text: str) -> Intent | None:
 KEEP_AS_SAID = ("fact", "content")
 # and the ones kept as said instead of translated into Mingo's words (plain.py)
 KEEP_AS_SAID_PLAIN = ("fact", "content", "query", "term", "name")
+# what is done to a thing: the others take the whole sentence («il codice è 4581, ricordatelo», «domani ho il dentista, segnalo»)
+ON_A_THING = ("pc_do", "close_program", "organize", "find_file", "read_file", "convert_file", "reminders_cancel", "agenda_cancel")
+WRITTEN_DOWN = ("reminder", "reminders_cancel", "agenda_add", "agenda_move", "agenda_cancel")  # «buttare la spazzatura», not «il cestino»
 
 
 # After the colon only a link, not a text to work on («controlla se questo link è pericoloso: <link>»): the rules of
@@ -390,6 +413,10 @@ RULES = [
     ("conversation", conversation.rule_how_are_you),
     ("conversation", conversation.rule_what_i_did),
     ("conversation", conversation.rule_privacy),
+    ("conversation", conversation.rule_call_me),  # «chiamami signora»: a title or a name alone, not «chiamami domani»
+    ("conversation", conversation.rule_voice),  # «cambia voce»: Mingo's own, not the microphone's nor the videos'
+    ("conversation", conversation.rule_speak_answers),  # «smetti di parlare»: before «non …» is an order not to act
+    ("everyday", everyday.rule_listen),  # «smetti di ascoltarmi»: before study's «smetti di ascoltare» and the microphone's problems
     ("security", security.rule_scam),
     ("files", files.rule_group_files),  # «i .md sul desktop raggruppali in una cartella»: before the other folders
     ("files", files.rule_make_folders),  # «crea cartelle per ogni materia»: before «crea un file»
@@ -398,6 +425,8 @@ RULES = [
     ("documents", documents.rule_spell),  # «come si scrive qual è?»: a word, not the keyboard (rule_fix_pc)
     ("files", files.rule_empty_folder),
     ("files", files.rule_read_file),  # «leggi il file appunti»: before the AI fallback guesses «correct the open document»  # «cancella gli screenshot»: before the PC actions take «screenshot»
+    ("documents", documents.rule_slides),  # «prossima slide», «avanti» on a slideshow: before the next song
+    ("audio_video", audio_video.rule_play_song),  # «fai partire la musica di Vasco»: before «riprendi la musica»
     ("core", rule_pc_do),
     ("conversation", conversation.rule_dont_act),
     ("core", rule_fix_pc),
@@ -408,6 +437,7 @@ RULES = [
     ("documents", documents.rule_documents),
     ("study", study.rule_study),
     ("conversation", conversation.rule_help),
+    ("everyday", everyday.rule_agenda),  # «ricordami che giovedì ho il dentista»: an appointment, before the reminders
     ("everyday", everyday.rule_everyday),
     ("phone", phone.rule_send_to_phone),
     ("phone", phone.rule_drive_upload),

@@ -37,6 +37,22 @@ def test_apply_plan_and_undo_across_folders():
     assert not (docs / "Bollette").exists()
 
 
+def test_undoing_a_folder_in_use_does_not_say_it_is_undone():
+    """«Annullato: ho rimesso a posto 0 file», with the folder still there and what was put in it (2026-12-26)."""
+    from mingo.core.assistant import Assistant
+
+    a, docs, ids = Assistant(), user_folders()["Documenti"], []
+    for name in ("Ricette", "Vacanze"):
+        batch = a.log.begin("mkdir", name)
+        batch.mkdir(docs / name)
+        ids.append(batch.commit())
+    (docs / "Ricette" / "torta.txt").write_text("farina", encoding="utf-8")
+    kept, gone = a.act_undo(ids[0]), a.act_undo(ids[1])
+    assert kept["text"].startswith("Non ho annullato niente") and "Ricette" in kept["text"] and kept["kind"] == "warn"
+    assert (docs / "Ricette" / "torta.txt").exists()
+    assert gone["text"] == "Annullato." and not (docs / "Vacanze").exists()
+
+
 def test_duplicates_keep_original_and_quarantine_copies():
     docs = user_folders()["Documenti"]
     downloads = user_folders()["Download"]

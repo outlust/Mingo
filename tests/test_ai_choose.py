@@ -44,6 +44,36 @@ def _buttons(answer):
     return [b for block in answer["blocks"] if block["type"] == "buttons" for b in block["buttons"]]
 
 
+@pytest.mark.parametrize("said,action,pc,does", [
+    ("abbassa che il bimbo dorme", "volume_down", 1.0, True),
+    ("quanta pila ha ancora il portatile", "battery_level", 0.9, True),
+    ("abbassa la cresta", "volume_down", 0.91, False),  # maybe not of this computer
+    ("prima ho abbassato il volume perché dormiva il bambino", "volume_down", 1.0, False),  # told, not asked
+    ("fammi vedere più grande", "show_desktop", 1.0, False),
+])
+def test_a_harmless_order_only_the_ai_saw_is_done_at_once(monkeypatch, said, action, pc, does):
+    a, ran = _mingo(monkeypatch, 1, [(f"pc_do:{action}", 0.4)]), []
+    a.llm.next_token = lambda system, user, start: {"1": pc, "2": 1 - pc} if system.startswith(catalog.THIS_PC) else {"1": 1.0}
+    monkeypatch.setattr(a, "_run", lambda intent, text, *more: ran.append(intent.args["action"]) or {"text": "fatto", "kind": "ok"})
+    answer = a.handle(said)
+    assert ran == [action] * does and (does or _buttons(answer))
+
+
+@pytest.mark.parametrize("said,label,p,yes,does", [
+    ("ma dimmi un po' tutto quello che hai combinato finora", "what_i_did", 0.9, 1.0, "what_i_did"),
+    ("ma dimmi un po' tutto quello che hai combinato finora", "what_i_did", 0.9, 0.5, "chat"),  # the AI, asked apart, says no
+    ("ma dimmi un po' tutto quello che hai combinato finora", "what_i_did", 0.2, 1.0, "chat"),  # the tiny model does not believe it
+    ("ho le carte tutte sparse, dagli un ordine", "organize", 0.9, 1.0, None),  # it changes something: asked
+    ("le carte sono sempre tutte sparse in giro per la casa", "organize", 0.9, 1.0, "chat"),  # told, not asked
+    ("scrivimi due righe per la Marisa che fa gli anni", "type_here", 0.9, 1.0, "chat"),
+])
+def test_what_the_ai_passed_over_is_looked_at_again(monkeypatch, said, label, p, yes, does):
+    a = _mingo(monkeypatch, 2, [(label, p)])
+    a.llm.next_token = lambda system, user, start: {"1": yes, "2": 1 - yes} if start == catalog.WANTS_START else {"2": 1.0}
+    got = a._choose(said, None)
+    assert got.name == does if does else label in str(got["blocks"])
+
+
 def test_only_what_cannot_be_read_another_way_skips_the_ai(monkeypatch):
     a = Assistant.__new__(Assistant)
     for said in ["alza il volume", "metti la musica un po' più piano", "che ore sono", "ciao mingo",
@@ -51,6 +81,9 @@ def test_only_what_cannot_be_read_another_way_skips_the_ai(monkeypatch):
         assert a._sure(said, router.route(said)), said
     monkeypatch.setattr(classifier, "top", lambda text, n=3: [("fix_pc:printer", 0.6)])
     assert a._sure(PRINTER, router.route(PRINTER))  # the tiny model reads the same in the whole request
+    for said in ("Ricordami lunedì mattina di pagare la bolletta del gas", "ricordami di buttare la spazzatura stasera",
+                 "Suona tra un'ora, che devo tirare fuori il pane"):  # the tiny model reads a file, the bin, the audio in them
+        assert router.route(said).name == "reminder" and a._sure(said, router.route(said)), said
     monkeypatch.setattr(classifier, "top", lambda text, n=3: [("howto:print", 0.6)])
     for said in [PRINTER, "mi trovi la bolletta della luce di settembre?", "alza la cornetta"]:
         assert not a._sure(said, router.route(said)), said
@@ -125,6 +158,19 @@ def test_a_pc_order_only_the_ai_saw_is_asked_and_never_run_when_told_not_to(monk
     assert [b["action"] for b in _buttons(answer)] == ["guess", "answer"]
     assert _buttons(answer)[0]["args"]["label"] == "pc_do:volume_up"
     assert _mingo(monkeypatch, 1, top)._choose("non alzare la cornetta", None).name == "dont_act"
+
+
+def test_what_must_stop_happening_is_not_an_order_to_leave_alone(monkeypatch):
+    """«Non farmi più vedere la pubblicità» got «Va bene, non tocco niente», as if it were done (2026-12-26)."""
+    adverts = "non farmi più vedere la pubblicità"
+    said = router.route(adverts)
+    a = _mingo(monkeypatch, 2, [("fix_pc:adware", 0.6), ("organize", 0.3)])
+    assert said.name == "dont_act" and not a._sure(adverts, said)
+    assert a._choose(adverts, said).args == {"problem": "adware"}
+    a.llm.pick = 3  # what changes something never runs on a «non»
+    assert "mettere in ordine" in a.llm.asked[0] and a._choose(adverts, said).name == "dont_act"
+    for alone in ("non spostare più i miei file", "non toccare più niente"):
+        assert a._sure(alone, router.route(alone)), alone
 
 
 def test_an_action_picked_by_the_ai_takes_its_words_from_the_request(monkeypatch):
@@ -296,3 +342,184 @@ def test_the_tiny_model_does_not_turn_words_into_a_question(monkeypatch):
     # «dove era nato?» after Garibaldi: the AI answers in words, though «dove» makes the tiny model sure of a file
     a = _mingo(monkeypatch, 0, [("where_is", 0.95)])
     assert a._tiny_disagrees("dove era nato?", ["where_is"], 2, None) == 0
+
+
+FASTER = "se metto le foto del desktop in una cartella il computer va più veloce?"  # it moved the files (2026-12-25)
+
+
+@pytest.mark.parametrize("said, action", [
+    (FASTER, ("group_files", {"kinds": [".jpg"], "folder": "Desktop"})),
+    ("la modalità scura consuma meno batteria?", ("pc_do", {"action": "dark_mode"})),
+    ("il dentista di domani alle 10 è già segnato?", ("agenda_add", {"text": "il dentista di domani alle 10"})),
+    ("riordinare i documenti cancella qualcosa?", ("organize", {"folder": "Documenti"})),
+])
+@pytest.mark.parametrize("ai", [True, False])
+def test_a_question_to_know_never_runs_an_action_that_changes_something(monkeypatch, said, action, ai):
+    """Whoever read an action in it (the rules, the tiny model, the AI): Mingo asks, whatever the action is."""
+    a = _mingo(monkeypatch, 1, [("niente", 0.5)])
+    if not ai:
+        monkeypatch.setattr(a, "llm_if_ready", lambda: None)
+    intent = router.Intent(*action)
+    monkeypatch.setattr(router, "route", lambda text: intent)
+    monkeypatch.setattr(router, "route_many", lambda text: [])
+    monkeypatch.setattr(a, "_run", lambda *args: pytest.fail("done though it was only asked"))
+    assert not a._sure(said, intent)
+    assert a._other_thing(said, intent)["text"] == "Vuoi che lo faccia io?"
+    answer = a.handle(said)
+    assert [(b["action"], b["args"].get("name")) for b in _buttons(answer)][-1] == ("answer", None)
+
+
+def test_a_question_to_know_is_offered_no_action_and_no_worse_guess_instead(monkeypatch):
+    top = [("make_folders", 0.5), ("fix_pc:audio", 0.2), ("remember_fact", 0.1), ("fix_pc:browser_passwords", 0.05)]
+    a = _mingo(monkeypatch, 1, top)
+    a._choose("si può mettere la password a una cartella?", None)
+    assert [line[:3] for line in a.llm.asked[0].splitlines()[2:]] == ["1) ", "2) ", "0) "]  # the sound, in words, none
+
+
+def test_every_action_counts_as_changing_something_until_it_is_said_it_only_tells():
+    assert not catalog.changes("weather") and not catalog.changes("fix_pc:audio") and not catalog.changes("howto:print")
+    assert catalog.changes("group_files") and catalog.changes("pc_do:dark_mode") and catalog.changes("un_pacchetto_nuovo")
+
+
+def test_the_ai_answering_in_words_stops_an_action(monkeypatch):
+    told = "ho provato a mettere i pdf in una cartella ma non ci riesco"
+    said = router.Intent("group_files", {"kinds": [".pdf"], "folder": "Desktop"})
+    a = _mingo(monkeypatch, 2, [("group_files", 0.99)])
+    assert not a._sure(told, said)  # told, not asked: the tiny model agrees, and still the AI reads it
+    assert a._other_thing(told, said)["text"] == "Vuoi che lo faccia io?"  # and if the AI too sees the action, Mingo asks
+    assert a._choose(told, said).name == "chat"
+    answer = _mingo(monkeypatch, 0, [("group_files", 0.99)])._choose(told, said)  # «none of these»: Mingo asks
+    assert [b["action"] for b in _buttons(answer)] == ["as_said", "answer"]
+
+
+@pytest.mark.parametrize("said, picked, does", [
+    ("tappati un po' le orecchie", "listen:off", ("listen", {"on": False})),
+    ("non stare a sentire quello che dico", "listen:off", ("listen", {"on": False})),  # «non»: that is what is asked
+    ("non sentire quello che dico", "listen:on", ("dont_act", {})),  # … and never the opposite
+    ("mi stai per caso ascoltando adesso?", "listen:asked", ("listen", {})),
+    ("d'ora in poi niente voce, solo scritto", "speak_answers:off", ("speak_answers", {"on": False})),
+])
+def test_the_ear_and_the_voice_are_among_the_choices(monkeypatch, said, picked, does):
+    """Only the rules read them: said another way («tappati le orecchie») the AI answered in words, and made it up."""
+    a = _mingo(monkeypatch, 1, [("fix_pc:audio", 0.3)])
+    a.llm.next_token = lambda system, user, start: {
+        next(line.split(")")[0] for line in user.splitlines() if line.endswith(catalog.OWN[picked])): 1.0}
+    intent = a._choose(said, None)
+    assert (intent.name, intent.args) == does
+
+
+def test_a_sum_is_not_offered_when_its_reader_finds_no_numbers(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("calc", 0.6), ("convert", 0.2), ("fix_pc:audio", 0.1), ("fix_pc:mouse", 0.05)])
+
+    def offered(text):
+        a._choose(text, None)
+        return [line[3:] for line in a.llm.asked[-1].splitlines()[2:-2]]
+    audio, total = catalog.choice("fix_pc:audio"), catalog.choice("calc")
+    assert offered("quanto mi deve Paolo") == [audio]  # and no worse guess in its place
+    assert offered("quanto fa 7 per 8") == [total, audio]
+    monkeypatch.setattr(a, "tool", lambda name: None)  # a package that does not say: offered, as before
+    assert offered("quanto mi deve Paolo") == [total, catalog.choice("convert"), audio]
+
+
+@pytest.mark.parametrize("name, args, asks", [
+    ("pc_do", {"action": "media_play"}, False),  # taken back in a word
+    ("pc_do", {"action": "shutdown"}, True),
+    ("group_files", {"text": "metti i pdf in una cartella"}, True),
+])
+def test_only_what_costs_to_undo_needs_the_ai_almost_certain(monkeypatch, name, args, asks):
+    a = _mingo(monkeypatch, 1, [("fix_pc:audio", 0.3)])
+    a.llm.next_token = lambda *prompt: {"1": 0.93, "2": 0.07}
+    said = router.Intent(name, args)
+    chosen = a._choose("me lo potresti fare adesso?", said)
+    assert isinstance(chosen, dict) == asks and (asks or chosen is said)
+
+
+def test_an_order_about_the_microphone_is_read_by_the_ai():
+    """«spegni il microfono» with «Ascolta sempre» on ran the check of a microphone that does not work."""
+    a, broken = Assistant(), router.Intent("fix_pc", {"problem": "mic"})
+    assert not a._sure("spegni il microfono e non ascoltare nessuno", broken)
+    assert a._sure("il microfono non funziona", broken)
+
+
+def test_the_microphone_is_never_left_open_on_the_word_of_the_ai(monkeypatch):
+    a = _mingo(monkeypatch, 1, [("fix_pc:audio", 0.3)])
+    answer = a._choose("tieni le orecchie aperte da ora in poi", None)  # the first choice: always listening
+    assert [b["label"][:2] for b in answer["blocks"][0]["buttons"]] == ["Sì", "No"] and not a.settings.job("always_listen")
+    assert not catalog.own("leggimi l'ultima mail") and not catalog.own("apri word")
+    assert not catalog.own("non farmi più sentire i suoni di Windows")  # it stopped listening
+    assert "listen:on" in catalog.own("voglio che tu senta quello che ci diciamo a tavola")
+
+
+def test_a_file_is_not_made_of_what_goes_in_a_list(monkeypatch):
+    """«Aggiungi il latte alla lista della spesa» left an empty latte.txt on the desktop."""
+    a = Assistant()
+    assert not a.tool("can_create_file")(a, "aggiungi il latte alla lista della spesa")
+    for said in ("creami la lista della spesa con latte e pane", "fai un foglio con scritto torno subito", "fammi una nota: latte"):
+        assert a.tool("can_create_file")(a, said)
+
+
+def test_from_now_on_is_not_a_clock_that_runs_fast():
+    assert router.route("d'ora in avanti niente voce") is None and router.route("da ora in avanti rispondimi per iscritto") is None
+    assert router.route("il pc è avanti di un'ora").args == {"problem": "time"}
+
+
+@pytest.mark.parametrize("said, tiny, about_pc, name", [
+    ("il foglio esce tutto bianco dalla stampante", ("fix_pc:printer", 0.8), 1.0, "fix_pc"),
+    ("il foglio esce tutto bianco dalla stampante", ("fix_pc:printer", 0.2), 1.0, "chat"),  # the tiny model is not sure
+    ("il forno non scalda più come prima", ("fix_pc:overheat", 0.8), 0.0, "chat"),  # not this computer
+    ("il wifi acceso disturba il sonno?", ("fix_pc:internet", 0.8), 1.0, "chat"),  # to know
+    ("metti lo schermo nero con le scritte bianche", ("fix_pc:black_screen", 0.8), 1.0, "chat"),  # an order, no fault
+    ("si alza il volume quando arriva la pubblicità", ("pc_do:volume_up", 0.9), 1.0, "chat"),  # never an action
+])
+def test_a_problem_told_in_everyday_words_is_found_when_two_agree(monkeypatch, said, tiny, about_pc, name):
+    """The AI says «in words» at 100% for what is a problem of the PC, and yes when asked if it is about the PC."""
+    a = _mingo(monkeypatch, 2, [tiny])
+    asked = []
+
+    def next_token(system, user, start):
+        if start != catalog.THIS_PC_START:
+            return {str(len(user.splitlines()) - 3): 1.0}  # the last interpretation: in words
+        asked.append(user)
+        return {"1": about_pc, "2": 1 - about_pc}
+    a.llm.next_token = next_token
+    chosen = a._choose(said, None)
+    assert chosen.name == name
+    assert name == "chat" or a._other_thing(said, chosen) is None and len(asked) == 1  # asked once
+
+
+@pytest.mark.parametrize("said, read, to_know", [
+    ("dove si fa il passaporto?", ("find_file", {"query": "passaporto"}), True),
+    ("il bluetooth acceso consuma tanto?", ("fix_pc", {"problem": "bluetooth"}), True),
+    ("cercami la bolletta del telefono fisso", ("find_file", {"query": "bolletta telefono"}), False),  # asked: no doubt
+    ("che tempo farà a Torino sabato sera?", ("weather", {"text": "x"}), False),  # only Mingo can tell
+])
+def test_a_question_to_know_is_answered_in_words_when_the_ai_says_so(monkeypatch, said, read, to_know):
+    """«dove si fa il passaporto?» searched the files: rules and tiny model hear the same words (2026-12-26)."""
+    read = router.Intent(*read)
+    label = classifier.label_of(read) or read.name
+    a = _mingo(monkeypatch, 2, [(label, 0.99)])
+    assert a._sure(said, read) is not to_know
+    assert a._choose(said, read).name == ("chat" if to_know else read.name)
+
+
+def test_a_yes_to_what_the_rules_read_is_not_asked_again(monkeypatch):
+    told = "mio figlio mette sempre i pdf del desktop in una cartella"
+    a = _mingo(monkeypatch, 1, [("group_files", 0.99)])
+    a.llm.next_token = lambda system, user, start: {"1": 1.0}
+    monkeypatch.setattr(a, "_run", lambda intent, text, *more: {"text": intent.name})
+    question = a.handle(told)
+    assert question["text"] == "Vuoi che lo faccia io?"
+    a.act("meant", _buttons(question)[0]["args"])
+    assert a.handle(told)["text"] == "group_files"
+
+
+def test_an_action_only_the_ai_saw_needs_it_surer_when_it_changes_something(monkeypatch):
+    # «vado a letto, a domani» in the agenda at 0.97, «prenotami un tavolo» at 0.90; the right ones never under 0.98
+    said = "cose del condominio per lunedì"
+    a = _mingo(monkeypatch, 1, [("agenda_add", 0.6), ("agenda_list", 0.2)])
+    a.llm.next_token = lambda system, user, start: {"1": 0.96, "3": 0.04}
+    assert _buttons(a._choose(said, None))[0]["args"]["name"] == "agenda_add"
+    a.llm.next_token = lambda system, user, start: {"1": 0.99, "3": 0.01}
+    assert a._choose(said, None).name == "agenda_add"
+    a.llm.next_token = lambda system, user, start: {"2": 0.96, "3": 0.04}
+    assert a._choose(said, None).name == "agenda_list"  # it only shows: as before

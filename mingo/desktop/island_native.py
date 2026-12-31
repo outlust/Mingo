@@ -26,10 +26,14 @@ log = logging.getLogger(__name__)
 
 UI = Path(__file__).parents[1] / "ui"
 HEIGHT = 30
-VOICE_LISTENING = "Ti ascolto… poi invia o annulla"  # same words as assistant.VOICE_LISTENING
 SMALL = 140
 WIDE = 470
+EAR = 32  # more room, for the ear next to Mingo while it listens to what is said in the room
+ASK_WIDE, ASK_HEIGHT = 540, 56  # a question, what is said to Mingo and its answer: two lines, and buttons easy to press
+MORE = "Leggi tutto ›"
+ASK_AFTER = 0.6  # seconds before its buttons work: it may come up under a click meant for something else
 TOP = 6
+DOT, DOT_TOP = 9, 2  # the closed island while Mingo listens: a dot at the top edge, this big
 SS = 4  # drawn 4 times bigger, then reduced: smooth edges
 
 BG = (11, 11, 14, 255)
@@ -157,18 +161,63 @@ def layout(state: dict) -> dict:
     """Where everything is, in logical pixels: {"size": (w, h), "logo": box, "talk": box, ...}. Boxes are
     (left, top, right, bottom)."""
     wide = bool(state.get("text"))
-    w, h = (WIDE if wide else SMALL), HEIGHT
+    ear = EAR if state.get("listening") else 0
+    if state.get("buttons") or state.get("voice"):
+        return _two_line_layout(state, ear)
+    w, h = (WIDE if wide else SMALL + ear), HEIGHT
     boxes = {"size": (w, h)}
     right = w - 4
-    for name in ("menu", "chat", "talk") + (("cancel",) if state.get("voice") else ()):
+    for name in ("menu", "chat", "talk") + (("cancel",) if state.get("reading") else ()):
         boxes[name] = (right - 30, 3, right, 27)
         right -= 32
     boxes["logo"] = (6, 3, 30, 27)
     if wide and state.get("more"):
-        label_w = _text_width("Leggi tutto ›", 11.5)
+        label_w = _text_width(MORE, 11.5)
         boxes["more"] = (right - 4 - (label_w + 18), 5, right - 4, 25)
         right = boxes["more"][0]
-    boxes["text"] = (38, 0, max(38, right - 6), h)
+    if ear:
+        boxes["ear"] = (34, 3, 64, 27)
+    boxes["text"] = (38 + ear, 0, max(38 + ear, right - 6), h)
+    if state.get("kind") == "say" and _text_width(state["text"], 12.5) > boxes["text"][2] - boxes["text"][0]:
+        return _two_line_layout(state, ear)  # what Mingo says is read whole
+    return boxes
+
+
+def _two_line_layout(state: dict, ear: int) -> dict:
+    """A question, a request said aloud, an answer. The buttons that do something stay at the right edge and never move:
+    ■, which comes and goes with the voice, is on their left."""
+    kind, buttons = state.get("kind"), state.get("buttons") or []
+    wide = [min(ASK_WIDE / len(buttons) - 90, max(62, _text_width(label, 14) + 30)) for label in buttons]
+    # a question that does not fit next to its buttons is read whole over them. The room is counted as if ■ and «Leggi tutto»
+    # (of what is said aloud) were always there: they come and go, the buttons never move
+    room = ASK_WIDE - 10 - sum(w + 8 for w in wide) - 46 - ear - (_text_width(MORE, 12.5) + 78 if state.get("voice") else 0)
+    tail = kind != "mic" and state.get("tail")  # the day and the hour, on a line of their own
+    lines = [_fit(line, 14, max(room, 1)) for line in (state["text"], tail)] if tail else _two_lines(state["text"], 14, max(room, 1))
+    tall = bool(buttons) and any("…" in line for line in lines)
+    boxes, right = {"size": (ASK_WIDE, ASK_HEIGHT + (48 if tall else 0))}, ASK_WIDE - (16 if tall else 10)
+    top = 58 if tall else 10
+
+    def box(name: str, width: float) -> None:
+        nonlocal right
+        boxes[name] = (right - width, top, right, top + 36)
+        right -= width + 8
+    for i in reversed(range(len(buttons))):
+        box(f"ask{i}", wide[i])
+    if state.get("more"):
+        box("more", _text_width(MORE, 12.5) + 26)
+    if kind == "think" and state.get("tail"):
+        right -= 8  # away from the round end
+        box("wait", _text_width(state["tail"], 12.5) + 14)
+    if kind == "mic" and not buttons:
+        box("talk", 36)  # send
+    if kind in ("mic", "think") or state.get("reading"):  # ■ also stops what it is thinking about
+        box("cancel", 36)
+    elif kind == "say" or kind == "ask" and state.get("voice"):
+        box("talk", 36)
+    boxes["logo"] = (10, 16, 34, 40)
+    if ear:
+        boxes["ear"] = (38, 13, 68, 43)
+    boxes["text"] = (42 + ear, 0, ASK_WIDE - 20 if tall else right - 4, ASK_HEIGHT)
     return boxes
 
 
@@ -186,10 +235,41 @@ def _fit(text: str, size: float, room: float) -> str:
     return text.rstrip() + "…" if text else ""
 
 
-def _icon(draw: ImageDraw.ImageDraw, name: str, box: tuple, color: tuple, k: float) -> None:
-    """The icons of icons.js (24 x 24 lines), drawn 15 px wide in the middle of the button."""
+@lru_cache(maxsize=32)
+def _two_lines(text: str, size: float, room: float, newest: bool = False) -> list[str]:
+    """The text on two lines at most, broken between two words, the end cut with … when it is longer still. newest: the
+    beginning is cut instead, and a line stays as it is while others are added after it (words read as they are said)."""
+    lines, cut = [""], _text_width("…", size) if newest else 0
+    for word in text.split():
+        longer = f"{lines[-1]} {word}".strip()
+        if lines[-1] and _text_width(longer, size) > room - cut:
+            lines.append(word)
+        else:
+            lines[-1] = longer
+    if newest:
+        lines = ["…" + lines[-2], lines[-1]] if len(lines) > 2 else lines
+    elif len(lines) > 1:
+        lines = [lines[0], " ".join(lines[1:])]
+    return [_fit(line, size, room) for line in lines]
+
+
+def _newest(text: str, size: float, room: float) -> str:
+    """The last words that fit on one line."""
+    words = text.split()
+    while len(words) > 1 and _text_width(text, size) > room:
+        words.pop(0)
+        text = "…" + " ".join(words)
+    return text
+
+
+def _mix(under: tuple, over: tuple, much: float) -> tuple:
+    return tuple(round(a + (b - a) * much) for a, b in zip(under, over))
+
+
+def _icon(draw: ImageDraw.ImageDraw, name: str, box: tuple, color: tuple, k: float, wide: float = 15) -> None:
+    """The icons of icons.js (24 x 24 lines), drawn `wide` px wide in the middle of the button."""
     left, top, right, bottom = box
-    size = 15 * k
+    size = wide * k
     ox = (left + right) * k / 2 - size / 2
     oy = (top + bottom) * k / 2 - size / 2
     u = size / 24
@@ -212,6 +292,16 @@ def _icon(draw: ImageDraw.ImageDraw, name: str, box: tuple, color: tuple, k: flo
     elif name == "menu":
         for y in (7, 12, 17):
             draw.line((*p(4, y), *p(20, y)), fill=color, width=width)
+    elif name in ("ear", "ear_off"):
+        def arc(cx, cy, r, start, end):  # points on a circle, degrees from the right, clockwise
+            return [p(cx + r * math.cos(math.radians(a)), cy + r * math.sin(math.radians(a)))
+                    for a in range(start, end + 1, 15)]
+        draw.line([*arc(12.5, 8.5, 6.5, 180, 360), p(18.2, 12), p(15, 14.8), p(13.2, 16.8),
+                   *arc(9.6, 18.2, 3.4, 0, 180)], fill=color, width=width, joint="curve")
+        draw.line([*arc(12.5, 8.6, 2.6, 180, 360)][::-1] + [p(9.9, 10), p(11.8, 11.6), p(10.6, 13.6)], fill=color,
+                  width=width, joint="curve")
+        if name == "ear_off":
+            draw.line((*p(3, 21), *p(21, 3)), fill=color, width=width)
 
 
 def render(state: dict, scale: float = 1.0) -> Image.Image:
@@ -232,7 +322,7 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
     k = scale * SS
     img = Image.new("RGBA", (round(w * k), round(h * k)), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    draw.rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=img.height / 2, fill=bg)
+    draw.rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=min(img.height, ASK_HEIGHT * k) / 2, fill=bg)
     hover, kind, pulse = state.get("hover"), state.get("kind", ""), state.get("pulse", 1.0)
 
     # Mingo, looking where the mouse is
@@ -243,7 +333,58 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
     face = face.resize((round(size * k), round(size * k)), Image.Resampling.LANCZOS)
     img.alpha_composite(face, (x, y))
 
-    # the buttons: talk, chat, menu, and ■ (cancel) while you talk to it
+    if "ear" in box:  # Mingo listens to the room: always said, and one click stops it
+        bx = tuple(v * k for v in box["ear"])
+        if hover == "ear":
+            draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=hover_bg)
+        lost = state["listening"] == "lost"
+        _icon(draw, "ear_off" if lost else "ear", box["ear"], ink_2 if lost else (190, 32, 48, 255) if light else BAD, k)
+    good = (39, 116, 68, 255) if light else OK
+    warning = (133, 86, 0, 255) if light else WARN
+    level = state.get("level") or ""
+    said = good if level == "ok" else warning if level in ("warn", "error") or kind == "download" else ink
+    if h >= ASK_HEIGHT:
+        h = ASK_HEIGHT  # the words' part: the buttons may be under it
+        x0, _, x1, _ = box["text"]
+        text, tail, room = state.get("text") or "", state.get("tail") or "", x1 - x0
+        if kind == "mic" and tail:  # what Mingo asked, and under it what is being answered
+            lines = [(_fit(text, 13, room), 13, ink_2), (_newest(tail, 14, room), 14, ink)]
+        elif kind in ("mic", "think"):
+            lines = [(line, 14, ink) for line in _two_lines(text, 14, room, newest=True)]
+        elif tail:  # the second line (the day and the hour) is never cut, the first (what) is
+            lines = [(_fit(text, 14, room), 14, ink), (tail, min(14, 14 * room / _text_width(tail, 14)), ink)]
+        else:
+            lines = [(line, 14, said) for line in _two_lines(text, 14, room)]
+        for i, (line, size, color) in enumerate(lines):
+            draw.text((x0 * k, (h / 2 + (i - (len(lines) - 1) / 2) * 19) * k), line, font=_font(size * k), fill=color, anchor="lm")
+        pressed = (205, 210, 223, 255) if light else (62, 67, 81, 255)
+        for name in ("cancel", "talk"):
+            if name in box:
+                send = name == "talk" and kind == "mic"
+                bx, fill = tuple(v * k for v in box[name]), pressed if hover == name else hover_bg
+                if send:
+                    fill = _mix(bg, (190, 32, 48, 255) if light else (214, 58, 68, 255), 0.7 + 0.3 * pulse)
+                draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=fill)
+                _icon(draw, "stop" if name == "cancel" else "send" if send else "mic", box[name],
+                      (255, 255, 255, 255) if send else ink if name == "cancel" else accent, k, 18)
+        if "wait" in box:
+            left, top, right, bottom = box["wait"]
+            cy = (top + bottom) / 2
+            draw.ellipse((left * k, (cy - 3) * k, (left + 6) * k, (cy + 3) * k), fill=_mix(bg, accent, 0.4 + 0.6 * pulse))
+            draw.text((right * k, cy * k), tail, font=_font(12.5 * k), fill=ink_2, anchor="rm")
+        if "more" in box:
+            bx = tuple(v * k for v in box["more"])
+            draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=pressed if hover == "more" else hover_bg)
+            draw.text(((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2), MORE, font=_font(12.5 * k), fill=ink, anchor="mm")
+        for i, label in enumerate(state.get("buttons") or []):
+            bx = tuple(v * k for v in box[f"ask{i}"])
+            yes, over = i == 0 and len(state["buttons"]) > 1, hover == f"ask{i}"
+            fill = (ink if over else accent) if yes else pressed if over else hover_bg
+            draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=fill)
+            draw.text(((bx[0] + bx[2]) / 2, (bx[1] + bx[3]) / 2), _fit(label, 14, (bx[2] - bx[0]) / k - 14), font=_font(14 * k), fill=bg if yes else ink, anchor="mm")
+        return img.resize((round(w * scale), round(box["size"][1] * scale)), Image.LANCZOS, reducing_gap=2.0)
+
+    # the buttons: talk, chat, menu, and ■ (cancel) while it reads aloud
     for name in ("cancel", "talk", "chat", "menu"):
         if name not in box:
             continue
@@ -263,13 +404,11 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
         elif hover == name:
             draw.rounded_rectangle(bx, radius=(bx[3] - bx[1]) / 2, fill=hover_bg)
         if name == "talk":
-            icon = ("send" if state.get("voice") else "stop") if kind == "mic" else "mic"
+            icon = "stop" if kind == "mic" else "mic"
         else:
             icon = "stop" if name == "cancel" else name
         _icon(draw, icon, box[name], color, k)
 
-    good = (39, 116, 68, 255) if light else OK
-    warning = (133, 86, 0, 255) if light else WARN
     # what Mingo says
     text = state.get("text") or ""
     if text:
@@ -282,17 +421,27 @@ def render(state: dict, scale: float = 1.0) -> Image.Image:
             cy = h / 2
             draw.ellipse((x * k, (cy - dot / 2) * k, (x + dot) * k, (cy + dot / 2) * k), fill=accent[:3] + (alpha,))
             x += dot + 7
-        level = state.get("level") or ""
-        color = good if level == "ok" else warning if level in ("warn", "error") or kind == "download" else ink
         shown = _fit(text, size, tx1 - x)
         font = _font(size * k)
-        draw.text((x * k, h * k / 2), shown, font=font, fill=color, anchor="lm")
+        draw.text((x * k, h * k / 2), shown, font=font, fill=said, anchor="lm")
         if "more" in box:
             mx = tuple(v * k for v in box["more"])
             draw.rounded_rectangle(mx, radius=(mx[3] - mx[1]) / 2, fill=hover_bg)
-            draw.text(((mx[0] + mx[2]) / 2, (mx[1] + mx[3]) / 2), "Leggi tutto ›", font=_font(11.5 * k),
+            draw.text(((mx[0] + mx[2]) / 2, (mx[1] + mx[3]) / 2), MORE, font=_font(11.5 * k),
                       fill=ink, anchor="mm")
-    return img.resize((round(w * scale), round(h * scale)), Image.LANCZOS)
+    return img.resize((round(w * scale), round(h * scale)), Image.LANCZOS, reducing_gap=2.0)
+
+
+def dot(lost: bool, scale: float) -> Image.Image:
+    """All that is left of the closed island while Mingo listens to the room: a red dot (grey: the microphone does not
+    answer), with a dark ring to be seen on any window."""
+    side = round(DOT * scale)
+    img = Image.new("RGBA", (side * SS, side * SS), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.ellipse((0, 0, side * SS - 1, side * SS - 1), fill=(18, 19, 24, 255))
+    ring = round(1.3 * scale * SS)
+    draw.ellipse((ring, ring, side * SS - 1 - ring, side * SS - 1 - ring), fill=(150, 154, 168, 255) if lost else (240, 68, 68, 255))
+    return img.resize((side, side), Image.BOX)  # LANCZOS leaves a veil in the corners, and it would take the clicks
 
 
 OPEN_SECONDS = 0.24  # the zip: from a dot in the middle to the whole island
@@ -330,7 +479,7 @@ def zip_frame(img: Image.Image, p: float) -> Image.Image:
 def hit(state: dict, x: float, y: float) -> str | None:
     """What is under the point (logical pixels inside the island): a button, the logo, or None."""
     box = layout(state)
-    for name in ("logo", "cancel", "talk", "chat", "menu", "more"):
+    for name in ("logo", "ear", "ask0", "ask1", "cancel", "talk", "chat", "menu", "more"):
         if name in box:
             left, top, right, bottom = box[name]
             if left <= x < right and top <= y < bottom:
@@ -411,6 +560,8 @@ if sys.platform == "win32":
     user32.TrackMouseEvent.argtypes = [ctypes.POINTER(TRACKMOUSEEVENT)]
     user32.DestroyWindow.argtypes = [wintypes.HWND]
     user32.IsWindowVisible.argtypes = [wintypes.HWND]
+    user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+                                    wintypes.UINT]
     user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.RECT)]
     user32.MonitorFromPoint.restype = wintypes.HMONITOR
     user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
@@ -434,6 +585,7 @@ WM_MOUSEACTIVATE, WM_DPICHANGED, WM_APP, WM_CLOSE = 0x0021, 0x02E0, 0x8000, 0x00
 MA_NOACTIVATE, CS_DBLCLKS, TME_LEAVE = 3, 0x0008, 0x2
 IDC_ARROW, IDC_HAND = 32512, 32649
 ULW_ALPHA, AC_SRC_OVER, AC_SRC_ALPHA = 2, 0, 1
+HWND_TOPMOST, SWP_STAY = -1, 0x0001 | 0x0002 | 0x0010  # over the other windows; same size and place, not active
 SW_HIDE, SW_SHOWNOACTIVATE = 0, 4
 TICK = 120  # ms: the eyes, the pulse, what Mingo says
 
@@ -444,7 +596,11 @@ def _signed(v: int) -> int:
 
 class NativeIsland:
     """The island at the top of the screen. Same use as shell.Island: start(), home(), expand(), destroy(),
-    gaze(); `view()` says what to show (assistant.island_view), `on_op(op)` runs a button (server.island_op)."""
+    gaze(); `view()` says what to show (assistant.island_view), `on_op(op)` runs a button (server.island_op;
+    `on_op("press", {"id", "n"})` one of a question's)."""
+
+    clear = False  # no full-screen app in front, someone in front of the screen: the dot of who listens may be seen
+    _asked_at = 0.0  # when the question on the screen came up
 
     def __init__(self, bar, settings, view, on_op):
         if sys.platform != "win32":
@@ -593,19 +749,26 @@ class NativeIsland:
 
     # ---- what it shows ----------------------------------------------------------------------------------------
 
+    def _look(self) -> None:
+        """What Mingo says now."""
+        try:
+            v = self.view() or {}
+        except Exception:
+            log.exception("island view")
+            v = {}
+        if not (v.get("kind") in ("mic", "think") and time.time() < self._hold):
+            if v.get("buttons") and v.get("id") != self.state.get("id"):
+                self._asked_at = time.time()
+            self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
+                              busy=bool(v.get("busy")), more=bool(v.get("more")), voice=bool(v.get("voice")),
+                              reading=bool(v.get("reading")), quiet=bool(v.get("quiet")), appearance=v.get("appearance", {}),
+                              listening=v.get("listening") or "", tail=v.get("tail") or "", id=v.get("id"),
+                              buttons=v.get("buttons") or [])
+            self._show_skin(v.get("skin", "idle"))
+
     def _tick(self) -> None:
         self._ticks += 1
-        if self._ticks % 5 == 1:  # what Mingo says, about 2 times a second
-            try:
-                v = self.view() or {}
-            except Exception:
-                log.exception("island view")
-                v = {}
-            if not (v.get("kind") == "mic" and time.time() < self._hold):
-                self.state.update(text=v.get("text") or "", kind=v.get("kind") or "", level=v.get("level") or "",
-                                  busy=bool(v.get("busy")), more=bool(v.get("more")), voice=bool(v.get("voice")),
-                                  quiet=bool(v.get("quiet")), appearance=v.get("appearance", {}))
-                self._show_skin(v.get("skin", "idle"))
+        self._look()  # every time (0.01 ms): the words appear as they are understood
         if self._ticks % 17 == 0:  # a game or a video in full screen, the chat open: step aside
             self._follow()
         gx, gy = self.gaze()
@@ -670,15 +833,34 @@ class NativeIsland:
 
     def _draw(self, force: bool = False) -> None:
         scale = self._dpi_scale()
-        key = (repr(sorted(self.state.items())), scale, round(self.opened, 3))
+        listening = self.state.get("listening") if self.opened <= 0 else ""  # closed: only the dot
+        key = (listening, scale) if listening else (repr(sorted(self.state.items())), scale, round(self.opened, 3))
         if key == self._drawn and not force:
             return
         self._drawn, self._scale = key, scale
-        img = zip_frame(render(self.state, scale), self.opened)
         if self._anchor is None:  # where it lives: the top centre of the screen
             self._anchor = self._top_centre()
         cx, top = self._anchor
+        if listening:
+            img, top = dot(listening == "lost", scale), top - round((TOP - DOT_TOP) * scale)
+        else:
+            img = zip_frame(self._picture(scale), self.opened)
         self._blit(img, cx - img.width // 2, top)  # widening keeps the middle where it was
+
+    _pictures: tuple = (None, {})  # what the island shows, and its pictures at the two ends of the pulse
+
+    def _picture(self, scale: float) -> Image.Image:
+        """The island now. While it pulses, 8 times a second, only two pictures are drawn and mixed: the PC has to
+        understand the words, and the AI to answer, as fast as they can."""
+        still, pulse = {k: v for k, v in self.state.items() if k != "pulse"}, self.state.get("pulse", 1.0)
+        key = (repr(sorted(still.items())), scale)
+        if key != self._pictures[0]:
+            self._pictures = key, {}
+        ends = self._pictures[1]
+        for end in (1.0,) if pulse == 1 else (0.0, 1.0):
+            if end not in ends:
+                ends[end] = render(still | {"pulse": end}, scale)
+        return ends[1.0] if pulse == 1 else Image.blend(ends[0.0], ends[1.0], pulse)
 
     _anchor = None  # (middle x, top y) in screen pixels
 
@@ -727,7 +909,8 @@ class NativeIsland:
     def _follow(self) -> None:
         from mingo.desktop import winsys
 
-        self.allowed = self.wanted and not getattr(self.bar, "visible", False) and not winsys.fullscreen_in_front()
+        self.clear = self.wanted and not winsys.fullscreen_in_front() and not winsys.away()
+        self.allowed = self.clear and not getattr(self.bar, "visible", False)
         self._decide()
 
     def _autohide(self) -> bool:
@@ -744,9 +927,9 @@ class NativeIsland:
     def _mouse_wants_it(self) -> bool:
         pt = wintypes.POINT()
         user32.GetCursorPos(ctypes.byref(pt))
-        if self.visible and self.opened > 0:  # on it (or right next to it): it stays
+        if self.visible:  # on it (or right next to it): it stays; on the dot: it opens
             left, top, right, bottom = self._rect()
-            pad = round(10 * self._scale)
+            pad = round(10 * self._scale) if self.opened > 0 else 0
             if left - pad <= pt.x <= right + pad and top - pad <= pt.y <= bottom + pad:
                 return True
         if self._anchor is None:
@@ -769,12 +952,16 @@ class NativeIsland:
         now = time.time()
         busy = self.state.get("kind") in ("mic", "think") or bool(self.state.get("text") and not self.state.get("quiet"))
         busy = busy or self.state.get("skin") in SKINS or "skin_from" in self.state
-        wants = self.allowed and (not self._autohide() or busy or self._press is not None or self._mouse_wants_it())
+        # «Hey Mingo» said with the chat open: the words and the answer are here all the same, over it
+        allowed = self.allowed or self.clear and bool(self.state.get("voice"))
+        wants = allowed and (not self._autohide() or busy or self._press is not None or self._mouse_wants_it())
         if wants:
             self._wanted_at = now
-        target = 1.0 if self.allowed and (wants or now - self._wanted_at < LINGER) else 0.0
+        target = 1.0 if allowed and (wants or now - self._wanted_at < LINGER) else 0.0
         if target != self._target:
             self._target = target
+            if target and not self.allowed:
+                user32.SetWindowPos(self.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_STAY)
             if target and not self.visible:
                 self.opened = 0.0
                 self._draw(force=True)
@@ -784,6 +971,19 @@ class NativeIsland:
                 self._animating = True
                 self._anim_at = now
                 user32.SetTimer(self.hwnd, 2, 15, None)
+        if not target and not self._animating:
+            self._rest()
+
+    def _rest(self) -> None:
+        """Closed: nothing on the screen, or the dot while Mingo listens to the room (also over the open chat)."""
+        if self.clear and self.state.get("listening"):
+            self._draw()
+            if not self.visible:
+                user32.ShowWindow(self.hwnd, SW_SHOWNOACTIVATE)
+                self.visible = True
+        elif self.visible:
+            user32.ShowWindow(self.hwnd, SW_HIDE)
+            self.visible = False
 
     def _animate(self) -> None:
         now = time.time()
@@ -797,16 +997,18 @@ class NativeIsland:
         if self.opened == self._target:
             self._animating = False
             user32.KillTimer(self.hwnd, 2)
-            if self.opened == 0 and self.visible:
-                user32.ShowWindow(self.hwnd, SW_HIDE)
-                self.visible = False
+            if self.opened == 0:
+                self._rest()
 
     # ---- the mouse --------------------------------------------------------------------------------------------
 
     def _what(self, px: int, py: int) -> str | None:
         if self.opened < 1:  # still opening or closing: nothing to click yet
             return None
-        return hit(self.state, px / self._scale, py / self._scale)
+        what = hit(self.state, px / self._scale, py / self._scale)
+        if what in ("ask0", "ask1") and time.time() - self._asked_at < ASK_AFTER:
+            return None
+        return what
 
     def _mouse_move(self, px: int, py: int) -> None:
         tme = TRACKMOUSEEVENT(ctypes.sizeof(TRACKMOUSEEVENT), TME_LEAVE, self.hwnd, 0)
@@ -826,19 +1028,25 @@ class NativeIsland:
             return
         what = press[0]
         if what and what != "logo" and what == self._what(px, py):
-            op = {"talk": "talk", "cancel": "cancel", "chat": "chat", "menu": "menu", "more": "more"}[what]
+            op, data = {"ear": "hush", "ask0": "press", "ask1": "press"}.get(what, what), None
+            if op == "press":  # at once: the calendar may be on the internet
+                data = {"id": self.state.get("id"), "n": int(what[3:])}
+                self._set(kind="think", text="Un attimo…", busy=True, buttons=[], tail="")
             if op == "talk" and self.state.get("kind") == "mic":  # send: done talking, Mingo works on it now
-                self._set(kind="think", text="Ci penso…", busy=True, voice=False)
+                self._set(kind="think", busy=True, tail="Ci penso…")
                 self._hold = time.time() + 1.5  # the next look at Mingo may still say "listening": not for a moment
             elif op == "talk" and self.state.get("kind") != "think":  # at once, not at the next look
-                self._set(kind="mic", text="Un attimo…", busy=True, voice=True)  # «Ti ascolto…» once the mic is open
-            elif op == "cancel":  # ■: nothing is sent
-                self._set(kind="say", text="Annullato.", busy=False, voice=False)
+                # «Ti ascolto…» once the mic is open
+                self._set(kind="mic", text="Un attimo…", busy=True, voice=True, buttons=[], tail="", more=False, reading=False)
+            elif op == "cancel" and self.state.get("kind") in ("mic", "think"):  # ■: nothing is sent, or it stops thinking
+                self._set(kind="say", text="Annullato." if self.state["kind"] == "mic" else "Mi fermo.", busy=False, buttons=[], tail="")
                 self._hold = time.time() + 1.5
-            threading.Thread(target=self._run_op, args=(op,), name=f"island-{op}", daemon=True).start()
+            threading.Thread(target=self._run_op, args=(op, data) if data else (op,), name=f"island-{op}", daemon=True).start()
 
-    def _run_op(self, op: str) -> None:
+    def _run_op(self, *op) -> None:
         try:
-            self.on_op(op)
+            self.on_op(*op)
         except Exception:
-            log.exception("island button %s", op)
+            log.exception("island button %s", op[0])
+        if op[0] in ("press", "hush"):
+            self._post(self._look)  # the answer, without waiting for the next look

@@ -50,7 +50,8 @@ def _check_models(assistant: Assistant) -> None:
     """The models on disk, checked once each: a damaged one is downloaded again. A minute after the start, one at a
     time, not to slow Mingo down while it opens."""
     time.sleep(60)
-    for download in (assistant.llm.download, assistant.whisper.download, assistant.speaker.natural.download,
+    for download in (assistant.llm.download, assistant.whisper.download, *assistant.speaker.natural.downloads,
+                     *assistant.speaker.natural.better.files.values(),
                      *assistant.ears.downloads):
         download.check()
 

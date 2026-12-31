@@ -131,6 +131,8 @@ class ActionLog:
                     folder = Path(op["path"])
                     if folder.is_dir() and not any(folder.iterdir()):
                         folder.rmdir()
+                    elif folder.is_dir() and all(o["op"] == "mkdir" for o in ops):  # only made, and used since then
+                        problems.append(f"nella cartella «{folder.name}» adesso c'è qualcosa, e l'ho lasciata")
             except OSError as exc:
                 problems.append(f"{Path(op.get('dst', op.get('path', '?'))).name}: {exc}")
                 failed.append(op)

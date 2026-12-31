@@ -10,6 +10,7 @@ import os
 import re
 import time
 from dataclasses import dataclass, field
+from difflib import SequenceMatcher
 from functools import lru_cache
 
 from mingo.core.memory import normalize
@@ -132,6 +133,35 @@ def distance(a: str, b: str) -> int:
             if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
                 d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
     return d[-1][-1]
+
+
+# how an Italian hears and writes the names of others: «uotsap», «spotifai», «cróm»
+_HEARD = [(r"xc|x", "cs"), (r"ph", "f"), (r"ck|ch|k|q", "c"), (r"sh|sch", "s"), (r"[yj]|ee|ea|ai\b", "i"), (r"oo|ou", "u"), (r"wha|uo|wa", "ua"),
+          (r"w", "u"), (r"z", "s"), (r"h", ""), (r"(.)\1", r"\1")]
+
+
+@lru_cache(maxsize=20000)
+def heard(word: str) -> str:
+    for a, b in _HEARD:
+        word = re.sub(a, b, word)
+    return word
+
+
+def nearness(said: str, name: str) -> float:
+    """How much a name sounds like the one said, 0 to 1: each word said against the nearest of the name."""
+    words, there = [heard(w) for w in tokens(said) if w not in STOP], [heard(w) for w in tokens(name) if len(w) > 2 or w.isdigit()]
+    if not words or not there:
+        return 0.0
+    whole = SequenceMatcher(None, "".join(words), "".join(there)).ratio()
+    each = sum(len(w) * max(SequenceMatcher(None, w, t).ratio() for t in there) for w in words) / (sum(map(len, words)) or 1)
+    return max(whole, each)
+
+
+def nearest(said: str, names, enough: float = 0.72, limit: int = 3) -> list[str]:
+    """The names most like the one said, the best first; [] when none is."""
+    scored = sorted(((nearness(said, name), name) for name in set(names)), reverse=True)
+    return [name for score, name in scored[:limit] if score >= max(enough, scored[0][0] - 0.05)]
+
 
 def tokens(text: str) -> list[str]:
     """'BollettaEnel_03-2024' -> ['bolletta', 'enel', '03', '2024']"""

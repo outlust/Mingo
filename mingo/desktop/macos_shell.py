@@ -132,7 +132,8 @@ class MacIsland(MacPanel, Panel):
             if time.monotonic()-self._view_at > .5:
                 self._last_view, self._view_at = self.view(), time.monotonic()
             v = self._last_view  # quiet: a download in the background, there for who looks (island_native._decide)
-            active = (v.get("busy") or v.get("text")) and not v.get("quiet") or v.get("skin", "idle") != "idle"
+            active = (v.get("busy") or v.get("text")) and not v.get("quiet") or v.get("skin", "idle") != "idle" \
+                or v.get("listening")  # the sign that the microphone is open: without it Mingo does not listen
             hover = A.NSPointInRect(mouse, A.NSInsetRect(frame, -20, -12))
             show = not self.bar.visible and (not self.settings.island_autohide or active or hover or self._drag_origin)
             if show and not self.visible:

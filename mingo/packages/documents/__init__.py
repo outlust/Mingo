@@ -17,7 +17,7 @@ from mingo.engines.engine import EngineUnavailable
 from mingo.engines.llm import unavailable_message
 from mingo.tools import docfix, files, writing
 
-from . import office, review, textdocs, word_tab, writers
+from . import office, review, slides, textdocs, word_tab, writers
 
 NAME = "documents"
 TITLE = "Documenti"
@@ -28,6 +28,7 @@ JOBS = {}
 TOOLS = {}  # filled at the end of the file: places_to_write, writer_for (the live transcription of study uses them)
 USES = []
 SKILLS = [{"id": "dictation", "does": "accendere la dettatura: la persona scrive parlando"},
+          {"id": "show_slides", "does": "aprire e far partire una presentazione PowerPoint; in arg il nome", "arg": "name"},
           {"id": "doc_live_stop", "does": "smettere di correggere il testo mentre la persona scrive"}]
 
 log = logging.getLogger(__name__)
@@ -74,6 +75,40 @@ def _file_fixer(core, late: list):
 
 OPEN_DOC = r"(?:il |la |questo |quel |questa |quella |sul |nel |l )?(?:file|documento|doc|testo|word|pagina|relazione|tesina)"
 HERE = r"(?: (?:aperto|aperta|che ho aperto|che sto scrivendo|su cui (?:sto lavorando|lavoro)|attuale|di word|in word|qui|davanti))"
+
+
+_SLIDE = r"(?:slide|slides|diapositiv[ae])"
+_DECK = r"(?:presentazion[ei]|proiezione|slide\s*show|slides?|diapositive|power\s*point)"
+_NUMBERS = {w: i for i, w in enumerate("uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici "
+                                       "diciassette diciotto diciannove venti".split(), 1)} | {
+    w: i for i, w in enumerate("prima seconda terza quarta quinta sesta settima ottava nona decima".split(), 1)}
+
+
+def rule_slides(raw, n, said, original):
+    """«fai partire la presentazione della tesi», «prossima slide», «vai alla slide 5», «avanti» while one is full screen."""
+    n = re.sub(r"^(?:(?:hey|ehi|mingo|ok|allora|adesso|ora|puoi|per\s+favore)\s+)+|\s+(?:per\s+favore|grazie)$", "", " ".join(re.findall(r"\w+", n)))
+    full = re.fullmatch(r"(?:vai\s+|va\s+)?(avanti|indietro)|(prossima|successiva)|torna\s+(indietro)|(precedente)", n)
+    if full and slides.showing():
+        return Intent("slides", {"to": "prev" if re.search("indietro|precedente", n) else "next"})
+    if re.fullmatch(rf"(?:(?:vai|passa|metti|mostra\w*|manda|cambia)\s+)?(?:avanti\s+)?(?:(?:al|di|con|la|una|alla)\s*)*(?:(?:prossima|successiva)\s+{_SLIDE}|{_SLIDE}\s+(?:successiva|dopo|seguente|avanti))|"
+                    rf"(?:cambia|manda\s+avanti|vai\s+avanti\s+(?:di\s+una|con\s+la|con\s+le)|avanti\s+(?:di\s+una|con\s+le))\s+(?:la\s+)?{_SLIDE}", n):
+        return Intent("slides", {"to": "next"})
+    if re.fullmatch(rf"(?:(?:vai|torna|passa|metti|mostra\w*)\s+)?(?:indietro\s+)?(?:(?:al|di|la|una|alla)\s*)*(?:precedente\s+{_SLIDE}|{_SLIDE}\s+(?:precedente|prima|di\s+prima|indietro))|"
+                    rf"torna\s+indietro\s+di\s+una\s+{_SLIDE}", n):
+        return Intent("slides", {"to": "prev"})
+    m = re.fullmatch(rf"(?:vai|torna|passa|salta|metti|mostra\w*|apri)\s+(?:all|al|la|alla)\s+(?:(?P<first>\w+)\s+{_SLIDE}|{_SLIDE}\s+(?:numero\s+)?(?P<n>\w+))", n)
+    if m:
+        word = m["first"] or m["n"]
+        to = "last" if word in ("ultima", "finale") else int(word) if word.isdigit() else _NUMBERS.get(word)
+        if to:
+            return Intent("slides", {"to": to})
+    if re.fullmatch(rf"(?:chiudi|ferma|termina|finisci|interrompi|esci\s+dall?a?)\s+(?:l?a\s+|le\s+)?(?:presentazione|proiezione|slide\s*show|diapositive|slides?)", n):
+        return Intent("slides", {"to": "end"})
+    m = re.fullmatch(rf"(?P<verb>avvia\w*|fa(?:i|mmi)\s+partire|lancia|inizia\w*|comincia\w*|proietta\w*|presenta|apri\w*)\s+(?:(?:la|le|una|il|mia|mie|con)\s+)*{_DECK}"
+                     rf"(?P<name>\s+.+)?", n)
+    if m and not (m["verb"].startswith("apri") and (not m["name"] or re.search(r"power\s*point", n))) and not re.fullmatch(r".*power\s*point", n):
+        name = re.sub(r"^\s*(?:(?:che\s+si\s+chiama|chiamat\w|di|del|della|dello|dell|dei|degli|delle|su|sul|sulla|sui)\s+)?|\s+(?:a\s+tutto\s+schermo|in\s+power\s*point)$", "", m["name"] or "")
+        return Intent("show_slides", {"name": name.strip(), "run": not m["verb"].startswith("apri")})
 
 
 def rule_documents(raw, n, said, original):
@@ -1116,3 +1151,61 @@ def writer_for(core, place: dict):
 
 
 TOOLS.update({"places_to_write": places_to_write, "writer_for": writer_for})
+
+
+# ---- PowerPoint (slides.py) ----------------------------------------------------------------------------------------
+
+DECKS = ["pptx", "ppt", "ppsx", "pps", "odp"]
+NO_POWERPOINT = "Non riesco a comandare PowerPoint: su questo PC non c'è, o ti sta chiedendo qualcosa in una sua finestra."
+
+
+def _slides(do, *args):
+    """A command to PowerPoint; None when it does not answer."""
+    if not IS_WINDOWS:
+        return None
+    try:
+        return do(*args)
+    except Exception:  # pythoncom.com_error: no PowerPoint, or busy with a question of its own
+        log.exception("PowerPoint did not do %s", do.__name__)
+        return None
+
+
+def do_slides(core, to: str | int) -> dict:
+    if to == "end":
+        if _slides(slides.end):
+            return reply("Ho chiuso la presentazione.", kind="ok") | {"hush": True}
+        return reply("Non c'è nessuna presentazione a tutto schermo.")
+    now = _slides(slides.go, to)
+    if not now:
+        return reply("Non c'è nessuna presentazione aperta. Dimmi «fai partire la presentazione» e come si chiama.")
+    return reply(f"Slide {now[0]} di {now[1]}.", kind="ok") | {"hush": True}  # nobody wants it read aloud over their own talk
+
+
+def do_show_slides(core, name: str = "", run: bool = True) -> dict:
+    found = []
+    if name:
+        for look in (core.index.search, core.index.similar):
+            found = found or [r for r in look(name) if Path(r["path"]).suffix.lower().lstrip(".") in DECKS]
+        if not found:
+            return reply(f"Non trovo presentazioni che si chiamano «{name}».", kind="warn")
+    opened = _slides(slides.show, Path(found[0]["path"]) if found else None, run)
+    if opened is None:
+        return reply(NO_POWERPOINT, kind="warn")
+    if not opened:  # none named and none open
+        recent = core.index.recent(DECKS)
+        if not recent:
+            return reply("Non trovo presentazioni sul tuo PC.", kind="warn")
+        return reply("Quale presentazione?", {"type": "list", "items": [
+            {"title": r["name"], "subtitle": f"{r['folder']} · {r['modified']}",
+             "buttons": [btn("Avvia", "start_slides", {"path": r["path"]}, style="primary")]} for r in recent]})
+    others = [{"title": r["name"], "subtitle": r["folder"], "buttons": [btn("Avvia", "start_slides", {"path": r["path"]})]} for r in found[1:5]]
+    blocks = [{"type": "list", "title": "Ce ne sono altre con un nome simile", "items": others}] if others else []
+    said = "Ecco" if run else "Ho aperto"
+    return reply(f"{said} «{opened}». Per cambiare slide dimmi «avanti» o «indietro».", *blocks, kind="ok") | ({"hush": True} if run else {})
+
+
+def act_start_slides(core, path: str) -> dict:
+    p = Path(path)
+    if p.suffix.lower().lstrip(".") not in DECKS or not p.exists():
+        return reply("Questa presentazione non c'è più.", kind="warn")
+    return reply(f"Ecco «{p.name}».", kind="ok") if _slides(slides.show, p, True) else reply(NO_POWERPOINT, kind="warn")

@@ -87,11 +87,11 @@ _SMALL = r"^(?:il|lo|la|l['’]|i|gli|le|un|una|programma|app|applicazione|fines
 
 def find_program(said: str) -> dict | None:
     """The open program you mean («chrome», «il blocco note», «spotifai»): {"name": exe, "label", "pids"}.
-    Programs with a window on screen first; never Windows' own processes nor Mingo."""
+    Programs with a window on screen first; never Windows' own processes nor Mingo. "similar": only its sound is like it."""
     import re
 
     from mingo.desktop import winsys
-    from mingo.tools.finder import close
+    from mingo.tools.finder import close, nearest
 
     want = said.lower().strip(" .!?")
     want = re.sub(r"\s+(?:per favore|grazie|subito|adesso)$", "", want)
@@ -124,7 +124,9 @@ def find_program(said: str) -> dict | None:
 
     best = max(running, key=lambda exe: (score(exe), len(winsys.program_windows(set(running[exe]))) > 0))
     if score(best) == 0:
-        return None
+        near = nearest(want, [_friendly(exe) for exe in running if winsys.program_windows(set(running[exe]))], limit=1)
+        exe = next((exe for exe in running if near and _friendly(exe) == near[0]), None)
+        return {"name": exe, "label": near[0], "pids": running[exe], "similar": True} if exe else None
     return {"name": best, "label": _friendly(best), "pids": running[best]}
 
 

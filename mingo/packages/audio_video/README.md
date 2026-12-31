@@ -4,6 +4,7 @@
 
 Aiuta quando non si sente, quando in chiamata non ti sentono o non ti vedono, e quando il suono esce da un lato solo.
 Per l'audio guarda il PC: quali uscite vede Windows, dove va il suono, se è muto, a che volume. Sistema da solo quello che è sicuro: sposta il suono sulle cuffie se andava sulle casse, toglie il muto, porta un volume quasi a zero al 50%. Per il microfono guarda il permesso di Windows (privacy), toglie il muto e alza un livello troppo basso; per la webcam guarda il permesso e dà i passi. Per il suono da un lato solo rimette il bilanciamento al centro con un pulsante.
+Mette una canzone su Spotify («metti Albachiara di Vasco Rossi», regola `rule_play_song`, azione `play_song`): `spotify.py` apre la ricerca dell'app e preme ▶ sul risultato più simile (UI Automation), senza account da collegare; se non ci riesce lascia aperta la ricerca. «metti la musica» resta al tasto multimediale.
 Alza, abbassa e azzera il volume, mette in pausa e fa ripartire la musica, passa alla canzone dopo o prima quando lo chiedi.
 
 I problemi, per gruppo (`group` in `PROBLEMS`):
@@ -11,7 +12,7 @@ I problemi, per gruppo (`group` in `PROBLEMS`):
 - **Microfono**: `mic`
 - **Webcam**: `webcam`
 
-È un **pacchetto problema** come [devices](../devices/README.md): non ha regole sue, dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
+È un **pacchetto problema** come [devices](../devices/README.md): a parte `rule_play_song` non ha regole sue: dà al motore del nucleo (`mingo/understanding/problems.py`) l'elenco `PROBLEMS`. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md), la forma intera in [docs/architettura-pacchetti.md](../../../docs/architettura-pacchetti.md) (sezione 5).
 
 Guide «come si fa» (`HOWTO`, 1): `share_screen`. Sono i dati: le trova e le risponde il nucleo (`mingo/tools/howto.py`, nell'ordine unico `howto.ORDER`, e `do_howto`); a pacchetto spento Mingo dice che è spento.
 
@@ -27,7 +28,7 @@ Azioni sul PC (`ACTIONS`, 9): `volume_set`, `volume_up`, `volume_down`, `unmute`
 | «sento solo da una cuffia», «l'audio esce da un lato solo» | `audio_balance` | `guide` con il pulsante «Rimetti l'audio al centro» (`act_fix_balance`) |
 | «alza il volume», «abbassa il volume», «volume al 30» | `pc_do` `volume_up` / `volume_down` / `volume_set` | `act_volume_up` / `act_volume_down` / `act_volume_set` |
 | «muto», «togli il muto» | `pc_do` `mute` / `unmute` | `act_mute` / `act_unmute` |
-| «metti in pausa la musica», «riprendi la musica», «prossima canzone», «canzone precedente» | `pc_do` `media_pause` / `media_play` / `media_next` / `media_prev` | `act_media_*` (i tasti multimediali di Windows) |
+| «metti in pausa la musica» o «spegni la musica» (se non suona niente lo dice: il tasto è uno solo e la farebbe partire), «riprendi la musica» (se non riparte niente lo dice), «prossima canzone», «canzone precedente» | `pc_do` `media_pause` / `media_play` / `media_next` / `media_prev` | `act_media_*` (i tasti multimediali di Windows) |
 
 Ogni voce di `PROBLEMS` ha almeno 3 `examples`: `tests/test_problems.py` controlla che ognuno porti al suo problema.
 

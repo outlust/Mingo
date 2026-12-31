@@ -87,7 +87,7 @@ def build():
 <main><div class="workspace"><iframe id="island-frame" title="Barra compatta"></iframe><iframe id="chat-frame" title="Chat di Mingo"></iframe></div><iframe id="menu-frame" title="Impostazioni di Mingo"></iframe></main>
 <footer>Usa i controlli della chat e le preferenze per provare colori, nomi, dimensioni e animazioni. I dati di questa anteprima sono separati dall’app.</footer>
 <script>const assets = __ASSETS__; const documents = __DOCUMENTS__;
-const defaults = { user_name: 'Pietro', assistant_name: 'Mingo', color: 'rose', theme: 'dark', size: 'medium', animations: true };
+const defaults = { user_name: 'Pietro', call_me: 'signore', assistant_name: 'Mingo', color: 'rose', theme: 'dark', size: 'medium', animations: true, voice: 'Leo' };
 let saved; try { saved = JSON.parse(localStorage.getItem('mingo-ui-preview')); } catch {}
 const engine = { state:'ready', download:{active:false}, size:'1 GB' };
 window.MingoPreview = { assets, prefs:{...defaults,...saved}, gaze:{x:0,y:0}, kind:'idle', text:'', skin:'idle', status:{llm:engine,voice:engine,version:'anteprima'}, tasks:[{icon:'search',label:'Trova un file',text:'trova '},{icon:'gauge',label:'Il PC è lento?',text:'il pc è lento'},{icon:'disk',label:'Libera spazio',text:'libera spazio'}],

@@ -27,17 +27,23 @@ Quasi tutti gli strumenti sono codice deterministico; quelli segnati **IA** usan
 | `ocr.py` | OCR di Windows (winrt), offline | scontrini durante il riordino |
 | `textract.py` | Prime righe dei documenti, anche con OCR | usato da riordino e ricerca |
 
-## `mingo/cloud/` (Google Drive; le richieste e i pulsanti sono nel pacchetto `phone`)
+## `mingo/cloud/` (Google Drive e calendari; le richieste e i pulsanti sono nei pacchetti `phone` ed `everyday`)
 
 - **Accesso:** OAuth per app desktop con PKCE, redirect su `127.0.0.1`. Permessi solo `drive.file` e `drive.appdata`. Client generato in build dai secret `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
 - **Token:** `google_token.bin`, cifrato con DPAPI per l'utente Windows. La disconnessione lo revoca presso Google.
 - **Drive:** cartella «Mingo», upload riprendibile a pezzi da 8 MB.
 - **Ponte** (`bridge.py`): messaggi JSON mai modificati `msg_<ts>_<device>_<uuid>.json` nella cartella nascosta `appDataFolder`; tipi `task`, `note`, `memory`, `reply`; polling ogni 60 s (il lavoro `drive_bridge` del pacchetto `phone`, solo a pacchetto acceso); una volta al giorno cancella i propri messaggi più vecchi di 7 giorni (l'ora dell'ultima pulizia è in `bridge.json`).
 - **Comandi remoti:** solo `REMOTE_INTENTS` (ricerca, memoria, controlli, `drive_upload`), solo regole, mai LLM.
+- **Calendario Google** (`GoogleCalendar` in `google.py`): stesso client OAuth di Drive ma accesso e token suoi (`google_calendar_token.bin`), permesso solo `calendar.events.owned`, solo il calendario principale. Orari RFC 3339 con il fuso del PC, avviso come promemoria `popup`.
+- **Outlook** (`microsoft.py`): `MicrosoftAccount` riusa il flusso di `GoogleAccount` (PKCE, pagina di ritorno su `http://localhost`) verso `login.microsoftonline.com/common`, app pubblica senza secret (`MICROSOFT_CLIENT_ID`), permessi `Calendars.ReadWrite` e `offline_access`, token `microsoft_token.bin` (Microsoft non ha un indirizzo per revocarlo: scollegando si cancella). `OutlookCalendar` usa Microsoft Graph con il fuso di Windows (`Prefer: outlook.timezone`).
 
 ### Cosa esce dal PC
 
 - Su Drive: file caricati, note, risposte ai comandi remoti (anche elenchi di file con percorso).
+- Con un calendario collegato: titolo, giorno, ora e avviso degli appuntamenti detti, verso Google Calendar o Microsoft Graph; Mingo legge gli appuntamenti dei prossimi giorni per gli avvisi.
+- Con «Ascolta sempre» acceso **niente di quello che si dice nella stanza**: audio e parole restano nella memoria del PC (le parole due minuti) e non vanno né su internet né su disco né nel log. Un appuntamento sentito diventa come uno chiesto a parole, e può andare nel calendario collegato, solo dopo il «Sì». Prima di chiedere Mingo guarda se c'è già, e dal calendario collegato legge sempre gli stessi tre mesi: la richiesta non dice il giorno di cui si è parlato.
+- Con acceso anche «Risponde alle domande che fai ad alta voce» (`chime_in`, spento di solito) esce **una cosa sola di quelle dette nella stanza**: la domanda generale detta da chi è solo («quanto è alto il Monte Bianco?»), verso DuckDuckGo, senza quello che ci stava intorno. Prima passa le regole e l'IA del PC (`aloud.py`), e mentre la cerca si legge nell'isola. Le domande su cose o persone della casa non escono. Per sapere se chi parla è solo Mingo tiene un'impronta delle voci sentite (`audio/voices.py`): solo in memoria, finché ascolta, mai su disco né fuori dal PC.
+- Le domande che Mingo cerca su internet (quelle sul mondo dette alla chat, e «cerca su internet…»): solo la domanda verso DuckDuckGo, senza i nomi della persona e dei suoi cari, codici, password, indirizzi email, il suo telefono, la targa e il giorno di nascita (`web.outgoing`; restano se è lei a dire «cerca su internet…»); si spegne con «Cerca su internet le risposte alle domande» (Conversazione).
 - Fuori da Drive: nome della città verso Open-Meteo, URL chieste dall'utente, un ping a `msftconnecttest.com` (`fixit.py`), download dei modelli da Hugging Face.
 
 ### Punti aperti

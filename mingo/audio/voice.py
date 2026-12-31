@@ -109,6 +109,11 @@ PARAKEET = {
 }
 
 
+# seconds of silence that end what is put before a phrase, at least: the first word of the phrase may be timed in them
+# (margin measured on 456 calls and short answers: 0.16 s lost a word, 0.3 and 0.45 none)
+AIR = 0.3
+
+
 class Parakeet:
     """The microphone's recogniser: loaded when Mingo starts and kept (770 MB), so the words show up live from the
     first second you speak: loaded at the press, it took 5 s and the phrase was over before any word showed (measured
@@ -164,6 +169,9 @@ class Parakeet:
             # measured on a Core Ultra 7 (12 cores of three kinds): 6 threads read a 5 s phrase in 0.20 s, all of
             # them in 0.70 s (the slowest cores hold the others back)
             options.intra_op_num_threads = engine_threads(cap=6)
+            # its threads went round in circles for a while after each phrase: 4.4 s of CPU for 1.6 s of sound, now 0.6
+            # with the words just as quick (0.11 s; measured 2026-12-25)
+            options.add_session_config_entry("session.force_spinning_stop", "1")
             try:
                 self._asr = onnx_asr.load_model(self.model["type"], path=self.folder, quantization="int8",
                                                 sess_options=options)
@@ -174,25 +182,70 @@ class Parakeet:
         self.last_used = time.time()
         return self._asr
 
-    def transcribe(self, wav: bytes) -> str:
-        """The words of a WAV as the Recorder makes it (16 kHz, mono, 16 bit), with punctuation and capitals."""
+    def transcribe(self, wav: bytes, before: bytes = b"") -> str:
+        """The words of a WAV as the Recorder makes it (16 kHz, mono, 16 bit), with punctuation and capitals. before: the
+        sound to hear first (a question, for its «sì»): the rest is understood better, and its own words are left out."""
         import numpy as np
 
         with wave.open(io.BytesIO(wav)) as w:
-            pcm = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16)
+            pcm = np.frombuffer(before + w.readframes(w.getnframes()), dtype=np.int16)
         with self._lock:
-            text = self._recognize(pcm.astype(np.float32) / 32768)
-        return " ".join(text.split())
+            text = self._recognize(pcm.astype(np.float32) / 32768, before and len(before) / 2 / RATE - AIR)
+        return hours_as_said(" ".join(text.split()))
 
-    def _recognize(self, samples) -> str:
+    def _recognize(self, samples, since: float = 0) -> str:
+        """The words that begin from this second on."""
         asr = self._load()
         try:
-            text = asr.recognize(samples, sample_rate=RATE)
+            if since:
+                heard = asr.with_timestamps().recognize(samples, sample_rate=RATE)
+                text = words_since(since, heard.tokens, heard.timestamps)
+            else:
+                text = asr.recognize(samples, sample_rate=RATE)
         except Exception as exc:
             log.warning("parakeet: recognition failed", exc_info=True)
             raise EngineUnavailable("crashed") from exc
         self.last_used = time.time()
         return text
+
+
+# Parakeet writes some hours as sums or as other words: «alle 6-10», «alle 4.5», «alle 2-1 quarto», «a luna», «alle due, è un
+# quarto» (96 of the 312 said near it, 2026-12-26). Only the hour of something: «dalle 6-10» is from six to ten
+_AT = r"(\b(?:alle|all'|(?:verso|per|entro|facciamo|sono) le)\s?(?:ore )?"
+_HOURS = [(re.compile(said, re.I), meant) for said, meant in (
+    (r"\b(a)(?: ?l(?:l'? ?| ?')una\b| luna\b(?! (?:park|piena|nuova|calante|crescente|rossa)))", r"\1ll'una"),
+    (r"\balle(?=(?:otto|undici)\b)", "alle "),
+    (r"\bnelle (?=\d{1,2}[.:]\d\d\b)", "alle "),
+    (rf"{_AT}\w+)-1(?: quarto|,4)\b", r"\1 meno un quarto"),
+    (rf"{_AT}\w+),? meno,? (?=(?:\d\d?|cinque|dieci|venti|venticinque|un quarto)\b)", r"\1 meno "),
+    (rf"{_AT}\w+),? meno un (?!minut|or[ae]\b|quarto\b)\w+", r"\1 meno un quarto"),
+    (rf"{_AT}\w+)-(?=(?:5|10|15|20|25)\b)", r"\1 meno "),
+    (rf"{_AT}\w+) a (?=meno\b)", r"\1 "),
+    (rf"{_AT}\w+)\.3 quarti\b", r"\1 e tre quarti"),
+    (rf"{_AT}\w+)[.,](?=5\b)", r"\1 e "),
+    (r"(\bd?alle \d\d?)(?:,| ore) (?=(?:10|15|20|25|30|35|40|45|50|55)(?:[,.]|$| (?:ho|abbiamo|hai|c'è|a(?! testa)|al|alla|da|dal|dalla|in(?! tutto| totale| media)|con|o il|o la)\b))", r"\1 e "),
+    # not «alle quattro le cinque», «verso le nove le dieci»: about then
+    (r"(\balle (?!(?:quattro|4|nove|9|diciannove|19) )\w+)(?: e)? le (?=(?:cinque|dieci|venti|venticinque|5|10|20|25)(?:[,.?!]|$| (?:ho|abbiamo|hai|c'è|a|al|alla|da|dal|dalla|in|con)\b))", r"\1 e "),
+    (rf"{_AT}\w+),? (?:è|è a|e a|e in|da|ai) (?=(?:un quarto|(?:tre|3) quarti)\b(?! d')|mezz[ao]\b)", r"\1 e "),
+    (rf"{_AT}\w+),? (?:è|(?:e )?(?:al)?le) (?=(?:30|45|trenta|quarantacinque)\b)", r"\1 e "),
+    (rf"{_AT}\w+) è (?=(?:quaranta|venti|dieci|\d\d)\b)", r"\1 e "),
+    (rf"{_AT}\w+ e mezz)'(?=al)", r"\1a "))]
+
+
+def hours_as_said(text: str) -> str:
+    for said, meant in _HOURS:
+        text = said.sub(meant, text)
+    return text
+
+
+def words_since(second: float, tokens: list[str], times: list[float]) -> str:
+    """By time and not by their words: of a long phrase the recogniser sometimes leaves out the ones before it. A piece
+    that does not begin with a space goes on with the word it is in."""
+    text, on = "", False
+    for token, at in zip(tokens, times):
+        on = at >= second if token.startswith(" ") else on
+        text += token if on else ""
+    return text
 
 
 def wav_seconds(wav: bytes) -> float:
@@ -244,11 +297,21 @@ def to_wav(pcm: bytes) -> bytes:
 class Speech:
     """Is someone talking in this 100 ms block? Silero VAD (a small neural network made for this, 2 MB, through
     silero-vad-lite: no PyTorch) tells a voice from noise, music or a fan; without it, the loudness is used.
-    Gives a score from 0 to 1 for each block."""
+    Gives a score from 0 to 1 for each block.
+
+    far: for the ear that listens to a room, not for a microphone someone presses. Silero does not hear a voice from
+    the other side of the room (too quiet, under the rumble of the house): `_closer` brings it near. Measured on 6
+    real Italian conversations as a laptop hears them from 2-3 m: 62 turns of 494 lost without it, 3 with it; no more
+    phrases born from noise (rooms, keyboards, coughs, music). With the microphone pressed, near, it makes things
+    worse: it hears the TV behind you too, and the phrase does not end when you do."""
 
     THRESHOLD = 0.5
+    LOWS = 0.9245  # exp(-2π·200/16000): a one-pole filter that takes away what is under 200 Hz
 
-    def __init__(self):
+    def __init__(self, far: bool = False):
+        self.far = far
+        self.edge = 0.0, 0.0  # the filter's last sample, before and after it
+        self.peaks: deque[float] = deque(maxlen=11)  # of the last second: who is far answers right after who is near
         self.vad = None
         self.rest = array.array("f")
         try:
@@ -264,7 +327,10 @@ class Speech:
 
     def score(self, block: bytes) -> float:
         """The highest voice probability in the block (Silero listens 32 ms at a time)."""
-        samples = self.rest + array.array("f", (s / 32768.0 for s in array.array("h", block)))
+        sound = array.array("h", block)
+        if self.far:
+            sound = self._closer(sound)
+        samples = self.rest + array.array("f", (s / 32768.0 for s in sound))
         size = self.vad.window_size_samples
         best = 0.0
         while len(samples) >= size:
@@ -272,6 +338,20 @@ class Speech:
             best = max(best, self.vad.process(window))
         self.rest = samples
         return best
+
+    def _closer(self, sound: array.array) -> array.array:
+        """The sound without its lows and up to 20 times louder, as much as the loudest moment of the last second
+        allows. Only for Silero: the recogniser gets the sound as it was."""
+        x, y = self.edge
+        out = array.array("f")
+        for s in sound:
+            y = self.LOWS * (y + s - x)
+            x = s
+            out.append(y)
+        self.edge = x, y
+        self.peaks.append(max(map(abs, out), default=0.0))
+        gain = min(20.0, max(1.0, 0.5 * 32768 / max(1.0, *self.peaks)))
+        return array.array("f", (s * gain for s in out))
 
 
 class PhraseDetector:

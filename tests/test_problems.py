@@ -107,7 +107,7 @@ def test_the_screen_package_switched_off(monkeypatch):
     monkeypatch.setattr("mingo.tools.fixit.IS_WINDOWS", True)
     monkeypatch.setattr("mingo.tools.pcdo.IS_WINDOWS", True)
     monkeypatch.setattr(windows, "screens", lambda: [])
-    monkeypatch.setattr(windows, "set_brightness", lambda percent: True)
+    monkeypatch.setattr(windows, "set_brightness", lambda percent, change=0: (50, percent))
     monkeypatch.setattr(windows, "windows_off_screen", lambda: 1)
     a = Assistant()
     assert "già dritto" in a.handle("lo schermo è girato")["text"]

@@ -13,6 +13,7 @@ In **Impostazioni → Personalizza Mingo** sono disponibili:
 - sei palette: rosa, viola, blu, verde, ambra, corallo;
 - tema scuro o chiaro;
 - tre dimensioni del personaggio, senza ingrandire la barra;
+- la voce con cui parla (`VOICES` in `mingo/audio/speech.py`), con «Ascolta» per sentirla; non compare dove la voce naturale non può funzionare;
 - animazioni leggere attivabili. La UI web rispetta anche la preferenza di movimento ridotto del sistema.
 
 Le preferenze si salvano nel consueto `settings.json`. La nuova API `/api/appearance` usa la medesima autenticazione delle API esistenti. Non introduce account, servizi esterni o dipendenze.

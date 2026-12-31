@@ -29,13 +29,18 @@ class News:
         except (OSError, ValueError):
             self.items = []
 
-    def add(self, icon: str, text: str, buttons: list[dict] | None = None, key: str | None = None) -> None:
+    def add(self, icon: str, text: str, buttons: list[dict] | None = None, key: str | None = None,
+            private: bool = False) -> float:
+        """The item's ts, to take it away (dismiss). private: never written on the disk (what was heard in the room)."""
         with self._lock:
             if key:
                 self.items = [i for i in self.items if i.get("key") != key]
-            self.items.insert(0, {"ts": time.time(), "icon": icon, "text": text, "buttons": buttons or [], "key": key})
+            ts = max(time.time(), self.items[0]["ts"] + 0.01 if self.items else 0)  # dismiss() tells them by it
+            self.items.insert(0, {"ts": ts, "icon": icon, "text": text, "buttons": buttons or [], "key": key}
+                              | ({"private": True} if private else {}))
             self.items = self.items[:15]
             self._save()
+        return ts
 
     def recent(self, limit: int = 4) -> list[dict]:
         week_ago = time.time() - 7 * DAY
@@ -57,12 +62,13 @@ class News:
 
     def _save(self) -> None:
         try:
-            self.path.write_text(json.dumps(self.items, ensure_ascii=False), encoding="utf-8")
+            kept = [i for i in self.items if not i.get("private")]
+            self.path.write_text(json.dumps(kept, ensure_ascii=False), encoding="utf-8")
         except OSError:
             pass
 
 
-def _pc_is_busy() -> bool:
+def pc_is_busy() -> bool:
     if time.time() - psutil.boot_time() < 600:
         return True  # Windows is still starting: on an old disk the CPU looks idle while the disk is full
     battery = psutil.sensors_battery() if hasattr(psutil, "sensors_battery") else None
@@ -101,7 +107,7 @@ class Background:
         while not self._stop.is_set():
             jobs = self.jobs()
             for name in self.due():
-                if jobs[name]["heavy"] and _pc_is_busy():
+                if jobs[name]["heavy"] and pc_is_busy():
                     continue
                 self.run(name)
             self._stop.wait(60)
