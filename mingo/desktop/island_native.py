@@ -193,7 +193,7 @@ def _two_line_layout(state: dict, ear: int) -> dict:
     room = ASK_WIDE - 10 - sum(w + 8 for w in wide) - 46 - ear - (_text_width(MORE, 12.5) + 78 if state.get("voice") else 0)
     tail = kind != "mic" and state.get("tail")  # the day and the hour, on a line of their own
     lines = [_fit(line, 14, max(room, 1)) for line in (state["text"], tail)] if tail else _two_lines(state["text"], 14, max(room, 1))
-    tall = bool(buttons) and any("…" in line for line in lines)
+    tall = bool(buttons) and (room < 60 or any("…" in line for line in lines))  # 60: not even a word would fit
     boxes, right = {"size": (ASK_WIDE, ASK_HEIGHT + (48 if tall else 0))}, ASK_WIDE - (16 if tall else 10)
     top = 58 if tall else 10
 

@@ -191,7 +191,7 @@ def test_a_program_that_is_not_there_is_not_said_to_open(monkeypatch):
 
     opened = []
     monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
-    monkeypatch.setattr(pcdo.os, "startfile", opened.append)
+    monkeypatch.setattr(pcdo.os, "startfile", opened.append, raising=False)
     monkeypatch.setattr(pcdo, "_there", lambda target: target != "msteams:")
     monkeypatch.setattr(pcdo, "similar_apps", lambda name: [])  # not those of the PC that runs the test
     assert desktop.act_open_app(None, "teams")["text"].startswith("Non riesco ad aprire «teams»") and not opened
@@ -205,7 +205,7 @@ def test_a_program_is_looked_for_in_the_start_menu(monkeypatch):
 
     opened = []
     monkeypatch.setattr(pcdo, "IS_WINDOWS", True)
-    monkeypatch.setattr(pcdo.os, "startfile", opened.append)
+    monkeypatch.setattr(pcdo.os, "startfile", opened.append, raising=False)
     monkeypatch.setattr(pcdo, "_there", lambda target: False)
     monkeypatch.setattr(pcdo, "_start_menu", lambda ten_minutes: [
         {"Name": "Outlook", "AppID": "Microsoft.Outlook!App"}, {"Name": "Zoom Workplace", "AppID": "zoom.us"},

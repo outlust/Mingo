@@ -951,8 +951,8 @@ def test_the_day_and_the_hour_are_never_cut():
 def test_the_question_and_the_ear_are_drawn(scale, theme):
     n = island_native
     look = {"appearance": {"theme": theme}}
-    assert n.render(ASK | look, scale).size == (round(n.ASK_WIDE * scale), round(n.ASK_HEIGHT * scale))
-    assert n.render(ASK | look | {"tail": "", "buttons": ["Annulla"]}, scale).size == (round(n.ASK_WIDE * scale), round(n.ASK_HEIGHT * scale))
+    assert n.render(ASK | look, scale).size == tuple(round(side * scale) for side in n.layout(ASK)["size"])  # its height is of the font
+    assert n.render(ASK | look | {"text": "Fatto.", "tail": "", "buttons": ["Annulla"]}, scale).size == (round(n.ASK_WIDE * scale), round(n.ASK_HEIGHT * scale))
     plain, listening = n.render({"text": ""} | look, scale), n.render({"text": "", "listening": "on"} | look, scale)
     assert listening.width - plain.width == round(n.EAR * scale)
     dot = n.dot(False, scale)

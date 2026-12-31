@@ -179,6 +179,12 @@ def test_a_question_that_does_not_fit_is_read_over_its_buttons():
     assert box["ask0"] == n.layout(ask | {"kind": "mic", "tail": "sì", "more": False})["ask0"]  # it never moves
 
 
+def test_very_long_buttons_do_not_squeeze_the_question():
+    ask = {"kind": "ask", "voice": True, "text": "Lo chiudo?", "buttons": ["Sì, chiudi Microsoft Outlook adesso", "No, lascia aperto Microsoft Outlook"]}
+    box = n.layout(ask)
+    assert box["size"][1] > n.ASK_HEIGHT and box["text"][2] - box["text"][0] > 400
+
+
 def test_a_long_message_is_read_whole_and_a_short_one_stays_small():
     short = {"kind": "say", "text": "Agenda: Dentista, oggi alle 15:00."}
     long = {"kind": "say", "text": "Promemoria: portare la macchina dal meccanico prima delle sei e ritirare il pacco in posta."}
