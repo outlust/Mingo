@@ -10,7 +10,7 @@ import uuid
 from collections import deque
 from pathlib import Path
 
-from mingo.understanding import addons, catalog, classifier, context, learned, problems, router
+from mingo.understanding import addons, catalog, classifier, context, learned, problems, router, windows_kb
 from mingo.engines import machine
 from mingo import packages
 from mingo.desktop import appearance
@@ -829,6 +829,14 @@ class Assistant:
                 if many:
                     return self._run_many(many, text)
                 intent = router.route(text)
+                # what is no longer as the person keeps it says what they mean («le app in basso si sono spostate»): surer
+                # than any reading of the words. Not under an order the rules know, nor for a question to know
+                look = self.tool("setting_said")
+                theirs = look and (intent is None or intent.name in ("fix_pc", "put_back_settings")) and len(text.split()) <= 25 \
+                    and look(self, text)
+                if theirs:
+                    log.info("request understood by a setting that changed")
+                    return theirs
                 # the keywords are a shortcut, not the understanding: unless what they found cannot be read another
                 # way, the AI reads the whole request and chooses (what they found is one of its choices). Only the
                 # big AI: with the small one (weak PCs) it gains little and makes wait, so the old way
@@ -984,6 +992,8 @@ class Assistant:
             return False
         # a search on the internet the person asked for («cerca su google…», «cerca chi ha inventato il telefono»):
         # only an answer, nothing done; doubting it asked a question for «telefono» (2026-12-24)
+        if intent.name == "play_song" or intent.name == "open_site" and "." not in text.strip(" .") and re.search(r"[?/](?:\w+=|search/)", intent.args["url"]):
+            return True  # «cerca … su youtube», «metti … su spotify»: the place is said
         if intent.name in ("chat", "dont_act", "write", "web_search"):
             # «non farmi più sentire la tua voce», «non farmi più vedere la pubblicità»: something to change
             return not (intent.name == "dont_act" and (catalog.own(text) or self.NO_MORE.search(text)))
@@ -1234,6 +1244,9 @@ class Assistant:
         if not buttons or classifier.told_not_to(text):
             return None
         log.info("the AI is not sure: asking")
+        # and what the list of the 1002 Windows problems says of these words, answered in words with its procedure
+        for p in windows_kb.close(text)[:3 - len(buttons)] if said is None else ():
+            buttons.insert(0, btn(f"Intendi: «{p.said}»?", "answer", {"text": p.said}))
         buttons.append(btn("Nessuna: rispondimi e basta", "answer", {"text": text}))
         return reply("Non sono sicuro di aver capito bene. Intendi una di queste?", {"type": "buttons", "buttons": buttons})
 
@@ -1575,6 +1588,10 @@ class Assistant:
             return self._from_guide(entry)
         if not fixit.IS_WINDOWS:
             return reply("Posso controllarlo solo su Windows.", kind="warn")
+        behind = self.tool("setting_behind")  # «tutto è enorme»: the magnifier left on, before the resolution
+        found = behind and behind(self, entry["id"])
+        if found:
+            return found
         # its own check, then its related ones in cascade, in one answer: «le cuffie non si collegano» may be the
         # Bluetooth, the sound, or both. Related guides are not run, only checks; a package off is skipped. A related
         # check that found nothing and only advises («Per collegare un dispositivo Bluetooth…» under «non riesco a
@@ -1619,7 +1636,12 @@ class Assistant:
         if handler is None:
             return reply(packages.switched_off(self, f"act_{action}") or "Non so ancora farlo.", kind="warn")
         try:
-            return handler(**detail)
+            answer = handler(**detail)
+            if action in ("dark_mode", "light_mode"):  # the person asked for it: from now on theirs is this one
+                keep = self.tool("keep_setting")
+                if keep:
+                    keep(["theme"])
+            return answer
         except Exception:
             log.exception("PC action %s", action)
             return reply("Non ci sono riuscito questa volta.", kind="warn")

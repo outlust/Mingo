@@ -5,6 +5,7 @@ import time
 import uuid
 from collections import deque
 from datetime import date, datetime, timedelta
+from urllib.parse import quote_plus
 
 from mingo.cloud.google import CALENDAR_SCOPES, GoogleAccount, GoogleCalendar, NotConnected
 from mingo.cloud.microsoft import MicrosoftAccount, OutlookCalendar
@@ -13,7 +14,7 @@ from mingo.core.config import user_folders
 from mingo.core.intent import Intent
 from mingo.core.memory import normalize
 from mingo.engines.engine import EngineUnavailable
-from mingo.tools import browser, security
+from mingo.tools import browser, finder, security
 from mingo.understanding import asking, context
 
 from . import after, agenda, compose, everyday, web
@@ -421,6 +422,43 @@ def rule_url_open(raw, n, said, original):
             return Intent("read_page", {"url": url})
         if re.search(r"\b(apri|vai|portami|visita)", n):
             return Intent("open_site", {"url": url})
+
+
+# searched where the person says: the site's own page of results
+_SEARCH_IN = {"youtube": "https://www.youtube.com/results?search_query=", "amazon": "https://www.amazon.it/s?k=",
+              "ebay": "https://www.ebay.it/sch/i.html?_nkw=", "wikipedia": "https://it.wikipedia.org/w/index.php?search=",
+              "maps": "https://www.google.it/maps/search/", "google maps": "https://www.google.it/maps/search/",
+              "subito": "https://www.subito.it/annunci-italia/vendita/usato/?q="}
+_LOOK = r"(?:cerca|cercami|cercare|trova|trovami|trovare|guarda|guardami|metti|mettimi|fammi\s+vedere|fai\s+partire|mostrami|vedi)"
+_SITES = "|".join(sorted(_SEARCH_IN, key=len, reverse=True))
+# «cerca un ristorante a Padova», «trova una ricetta», «cerca lavoro»: something out there. A file of the person is «il», «la», «quel»,
+# or has a word of the files (finder.FILE_WORDS), or is said to be theirs
+_ANY_ONE = re.compile(r"(?:un|uno|una|dei|degli|delle|qualche)\b|un['’]")
+_OUT_THERE = re.compile(r"(?:(?:il|la|lo|l['’]|gli|le|i)\s*)?(?:significato|ricett[ae](?!\s+medic)|lavoro|voli|treni|alberghi|hotel|ristoranti|notizi[ae]|"
+                        r"orari[oi]?|prezz[oi]|numero\s+(?:di\s+telefono|del|della|dell))\b")
+_THEIRS = re.compile(r"\b(?:ho|hai|avevo|abbiamo|mi[oa]|miei|mie|nostr\w|scaricat\w|salvat\w|scritt\w|nonn[ao]|mamma|dottor\w*|medic\w*|quell?\w?|cosa|qualcosa|error\w|parol\w|"
+                     r"programm\w|app|copi[ae]|doppi\w?|desktop|download|chiavetta|pc|computer|mail|email|posta|impegn\w|appuntament\w|canzon\w|bran[oi]|musica|telefono\s+perso)\b")
+
+
+def rule_search_there(raw, n, said, original):
+    """«cerca Sfera Ebbasta su youtube», «cerca su amazon un caricatore», «metti un video di gattini»."""
+    m = re.search(rf"\b{_LOOK}\s+(?:su|in|con)\s+(?P<site>{_SITES})\s+(?P<what>.+)", raw, re.I) \
+        or re.search(rf"\b{_LOOK}\s+(?P<what>.+?)\s+(?:su|in|con)\s+(?P<site>{_SITES})\W*$", raw, re.I)
+    site, what = (m["site"].lower(), m["what"]) if m else ("youtube", "")
+    if not m:
+        m = re.match(rf"\W*(?:mingo\W+)?{_LOOK}\s+(?:un|dei|qualche)\s+video\s+((?:di|dei|del|della|delle|degli|su|sui|sul|sulla|con|per|dove|che)\b.+)", raw, re.I)
+        if m and not _THEIRS.search(n):
+            what = m.group(1)
+    if what:
+        what = re.sub(r"^(?:di|dei|del|della|delle|degli|con)\s+|\s+(?:per favore|grazie)$", "", what.strip(" ?.!«»\""), flags=re.I)
+        return Intent("open_site", {"url": _SEARCH_IN[site] + quote_plus(what)})
+
+
+def rule_out_there(raw, n, said, original):
+    m = re.match(r"\W*(?:mingo\W+)?(?:(?:puoi|potresti|mi)\s+)*(?:cerca|cercami|cercare|trova|trovami|trovare|trovi|cerchi)\s+(?P<what>.+)", raw, re.I)
+    if m and (_ANY_ONE.match(normalize(m["what"])) or _OUT_THERE.match(normalize(m["what"]))) \
+            and not finder.FILE_WORDS.search(n) and not _THEIRS.search(n):
+        return Intent("web_search", {"query": m["what"].strip(" ?.")})
 
 
 def rule_web_search(raw, n, said, original):
@@ -1905,6 +1943,10 @@ def do_web_search(core, query: str) -> dict:
     engine = browser.engine_for(core.settings.search_engine)
     browser.open_in_browser(browser.search_url(query, engine))
     return reply(f"Ho cercato «{query}» su {browser.ENGINES[engine][0]}, nel tuo browser.", kind="ok")
+
+
+def act_web_search_for(core, query: str) -> dict:
+    return do_web_search(core, query)
 
 
 def do_open_site(core, url: str) -> dict:

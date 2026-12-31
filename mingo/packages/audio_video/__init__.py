@@ -67,19 +67,31 @@ _PUT = r"(?:metti\w*|mett(?:i|ere)\s+su|fa(?:i|mmi|cci)\s+(?:partire|sentire|asc
 _SONG = r"(?:canzon[ei]|bran[oi]|musica|musiche|album|disco|playlist)"
 _ANY = r"(?:(?:la|il|l|le|i|una|un|qualche|un\s+po['’]?\s+di|della|delle|dei|quella|quel)\s+)?"
 _NOT_A_SONG = re.compile(r"\b(?:di\s+prima|precedente|prossim\w*|successiv\w*|pausa|sveglia|timer|promemoria|agenda|voce|vocale|audio\s+de\w+|messaggi\w*|lezione|"
-                         r"registrazion\w*|file|cartella|volume|desktop|chiavetta|telefono|tasto|sfondo)\b")
+                         r"registrazion\w*|ho|scaricat\w|file|cartella|volume|desktop|chiavetta|telefono|tasto|sfondo)\b")
+
+
+# «metti Luca in rubrica», «metti Chrome a tutto schermo», «metti Dentista domani»: not a name to listen to
+_NOT_A_NAME = re.compile(r"\b(?:su|sul|sulla|in|nel|nella|a|al|alla|tra|fra|come|da|per|con|oggi|domani|lunedi|martedi|mercoledi|giovedi|venerdi|sabato|domenica|"
+                         r"wi\s?fi|wireless|bluetooth|windows|word|excel|powerpoint|chrome|outlook|teams|zoom|google|youtube|netflix|qui|qua|li)\b")
 
 
 def rule_play_song(raw, n, said, original):
     if _NOT_A_SONG.search(n):
         return None
     start = r"(?:mingo\s+|mi\s+|puoi\s+|potresti\s+)*"
-    m = re.fullmatch(rf"{start}{_PUT}\s+(.+?)\s+(?:su|con|da|in)\s+spotify(?:\s+per\s+favore)?", n) \
+    if re.fullmatch(rf"{start}{_PUT}\s+{_ANY}{_SONG}(?:\s+(?:a\s+caso|qualsiasi|qualunque|qualsivoglia))?", n) and not re.search(r"\b(?:canzoni|musiche|album|playlist)\b", n):
+        return Intent("pc_do", {"action": "media_play"})  # any song: it goes on from where it was
+    look = r"(?:cerca\w*|trova\w*)"
+    m = re.fullmatch(rf"{start}{look}\s+su\s+spotify\s+(.+)", n) or re.fullmatch(rf"{start}{look}\s+(.+?)\s+su\s+spotify", n) \
+        or re.fullmatch(rf"{start}{look}\s+((?:la|una)\s+canzone\s+\w.+)", n) \
+        or re.fullmatch(rf"{start}{_PUT}\s+(.+?)\s+(?:su|con|da|in)\s+spotify(?:\s+per\s+favore)?", n) \
         or re.fullmatch(rf"{start}(?:su\s+)?spotify\s+{_PUT}\s+(.+)", n) \
         or re.fullmatch(rf"{start}{_PUT}\s+({_ANY}{_SONG}\s+\w.+)", n)
     if not m and not re.search(r"\d", n):  # a title and who sings it, by their capital letters
         m = re.match(rf"\s*(?:mingo,?\s+)?{_PUT}\s+((?:[A-ZÀ-Ý]|[Ll][aoe]\s+[A-ZÀ-Ý]).*?\s+(?:di|dei|degli|della|delle|d['’])\s*[A-ZÀ-Ý].*)", original, re.I) \
             if re.search(r"\b(?:di|dei|degli|della|delle|d['’])\s*[A-ZÀ-Ý]", original) and re.search(rf"(?i:{_PUT})\s+(?:(?:[Ll][aoe]|[Ii]l)\s+)?[A-ZÀ-Ý]", original) else None
+    if not m and len(n.split()) <= 6 and not _NOT_A_NAME.search(n):  # «metti Laura Pausini», «metti i Pooh»: a name, by its capital letter
+        m = re.fullmatch(r"\W*(?:[Mm]ingo\W+)?(?i:metti(?:mi)?|fammi sentire|fammi ascoltare|riproduci)\s+((?:(?:il|lo|la|i|gli|le)\s+|[Ll]['’])?[A-ZÀ-Ý].+?)[.!?]*", original)
     if m:
         query = re.sub(rf"^{_ANY}{_SONG}(?:\s+(?:che\s+si\s+chiama|intitolat\w|di|dei|degli|della|delle|del|dello|d))?\s+", "", m.group(1).strip(" .!?"), flags=re.I)
         query = re.sub(r"\s+(?:per\s+favore|grazie|su\s+spotify)$", "", query, flags=re.I)

@@ -67,6 +67,7 @@ def test_a_check_nearby_that_found_nothing_is_left_out(monkeypatch):
     # the Bluetooth steps under it
     assert "related" not in problems.entry("bluetooth")
     a = Assistant.__new__(Assistant)
+    a.tool = lambda name: None
     main = {"id": "keyboard", "fix": lambda core: {"text": "lingua", "blocks": [], "kind": "info"}, "related": ["bluetooth"]}
     near = {"id": "bluetooth", "fix": lambda core: {"text": "passi del bluetooth", "blocks": [], "kind": "info"}}
     monkeypatch.setattr(problems, "entry", lambda pid: {"keyboard": main, "bluetooth": near}.get(pid))

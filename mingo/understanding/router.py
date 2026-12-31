@@ -3,7 +3,7 @@ import re
 from mingo.core.intent import Intent  # re-exported: router.Intent keeps working
 from mingo.core.memory import normalize
 from mingo.understanding import asking, catalog
-from mingo.packages import audio_video, conversation, conversions, devices, documents, everyday, files, memory, pc, phone, security, study
+from mingo.packages import audio_video, conversation, conversions, devices, documents, everyday, files, memory, pc, phone, screen, security, study
 
 FOLDER_WORDS = {
     "download": "Download", "downloads": "Download", "scaricati": "Download", "scaricamenti": "Download",
@@ -194,6 +194,7 @@ def route(text: str) -> Intent | None:
     from mingo.tools import howto
     from mingo.understanding import heard, plain
 
+    text = there(text)
     heard_as = heard.fix(text)  # without what speaking added: «ehm», «il il», «uai fai», «l audio»
     said = heard.swaps(heard_as)  # and with the letters typed swapped put back: «gironi» → «giorni»
     meant = plain.translate(said)  # and the words of every day in Mingo's: «la freccina», «la spazzatura»
@@ -266,7 +267,22 @@ def _thing_named(text: str) -> str:
 # «spegni il bluetooth e accendi il wifi»: the requests of one sentence, each understood on its own; [] when the
 # sentence asks one thing (asking.splits says where it may be cut, and why only there). Comments, not docstrings, in
 # this file: heard reads its strings as the words people say (heard._vocab)
+# «apri youtube e cerca i gol del Milan», «vai su spotify e metti i Pooh»: one request, done there. Split in two it opened the
+# site and then looked for the goals among the files (seen on the real PC, 2026-12-31)
+_THERE = re.compile(r"^\W*(?P<call>(?:(?:hey|ehi|ok)\s+)?mingo\W+)?(?:apri(?:mi)?|vai\s+(?:su|sul|in)|entra\s+(?:su|in)|usa)\s+(?P<place>youtube|spotify|google(?:\s+maps)?|"
+                    r"amazon|ebay|wikipedia|subito|maps)\s*(?:,|\be(?:\s+poi)?\b|\bpoi\b)\s*(?P<do>cerca(?:mi)?|trova(?:mi)?|metti(?:mi)?|fa(?:i|mmi)\s+"
+                    r"(?:partire|sentire|vedere)|riproduci|guarda)\s+(?P<what>.+?)[.!?]*$", re.I)
+
+
+def there(text: str) -> str:
+    """... as one request: «cerca i gol del Milan su youtube»."""
+    m = _THERE.match(text)
+    return f"{m['do']} {m['what']} su {m['place']}" if m and not re.search(r"\be\s+(?:poi\s+)?(?:apri|chiudi|spegni|manda|scrivi)\b", m["what"], re.I) else text
+
+
 def route_many(text: str, done: dict | None = None) -> list[Intent]:
+    if there(text) != text:
+        return []
     done = {} if done is None else done  # each piece once: «alza il volume, alza il volume, …» is not 2ⁿ tries
     if text not in done:
         done[text] = _many(text, done) if len(text.split()) <= 40 else []  # a dictated page is not a list of orders
@@ -408,6 +424,7 @@ def rule_howto_fallback(raw, n, said, original):
 # packages that answer them (docs/piani/pacchetti.md, section 13).
 RULES = [
     ("core", rule_undo),
+    ("screen", screen.rule_settings),  # «rimetti le impostazioni come prima», «lo schermo è strano»
     ("conversation", conversation.rule_greeting),
     ("conversation", conversation.rule_thanks),
     ("conversation", conversation.rule_how_are_you),
@@ -425,6 +442,7 @@ RULES = [
     ("documents", documents.rule_spell),  # «come si scrive qual è?»: a word, not the keyboard (rule_fix_pc)
     ("files", files.rule_empty_folder),
     ("files", files.rule_read_file),  # «leggi il file appunti»: before the AI fallback guesses «correct the open document»  # «cancella gli screenshot»: before the PC actions take «screenshot»
+    ("everyday", everyday.rule_search_there),  # «cerca i Pooh su youtube», «metti un video di …»: neither a file nor a song
     ("documents", documents.rule_slides),  # «prossima slide», «avanti» on a slideshow: before the next song
     ("audio_video", audio_video.rule_play_song),  # «fai partire la musica di Vasco»: before «riprendi la musica»
     ("core", rule_pc_do),
@@ -460,6 +478,7 @@ RULES = [
     ("documents", documents.rule_correct_file),
     ("documents", documents.rule_write),
     ("everyday", everyday.rule_web_question),
+    ("everyday", everyday.rule_out_there),  # «cerca un ristorante a Padova»: not a file
     ("files", files.rule_find_file),
     ("core", rule_howto_fallback),
 ]

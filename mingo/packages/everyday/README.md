@@ -10,6 +10,8 @@ Crea un file nuovo con le parole dettate e apre, cerca o riassume pagine web.
 
 È il primo pacchetto spostato: è l'esempio da copiare. Il contratto è in [docs/pacchetti.md](../../../docs/pacchetti.md).
 
+«cerca … su youtube / amazon / ebay / maps / wikipedia», «apri youtube e cerca …», «metti un video di …» aprono la ricerca di quel sito (`rule_search_there`); «cerca un ristorante a Padova», «trova una farmacia aperta» sono cose da internet, non file (`rule_out_there`).
+
 ## Frasi che capisce
 
 | Frase | Intent |

@@ -39,13 +39,14 @@ def there() -> bool:
 
 
 def best(query: str, names: list[str], before: set[str]) -> str:
-    """The button of what was asked: the nearest name, or the first new one (Spotify understands misspelt names too)."""
+    """The button of what was asked: the nearest name, or the first new one (Spotify understands misspelt names too). Just
+    opened (nothing before) the new ones are those of its first page, not of the search: only the nearest then."""
     new = [name for name in names if name not in before]
     near = max(new or names, key=lambda name: nearness(query, name.split(" ", 1)[1]), default="")
-    return near if near and nearness(query, near.split(" ", 1)[1]) >= 0.75 else next(iter(new), "")
+    return near if near and nearness(query, near.split(" ", 1)[1]) >= 0.75 else next(iter(new), "") if before else ""
 
 
-def play(query: str, wait: float = 12) -> str:
+def play(query: str, wait: float = 15) -> str:
     """Starts it and returns what is playing («Albachiara di Vasco Rossi»), "" when the search is open but nothing started."""
     before = set(_buttons())
     os.startfile("spotify:search:" + quote(query, safe=""))

@@ -15,6 +15,13 @@ from functools import lru_cache
 
 from mingo.core.memory import normalize
 
+# what says that a file is looked for, not something on the internet
+FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
+                        r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
+                        r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
+                        r"modulo|foglio|fogli|tasse|dichiarazion|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
+                        r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
+
 STOP = {
     "il", "lo", "la", "i", "gli", "le", "l", "un", "una", "uno", "di", "del", "dello", "della", "dei", "degli",
     "delle", "da", "dal", "dalla", "in", "con", "per", "su", "sul", "sulla", "tra", "fra", "e", "ed", "o", "a",

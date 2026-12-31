@@ -257,7 +257,7 @@ TELLS = {"chat", "niente", "dont_act", "help", "greeting", "thanks", "how_are_yo
 # What people ask by telling how things are («domani alle 10 ho il dentista», «la visita è stata annullata», «la mia
 # città è Padova»). The other actions that change something need an order or a favour asked (asking.asks): «ho provato
 # a mettere i pdf in una cartella» moves nothing before the AI has read it (Assistant._sure)
-TOLD = {"agenda_add", "agenda_move", "agenda_cancel", "calendar_connect", "reminder", "remember_fact", "remember_place",
+TOLD = {"keep_settings", "agenda_add", "agenda_move", "agenda_cancel", "calendar_connect", "reminder", "remember_fact", "remember_place",
         "remember_link", "set_city", "live_stop", "doc_live_stop"}
 
 

@@ -111,11 +111,7 @@ def _folder_names(paths: list[Path]) -> str:
 # ---- rules (their order is in router.RULES) ----------------------------------
 
 # a thing that is a file: "mi serve il pdf della banca" is a file, "mi serve una mano" is not
-FILE_WORDS = re.compile(r"\b(file|pdf|doc|docx|excel|word|foto|fotografi|immagin|scansion|document|bollett|fattur|"
-                        r"contratt|ricevut|scontrin|garanzi|cedolin|busta paga|curriculum|cv|passaporto|carta d|"
-                        r"patente|certificat|preventiv|tesina|tesi|relazione|presentazion|slide|video|cartella|"
-                        r"modulo|foglio|fogli|tasse|dichiarazion|estratto conto|referto|ricetta medica|biglietto|prenotazion|assicurazion|f24|730|isee|multa|multe|"
-                        r"verbale|verbali|appunti|libretto|polizza|mutuo|bonifico|ricevute)")
+FILE_WORDS = finder.FILE_WORDS
 
 
 def rule_make_folders(raw, n, said, original):
@@ -214,6 +210,8 @@ def rule_space(raw, n, said, original):
 def rule_find_file(raw, n, said, original):
     if re.match(r"(?:mingo,?\s+)?cerca(?:re)? di (?:non\b|\w+(?:are|ere|ire)(?:mi|ti|si|ci|vi|lo|la|li|le|ne)?\b)", n):
         return None  # «cerca di non arrabbiarti», «cerca di stare calmo»: «try to», not a search
+    if re.search(r"\b(?:impostazioni|(?:nella|nelle|tra le|fra le)\s+(?:mail|email|posta))\b", n):
+        return None  # «apri le impostazioni del wifi», «cerca nella mail quella di Enel»: not files, the AI reads them
     m = re.match(r"(?:mingo,?\s+)?(?:(?:puoi|potresti|riesci a|devo|vorrei|voglio) )?(?:cerca|cercami|cercare|trova|"
                  r"trovami|trovare|ritrova|ritrovare|dov'?e|dove e|apri|aprimi|aprire|recuperami|ritrovami|"
                  r"mi (?:ritrovi|trovi|cerchi|recuperi)|fammi vedere|mostrami)\s+(.+)", raw, re.I) \
@@ -289,7 +287,8 @@ def do_find_file(core, query: str) -> dict:
     if not results:
         return reply(
             f"Non ho trovato file che corrispondono a «{query}». Prova con un'altra parola del nome, "
-            "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».", kind="warn")
+            "oppure dimmi dove lo tieni di solito: «ricorda che i contratti sono in …».",
+            {"type": "buttons", "buttons": [btn("Cercalo su internet", "web_search_for", {"query": query})]}, kind="warn")
     if core.voice_mode:  # said aloud: open where the best one is, and say it in a few words
         top = results[0]
         file_list(core, results)  # «aprilo», «la seconda» keep working

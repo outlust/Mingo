@@ -19,6 +19,8 @@ Azioni sul PC (`ACTIONS`, 3): `brightness_set`, `brightness_up`, `brightness_dow
 
 **La schermata blu** (2026-12-10): `blue_screen` non è più solo una guida. `fix_blue_screen` chiede al pacchetto `pc` lo strumento `crash_report` (le schermate blu e gli spegnimenti degli ultimi 30 giorni, con il codice spiegato e cosa fare); a pacchetto `pc` spento dà il consiglio di prima. «è uscita la schermata blu» non fa più uno screenshot: la parola «schermata» seguita da blu, nera, bianca, di errore o di blocco non è una foto dello schermo (regola e guida `screenshot` del pacchetto `desktop`).
 
+**Le impostazioni della persona** (`usual.py`): alla prima accensione Mingo segna com'è Windows (colori, contrasto, lente, assistente vocale, tema, sfondo, barra, mouse, tasti) in `impostazioni.json`, solo su questo PC. Quando qualcosa è strano («lo schermo è in bianco e nero», «il mouse va troppo veloce», «il computer non è più come prima») confronta e rimette le sue, con «Annulla». «le impostazioni vanno bene così» le segna di nuovo. Le impostazioni che sono un numero nel registro stanno in `IN_THE_REGISTRY`, una riga l'una. Se una è davvero cambiata e la frase ne parla, è quella che la persona intende, comunque lo dica (`setting_said`, prima dell'IA). «sposta le icone della barra a sinistra» la cambia e la ricorda. `WISHES`: quello che la persona vuole anche se la foto dice che è sempre stato così («lo schermo si spegne troppo presto», «il puntatore è piccolissimo», «togli le pubblicità da windows», «scrive tutto in maiuscolo»): fatto subito, con «Annulla». I colori, la lente e gli altri accesi quasi sempre per sbaglio si propongono anche se erano già così al primo avvio.
+
 ## Frasi che capisce
 
 | Frase | Problema (`fix_pc`) o azione | Risposta |

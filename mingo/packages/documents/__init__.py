@@ -197,6 +197,8 @@ def rule_type_here(raw, n, said, original):
                      rf"{WORDS}[.!?]*", raw, re.I)
     if m and m.group("quoted"):
         return Intent("type_here", {"text": m.group("quoted").strip()})
+    if m and re.match(r"\W*(?:mingo\W+)?metti", raw, re.I) and re.search(r"\s(?:a|al|alla|in|nel|nella|su|sul|sulla|come|tra)\s", m.group("said"), re.I):
+        return None  # «metti Chrome a tutto schermo»: something to put somewhere, not words to write
     if m and len(m.group("said").split()) <= 4 and not re.match(
             r"(?:una?|un'|il|lo|la|le|i|gli|del|della|qualcosa|che|di|a|al|alla|in|nel|nella|su|per|questo|questa)\b",
             m.group("said"), re.I) and not re.search(r"\b(mail|email|messaggio|lettera|testo|post|riassunto|appunt)",

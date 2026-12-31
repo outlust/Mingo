@@ -175,3 +175,42 @@ def test_the_agenda_page_has_appointments_and_reminders_in_order():
     everyday.state(a)["reminders"].add(due, "chiamare Anna")
     rows = a.act("agenda_all", {})["blocks"][0]["items"]
     assert [r["title"] for r in rows] == ["chiamare Anna", "Dentista"] and all(r["buttons"] for r in rows)
+
+
+# ---- «cerca», «trova», «metti»: not always a file, nor words to write (2026-12-31) ----
+
+@pytest.mark.parametrize("said, name, inside", [
+    ("cerca su youtube come si fa la carbonara", "open_site", "youtube.com/results?search_query=come+si+fa"),
+    ("apri youtube e cerca i gol del Milan", "open_site", "youtube.com/results?search_query=i+gol+del+Milan"),
+    ("metti un video di gattini", "open_site", "search_query=gattini"), ("cerca su amazon un caricatore", "open_site", "amazon.it/s?k=un+caricatore"),
+    ("cerca un ristorante a Padova", "web_search", "ristorante"), ("trova una farmacia aperta", "web_search", "farmacia"),
+    ("cerca il significato di resilienza", "web_search", "resilienza"), ("cerca lavoro a Padova", "web_search", "lavoro"),
+    ("cerca su spotify i Pooh", "play_song", "pooh"), ("apri spotify e metti Albachiara", "play_song", "albachiara"),
+    ("metti Laura Pausini", "play_song", "Laura Pausini"), ("trovami la canzone Volare", "play_song", "volare"),
+    ("metti una canzone a caso", "pc_do", "media_play"),
+    ("trova una foto del mare", "find_file", "mare"), ("cerca un documento sull'affitto", "find_file", "affitto"), ("cerca Rossi", "find_file", "Rossi"),
+    ("fammi vedere il video delle vacanze", "find_file", "vacanze"), ("trova una canzone che ho scaricato", "find_file", "canzone"),
+    ("cerca la ricetta della nonna", "find_file", "nonna"), ("metti «Mario Rossi»", "type_here", "Mario Rossi")])
+def test_where_it_is_looked_for(said, name, inside):
+    assert not router.route_many(said)  # one request, not two
+    intent = router.route(said)
+    assert intent.name == name and inside in str(intent.args)
+
+
+@pytest.mark.parametrize("said", ["apri le impostazioni del wifi", "cerca nella mail quella di Enel", "Metti Chrome a tutto schermo"])
+def test_what_the_ai_has_to_read(said):
+    assert router.route(said) is None
+
+
+def test_two_orders_are_still_two():
+    assert [i.name for i in router.route_many("apri word e chiudi spotify")] == ["pc_do", "close_program"]
+
+
+def test_just_opened_spotify_does_not_play_its_first_page():
+    assert spotify.best("albachiara", ["Riproduci Mix del giorno", "Riproduci Novità"], set()) == ""
+
+
+def test_the_place_said_is_not_doubted():
+    a = Assistant()
+    for said in ("cerca su youtube come si fa la carbonara con la pancetta", "metti una canzone dei Pooh"):
+        assert a._sure(said, router.route(said))
